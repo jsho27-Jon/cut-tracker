@@ -346,14 +346,17 @@ function initTokenClient() {
   AUTH.client = google.accounts.oauth2.initTokenClient({
     client_id: CFG.GOOGLE_CLIENT_ID, scope: SCOPES,
     callback: (resp) => {
+      const wasSilent = AUTH.silent; AUTH.silent = false;
       if (resp && resp.access_token) {
         AUTH.token = resp.access_token; AUTH.exp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
         META.consented = true; persist(); setupDone = false;
-        toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin');
+        if (!wasSilent) toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin');
       } else { renderPill(); }
     },
-    error_callback: (err) => { renderPill(); if (err && err.type !== 'popup_closed') showBanner('Google sign-in did not finish (' + (err.type || 'error') + '). Your changes are safe on this phone.', () => signIn()); }
+    error_callback: (err) => { const wasSilent = AUTH.silent; AUTH.silent = false; renderPill(); if (!wasSilent && err && err.type !== 'popup_closed') showBanner('Google sign-in did not finish (' + (err.type || 'error') + '). Your changes are safe on this phone.', () => signIn()); }
   });
+  /* Silent re-sign-in on load when he has consented before: the token lives only in memory, so a refresh wipes it. prompt:'' renews without a popup while his Google session is alive; if it fails we just stay signed out quietly until his next tap. */
+  if (META.consented && navigator.onLine) { AUTH.silent = true; AUTH.client.requestAccessToken({ prompt: '' }); }
 }
 /* Must be called synchronously inside a tap so the browser allows the Google window. */
 function signIn() {
