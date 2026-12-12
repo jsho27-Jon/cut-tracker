@@ -1,4 +1,4 @@
-/* Cut Tracker service worker.
+/* FitCo. Food and Weight Tracker service worker.
    - The version comes from version.js (bump it on every deploy). Because the browser byte-checks
      imported scripts, a new version.js installs a new worker automatically.
    - The app shell (index.html, config.js, version.js) is NETWORK-FIRST with a short timeout, so an

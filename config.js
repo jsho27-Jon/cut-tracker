@@ -1,4 +1,4 @@
-// Cut Tracker — configuration. Muse fills in the two PASTE_ values; nothing else needs changing.
+// FitCo. Food and Weight Tracker — configuration. Muse fills in the two PASTE_ values; nothing else needs changing.
 window.CT_CONFIG = {
   // OAuth 2.0 Web client ID — the SAME client as the TFC workout app (project "TFC App",
   // tfc-app-517421). Same origin (https://jsho27-jon.github.io), so one client serves both apps.
@@ -16,5 +16,5 @@ window.CT_CONFIG = {
   OFF_BASE: 'https://world.openfoodfacts.org',
 
   // Google Drive folder (created by the app on first progress-photo upload).
-  DRIVE_FOLDER_NAME: 'Cut Tracker Progress Photos'
+  DRIVE_FOLDER_NAME: 'FitCo Progress Photos'
 };

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#24508a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Cut Tracker</title>
+<title>FitCo. Food and Weight Tracker</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -178,13 +178,13 @@ details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 <body>
 <header class="top">
   <div class="toprow">
-    <div class="brand"><img src="icon-192.png" alt=""><span>Cut Tracker</span></div>
+    <div class="brand"><img src="icon-192.png" alt=""><span>FitCo. Food and Weight Tracker</span></div>
     <button class="pill" id="syncPill" data-act="syncPill">…</button>
     <button class="icon-btn" data-act="tab" data-tab="admin" aria-label="Admin">⚙︎</button>
   </div>
   <nav class="tabs glass" id="tabs">
     <button data-act="tab" data-tab="food">Food</button>
-    <button data-act="tab" data-tab="cut">Cut Tracker</button>
+    <button data-act="tab" data-tab="cut">Progress</button>
   </nav>
 </header>
 <main id="view"></main>
@@ -194,7 +194,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 <script>
 'use strict';
 /* =====================================================================================
-   Cut Tracker — single-page, local-first PWA. Google Sheet (the TFC sheet) is the database.
+   FitCo. Food and Weight Tracker — single-page, local-first PWA. Google Sheet (the TFC sheet) is the database.
    Sections: 1 utils · 2 schema & local store · 3 upload queue · 4 Google auth · 5 Sheets/Drive I/O
    · 6 sync (flush + pull + stale-session recovery) · 7 domain math · 8 actions (§7 of the brief,
    exposed as window.CT) · 9 Open Food Facts + barcode · 10 photos · 11 UI · 12 boot
@@ -487,10 +487,10 @@ const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 async function driveFolder() {
   let id = S('drive_folder_id');
   if (id) return id;
-  const name = (CFG.DRIVE_FOLDER_NAME || 'Cut Tracker Progress Photos').replace(/'/g, "\\'");
+  const name = (CFG.DRIVE_FOLDER_NAME || 'FitCo Progress Photos').replace(/'/g, "\\'");
   const found = await gfetch(DRIVE + '?q=' + encodeURIComponent(`name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`) + '&fields=files(id)', {}, 12000);
   if (found.files && found.files[0]) id = found.files[0].id;
-  else id = (await gfetch(DRIVE + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: CFG.DRIVE_FOLDER_NAME || 'Cut Tracker Progress Photos', mimeType: 'application/vnd.google-apps.folder' }) })).id;
+  else id = (await gfetch(DRIVE + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: CFG.DRIVE_FOLDER_NAME || 'FitCo Progress Photos', mimeType: 'application/vnd.google-apps.folder' }) })).id;
   putRec('Settings', { key: 'drive_folder_id', value: id });
   return id;
 }
@@ -957,11 +957,11 @@ const CT = {
   },
   listbookings() { return Object.values(T('Bookings')).sort((a, b) => a.startDate.localeCompare(b.startDate)); },
   togglecreatine(date) { const ex = T('Checklist')[date]; const v = !(ex && bool(ex.creatine)); putRec('Checklist', { date, creatine: v }); return { status: 'ok', message: v ? `Creatine ${S('creatine_g')} g ✓` : 'Creatine unchecked' }; },
-  exportjson() { return { app: 'Cut Tracker', version: APP_VERSION, exportedAt: nowIso(), tables: DB.tables }; },
+  exportjson() { return { app: 'FitCo. Food and Weight Tracker', version: APP_VERSION, exportedAt: nowIso(), tables: DB.tables }; },
   /* Import shape (also what Download JSON produces): { tables: { <Tab>: [rows] or {key: row} }, checkinPhotos: [{date, slot, dataUrl}] }.
      Rows use the CT_ column names. Calories are always recomputed from the macros; any kcal in the file is ignored. */
   async importjson(obj) {
-    if (!obj || (!obj.tables && !obj.checkinPhotos)) throw new Error('That file is not a Cut Tracker import (needs "tables" or "checkinPhotos").');
+    if (!obj || (!obj.tables && !obj.checkinPhotos)) throw new Error('That file is not a FitCo. Food and Weight Tracker import (needs "tables" or "checkinPhotos").');
     const counts = {}; let skipped = 0;
     for (const t of Object.keys(SCHEMA)) {
       const src = (obj.tables || {})[t]; if (!src) continue;

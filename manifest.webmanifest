@@ -1,6 +1,6 @@
 {
-  "name": "Cut Tracker",
-  "short_name": "Cut Tracker",
+  "name": "FitCo. Food and Weight Tracker",
+  "short_name": "FitCo Tracker",
   "description": "Calorie, cut and bulk tracker",
   "start_url": "./",
   "scope": "./",
