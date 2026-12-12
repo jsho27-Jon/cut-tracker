@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Cut Tracker</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -178,7 +178,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 <body>
 <header class="top">
   <div class="toprow">
-    <div class="brand"><img src="icons/icon-192.png" alt=""><span>Cut Tracker</span></div>
+    <div class="brand"><img src="icon-192.png" alt=""><span>Cut Tracker</span></div>
     <button class="pill" id="syncPill" data-act="syncPill">…</button>
     <button class="icon-btn" data-act="tab" data-tab="admin" aria-label="Admin">⚙︎</button>
   </div>
@@ -263,10 +263,10 @@ const SCHEMA = {
 const DATE_KEYED = new Set(['Daily', 'Workouts', 'PhotoCheckins', 'Checklist']);
 const DEFAULTS = {
   phase: 'cut', start_weight: '171', start_date: '2026-11-11', start_bodyfat: '13', goal_low: '156', goal_high: '158', rate_low: '0.75', rate_high: '1',
-  cut_kcal: '1750', cut_protein_min: '170', cut_protein_max: '180', cut_carbs: '144', cut_fat: '55',
+  cut_kcal: '1750', cut_protein_min: '170', cut_protein_max: '180', cut_carbs: '210', cut_fat: '55',
   maintenance_kcal: '2500', maintenance_protein_min: '180', maintenance_protein_max: '180', maintenance_carbs: '', maintenance_fat: '',
   bulk_kcal: '2700', bulk_kcal_high: '2800', bulk_protein_min: '165', bulk_protein_max: '180', bulk_carbs: '', bulk_fat: '',
-  minicut_kcal: '1750', minicut_protein_min: '170', minicut_protein_max: '180', minicut_carbs: '144', minicut_fat: '55',
+  minicut_kcal: '1750', minicut_protein_min: '170', minicut_protein_max: '180', minicut_carbs: '210', minicut_fat: '55',
   bulk_gain_low_lb_month: '0.5', bulk_gain_high_lb_month: '1', minicut_rate_pct: '0.75',
   training_days: '6,0,2,4', maintenance_days: '2026-11-26,2026-12-25',
   stall_slow_lb_wk: '0.5', stall_fast_lb_wk: '1.25',

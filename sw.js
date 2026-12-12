@@ -11,7 +11,7 @@ const SHELL = 'ct-shell-' + VERSION;
 const RUNTIME = 'ct-runtime-' + VERSION;
 const SHELL_FILES = [
   './', './index.html', './config.js', './version.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
+  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -83,7 +83,7 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(networkFirst(req));
       return;
     }
-    if (url.pathname.includes('/icons/')) { event.respondWith(cacheFirst(req, SHELL)); return; }
+    if (url.pathname.includes('/')) { event.respondWith(cacheFirst(req, SHELL)); return; }
     event.respondWith(networkFirst(req));
     return;
   }
