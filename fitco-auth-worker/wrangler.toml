@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 [vars]
 GOOGLE_CLIENT_ID = "310670346845-b8l3qdqudq8dokqnmvchhc0ca6pf2ahf.apps.googleusercontent.com"
 ALLOWED_ORIGIN = "https://jsho27-jon.github.io"
-SCOPES = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly"
+SCOPES = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file"
 LOGIN_HINT = "jsho27@gmail.com"
 
 # KV namespace SESSIONS created with: npx wrangler kv namespace create SESSIONS
