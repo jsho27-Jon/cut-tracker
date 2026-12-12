@@ -8,7 +8,7 @@ ALLOWED_ORIGIN = "https://jsho27-jon.github.io"
 SCOPES = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly"
 LOGIN_HINT = "jsho27@gmail.com"
 
-# Create with:  npx wrangler kv namespace create SESSIONS   → paste the id it prints.
+# KV namespace SESSIONS created with: npx wrangler kv namespace create SESSIONS
 [[kv_namespaces]]
 binding = "SESSIONS"
 id = "c01e0502e6d84d3d9fb4cbeb0322702b"
