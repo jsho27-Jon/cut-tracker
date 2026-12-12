@@ -15,6 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="version.js"></script>
 <script src="config.js"></script>
+<script src="auth.js"></script>
 <style>
 :root{
   --blue:#2f6fb3; --blue-deep:#183a6b; --olive:#6b7f2a; --olive-deep:#3d4a17; --olive-soft:#a3b45a;
@@ -46,9 +47,13 @@ body{font-family:var(--font);color:var(--ink);min-height:100vh;font-size:16px;li
   border:1px solid var(--glass-border);box-shadow:var(--shadow);border-radius:var(--radius)}
 header.top{position:sticky;top:0;z-index:20;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
   display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg,rgba(0,0,0,.0),rgba(0,0,0,0));}
-.toprow{display:flex;align-items:center;gap:10px}
-.brand{white-space:nowrap;font-weight:700;font-size:19px;letter-spacing:.2px;flex:1;display:flex;align-items:center;gap:8px;min-width:0}
-.brand img{width:30px;height:30px;border-radius:9px}
+.toprow{display:flex;align-items:center;gap:8px}
+.brand{font-weight:700;font-size:17px;line-height:1.15;letter-spacing:.1px;flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+.brand span{overflow-wrap:anywhere}
+.brand img{width:28px;height:28px;border-radius:8px;flex:none}
+/* Compact sync status: small, one short word or two, full detail in its tooltip and in Admin. */
+.toprow .pill{font-size:12px;padding:4px 10px;min-height:30px;max-width:30vw;box-shadow:none;flex:none}
+.toprow .icon-btn{width:38px;height:38px;font-size:18px}
 .pill{border:none;border-radius:999px;font:600 14px var(--font);padding:9px 14px;min-height:40px;cursor:pointer;
   color:var(--ink);background:var(--glass-strong);border:1px solid var(--glass-border);box-shadow:var(--shadow);white-space:nowrap;max-width:62vw;overflow:hidden;text-overflow:ellipsis}
 .pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:#fff;background:var(--bad)}
@@ -326,46 +331,26 @@ function enqueue(op) {
 }
 function pendingKeys(tab) { return new Set(QUEUE.filter((q) => q.tab === tab).map((q) => q.key)); }
 
-/* ---------- 4. Google auth (Google Identity Services token client) ---------- */
-const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file';
+/* ---------- 4. Google auth — shared FitcoAuth (auth.js) ----------
+   Broker mode: the FitCo Worker keeps the refresh token; FitcoAuth.ensure() fetches a fresh 1-hour
+   access token with a plain request (no pop-up, no tap), so refresh / reopen / background never sign
+   him out. The upload queue is untouched: if sign-in is ever needed, changes wait on the phone. */
 const CONFIGURED = !!(CFG.GOOGLE_CLIENT_ID && !/PASTE/.test(CFG.GOOGLE_CLIENT_ID) && CFG.SHEET_URL && !/PASTE/.test(CFG.SHEET_URL));
 const SHEET_ID = (() => { const m = String(CFG.SHEET_URL || '').match(/\/d\/([a-zA-Z0-9-_]+)/); return m ? m[1] : String(CFG.SHEET_URL || '').trim(); })();
-const AUTH = { token: null, exp: 0, client: null, loading: false, waiting: [] };
-function hasToken() { return !!AUTH.token && Date.now() < AUTH.exp - 60000; }
-function loadGis() {
-  if (!CONFIGURED || window.google?.accounts?.oauth2 || AUTH.loading || !navigator.onLine) return;
-  AUTH.loading = true;
-  const s = document.createElement('script');
-  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-  s.onload = () => { AUTH.loading = false; initTokenClient(); };
-  s.onerror = () => { AUTH.loading = false; s.remove(); };
-  document.head.appendChild(s);
-}
-function initTokenClient() {
-  if (!window.google?.accounts?.oauth2 || AUTH.client) return;
-  AUTH.client = google.accounts.oauth2.initTokenClient({
-    client_id: CFG.GOOGLE_CLIENT_ID, scope: SCOPES,
-    callback: (resp) => {
-      const wasSilent = AUTH.silent; AUTH.silent = false;
-      if (resp && resp.access_token) {
-        AUTH.token = resp.access_token; AUTH.exp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
-        META.consented = true; persist(); setupDone = false;
-        if (!wasSilent) toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin');
-      } else { renderPill(); }
-    },
-    error_callback: (err) => { const wasSilent = AUTH.silent; AUTH.silent = false; renderPill(); if (!wasSilent && err && err.type !== 'popup_closed') showBanner('Google sign-in did not finish (' + (err.type || 'error') + '). Your changes are safe on this phone.', () => signIn()); }
-  });
-  /* Silent re-sign-in on load when he has consented before: the token lives only in memory, so a refresh wipes it. prompt:'' renews without a popup while his Google session is alive; if it fails we just stay signed out quietly until his next tap. */
-  if (META.consented && navigator.onLine) { AUTH.silent = true; AUTH.client.requestAccessToken({ prompt: '' }); }
-}
-/* Must be called synchronously inside a tap so the browser allows the Google window. */
+const FA = window.FitcoAuth;
+function hasToken() { return !!FA.token(); }
+/* Signed in for display purposes: a live token, or a session that renews itself without asking. */
+function signedIn() { return hasToken() || FA.hasSession(); }
 function signIn() {
   if (!CONFIGURED) { toast('Not configured yet — see config.js', 'progress'); return; }
-  if (!AUTH.client) { loadGis(); toast('Loading Google sign-in… tap again in a moment', 'progress'); return; }
-  AUTH.client.requestAccessToken({ prompt: META.consented ? '' : 'consent' });
+  persist(); writeLS(LS_DRAFT, DRAFTS);
+  if (FA.mode === 'broker') { toast('Opening Google sign-in…', 'progress'); FA.signIn(); return; }
+  FA.signIn().then(() => { setupDone = false; toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin'); })
+    .catch((e) => { renderPill(); if (e && e.code !== 'popup_closed') showBanner('Google sign-in did not finish (' + (e.message || e.code) + '). Your changes are safe on this phone.', () => signIn()); });
 }
-/* Every saving tap calls this first: renews an expired token inside the tap, then the queue flushes. */
-function tapAuth() { if (CONFIGURED && !hasToken() && META.consented && navigator.onLine && AUTH.client) signIn(); }
+/* GIS fallback only: renew inside a saving tap. In broker mode nothing is needed here. */
+function tapAuth() { if (CONFIGURED && FA.mode === 'gis' && !hasToken() && localStorage.getItem('fitco_auth_consented') && navigator.onLine) signIn(); }
+FA.onChange(() => { setupDone = setupDone && hasToken(); renderPill(); });
 
 /* ---------- 5. Sheets & Drive I/O ---------- */
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
@@ -376,15 +361,19 @@ const q = (t) => `'${tabName(t)}'`;
 function colL(i) { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
 class NetError extends Error { constructor(m, kind, status) { super(m); this.kind = kind; this.status = status; } }
 async function gfetch(url, opts = {}, ms = 15000) {
-  if (!hasToken()) throw new NetError('Sign in needed', 'auth');
+  let tok = FA.token();
+  if (!tok) {
+    try { tok = await FA.ensure(); }
+    catch (e) { throw new NetError(e.message || 'Sign in needed', e.code === 'network' || e.code === 'server' ? 'network' : e.code === 'offline' ? 'network' : 'auth'); }
+  }
   let res;
   try {
-    res = await withTimeout((signal) => fetch(url, Object.assign({}, opts, { signal, headers: Object.assign({ Authorization: 'Bearer ' + AUTH.token }, opts.headers || {}) })), ms * netFactor());
+    res = await withTimeout((signal) => fetch(url, Object.assign({}, opts, { signal, headers: Object.assign({ Authorization: 'Bearer ' + tok }, opts.headers || {}) })), ms * netFactor());
   } catch (e) {
     if (e.name === 'AbortError') throw new NetError('Timed out', 'timeout');
     throw new NetError('Network error', 'network');
   }
-  if (res.status === 401) { AUTH.token = null; throw new NetError('Sign-in expired', 'auth', 401); }
+  if (res.status === 401) { FA.invalidate(); throw new NetError('Sign-in expired', 'auth', 401); }
   if (!res.ok) {
     let msg = res.status + ''; try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch (e) {}
     throw new NetError(msg, res.status === 429 || res.status >= 500 ? 'server' : 'client', res.status);
@@ -487,12 +476,18 @@ async function fetchPhotoImage(id) {
 }
 /* Drive (progress photos) */
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+/* The app's Drive access (drive.file) reaches only files and folders the app itself created.
+   The migration created "FitCo Progress Photos" with a different sign-in, so that folder id is
+   unusable here: check the saved id first and, if the app can't see it, make the app's own folder. */
 async function driveFolder() {
   let id = S('drive_folder_id');
-  if (id) return id;
+  if (id) {
+    try { await gfetch(DRIVE + '/' + encodeURIComponent(id) + '?fields=id,trashed', {}, 12000); return id; }
+    catch (e) { if (!(e.status === 404 || e.status === 403)) throw e; id = ''; }
+  }
   const name = (CFG.DRIVE_FOLDER_NAME || 'FitCo Progress Photos').replace(/'/g, "\\'");
   const found = await gfetch(DRIVE + '?q=' + encodeURIComponent(`name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`) + '&fields=files(id)', {}, 12000);
-  if (found.files && found.files[0]) id = found.files[0].id;
+  if (found.files && found.files[0]) id = found.files[0].id;   // only folders this app created are visible
   else id = (await gfetch(DRIVE + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: CFG.DRIVE_FOLDER_NAME || 'FitCo Progress Photos', mimeType: 'application/vnd.google-apps.folder' }) })).id;
   putRec('Settings', { key: 'drive_folder_id', value: id });
   return id;
@@ -530,7 +525,7 @@ async function driveImageUrl(fileId) {
 
 /* ---------- 6. sync: flush + pull + stale-session recovery ---------- */
 const SYNC = { flushing: false, pulling: false, pullStart: 0, failStreak: 0, lastFailSig: '', abort: null };
-function canNet() { return CONFIGURED && navigator.onLine && hasToken(); }
+function canNet() { return CONFIGURED && navigator.onLine && signedIn(); }
 async function performOp(op) {
   await ensureSetup();
   if (op.kind === 'upsert') {
@@ -621,7 +616,7 @@ async function pull(light) {
 }
 async function syncNow(reason) {
   if (!CONFIGURED) { renderPill(); return; }
-  if (!hasToken()) { loadGis(); renderPill(); return; }
+  if (!signedIn()) { renderPill(); return; }
   const light = reason === 'tick' && Date.now() - (META.lastFull || 0) < 10 * 60 * 1000;
   try { await flush(); await pull(light); materializeAll(); await flush(); }
   catch (e) { if (e.kind !== 'auth') META.lastError = e.message; }
@@ -1163,16 +1158,17 @@ function run(progress, fn, onDone) {
 function renderPill() {
   const p = $('#syncPill'); if (!p) return;
   const n = QUEUE.length, failed = QUEUE.filter((o) => o.failed).length;
-  let text, cls = '';
-  if (!CONFIGURED) { text = n ? `Local only · ${n} waiting` : 'Local only'; cls = 'warn'; }
-  else if (!navigator.onLine) { text = n ? `Offline · ${n} waiting` : 'Offline'; cls = 'warn'; }
-  else if (!hasToken()) { text = n ? `Sign in · ${n} waiting` : 'Sign in'; cls = 'warn'; }
-  else if (failed) { text = `Upload failed · Retry`; cls = 'bad'; }
-  else if (SYNC.flushing) text = `Uploading ${n}…`;
-  else if (SYNC.pulling) text = 'Checking…';
-  else if (n) { text = `${n} waiting`; cls = 'warn'; }
-  else { text = META.lastSync ? `Synced ✓ ${new Date(META.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Synced ✓'; cls = 'ok'; }
-  p.textContent = text; p.className = 'pill ' + cls;
+  let text, cls = '', full;
+  const when = META.lastSync ? new Date(META.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  if (!CONFIGURED) { text = n ? `Local · ${n}` : 'Local'; full = 'Not connected to Google (config.js)'; cls = 'warn'; }
+  else if (!navigator.onLine) { text = n ? `Offline · ${n}` : 'Offline'; full = `Offline${n ? `, ${n} waiting to upload` : ''}`; cls = 'warn'; }
+  else if (!signedIn()) { text = n ? `Sign in · ${n}` : 'Sign in'; full = `Tap to sign in${n ? `; ${n} waiting to upload` : ''}`; cls = 'warn'; }
+  else if (failed) { text = 'Retry ⚠'; full = `${failed} upload${failed === 1 ? '' : 's'} failed — tap to retry`; cls = 'bad'; }
+  else if (SYNC.flushing) { text = `↑ ${n}`; full = `Uploading ${n}`; }
+  else if (SYNC.pulling) { text = 'Syncing'; full = 'Checking the Sheet for updates'; }
+  else if (n) { text = `${n} waiting`; full = `${n} waiting to upload — tap to sync`; cls = 'warn'; }
+  else { text = 'Synced ✓'; full = when ? `Synced at ${when} — tap to sync now` : 'Synced'; cls = 'ok'; }
+  p.textContent = text; p.className = 'pill ' + cls; p.title = full; p.setAttribute('aria-label', full);
 }
 let dayHintTimer = null;
 function scheduleDayHint() { clearTimeout(dayHintTimer); dayHintTimer = setTimeout(() => { const el = $('#reloadDay'); if (el && SYNC.pulling) el.classList.remove('hidden'); }, 4000); }
@@ -1230,7 +1226,7 @@ function hydratePhotoThumbs() {
   for (const img of $$('img[data-photo]')) {
     const p = T('FoodPhotos')[img.dataset.photo]; if (!p) continue;
     if (p.image) img.src = p.image;
-    else if (hasToken() && !FETCHING.has(p.id)) { FETCHING.add(p.id); fetchPhotoImage(p.id).then((data) => { if (data) { p.image = data; persist(); for (const i of $$(`img[data-photo="${p.id}"]`)) i.src = data; } }).catch(() => {}).finally(() => FETCHING.delete(p.id)); }
+    else if (signedIn() && !FETCHING.has(p.id)) { FETCHING.add(p.id); fetchPhotoImage(p.id).then((data) => { if (data) { p.image = data; persist(); for (const i of $$(`img[data-photo="${p.id}"]`)) i.src = data; } }).catch(() => {}).finally(() => FETCHING.delete(p.id)); }
   }
 }
 function viewCut() {
@@ -1295,7 +1291,7 @@ function checkinDates() {
 function checkinsHtml() {
   const dates = checkinDates(); const t = todayStr();
   return `<section class="card glass"><h2>Progress photos</h2><p class="muted small">Every other Saturday · front / side / back · bathroom mirror, fasted. Compare against the 2022 North Star photos (~162–164 lb).</p>
-  ${dates.map((d) => { const r = T('PhotoCheckins')[d] || {}; return `<div class="mt"><b>${longDate(d)}</b>${d > t ? ' <span class="badge blue">upcoming</span>' : ''}<div class="grid3 mt">${['front', 'side', 'back'].map((s) => `<div class="slot"><div class="ph"><img data-checkin="${d}|${s}" alt="" class="hidden"><div class="empty">${r[s + 'Pending'] ? 'Uploading…' : r[s + 'Id'] ? (hasToken() ? 'Loading…' : 'Sign in to view') : r[s + 'Url'] ? `<a href="${esc(r[s + 'Url'])}" target="_blank" rel="noopener">Open ${s}</a>` : s}</div></div>
+  ${dates.map((d) => { const r = T('PhotoCheckins')[d] || {}; return `<div class="mt"><b>${longDate(d)}</b>${d > t ? ' <span class="badge blue">upcoming</span>' : ''}<div class="grid3 mt">${['front', 'side', 'back'].map((s) => `<div class="slot"><div class="ph"><img data-checkin="${d}|${s}" alt="" class="hidden"><div class="empty">${r[s + 'Pending'] ? 'Uploading…' : r[s + 'Id'] ? (signedIn() ? 'Loading…' : 'Sign in to view') : r[s + 'Url'] ? `<a href="${esc(r[s + 'Url'])}" target="_blank" rel="noopener">Open ${s}</a>` : s}</div></div>
     <label class="btn soft sm" style="display:flex;align-items:center;justify-content:center;width:100%">${r[s + 'Id'] || r[s + 'Pending'] ? 'Replace' : 'Add'}<input type="file" accept="image/*" class="hidden" data-act-change="checkinFile" data-date="${d}" data-slot="${s}"></label>
     ${r[s + 'Id'] || r[s + 'Pending'] ? `<button class="btn soft sm" style="width:100%" data-act="delCheckin" data-date="${d}" data-slot="${s}">Delete</button>` : ''}</div>`).join('')}</div></div>`; }).join('')}</section>`;
 }
@@ -1304,7 +1300,7 @@ function hydrateCheckinThumbs() {
     const [d, s] = img.dataset.checkin.split('|'); const r = T('PhotoCheckins')[d] || {};
     const show = (src) => { img.src = src; img.classList.remove('hidden'); const e = img.nextElementSibling; if (e) e.classList.add('hidden'); };
     if (r[s + 'Pending']) { const data = localStorage.getItem('ct_blob_' + r[s + 'Pending']); if (data) show(data); }
-    else if (r[s + 'Id'] && hasToken()) driveImageUrl(r[s + 'Id']).then(show).catch(() => { const e = img.nextElementSibling; if (e) e.textContent = 'Not found'; });
+    else if (r[s + 'Id'] && signedIn()) driveImageUrl(r[s + 'Id']).then(show).catch((er) => { const e = img.nextElementSibling; if (e) e.textContent = er && (er.status === 404 || er.status === 403) ? 'Not available to the app — re-import' : 'Could not load'; });
   }
 }
 function smoothPath(pts) {
@@ -1353,9 +1349,11 @@ function viewAdmin() {
     <div class="kv"><span>App version</span><b id="verText">${esc(APP_VERSION)}</b></div>
     <div class="kv"><span>Last sync</span><b>${META.lastSync ? new Date(META.lastSync).toLocaleString() : 'never'}</b></div>
     <div class="kv"><span>Waiting to upload</span><b>${QUEUE.length}</b></div>
-    <div class="kv"><span>Google</span><b>${!CONFIGURED ? 'Not configured (config.js)' : hasToken() ? 'Signed in' : 'Signed out'}</b></div>
+    <div class="kv"><span>Google</span><b>${!CONFIGURED ? 'Not configured (config.js)' : signedIn() ? 'Signed in' : 'Signed out'}</b></div>
+    <div class="kv"><span>Sign-in method</span><b>${FA.mode === 'broker' ? 'FitCo sign-in server' : 'Google pop-up (1 hour)'}</b></div>
+    ${FA.lastError() ? `<p class="muted small">Sign-in note: ${esc(FA.lastError() === 'expired' ? 'Google ended the sign-in (weekly in Testing mode). Sign in again; nothing waiting is lost.' : FA.lastError())}</p>` : ''}
     ${META.lastError ? `<p class="muted small">Last problem: ${esc(META.lastError)}</p>` : ''}
-    <div class="row wrap mt"><button class="btn sm" data-act="signIn">${hasToken() ? 'Sync now' : 'Sign in'}</button><button class="btn soft sm" data-act="checkUpdate">Check for update</button><button class="btn soft sm" data-act="reloadApp">Reload app</button></div>
+    <div class="row wrap mt"><button class="btn sm" data-act="signIn">${signedIn() ? 'Sync now' : 'Sign in'}</button>${signedIn() ? '<button class="btn soft sm" data-act="signOut">Sign out</button>' : ''}<button class="btn soft sm" data-act="checkUpdate">Check for update</button><button class="btn soft sm" data-act="reloadApp">Reload app</button></div>
     ${failed.length ? `<div class="flag slow mt">${failed.length} change${failed.length === 1 ? '' : 's'} could not upload (${esc(failed[0].lastError || '')}). <div class="row mt"><button class="btn sm" data-act="retryFailed">Retry</button><button class="btn soft sm" data-act="showFailed">Details</button></div></div>` : ''}
   </section>`;
   h += `<section class="card glass"><h2>Meal photos awaiting estimate (${pend.length})</h2><p class="muted small">Muse estimates these in chat and logs them; you can also log one here.</p>
@@ -1458,6 +1456,7 @@ function openAmount(src, opts) {
     : `<details class="mt" id="bookBox"><summary>Book this on a schedule</summary><div class="grid2"><div><label class="f">From</label><input class="in" type="date" id="bkStart" value="${opts.day}"></div><div><label class="f">Through</label><input class="in" type="date" id="bkEnd" value="${addDays(opts.day, 6)}"></div></div>
       <label class="f">Days</label><select class="in" id="bkDays"><option value="all">Every day</option><option value="training">Training days</option><option value="rest">Rest days</option></select></details>`}
     <button class="btn big mt" id="go">${isEdit ? 'Save' : `Log to ${MEAL_NAME[opts.meal]}`}</button>
+    ${isEdit || !bool(src.custom) ? `<button class="btn soft big mt" id="saveCustom">Save as custom food</button>` : ''}
     ${isEdit ? `<button class="btn danger big mt" id="del">Delete entry</button>` : ''}`;
   const w = openSheet(src.name, body);
   const qtyEl = $('#qty', w), unitEl = $('#unit', w), mealEl = $('#meal', w);
@@ -1482,10 +1481,21 @@ function openAmount(src, opts) {
       run('Logging…', () => CT.addentry(p), () => closeAllSheets());
     }
   });
+  const sc = $('#saveCustom', w);
+  if (sc) sc.addEventListener('click', () => { const m = macros(); openCustom(null, customPrefill(Object.assign({}, src, { p100: m.p100, c100: m.c100, f100: m.f100, fib100: m.fib100 }), grams())); });
   const del = $('#del', w); if (del) del.addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete entry?', `Delete ${e.name} from ${MEAL_NAME[e.meal]}?`, 'Delete', true)) run('Deleting…', () => CT.deleteentry(e.id), () => closeAllSheets()); });
 }
-function openCustom(food) {
-  const f = food || {}; const isEdit = !!food;
+/* Prefill for "Save as custom food" from a logged entry or a search result: per-100 g macros as
+   logged, plus the serving it was logged with (or the logged portion, e.g. a photo estimate). */
+function customPrefill(src, grams) {
+  const r2 = (v) => (num(v) == null ? '' : Math.round(num(v) * 100) / 100);
+  const out = { name: String(src.name || '').trim(), brand: src.brand || '', p100: r2(src.p100), c100: r2(src.c100), f100: r2(src.f100), fib100: r2(src.fib100), canned: bool(src.canned) };
+  if (src.servingLabel && num(src.servingGrams)) { out.servingLabel = src.servingLabel; out.servingGrams = num(src.servingGrams); }
+  else if (num(grams) > 0) { out.servingLabel = '1 portion'; out.servingGrams = r1(num(grams)); }
+  return out;
+}
+function openCustom(food, prefill) {
+  const f = food || prefill || {}; const isEdit = !!food;
   const body = `<label class="f">Name</label><input class="in" id="cn" value="${esc(f.name || '')}">
     <label class="f">Brand (optional)</label><input class="in" id="cb" value="${esc(f.brand || '')}">
     <div class="grid2"><div><label class="f">Serving label (optional)</label><input class="in" id="csl" placeholder="1 stick, 1/2 cup" value="${esc(f.servingLabel || '')}"></div><div><label class="f">Serving weight (g)</label><input class="in" inputmode="decimal" id="csg" value="${esc(f.servingGrams || '')}"></div></div>
@@ -1495,7 +1505,7 @@ function openCustom(food) {
     <div class="preview" id="cpv"></div>
     <button class="btn big mt" id="csave">${isEdit ? 'Save changes' : 'Save custom food'}</button>
     ${isEdit ? `<p class="muted small">Editing never changes entries you already logged.</p><button class="btn danger big mt" id="cdel">Delete custom food</button>` : ''}`;
-  const w = openSheet(isEdit ? 'Edit custom food' : 'New custom food', body); let basis = '100';
+  const w = openSheet(isEdit ? 'Edit custom food' : prefill ? 'Save as custom food' : 'New custom food', body); let basis = '100';
   const read = () => { const sg = num($('#csg', w).value); const k = basis === 'serving' ? (sg ? 100 / sg : null) : 1; const g = (id) => { const v = num($(id, w).value); return v == null || k == null ? null : r1(v * k * 100) / 100; };
     return { name: $('#cn', w).value.trim(), brand: $('#cb', w).value.trim(), servingLabel: $('#csl', w).value.trim(), servingGrams: sg ?? '', p100: g('#cp'), c100: g('#cc'), f100: g('#cf'), fib100: $('#cfb', w).value === '' ? '' : g('#cfb'), canned: $('#ccan', w).checked }; };
   const upd = () => { const x = read(); if (basis === 'serving' && !num($('#csg', w).value)) { $('#cpv', w).textContent = 'Enter the serving weight in grams to use per-serving macros.'; return; }
@@ -1537,7 +1547,7 @@ function openPhoto(id) {
     <button class="btn danger big mt" id="pdel">Delete photo</button>`;
   const w = openSheet('Meal photo', body);
   const show = (d) => { $('#pimg', w).src = d; };
-  if (p.image) show(p.image); else if (hasToken()) fetchPhotoImage(id).then((d) => { if (d) { p.image = d; persist(); show(d); } }).catch(() => {});
+  if (p.image) show(p.image); else if (signedIn()) fetchPhotoImage(id).then((d) => { if (d) { p.image = d; persist(); show(d); } }).catch(() => {});
   const elog = $('#elog', w); if (elog) elog.addEventListener('click', () => { tapAuth(); const est = { name: $('#en', w).value, grams: $('#eg', w).value, protein: $('#ep', w).value, carbs: $('#ec', w).value, fat: $('#ef', w).value, fiber: $('#efb', w).value };
     run('Logging estimate…', () => CT.logphotoestimate(id, est), () => closeAllSheets()); });
   const ereq = $('#ereq', w); if (ereq) ereq.addEventListener('click', () => { tapAuth(); run('Requesting…', () => CT.requestphotoestimate(id), () => closeSheet()); });
@@ -1547,8 +1557,9 @@ function openPhoto(id) {
 /* --- event wiring --- */
 const ACT = {
   tab: (el) => { UI.tab = el.dataset.tab; UI.openMenu = null; render(); window.scrollTo(0, 0); },
-  syncPill: () => { if (!hasToken()) { signIn(); return; } const failed = QUEUE.filter((o) => o.failed); failed.forEach((o) => { o.failed = false; o.tries = 0; }); persist(); toast('Syncing…', 'progress'); syncNow('pill').then(() => toast(QUEUE.length ? `${QUEUE.length} still waiting` : 'Synced ✓', 'ok')); },
-  signIn: () => { if (hasToken()) ACT.syncPill(); else signIn(); },
+  syncPill: () => { if (!signedIn()) { signIn(); return; } const failed = QUEUE.filter((o) => o.failed); failed.forEach((o) => { o.failed = false; o.tries = 0; }); persist(); toast('Syncing…', 'progress'); syncNow('pill').then(() => toast(QUEUE.length ? `${QUEUE.length} still waiting` : 'Synced ✓', 'ok')); },
+  signIn: () => { if (signedIn()) ACT.syncPill(); else signIn(); },
+  signOut: async () => { if (await confirmBox('Sign out?', 'Both FitCo apps on this phone will be signed out. Anything not yet uploaded stays on the phone and uploads after you sign in again.', 'Sign out', true)) { await FA.signOut(); toast('Signed out', 'ok'); render(); } },
   dayPrev: () => setDay(addDays(UI.day, -1)), dayNext: () => setDay(addDays(UI.day, 1)),
   reloadDay: () => { $('#reloadDay').classList.add('hidden'); SYNC.pulling = false; toast('Reloading this day…', 'progress'); syncNow('day').then(() => toast('Day reloaded ✓', 'ok')); },
   mealMenu: (el) => { UI.openMenu = UI.openMenu === el.dataset.meal ? null : el.dataset.meal; render(); },
@@ -1628,15 +1639,16 @@ function registerSW() {
     else doReload();
   });
 }
-function onForeground() { dateTick(); checkForUpdate(false); loadGis(); syncNow('foreground'); }
+function onForeground() { dateTick(); checkForUpdate(false); syncNow('foreground'); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onForeground(); });
-window.addEventListener('online', () => { renderPill(); loadGis(); syncNow('online'); });
+window.addEventListener('online', () => { renderPill(); syncNow('online'); });
 window.addEventListener('offline', renderPill);
 setInterval(dateTick, 30000);
 setInterval(() => { if (document.visibilityState === 'visible') { syncNow('tick'); checkForUpdate(false); } }, 60000);
 (function boot() {
   if (Date.now() - Number(localStorage.getItem('ct_auto_reload') || 0) > 10 * 60 * 1000) localStorage.removeItem('ct_auto_reload');
-  pruneLocalImages(); materializeAll(); render(); registerSW(); loadGis();
+  pruneLocalImages(); materializeAll(); render(); registerSW();
+  if (FA.lastError() && FA.lastError() !== 'expired') showBanner('Google sign-in did not finish (' + FA.lastError() + '). Your changes are safe on this phone.', () => signIn());
   const m = location.hash.match(/photo=([\w-]+)/); if (m) setTimeout(() => openPhoto(m[1]), 300);
   syncNow('open');
 })();

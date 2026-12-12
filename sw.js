@@ -10,7 +10,7 @@ const VERSION = self.APP_VERSION;
 const SHELL = 'ct-shell-' + VERSION;
 const RUNTIME = 'ct-runtime-' + VERSION;
 const SHELL_FILES = [
-  './', './index.html', './config.js', './version.js', './manifest.webmanifest',
+  './', './index.html', './config.js', './version.js', './auth.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'
 ];
 
@@ -74,16 +74,16 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   // Never touch Google APIs, sign-in, Drive, or Open Food Facts.
-  if (/googleapis\.com$|accounts\.google\.com$|openfoodfacts\.org$|googleusercontent\.com$/.test(url.hostname) &&
+  if (/googleapis\.com$|accounts\.google\.com$|openfoodfacts\.org$|googleusercontent\.com$|workers\.dev$/.test(url.hostname) &&
       !/fonts\.googleapis\.com$/.test(url.hostname)) return;
 
   if (url.origin === self.location.origin) {
     if (url.searchParams.has('probe')) return; // connectivity probe: network only
-    if (req.mode === 'navigate' || /\/(index\.html|config\.js|version\.js|manifest\.webmanifest)?$/.test(url.pathname)) {
+    if (req.mode === 'navigate' || /\/(index\.html|config\.js|version\.js|auth\.js|manifest\.webmanifest)?$/.test(url.pathname)) {
       event.respondWith(networkFirst(req));
       return;
     }
-    if (url.pathname.includes('/')) { event.respondWith(cacheFirst(req, SHELL)); return; }
+    if (/\.(png|svg|ico)$/.test(url.pathname)) { event.respondWith(cacheFirst(req, SHELL)); return; }
     event.respondWith(networkFirst(req));
     return;
   }

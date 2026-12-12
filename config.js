@@ -16,5 +16,17 @@ window.CT_CONFIG = {
   OFF_BASE: 'https://world.openfoodfacts.org',
 
   // Google Drive folder (created by the app on first progress-photo upload).
-  DRIVE_FOLDER_NAME: 'FitCo Progress Photos'
+  // The app can only see Drive folders it created itself, so it keeps its own folder, separate from
+  // the migration's "FitCo Progress Photos" (kept as a backup).
+  DRIVE_FOLDER_NAME: 'FitCo Progress Photos (app)'
 };
+
+// Shared FitCo sign-in (auth.js). Same values in both apps' config.js.
+// broker: the FitCo sign-in Worker URL (Muse fills it in after deploying fitco-auth-worker).
+// Leave it '' to fall back to the old Google pop-up sign-in.
+window.FITCO_AUTH = {
+  broker: 'PASTE_WORKER_URL',   // e.g. https://fitco-auth.<your-subdomain>.workers.dev
+  clientId: window.CT_CONFIG.GOOGLE_CLIENT_ID,
+  scopes: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file'
+};
+if (/PASTE/.test(window.FITCO_AUTH.broker)) window.FITCO_AUTH.broker = '';
