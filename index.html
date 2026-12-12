@@ -956,7 +956,6 @@ const CT = {
     return { status: 'ok', message: `Unbooked ${b.name} ✓ (${n} future day${n === 1 ? '' : 's'} removed; past days kept)` };
   },
   listbookings() { return Object.values(T('Bookings')).sort((a, b) => a.startDate.localeCompare(b.startDate)); },
-  togglecreatine(date) { const ex = T('Checklist')[date]; const v = !(ex && bool(ex.creatine)); putRec('Checklist', { date, creatine: v }); return { status: 'ok', message: v ? `Creatine ${S('creatine_g')} g ✓` : 'Creatine unchecked' }; },
   exportjson() { return { app: 'FitCo. Food and Weight Tracker', version: APP_VERSION, exportedAt: nowIso(), tables: DB.tables }; },
   /* Import shape (also what Download JSON produces): { tables: { <Tab>: [rows] or {key: row} }, checkinPhotos: [{date, slot, dataUrl}] }.
      Rows use the CT_ column names. Calories are always recomputed from the macros; any kcal in the file is ignored. */
@@ -1197,7 +1196,6 @@ function viewFood() {
   const d = CT.getday(UI.day); const tg = d.targets, tot = d.totals;
   const kcalText = tg.kcalHigh ? `${fmt(tg.kcal)}–${fmt(tg.kcalHigh)}` : fmt(tg.kcal);
   const remK = d.remaining.kcal; const pFloor = d.remaining.proteinToFloor;
-  const creatine = T('Checklist')[UI.day] && bool(T('Checklist')[UI.day].creatine);
   let h = `<div class="datebar glass mt">
     <button class="icon-btn" data-act="dayPrev" aria-label="Previous day">‹</button>
     <div class="d">${relDay(UI.day)}<small>${longDate(UI.day)}</small><input type="date" value="${UI.day}" data-act-change="pickDay" aria-label="Pick a date"></div>
@@ -1211,8 +1209,7 @@ function viewFood() {
     ${macroBar('Carbs', tot.carbs, tg.carbs, 'g', { note: tg.carbs != null ? (tg.carbs - tot.carbs >= 0 ? `${fmt(tg.carbs - tot.carbs)} left` : `${fmt(tot.carbs - tg.carbs)} over`) : '' })}
     ${macroBar('Fat', tot.fat, tg.fat, 'g', { note: tg.fat != null ? (tg.fat - tot.fat >= 0 ? `${fmt(tg.fat - tot.fat)} left` : `${fmt(tot.fat - tg.fat)} over`) : '' })}
   </section>
-  <div class="toggle-row glass" data-act="creatine"><div class="check ${creatine ? 'on' : ''}">${creatine ? '✓' : ''}</div><div><b>Creatine ${esc(S('creatine_g'))} g</b><div class="muted small">Daily checklist — not a food entry</div></div></div>`;
-  for (const [k, name] of MEALS) {
+  `;  for (const [k, name] of MEALS) {
     const list = d.meals[k], photos = d.photos[k], mt = totals(list);
     h += `<section class="card glass meal"><div class="meal-head relative"><h3>${name}</h3><span class="muted">${fmt(mt.kcal)} kcal · P ${fmt(mt.protein)}</span>
       <button class="icon-btn" data-act="mealMenu" data-meal="${k}" aria-label="${name} menu">•••</button>
@@ -1387,7 +1384,7 @@ function settingsForm() {
   const f = (k, label, mode = 'decimal') => `<div><label class="f">${label}</label><input class="in" ${mode === 'date' ? 'type="date"' : `inputmode="${mode}"`} data-setting="${k}" value="${esc(S(k))}"></div>`;
   const td = trainingDays(); const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return `<section class="card glass"><h2>Plan settings</h2>
-  <div class="grid2">${f('start_weight', 'Start weight (lb)')}${f('start_date', 'Start date', 'date')}${f('goal_low', 'Goal low (lb)')}${f('goal_high', 'Goal high (lb)')}${f('rate_low', 'Loss rate low (lb/wk)')}${f('rate_high', 'Loss rate high (lb/wk)')}${f('start_bodyfat', 'Start body fat %')}${f('creatine_g', 'Creatine (g/day)')}</div>
+  <div class="grid2">${f('start_weight', 'Start weight (lb)')}${f('start_date', 'Start date', 'date')}${f('goal_low', 'Goal low (lb)')}${f('goal_high', 'Goal high (lb)')}${f('rate_low', 'Loss rate low (lb/wk)')}${f('rate_high', 'Loss rate high (lb/wk)')}${f('start_bodyfat', 'Start body fat %')}</div>
   <label class="f">Training days (drive training-day bookings)</label><div class="chips">${names.map((n, i) => `<button class="chip ${td.includes(i) ? 'on' : ''}" data-act="tdToggle" data-dow="${i}">${n}</button>`).join('')}</div>
   <label class="f">Maintenance days</label><div class="chips">${maintenanceDays().map((d) => `<button class="chip" data-act="mdRemove" data-date="${d}">${shortDate(d)} ✕</button>`).join('')}</div>
   <div class="row mt"><input class="in" type="date" id="mdAdd"><button class="btn sm" data-act="mdAdd">Add</button></div>
@@ -1551,7 +1548,6 @@ const ACT = {
   signIn: () => { if (hasToken()) ACT.syncPill(); else signIn(); },
   dayPrev: () => setDay(addDays(UI.day, -1)), dayNext: () => setDay(addDays(UI.day, 1)),
   reloadDay: () => { $('#reloadDay').classList.add('hidden'); SYNC.pulling = false; toast('Reloading this day…', 'progress'); syncNow('day').then(() => toast('Day reloaded ✓', 'ok')); },
-  creatine: () => { tapAuth(); run('Saving…', () => CT.togglecreatine(UI.day)); },
   mealMenu: (el) => { UI.openMenu = UI.openMenu === el.dataset.meal ? null : el.dataset.meal; render(); },
   clearMeal: async (el) => { tapAuth(); const m = el.dataset.meal; UI.openMenu = null; render(); const n = entriesFor(UI.day, m).length + photosFor(UI.day, m).length;
     if (!n) { toast(`${MEAL_NAME[m]} is already empty`, 'ok'); return; }
