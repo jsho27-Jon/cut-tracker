@@ -492,8 +492,10 @@ async function driveFolder() {
   putRec('Settings', { key: 'drive_folder_id', value: id });
   return id;
 }
+/* Photo blobs are written with writeLS (JSON). Read them back the same way (older raw strings still work). */
+function readBlob(key) { const raw = localStorage.getItem('ct_blob_' + key); if (!raw) return null; if (raw[0] === '"') { try { return JSON.parse(raw); } catch (e) { return null; } } return raw; }
 async function driveUpload(op) {
-  const dataUrl = localStorage.getItem('ct_blob_' + op.blobKey);
+  const dataUrl = readBlob(op.blobKey);
   if (!dataUrl) return 'no-data';
   // Idempotent: a retry first looks for a file this exact upload already created.
   const found = await gfetch(DRIVE + '?q=' + encodeURIComponent(`appProperties has { key='ctKey' and value='${op.blobKey}' } and trashed=false`) + '&fields=files(id,webViewLink)', {}, 12000);
@@ -580,7 +582,7 @@ async function flush() {
       } catch (e) {
         batch.forEach((o) => (o.inFlight = false)); op.tries++; op.lastError = e.message; persist();
         if (e.kind === 'auth') break;
-        if (e.kind === 'client' && op.tries >= 4) { op.failed = true; META.lastError = `${op.tab || op.kind}: ${e.message}`; persist(); continue; }
+        if ((e.kind === 'client' || !e.kind) && op.tries >= 4) { op.failed = true; META.lastError = `${op.tab || op.kind}: ${e.message}`; persist(); continue; }
         noteFailure(e); META.lastError = e.message;
         // On timeout we do not assume failure: the retry re-reads the sheet (idempotent by key) first.
         await sleep(Math.min(8000, 1000 * 2 ** (op.tries - 1)));
@@ -608,7 +610,7 @@ async function pull(light) {
   let lastErr;
   try {
     for (let attempt = 1; attempt <= 3; attempt++) {
-      try { await ensureSetup(); const isLight = light && META.entryRows > 450; const server = await sheetReadAll(isLight); mergePulled(server, isLight ? new Set(['FoodEntries']) : null); if (!isLight) META.lastFull = Date.now(); META.lastSync = nowIso(); noteSuccess(); persist(); return; }
+      try { await ensureSetup(); const isLight = light && META.entryRows > 450; const server = await sheetReadAll(isLight); mergePulled(server, isLight ? new Set(['FoodEntries']) : null); if (!isLight) META.lastFull = Date.now(); META.lastSync = nowIso(); META.lastError = null; noteSuccess(); persist(); return; }
       catch (e) { lastErr = e; if (e.kind === 'auth' || e.kind === 'client') break; noteFailure(e); if (attempt < 3) await sleep(800 * attempt * attempt); }
     }
     if (lastErr) throw lastErr;
@@ -1119,7 +1121,7 @@ async function uploadFoodPhoto(day, meal, file) {
 }
 async function uploadCheckinPhoto(date, slot, file) {
   date = normDate(date); if (!['front', 'side', 'back'].includes(slot)) throw new Error('Unknown photo slot');
-  const data = await resizeToDataUrl(file, 1280, 0.78, 0);
+  const data = await resizeToDataUrl(file, 1080, 0.75, 0);
   const blobKey = `${date}_${slot}_${Date.now().toString(36)}`;
   writeLS('ct_blob_' + blobKey, data);
   const rec = Object.assign({ date }, T('PhotoCheckins')[date] || {}); rec[slot + 'Pending'] = blobKey; T('PhotoCheckins')[date] = rec;
@@ -1167,6 +1169,7 @@ function renderPill() {
   else if (SYNC.flushing) { text = `↑ ${n}`; full = `Uploading ${n}`; }
   else if (SYNC.pulling) { text = 'Syncing'; full = 'Checking the Sheet for updates'; }
   else if (n) { text = `${n} waiting`; full = `${n} waiting to upload — tap to sync`; cls = 'warn'; }
+  else if (META.lastError && Date.now() - Date.parse(META.lastSync || 0) > 5 * 60 * 1000) { text = 'Sync ⚠'; full = `Can't reach the sheet (${META.lastError})${when ? `; last synced ${when}` : ''} — tap to retry. Everything is saved on this phone.`; cls = 'warn'; }
   else { text = 'Synced ✓'; full = when ? `Synced at ${when} — tap to sync now` : 'Synced'; cls = 'ok'; }
   p.textContent = text; p.className = 'pill ' + cls; p.title = full; p.setAttribute('aria-label', full);
 }
@@ -1291,6 +1294,7 @@ function checkinDates() {
 function checkinsHtml() {
   const dates = checkinDates(); const t = todayStr();
   return `<section class="card glass"><h2>Progress photos</h2><p class="muted small">Every other Saturday · front / side / back · bathroom mirror, fasted. Compare against the 2022 North Star photos (~162–164 lb).</p>
+  <button class="btn soft big" data-act="restorePhotos">Restore previous photos</button>
   ${dates.map((d) => { const r = T('PhotoCheckins')[d] || {}; return `<div class="mt"><b>${longDate(d)}</b>${d > t ? ' <span class="badge blue">upcoming</span>' : ''}<div class="grid3 mt">${['front', 'side', 'back'].map((s) => `<div class="slot"><div class="ph"><img data-checkin="${d}|${s}" alt="" class="hidden"><div class="empty">${r[s + 'Pending'] ? 'Uploading…' : r[s + 'Id'] ? (signedIn() ? 'Loading…' : 'Sign in to view') : r[s + 'Url'] ? `<a href="${esc(r[s + 'Url'])}" target="_blank" rel="noopener">Open ${s}</a>` : s}</div></div>
     <label class="btn soft sm" style="display:flex;align-items:center;justify-content:center;width:100%">${r[s + 'Id'] || r[s + 'Pending'] ? 'Replace' : 'Add'}<input type="file" accept="image/*" class="hidden" data-act-change="checkinFile" data-date="${d}" data-slot="${s}"></label>
     ${r[s + 'Id'] || r[s + 'Pending'] ? `<button class="btn soft sm" style="width:100%" data-act="delCheckin" data-date="${d}" data-slot="${s}">Delete</button>` : ''}</div>`).join('')}</div></div>`; }).join('')}</section>`;
@@ -1299,8 +1303,8 @@ function hydrateCheckinThumbs() {
   for (const img of $$('img[data-checkin]')) {
     const [d, s] = img.dataset.checkin.split('|'); const r = T('PhotoCheckins')[d] || {};
     const show = (src) => { img.src = src; img.classList.remove('hidden'); const e = img.nextElementSibling; if (e) e.classList.add('hidden'); };
-    if (r[s + 'Pending']) { const data = localStorage.getItem('ct_blob_' + r[s + 'Pending']); if (data) show(data); }
-    else if (r[s + 'Id'] && signedIn()) driveImageUrl(r[s + 'Id']).then(show).catch((er) => { const e = img.nextElementSibling; if (e) e.textContent = er && (er.status === 404 || er.status === 403) ? 'Not available to the app — re-import' : 'Could not load'; });
+    if (r[s + 'Pending']) { const data = readBlob(r[s + 'Pending']); if (data) show(data); }
+    else if (r[s + 'Id'] && signedIn()) driveImageUrl(r[s + 'Id']).then(show).catch((er) => { const e = img.nextElementSibling; if (e) e.textContent = er && (er.status === 404 || er.status === 403) ? 'Previous photo — use Restore previous photos' : 'Could not load — pull to refresh'; });
   }
 }
 function smoothPath(pts) {
@@ -1547,11 +1551,52 @@ function openPhoto(id) {
     <button class="btn danger big mt" id="pdel">Delete photo</button>`;
   const w = openSheet('Meal photo', body);
   const show = (d) => { $('#pimg', w).src = d; };
-  if (p.image) show(p.image); else if (signedIn()) fetchPhotoImage(id).then((d) => { if (d) { p.image = d; persist(); show(d); } }).catch(() => {});
+  if (p.image) show(p.image); else if (signedIn()) fetchPhotoImage(id).then((d) => { if (d) { p.image = d; persist(); show(d); } else showBanner('That photo is no longer in the sheet.', null); }).catch((e) => showBanner("Couldn't load the photo: " + (e.message || e) + '.', () => openPhoto(id)));
   const elog = $('#elog', w); if (elog) elog.addEventListener('click', () => { tapAuth(); const est = { name: $('#en', w).value, grams: $('#eg', w).value, protein: $('#ep', w).value, carbs: $('#ec', w).value, fat: $('#ef', w).value, fiber: $('#efb', w).value };
     run('Logging estimate…', () => CT.logphotoestimate(id, est), () => closeAllSheets()); });
   const ereq = $('#ereq', w); if (ereq) ereq.addEventListener('click', () => { tapAuth(); run('Requesting…', () => CT.requestphotoestimate(id), () => closeSheet()); });
   $('#pdel', w).addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete photo?', 'Delete this meal photo? A food entry already logged from it stays.', 'Delete', true)) run('Deleting…', () => CT.deletefoodphoto(id), () => closeAllSheets()); });
+}
+
+/* Restore previous photos: photos the migration put in Drive can't be opened by the app (its Drive
+   access only covers files it uploaded). Pick them on the phone — the Android picker can browse Google
+   Drive — and the app uploads its own copies. Date and front/side/back are guessed from file names. */
+function guessPhoto(name) {
+  const n = String(name || '').toLowerCase(); let date = '';
+  let m = n.match(/(20\d\d)[-_. ]?(\d\d)[-_. ]?(\d\d)/); if (m) date = `${m[1]}-${m[2]}-${m[3]}`;
+  if (!date) { const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    m = n.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-_. ]?(\d{1,2})/);
+    if (m) { const mo = MON.indexOf(m[1]) + 1; const y = mo >= 11 ? 2026 : 2027; date = `${y}-${String(mo).padStart(2, '0')}-${m[2].padStart(2, '0')}`; } }
+  const slot = /front/.test(n) ? 'front' : /side/.test(n) ? 'side' : /back/.test(n) ? 'back' : '';
+  return { date, slot };
+}
+function openRestorePhotos() {
+  const known = [...new Set([...Object.keys(T('PhotoCheckins')), ...checkinDates()])].sort();
+  const w = openSheet('Restore previous photos', `<p class="muted">Choose your previous progress photos — in the picker, open <b>Drive → FitCo Progress Photos</b> and select them all. Check each date and front/side/back, then upload. Each one replaces what's in that slot.</p>
+    <label class="btn big" style="display:flex;align-items:center;justify-content:center">Choose photos<input type="file" accept="image/*" multiple class="hidden" id="rpFiles"></label>
+    <div id="rpList" class="mt"></div><button class="btn big mt hidden" id="rpGo">Upload</button><p class="muted small mt" id="rpMsg"></p>`);
+  let items = [];
+  const dateOpts = (sel) => ['<option value="">— skip —</option>', ...[...new Set([...known, sel].filter(Boolean))].sort().map((d) => `<option value="${d}" ${d === sel ? 'selected' : ''}>${longDate(d)}</option>`)].join('');
+  $('#rpFiles', w).addEventListener('change', (ev) => {
+    items = Array.from(ev.target.files || []).map((f) => Object.assign({ f, url: URL.createObjectURL(f) }, guessPhoto(f.name)));
+    $('#rpList', w).innerHTML = items.map((it, i) => `<div class="list-row"><div class="ph" style="width:64px;height:84px"><img src="${it.url}" alt=""></div><div class="grow"><span class="muted small">${esc(it.f.name)}</span>
+      <select class="in" data-rp-d="${i}">${dateOpts(it.date)}</select><select class="in mt" data-rp-s="${i}">${['front', 'side', 'back'].map((s) => `<option ${s === it.slot ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>`).join('');
+    $('#rpGo', w).classList.toggle('hidden', !items.length); $('#rpGo', w).textContent = `Upload ${items.length} photo${items.length === 1 ? '' : 's'}`;
+  });
+  $('#rpGo', w).addEventListener('click', async () => {
+    const jobs = items.map((it, i) => ({ f: it.f, date: $(`[data-rp-d="${i}"]`, w).value, slot: $(`[data-rp-s="${i}"]`, w).value })).filter((j) => j.date);
+    const seen = new Set(); for (const j of jobs) { const k = j.date + j.slot; if (seen.has(k)) { $('#rpMsg', w).textContent = `Two photos are set to ${longDate(j.date)} ${j.slot}. Fix one, then upload.`; return; } seen.add(k); }
+    if (!jobs.length) { $('#rpMsg', w).textContent = 'Pick a date for at least one photo.'; return; }
+    tapAuth(); const btn = $('#rpGo', w); btn.disabled = true; let ok = 0; const fails = [];
+    for (const [n, j] of jobs.entries()) {
+      $('#rpMsg', w).textContent = `Saving ${n + 1} of ${jobs.length}…`;
+      try { await CT.uploadcheckinphoto(j.date, j.slot, j.f); ok++; } catch (e) { fails.push(`${j.f.name}: ${e.message || e}`); }
+    }
+    btn.disabled = false;
+    if (fails.length) { $('#rpMsg', w).textContent = `Saved ${ok}. Not saved: ${fails.join('; ')}`; showBanner(`${fails.length} photo${fails.length === 1 ? '' : 's'} could not be saved — see Restore previous photos.`, null); }
+    else { closeSheet(); toast(`${ok} photo${ok === 1 ? '' : 's'} saved ✓ — uploading to Drive`, 'ok'); render(); }
+    syncNow('restore');
+  });
 }
 
 /* --- event wiring --- */
@@ -1582,6 +1627,7 @@ const ACT = {
   bannerRetry: () => { const f = bannerRetry; hideBanner(); if (f) f(); }, bannerClose: () => hideBanner(),
   reloadApp: () => { persist(); location.reload(); },
   checkUpdate: () => checkForUpdate(true),
+  restorePhotos: () => openRestorePhotos(),
   saveWeigh: () => { tapAuth(); const d = { weight: DRAFTS['w.weight'] ?? '', waist: DRAFTS['w.waist'] ?? '', bodyFat: DRAFTS['w.bf'] ?? '' }; const date = DRAFTS['w.date'] || todayStr();
     if (!num(d.weight)) { showBanner('Enter a weight first.', null); return; }
     const payload = { weight: d.weight }; if (d.waist !== '') payload.waist = d.waist; if (d.bodyFat !== '') payload.bodyFat = d.bodyFat;
