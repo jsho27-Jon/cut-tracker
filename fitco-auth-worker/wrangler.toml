@@ -1,0 +1,18 @@
+name = "fitco-auth"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GOOGLE_CLIENT_ID = "310670346845-b8l3qdqudq8dokqnmvchhc0ca6pf2ahf.apps.googleusercontent.com"
+ALLOWED_ORIGIN = "https://jsho27-jon.github.io"
+SCOPES = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly"
+LOGIN_HINT = "jsho27@gmail.com"
+
+# Create with:  npx wrangler kv namespace create SESSIONS   → paste the id it prints.
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "PASTE_KV_NAMESPACE_ID"
+
+# Secrets (never in this file):
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET   ← from the TFC App OAuth client in Google Cloud
+#   npx wrangler secret put ENC_KEY                ← output of:  openssl rand -base64 32
