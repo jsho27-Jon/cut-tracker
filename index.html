@@ -256,13 +256,13 @@ const SCHEMA = {
   Settings: { key: 'key', cols: ['key', 'value'] },
   Phases: { key: 'id', cols: ['id', 'phase', 'startDate', 'kcal', 'kcalHigh', 'proteinMin', 'proteinMax', 'carbs', 'fat', 'note'] },
   Daily: { key: 'date', cols: ['date', 'weight', 'waist', 'bodyFat', 'updatedAt'] },
-  FoodEntries: { key: 'id', cols: ['id', 'day', 'meal', 'foodId', 'name', 'grams', 'servings', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'canned', 'photoId', 'bookingId', 'clientRequestId', 'createdAt', 'updatedAt'] },
+  FoodEntries: { key: 'id', cols: ['id', 'day', 'meal', 'foodId', 'name', 'brand', 'grams', 'servings', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'canned', 'photoId', 'bookingId', 'clientRequestId', 'createdAt', 'updatedAt'] },
   Foods: { key: 'id', cols: ['id', 'name', 'brand', 'barcode', 'p100', 'c100', 'f100', 'fib100', 'kcal100', 'servingLabel', 'servingGrams', 'favorite', 'custom', 'canned', 'source', 'lastUsed', 'createdAt', 'updatedAt'] },
   FoodPhotos: { key: 'id', cols: ['id', 'day', 'meal', 'status', 'entryId', 'requestedAt', 'createdAt', 'image'], lazy: 'image' },
   Workouts: { key: 'date', cols: ['date', 'completed', 'mainSetsDone', 'dropsSkipped', 'session'] },
   AnchorLifts: { key: 'id', cols: ['id', 'name', 'weight', 'reps', 'date'] },
   PhotoCheckins: { key: 'date', cols: ['date', 'frontUrl', 'sideUrl', 'backUrl', 'frontId', 'sideId', 'backId', 'updatedAt'] },
-  Bookings: { key: 'id', cols: ['id', 'foodId', 'name', 'meal', 'grams', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'canned', 'startDate', 'endDate', 'days', 'skipDates', 'createdAt'] },
+  Bookings: { key: 'id', cols: ['id', 'foodId', 'name', 'brand', 'meal', 'grams', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'canned', 'startDate', 'endDate', 'days', 'skipDates', 'createdAt'] },
   Checklist: { key: 'date', cols: ['date', 'creatine'] }
 };
 const DATE_KEYED = new Set(['Daily', 'Workouts', 'PhotoCheckins', 'Checklist']);
@@ -714,6 +714,8 @@ function fmtQty(q) {
   for (const [v, s] of F) if (Math.abs(frac - v) < 0.035) { const w = v === 1 ? whole + 1 : whole; return w && s ? `${w} ${s}` : (s || String(w)); }
   return String(Math.round(q * 10) / 10);
 }
+/* Brand for an entry or booking: its own snapshot, else the library food it came from (older rows). */
+function brandOf(x) { if (!x) return ''; if (x.brand) return String(x.brand); const f = x.foodId && T('Foods')[x.foodId]; return f && f.brand ? String(f.brand) : ''; }
 function amountText(e) {
   const opts = unitOptions(e); const g = num(e.grams) || 0;
   const pick = opts.find((o) => o.unit === e.unit) || opts[0];
@@ -784,7 +786,7 @@ function miniCutCheck(ph, ws, anchor) {
 function entriesFor(day, meal) { return Object.values(T('FoodEntries')).filter((e) => e.day === day && (!meal || e.meal === meal)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))); }
 function photosFor(day, meal) { return Object.values(T('FoodPhotos')).filter((p) => p.day === day && (!meal || p.meal === meal)); }
 function totals(list) { const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }; for (const e of list) for (const k of Object.keys(t)) t[k] += num(e[k]) || 0; return t; }
-function snapshotFrom(food) { return { foodId: food.id || '', name: food.name, servingLabel: food.servingLabel || '', servingGrams: food.servingGrams || '', p100: food.p100, c100: food.c100, f100: food.f100, fib100: food.fib100 ?? '', canned: !!bool(food.canned) }; }
+function snapshotFrom(food) { return { foodId: food.id || '', name: food.name, brand: food.brand || brandOf(food), servingLabel: food.servingLabel || '', servingGrams: food.servingGrams || '', p100: food.p100, c100: food.c100, f100: food.f100, fib100: food.fib100 ?? '', canned: !!bool(food.canned) }; }
 function saveFoodToLibrary(food) {
   const id = food.id || (food.barcode ? 'off_' + food.barcode : uid('f'));
   const existing = T('Foods')[id];
@@ -955,6 +957,25 @@ const CT = {
     delRec('Bookings', id);
     return { status: 'ok', message: `Unbooked ${b.name} ✓ (${n} future day${n === 1 ? '' : 's'} removed; past days kept)` };
   },
+  /* Swap a booking's food from a date on: the old booking ends the day before, a new one carries the
+     same meal, days and end date with the food AND amount of a logged entry (e.g. the new gummy bears
+     logged on Dec 13). Booked entries from that date on are replaced; earlier days stay as eaten. The
+     source entry itself is kept and its day skipped, so nothing is counted twice. */
+  swapbooking(bookingId, fromDate, entryId) {
+    const b = T('Bookings')[bookingId]; if (!b) throw new Error('That booking no longer exists.');
+    const src = T('FoodEntries')[entryId]; if (!src) throw new Error('Pick the logged food to swap in.');
+    fromDate = normDate(fromDate); if (!fromDate) throw new Error('Pick the date the swap starts.');
+    if (fromDate > b.endDate) throw new Error(`This booking ends ${shortDate(b.endDate)}; pick a date on or before it.`);
+    const start = fromDate < b.startDate ? b.startDate : fromDate;
+    let removed = 0;
+    for (const e of Object.values(T('FoodEntries'))) if (e.bookingId === b.id && e.day >= start) { delRec('FoodEntries', e.id); removed++; }
+    if (start <= b.startDate) delRec('Bookings', b.id); else putRec('Bookings', Object.assign({}, b, { endDate: addDays(start, -1) }));
+    const rec = Object.assign({ id: uid('bk'), meal: b.meal, grams: num(src.grams), unit: src.unit || '', startDate: start, endDate: b.endDate, days: b.days || 'all',
+      skipDates: src.day >= start && src.day <= b.endDate ? src.day : '', createdAt: nowIso() },
+      snapshotFrom({ id: src.foodId, name: src.name, brand: brandOf(src), servingLabel: src.servingLabel, servingGrams: src.servingGrams, p100: src.p100, c100: src.c100, f100: src.f100, fib100: src.fib100, canned: src.canned }));
+    putRec('Bookings', rec); materializeAll();
+    return { status: 'ok', booking: rec, removed, message: `Swapped ${b.name} → ${rec.name} (${amountText(rec)}) from ${shortDate(start)} ✓` };
+  },
   listbookings() { return Object.values(T('Bookings')).sort((a, b) => a.startDate.localeCompare(b.startDate)); },
   exportjson() { return { app: 'FitCo. Food and Weight Tracker', version: APP_VERSION, exportedAt: nowIso(), tables: DB.tables }; },
   /* Import shape (also what Download JSON produces): { tables: { <Tab>: [rows] or {key: row} }, checkinPhotos: [{date, slot, dataUrl}] }.
@@ -1018,7 +1039,7 @@ function materializeBookings(day) {
   for (const b of Object.values(T('Bookings'))) {
     if (!bookingApplies(b, day)) continue;
     const id = `bk_${b.id}_${day}`; if (T('FoodEntries')[id]) continue;
-    const e = { id, day, meal: b.meal, foodId: b.foodId, name: b.name, grams: num(b.grams), unit: b.unit || '', servingLabel: b.servingLabel || '', servingGrams: b.servingGrams || '',
+    const e = { id, day, meal: b.meal, foodId: b.foodId, name: b.name, brand: brandOf(b), grams: num(b.grams), unit: b.unit || '', servingLabel: b.servingLabel || '', servingGrams: b.servingGrams || '',
       p100: b.p100, c100: b.c100, f100: b.f100, fib100: b.fib100 ?? '', canned: b.canned, photoId: '', bookingId: b.id, clientRequestId: id, createdAt: nowIso(), updatedAt: nowIso() };
     recompute(e); T('FoodEntries')[id] = e; enqueue({ kind: 'upsert', tab: 'FoodEntries', key: id }); made++;
   }
@@ -1216,7 +1237,7 @@ function viewFood() {
     h += `<section class="card glass meal"><div class="meal-head relative"><h3>${name}</h3><span class="muted">${fmt(mt.kcal)} kcal · P ${fmt(mt.protein)}</span>
       <button class="icon-btn" data-act="mealMenu" data-meal="${k}" aria-label="${name} menu">•••</button>
       ${UI.openMenu === k ? `<div class="menu-pop glass"><button data-act="clearMeal" data-meal="${k}">Clear meal</button></div>` : ''}</div>`;
-    for (const e of list) h += `<div class="entry" data-act="editEntry" data-id="${esc(e.id)}"><div class="nm"><b>${esc(e.name)}</b><span class="muted small">${esc(amountText(e))}${bool(e.canned) ? ' · drained' : ''}${e.bookingId ? ' · booked' : ''}${e.photoId ? ' · from photo' : ''}</span></div><div class="kc">${fmt(e.kcal)}<small>P ${fmt(e.protein)} · C ${fmt(e.carbs)} · F ${fmt(e.fat)}</small></div></div>`;
+    for (const e of list) h += `<div class="entry" data-act="editEntry" data-id="${esc(e.id)}"><div class="nm"><b>${esc(e.name)}</b><span class="muted small">${brandOf(e) ? esc(brandOf(e)) + ' · ' : ''}${esc(amountText(e))}${bool(e.canned) ? ' · drained' : ''}${e.bookingId ? ' · booked' : ''}${e.photoId ? ' · from photo' : ''}</span></div><div class="kc">${fmt(e.kcal)}<small>P ${fmt(e.protein)} · C ${fmt(e.carbs)} · F ${fmt(e.fat)}</small></div></div>`;
     if (!list.length) h += `<div class="muted small" style="padding:6px 4px">Nothing logged</div>`;
     if (photos.length) h += `<div class="photos">${photos.map((p) => `<div class="ph" data-act="openPhoto" data-id="${p.id}"><img data-photo="${p.id}" alt=""><span>${p.status === 'estimated' ? 'Estimated' : 'Awaiting'}</span></div>`).join('')}</div>`;
     h += `<div class="meal-actions"><button class="btn" data-act="addTo" data-meal="${k}">+ Add to ${name}</button><button class="btn soft" data-act="copyMeal" data-meal="${k}">Copy to tomorrow</button></div></section>`;
@@ -1369,20 +1390,37 @@ function viewAdmin() {
   h += `<section class="card glass"><h2>Targets</h2><label class="f">Phase</label><select class="in" id="tgPhase" data-act-change="tgPhase">${PHASES.map(([k, n]) => `<option value="${k}" ${k === (UI.tgPhase || cur.phase) ? 'selected' : ''}>${n}</option>`).join('')}</select>${targetsForm(UI.tgPhase || cur.phase)}</section>`;
   h += settingsForm();
   h += `<section class="card glass"><h2>Bookings (${bks.length})</h2><p class="muted small">Book a food from its amount screen (“Book this on a schedule”). Unbooking removes future days only.</p>
-    ${bks.map((b) => `<div class="list-row"><div class="grow"><b>${esc(b.name)} · ${esc(amountText(b))}</b><span class="muted small">${MEAL_NAME[b.meal]} · ${shortDate(b.startDate)}–${shortDate(b.endDate)} · ${b.days === 'all' ? 'every day' : b.days === 'training' ? 'training days' : b.days === 'rest' ? 'rest days' : 'days ' + esc(b.days)}</span></div><button class="btn soft sm" data-act="unbook" data-id="${b.id}">Unbook</button></div>`).join('') || '<p class="muted">No bookings.</p>'}</section>`;
+    ${bks.map((b) => `<div class="list-row"><div class="grow"><b>${esc(b.name)} · ${esc(amountText(b))}</b><span class="muted small">${brandOf(b) ? esc(brandOf(b)) + ' · ' : ''}${MEAL_NAME[b.meal]} · ${shortDate(b.startDate)}–${shortDate(b.endDate)} · ${b.days === 'all' ? 'every day' : b.days === 'training' ? 'training days' : b.days === 'rest' ? 'rest days' : 'days ' + esc(b.days)}</span></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn soft sm" data-act="swapBooking" data-id="${b.id}">Swap food</button><button class="btn soft sm" data-act="unbook" data-id="${b.id}">Unbook</button></div></div>`).join('') || '<p class="muted">No bookings.</p>'}</section>`;
   h += `<section class="card glass"><h2>Custom foods (${cf.length})</h2><button class="btn sm" data-act="newCustom">+ New custom food</button>
     ${cf.map((f) => `<div class="list-row"><div class="grow"><b>${esc(f.name)}</b><span class="muted small">per 100 g: ${fmt(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)}${f.servingLabel ? ` · ${esc(f.servingLabel)} = ${esc(f.servingGrams)} g` : ''}</span></div><button class="btn soft sm" data-act="editCustom" data-id="${f.id}">Edit</button></div>`).join('')}</section>`;
   h += `<section class="card glass"><h2>Your data</h2><p class="muted small">Export everything (entries, foods, settings, bookings…) as JSON.</p>
     <div class="row wrap"><button class="btn sm" data-act="exportJson">Download JSON</button><button class="btn soft sm" data-act="copyJson">Copy JSON</button><label class="btn soft sm" style="display:inline-flex;align-items:center">Import JSON<input type="file" accept="application/json,.json" class="hidden" data-act-change="importJson"></label></div></section>`;
   return h;
 }
+/* Calories follow the macros: protein floor × 4 + carbs × 4 + fat × 9. When all three are filled in,
+   the calorie target is computed (read-only) and updates as the macros are edited. If carbs or fat
+   are left blank (e.g. maintenance, bulk), calories stay a number he types. */
+function macroKcal(pMin, c, f) { return pMin == null || c == null || f == null ? null : Math.round(pMin * 4 + c * 4 + f * 9); }
+function macroBreakdown(pMin, c, f, saved) {
+  const k = macroKcal(pMin, c, f);
+  if (k == null) return 'Fill in protein floor, carbs and fat to have calories worked out for you.';
+  return `Protein ${fmt(pMin)} g × 4 = ${fmt(pMin * 4)} · Carbs ${fmt(c)} g × 4 = ${fmt(c * 4)} · Fat ${fmt(f)} g × 9 = ${fmt(f * 9)} → <b>${fmt(k)} kcal</b>${saved != null && Math.abs(saved - k) >= 1 ? ` <span style="color:var(--warn)">(saved target is ${fmt(saved)} — tap Save to use ${fmt(k)})</span>` : ' ✓'}`;
+}
+function tgRecalc() {
+  const n = (id) => { const el = $('#tg_' + id); if (!el) return null; const v = el.value.trim(); return v === '' ? null : num(v); };
+  const k = macroKcal(n('proteinMin'), n('carbs'), n('fat')), kin = $('#tg_kcal'), br = $('#tg_break'); if (!kin || !br) return;
+  const saved = num(kin.dataset.saved);
+  if (k != null) { kin.value = k; kin.readOnly = true; } else kin.readOnly = false;
+  br.innerHTML = macroBreakdown(n('proteinMin'), n('carbs'), n('fat'), saved);
+  const lab = $('#tg_kcal_l'); if (lab) lab.textContent = k != null ? 'Calories (from macros)' : 'Calories (kcal)';
+}
 function targetsForm(phase) {
   const t = settingsTargets(phase); const v = (x) => (x == null ? '' : x);
-  const sum = (t.proteinMin || 0) * 4 + (t.carbs || 0) * 4 + (t.fat || 0) * 9;
-  return `<div class="grid2"><div><label class="f">Calories (kcal)</label><input class="in" inputmode="numeric" id="tg_kcal" value="${v(t.kcal)}"></div><div><label class="f">Calories high (range, optional)</label><input class="in" inputmode="numeric" id="tg_kcalHigh" value="${v(t.kcalHigh)}"></div></div>
+  const auto = macroKcal(t.proteinMin, t.carbs, t.fat);
+  return `<div class="grid2"><div><label class="f" id="tg_kcal_l">${auto != null ? 'Calories (from macros)' : 'Calories (kcal)'}</label><input class="in" inputmode="numeric" id="tg_kcal" data-saved="${v(t.kcal)}" value="${auto != null ? auto : v(t.kcal)}"${auto != null ? ' readonly' : ''}></div><div><label class="f">Calories high (range, optional)</label><input class="in" inputmode="numeric" id="tg_kcalHigh" value="${v(t.kcalHigh)}"></div></div>
   <div class="grid2"><div><label class="f">Protein floor (g)</label><input class="in" inputmode="numeric" id="tg_proteinMin" value="${v(t.proteinMin)}"></div><div><label class="f">Protein top (g)</label><input class="in" inputmode="numeric" id="tg_proteinMax" value="${v(t.proteinMax)}"></div></div>
   <div class="grid2"><div><label class="f">Carbs (g)</label><input class="in" inputmode="numeric" id="tg_carbs" value="${v(t.carbs)}"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="numeric" id="tg_fat" value="${v(t.fat)}"></div></div>
-  ${t.carbs != null && t.fat != null ? `<p class="muted small">Floor protein + carbs + fat = ${fmt(sum)} kcal${t.kcal && Math.abs(sum - t.kcal) > 50 ? ` <b style="color:var(--warn)">— doesn't match ${fmt(t.kcal)}</b>` : ' ✓'}</p>` : ''}
+  <p class="muted small" id="tg_break">${macroBreakdown(t.proteinMin, t.carbs, t.fat, t.kcal)}</p>
   <button class="btn big mt" data-act="saveTargets" data-phase="${phase}">Save ${PHASE_NAME[phase]} targets</button>`;
 }
 function settingsForm() {
@@ -1448,7 +1486,8 @@ function openAmount(src, opts) {
   const initQty = e ? (num(e.grams) / defUnit.gPer) : 1;
   const crid = uid('cr'); // generated once per panel: retries reuse it, so a log can never double up
   const per = `per 100 g: ${fmt(kcalPer100(src.p100, src.c100, src.f100, src.fib100))} kcal · P ${r1(src.p100)} · C ${r1(src.c100)} · F ${r1(src.f100)}${num(src.fib100) != null ? ` · fiber ${r1(src.fib100)}` : ''}`;
-  const body = `<p class="muted small">${esc(src.brand || '')}${src.brand ? ' · ' : ''}${per}</p>
+  const brand = brandOf(src);
+  const body = `${brand ? `<p style="margin:0 0 4px;font-weight:600">${esc(brand)}</p>` : ''}<p class="muted small">${per}</p>
     ${bool(src.canned) ? '<p class="badge warn">Canned — log the drained amount</p>' : ''}
     <div class="grid2"><div><label class="f">Amount</label><input class="in" id="qty" inputmode="decimal" value="${fmtQty(initQty)}"></div>
     <div><label class="f">Unit</label><select class="in" id="unit">${units.map((u) => `<option value="${esc(u.unit)}" ${u.unit === defUnit.unit ? 'selected' : ''}>${esc(u.unit)}</option>`).join('')}</select></div></div>
@@ -1599,6 +1638,27 @@ function openRestorePhotos() {
   });
 }
 
+function openSwapBooking(id) {
+  const b = T('Bookings')[id]; if (!b) return;
+  const t = todayStr(); let from = addDays(t, 1) > b.endDate ? t : addDays(t, 1);
+  const w = openSheet('Swap booked food', `<p><b>${esc(b.name)}</b>${brandOf(b) ? ` <span class="muted">${esc(brandOf(b))}</span>` : ''} · ${esc(amountText(b))} · ${MEAL_NAME[b.meal]}, through ${shortDate(b.endDate)}</p>
+    <p class="muted small">Log the new food once on the first day (any amount you want booked), then pick that entry here. Days before the swap date stay as they were.</p>
+    <label class="f">Swap starts on</label><input class="in" type="date" id="swFrom" value="${from}">
+    <label class="f">Use this logged food and amount</label><div id="swList"></div><p class="muted small mt" id="swMsg"></p>`);
+  const list = () => {
+    from = $('#swFrom', w).value;
+    const cands = entriesFor(from).filter((e) => e.bookingId !== b.id).sort((x, y) => (x.meal === b.meal ? -1 : 0) - (y.meal === b.meal ? -1 : 0));
+    $('#swList', w).innerHTML = cands.map((e) => `<div class="res" data-sw="${esc(e.id)}"><div class="grow"><b>${esc(e.name)}</b><span class="muted small">${brandOf(e) ? esc(brandOf(e)) + ' · ' : ''}${esc(amountText(e))} · ${MEAL_NAME[e.meal]} · ${fmt(e.kcal)} kcal</span></div><span class="btn sm">Use</span></div>`).join('')
+      || `<p class="muted">Nothing logged on ${longDate(from)} yet. Log the new food on that day first.</p>`;
+  };
+  $('#swFrom', w).addEventListener('change', list); list();
+  w.addEventListener('click', async (ev) => {
+    const row = ev.target.closest('[data-sw]'); if (!row) return; const e = T('FoodEntries')[row.dataset.sw]; if (!e) return;
+    if (!(await confirmBox('Swap booked food?', `From ${longDate(from)} through ${longDate(b.endDate)}, ${MEAL_NAME[b.meal]} will book ${e.name} (${amountText(e)}) instead of ${b.name}. Earlier days are not changed.`, 'Swap', false))) return;
+    tapAuth(); run('Swapping…', () => CT.swapbooking(b.id, from, e.id), () => closeAllSheets());
+  });
+}
+
 /* --- event wiring --- */
 const ACT = {
   tab: (el) => { UI.tab = el.dataset.tab; UI.openMenu = null; render(); window.scrollTo(0, 0); },
@@ -1628,6 +1688,7 @@ const ACT = {
   reloadApp: () => { persist(); location.reload(); },
   checkUpdate: () => checkForUpdate(true),
   restorePhotos: () => openRestorePhotos(),
+  swapBooking: (el) => openSwapBooking(el.dataset.id),
   saveWeigh: () => { tapAuth(); const d = { weight: DRAFTS['w.weight'] ?? '', waist: DRAFTS['w.waist'] ?? '', bodyFat: DRAFTS['w.bf'] ?? '' }; const date = DRAFTS['w.date'] || todayStr();
     if (!num(d.weight)) { showBanner('Enter a weight first.', null); return; }
     const payload = { weight: d.weight }; if (d.waist !== '') payload.waist = d.waist; if (d.bodyFat !== '') payload.bodyFat = d.bodyFat;
@@ -1636,6 +1697,7 @@ const ACT = {
   delCheckin: async (el) => { tapAuth(); if (await confirmBox('Delete photo?', `Delete the ${el.dataset.slot} photo for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletecheckinphoto(el.dataset.date, el.dataset.slot)); },
   switchPhase: async () => { tapAuth(); const p = $('#phSel').value, d = $('#phDate').value; if (await confirmBox('Switch phase?', `Switch to ${PHASE_NAME[p]} from ${longDate(d)}? Targets change; history is kept.`, 'Switch', false)) run('Switching…', () => CT.switchphase(p, d)); },
   saveTargets: (el) => { tapAuth(); const g = (id) => { const v = $('#tg_' + id).value.trim(); return v === '' ? null : num(v); }; const t = { kcal: g('kcal'), kcalHigh: g('kcalHigh'), proteinMin: g('proteinMin'), proteinMax: g('proteinMax'), carbs: g('carbs'), fat: g('fat') };
+    const auto = macroKcal(t.proteinMin, t.carbs, t.fat); if (auto != null) t.kcal = auto;
     if (t.proteinMin != null && t.proteinMin < 170 && el.dataset.phase === 'cut') { showBanner('The cut protein floor is 170 g — never lower.', null); return; }
     run('Saving…', () => CT.updatetargets(el.dataset.phase, t)); },
   saveSettings: () => { tapAuth(); const o = {}; for (const i of $$('[data-setting]')) if (i.value !== S(i.dataset.setting)) o[i.dataset.setting] = i.value; if (!Object.keys(o).length) { toast('No changes to save', 'ok'); return; } run('Saving…', () => CT.updatesettings(o)); },
@@ -1660,7 +1722,7 @@ document.addEventListener('click', (e) => {
   const fn = ACT[el.dataset.act]; if (fn) { if (el.tagName === 'BUTTON') e.preventDefault(); fn(el, e); }
 });
 document.addEventListener('change', (e) => { const el = e.target.closest('[data-act-change]'); if (el && CHANGE[el.dataset.actChange]) CHANGE[el.dataset.actChange](el, e); });
-document.addEventListener('input', (e) => { const el = e.target; if (el.dataset && el.dataset.draft) { DRAFTS[el.dataset.draft] = el.value; writeLS(LS_DRAFT, DRAFTS); } });
+document.addEventListener('input', (e) => { const el = e.target; if (el.id && el.id.startsWith('tg_')) tgRecalc(); if (el.dataset && el.dataset.draft) { DRAFTS[el.dataset.draft] = el.value; writeLS(LS_DRAFT, DRAFTS); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (UI.pendingRender && !inputBusy() && !SHEETSTACK.length) render(); }, 50));
 function setDay(d) { UI.day = d; UI.parkedOnToday = d === todayStr(); UI.openMenu = null; toast(`${relDay(d)} · ${shortDate(d)}`, 'ok', 1200); render(); }
 
