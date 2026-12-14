@@ -18,6 +18,7 @@
 var m=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(t==='light'?'light':'dark');
 document.documentElement.dataset.theme=m;var mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=m==='light'?'#e9eef5':'#0b1d3a'})();</script>
 <script src="version.js"></script>
+<script src="cards.js"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <style>
@@ -231,6 +232,7 @@ header.top .pill{font-size:12px;padding:4px 10px;min-height:30px;max-width:28vw;
 .qbar .btn.soft{font:800 17px var(--cond)}
 .qbar .scanb{flex:none;width:58px;padding:0;display:grid;place-items:center}
 main.withbar{padding-bottom:96px}
+.checkin-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}.checkin-btns .btn{min-height:54px;font:800 18px var(--cond);letter-spacing:.03em}
 #view.withbar ~ #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 .remind{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,138,42,.65)!important;background:linear-gradient(170deg,rgba(255,138,42,.22),rgba(255,138,42,.06))!important}
 .remind .grow{flex:1;min-width:0}.remind b{display:block;font:700 20px/1.1 var(--cond)}
@@ -247,17 +249,22 @@ main.withbar{padding-bottom:96px}
 @keyframes spMove{to{transform:translate(-50%,-50%)}}
 #splash p{position:absolute;left:0;right:0;top:calc(50% + min(27vw,122px) + 28px);margin:0;text-align:center;font:800 34px/1 var(--cond);color:#f2f5f5;opacity:0;animation:spIn .5s .35s forwards}
 #splash b{color:#a9c25a}#splash small{font:600 18px var(--font);color:#c4cbd3}
-@keyframes spIn{to{opacity:1}}@keyframes spOut{to{opacity:0}}
+@keyframes spIn{to{opacity:1}}
+#splash .sp-text{position:absolute;left:0;right:0;top:calc(50% + min(27vw,122px) + 26px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 24px}
+#splash .sp-text p{position:static}
+#splash .sp-greet{font-size:clamp(24px,7.4vw,32px);line-height:1.15}
+#splash .sp-brand{font-size:18px;font-weight:700;opacity:0;animation:spIn .5s .55s forwards}
+#splash .sp-brand small{font-size:14px}@keyframes spOut{to{opacity:0}}
 #splash.out{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#splash .sp-icon{display:none}#splash .sp-logo,#splash p,#splash .sp-glow{animation:none;opacity:1}}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sp-glow"></div><img class="sp-icon" src="icon-512.png" alt=""><img class="sp-logo" src="logo.png" alt=""><p>The Fit <b>Company</b> <small>by JBS</small></p></div>
-<script>setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},2000)</script>
+<div id="splash" aria-hidden="true"><div class="sp-glow"></div><img class="sp-icon" src="icon-512.png" alt=""><img class="sp-logo" src="logo.png" alt=""><div class="sp-text"><p class="sp-greet" id="sp-greet"></p><p class="sp-brand">The Fit <b>Company</b> <small>by JBS</small></p></div></div>
+<script>(function(){var g=document.getElementById('sp-greet');if(g)g.textContent=(function(){var h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4,g=['Early morning','Good morning','Good afternoon','Good evening','Late night'],n='';try{var c=JSON.parse(localStorage.getItem('fitco-greet')||'null');if(c&&c[i])g[i]=c[i];n=(localStorage.getItem('fitco-name')||'').trim()}catch(e){}return g[i]+(n?', '+n:'')})();setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},2400)})()</script>
 <header class="top">
   <button class="menu" id="menu" data-act="menu" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><img src="logo.png" alt=""><span class="bt"><span class="bn">The Fit <b>Company</b> <small>by JBS</small></span><span class="bs">FitCo. Tracker</span></span></a>
+  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><img src="logo.png" alt=""><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">by JBS · FitCo. Tracker</span></span></a>
   <button class="pill" id="syncPill" data-act="syncPill">…</button>
   <nav class="drawer hidden" id="drawer" aria-label="Sections">
     <button data-act="tab" data-tab="food">Food</button>
@@ -269,7 +276,6 @@ main.withbar{padding-bottom:96px}
 <main id="view"></main>
 <div class="qbar glass hidden" id="qbar">
   <button class="btn" data-act="quickLog">LOG FOOD</button>
-  <button class="btn soft" data-act="quickWeigh">WEIGH IN</button>
   <button class="btn soft scanb" data-act="scanLabel" aria-label="Scan a nutrition label"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg></button>
 </div>
 <div id="toast" class="toast glass hidden"></div>
@@ -1296,7 +1302,7 @@ function renderPill() {
 let dayHintTimer = null;
 function scheduleDayHint() { clearTimeout(dayHintTimer); dayHintTimer = setTimeout(() => { const el = $('#reloadDay'); if (el && SYNC.pulling) el.classList.remove('hidden'); }, 4000); }
 function inputBusy() { const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName); }
-function softRender() { if (inputBusy()) { UI.pendingRender = true; renderPill(); return; } render(); }
+function softRender() { if (inputBusy() || (window.FitcoCards && FitcoCards.isEditing('ct-progress') && UI.tab === 'cut')) { UI.pendingRender = true; renderPill(); return; } render(); }
 function render() {
   UI.pendingRender = false;
   $$('#drawer button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === UI.tab ? 'page' : 'false'));
@@ -1304,7 +1310,7 @@ function render() {
   const v = $('#view'), title = (t) => `<h1 class="vt">${t}</h1>`;
   $('#qbar').classList.toggle('hidden', UI.tab !== 'food'); v.classList.toggle('withbar', UI.tab === 'food');
   if (UI.tab === 'food') v.innerHTML = fatalHtml() + remindersHtml() + viewFood();
-  else if (UI.tab === 'cut') { v.innerHTML = fatalHtml() + title('Progress') + remindersHtml() + viewCut(); hydrateCheckinThumbs(); }
+  else if (UI.tab === 'cut') { v.innerHTML = fatalHtml() + title('Progress') + `<div class="checkin-btns"><button class="btn big" data-act="goWeighin">Weigh in</button><button class="btn big" data-act="takePhoto">Take photo</button></div>` + remindersHtml() + `<div id="cutCards">${viewCut()}</div>`; window.FitcoCards && FitcoCards.apply($('#cutCards'), 'ct-progress'); hydrateCheckinThumbs(); }
   else v.innerHTML = fatalHtml() + title('Admin') + viewAdmin();
   UI.remKey = remKey();
   for (const el of $$('[data-draft]', v)) if (DRAFTS[el.dataset.draft] != null) el.value = DRAFTS[el.dataset.draft];
@@ -1360,7 +1366,7 @@ function viewCut() {
   const s = computeStats(); const a = s.avg; const ph = s.phase;
   const waistTxt = s.waist ? `${r1(s.waist.waist)} in` : '—';
   const waistDelta = s.waist && s.firstWaist && s.waist.date !== s.firstWaist.date ? `${s.waist.waist - s.firstWaist.waist <= 0 ? '' : '+'}${r1(s.waist.waist - s.firstWaist.waist)} in since ${shortDate(s.firstWaist.date)}` : 'measured at the navel, weekly';
-  let h = `<section class="hero"><div class="lab">7-day average · ${PHASE_NAME[ph.phase] || ph.phase} since ${shortDate(ph.startDate)}</div>
+  let h = `<section class="hero" data-card="avg" data-title="7-day average"><div class="lab">7-day average · ${PHASE_NAME[ph.phase] || ph.phase} since ${shortDate(ph.startDate)}</div>
     <div class="big">${a ? r1(a.avg) : '—'}<span style="font-size:20px"> lb</span></div>
     <div class="lab">${a ? `from ${a.n} weigh-in${a.n === 1 ? '' : 's'} in the 7 days to ${shortDate(s.anchor)}` : 'Log a weigh-in to start'} · never judged on one day</div>
     <div class="hero-grid">
@@ -1369,16 +1375,16 @@ function viewCut() {
       <div><b>${waistTxt}</b><span>${esc(waistDelta)}</span></div>
       <div><b>${s.toGoal == null ? '—' : r1(Math.max(0, s.toGoal)) + ' lb'}</b><span>to goal ${esc(S('goal_low'))}–${esc(S('goal_high'))} lb</span></div>
     </div></section>`;
-  if (s.flag) h += `<section class="card glass"><h2>Pace check</h2><div class="flag ${s.flag.kind === 'slow' ? 'slow' : s.flag.kind === 'fast' ? 'fast' : 'okk'}">${esc(s.flag.text)}</div><p class="muted small">Suggest only — targets never change automatically.</p></section>`;
-  if (s.minicut) h += `<section class="card glass"><h2>Mini cut check</h2><div class="flag ${s.minicut.due ? 'slow' : 'okk'}">${s.minicut.due ? 'A mini cut may be due.' : 'No mini cut needed yet.'}${s.minicut.reasons.length ? '<ul>' + s.minicut.reasons.map((r) => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}</div><p class="muted small">Expect one only after 3–4+ months of lean massing: 3–4 weeks at ~${esc(S('minicut_rate_pct'))}%/week. Never straight out of a long cut.</p></section>`;
-  h += `<section class="card glass chart"><h2>Weight trend</h2>${chartSvg()}<div class="row muted small mt"><span>━ 7-day average</span><span>┅ target path (${esc(S('rate_low'))}–${esc(S('rate_high'))} lb/wk)</span></div></section>`;
+  if (s.flag) h += `<section class="card glass" data-card="pace" data-title="Pace check"><h2>Pace check</h2><div class="flag ${s.flag.kind === 'slow' ? 'slow' : s.flag.kind === 'fast' ? 'fast' : 'okk'}">${esc(s.flag.text)}</div><p class="muted small">Suggest only — targets never change automatically.</p></section>`;
+  if (s.minicut) h += `<section class="card glass" data-card="minicut" data-title="Mini cut check"><h2>Mini cut check</h2><div class="flag ${s.minicut.due ? 'slow' : 'okk'}">${s.minicut.due ? 'A mini cut may be due.' : 'No mini cut needed yet.'}${s.minicut.reasons.length ? '<ul>' + s.minicut.reasons.map((r) => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}</div><p class="muted small">Expect one only after 3–4+ months of lean massing: 3–4 weeks at ~${esc(S('minicut_rate_pct'))}%/week. Never straight out of a long cut.</p></section>`;
+  h += `<section class="card glass chart" data-card="trend" data-title="Weight trend"><h2>Weight trend</h2>${chartSvg()}<div class="row muted small mt"><span>━ 7-day average</span><span>┅ target path (${esc(S('rate_low'))}–${esc(S('rate_high'))} lb/wk)</span></div></section>`;
   const wd = DRAFTS['w.date'] || todayStr();
-  h += `<section class="card glass" id="weighin"><h2>Weigh-in</h2><p class="muted small">Weigh daily, fasted. Waist at the navel, weekly.</p>
+  h += `<section class="card glass" id="weighin" data-card="weighin" data-title="Weigh-in"><h2>Weigh-in</h2><p class="muted small">Weigh daily, fasted. Waist at the navel, weekly.</p>
     <div class="grid2"><div><label class="f">Date</label><input class="in" type="date" data-draft="w.date" value="${wd}"></div><div><label class="f">Weight (lb)</label><input class="in" inputmode="decimal" data-draft="w.weight" id="wWeight" placeholder="159.0"></div></div>
     <div class="grid2"><div><label class="f">Waist (in, optional)</label><input class="in" inputmode="decimal" data-draft="w.waist" placeholder="30.5"></div><div><label class="f">Body fat % (optional)</label><input class="in" inputmode="decimal" data-draft="w.bf" placeholder="13"></div></div>
     <button class="btn big mt" data-act="saveWeigh">Save weigh-in</button>
     <div class="mt">${weights().slice(-10).reverse().map((w) => `<div class="list-row"><div class="grow"><b>${r1(w.w)} lb${w.waist != null ? ` · ${r1(w.waist)} in` : ''}${w.bf != null ? ` · ${r1(w.bf)}%` : ''}</b><span class="muted small">${longDate(w.date)}</span></div><button class="btn soft sm" data-act="delWeigh" data-date="${w.date}">Delete</button></div>`).join('') || '<p class="muted">No weigh-ins yet.</p>'}</div></section>`;
-  h += `<section class="card glass"><h2>Plan</h2>${planSummary()}</section>`;
+  h += `<section class="card glass" data-card="plan" data-title="Plan"><h2>Plan</h2>${planSummary()}</section>`;
   h += sessionsHtml() + anchorsHtml() + checkinsHtml();
   return h;
 }
@@ -1398,7 +1404,7 @@ function sessionsHtml() {
   const items = days.map((d) => { const w = W[d]; let b = '<span class="muted small">No session logged</span>';
     if (w) { const bs = []; if (bool(w.completed)) bs.push('<span class="badge olive">Done</span>'); if (bool(w.mainSetsDone)) bs.push('<span class="badge blue">Main sets done</span>'); if (bool(w.dropsSkipped)) bs.push('<span class="badge warn">Drops skipped</span>'); b = bs.join(' ') || '<span class="muted small">Logged</span>'; }
     return `<div><b>${parseYmd(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</b>${w && w.session ? `<div class="muted small">${esc(w.session)}</div>` : ''}<div class="mt" style="margin-top:6px">${b}</div></div>`; });
-  return `<section class="card glass"><h2>Sessions</h2><p class="muted small">Read-only — filled in by Muse from your training log, under the date each session was done.</p><div class="sess">${items.join('')}</div></section>`;
+  return `<section class="card glass" data-card="sessions" data-title="Sessions"><h2>Sessions</h2><p class="muted small">Read-only — filled in by Muse from your training log, under the date each session was done.</p><div class="sess">${items.join('')}</div></section>`;
 }
 function anchorsHtml() {
   const by = {}; for (const a of Object.values(T('AnchorLifts'))) (by[a.name] = by[a.name] || []).push(a);
@@ -1406,7 +1412,7 @@ function anchorsHtml() {
   const rows = names.map((n) => { const l = by[n].sort((a, b) => String(a.date).localeCompare(String(b.date))); const last = l[l.length - 1], first = l[0];
     const ch = l.length > 1 ? ` · <span class="muted small">first ${esc(first.weight)}×${esc(first.reps)} on ${shortDate(first.date)}</span>` : '';
     return `<div class="list-row"><div class="grow"><b>${esc(n)}</b><span class="muted small">${esc(last.weight)} lb × ${esc(last.reps)} · ${shortDate(last.date)}</span>${ch}</div></div>`; }).join('');
-  return `<section class="card glass"><h2>Anchor lifts</h2><p class="muted small">Read-only muscle-retention check — Muse fills these from your routine.</p>${rows || '<p class="muted">No anchor lifts yet.</p>'}</section>`;
+  return `<section class="card glass" data-card="anchors" data-title="Anchor lifts"><h2>Anchor lifts</h2><p class="muted small">Read-only muscle-retention check — Muse fills these from your routine.</p>${rows || '<p class="muted">No anchor lifts yet.</p>'}</section>`;
 }
 function checkinDates() {
   const anchor = S('photo_anchor_date'), every = SN('photo_every_days') || 14; const t = todayStr(); const out = [];
@@ -1417,7 +1423,7 @@ function checkinDates() {
 }
 function checkinsHtml() {
   const dates = checkinDates(); const t = todayStr();
-  return `<section class="card glass" id="photos"><h2>Progress photos</h2><p class="muted small">Every other Saturday · front / side / back · bathroom mirror, fasted. Compare against the 2022 North Star photos (~162–164 lb).</p>
+  return `<section class="card glass" id="photos" data-card="photos" data-title="Progress photos"><h2>Progress photos</h2><p class="muted small">Every other Saturday · front / side / back · bathroom mirror, fasted. Compare against the 2022 North Star photos (~162–164 lb).</p>
   ${dates.map((d) => { const r = T('PhotoCheckins')[d] || {}; return `<div class="mt"><b>${longDate(d)}</b>${d > t ? ' <span class="badge blue">upcoming</span>' : ''}<div class="grid3 mt">${['front', 'side', 'back'].map((s) => `<div class="slot"><div class="ph"><img data-checkin="${d}|${s}" alt="" class="hidden"><div class="empty">${r[s + 'Pending'] ? 'Uploading…' : r[s + 'Id'] ? (signedIn() ? 'Loading…' : 'Sign in to view') : r[s + 'Url'] ? `<a href="${esc(r[s + 'Url'])}" target="_blank" rel="noopener">Open ${s}</a>` : s}</div></div>
     <label class="btn soft sm" style="display:flex;align-items:center;justify-content:center;width:100%">${r[s + 'Id'] || r[s + 'Pending'] ? 'Replace' : 'Add'}<input type="file" accept="image/*" class="hidden" data-act-change="checkinFile" data-date="${d}" data-slot="${s}"></label>
     ${r[s + 'Id'] || r[s + 'Pending'] ? `<button class="btn soft sm" style="width:100%" data-act="delCheckin" data-date="${d}" data-slot="${s}">Delete</button>` : ''}</div>`).join('')}</div></div>`; }).join('')}</section>`;
@@ -1785,9 +1791,16 @@ function readTimePick(key) {
   return String(h).padStart(2, '0') + ':' + String(Number(g('m'))).padStart(2, '0');
 }
 function nextPhotoDay() { let d = todayStr(); for (let i = 0; i < 60; i++) { if (isPhotoDay(d)) return d; d = addDays(d, 1); } return d; }
+const GREET_DEF=['Early morning','Good morning','Good afternoon','Good evening','Late night'];
+function greetGet(){let c=null;try{c=JSON.parse(localStorage.getItem('fitco-greet')||'null')}catch(e){}return GREET_DEF.map((d,i)=>(c&&c[i])||d)}
+function greetSet(i,v){const g=greetGet();g[i]=String(v||'').trim()||GREET_DEF[i];try{localStorage.setItem('fitco-greet',JSON.stringify(g))}catch(e){}}
+function nameGet(){try{return localStorage.getItem('fitco-name')||''}catch(e){return ''}}
+function nameSet(v){try{localStorage.setItem('fitco-name',String(v||'').trim().split(/\s+/)[0]||'')}catch(e){}}
 function appSettingsHtml() {
   let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'dark'; } catch (e) {}
-  return `<section class="card glass"><h2>Appearance</h2><select class="in" data-act-change="setTheme">${[['dark', 'Dark (default)'], ['light', 'Light'], ['auto', 'Match my phone']].map(([v, n]) => `<option value="${v}" ${v === t ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="muted small">Applies to both FitCo apps on this phone.</p></section>`;
+  return `<section class="card glass"><h2>Appearance</h2><select class="in" data-act-change="setTheme">${[['dark', 'Dark (default)'], ['light', 'Light'], ['auto', 'Match my phone']].map(([v, n]) => `<option value="${v}" ${v === t ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="muted small">Applies to both FitCo apps on this phone.</p>
+    <label class="f">Your first name (for the greeting when the app opens)</label><input class="in" id="gName" maxlength="30" value="${esc(nameGet())}" placeholder="e.g. Jonathan">
+    <details class="mt"><summary>Greeting wording</summary><div class="grid2">${greetGet().map((g, i) => `<div><label class="f">${['3–7 am', '7 am–noon', 'Noon–5 pm', '5–10 pm', '10 pm–3 am'][i]}</label><input class="in" data-greet="${i}" maxlength="40" value="${esc(g)}"></div>`).join('')}</div><p class="muted small">Shared by both apps. Clear a box to go back to the original wording.</p></details></section>`;
 }
 function applyTheme() { let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'dark'; } catch (e) {}
   const m = t === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : (t === 'light' ? 'light' : 'dark');
@@ -1844,6 +1857,15 @@ function openLabelScan() {
     <label class="btn big mt" style="display:flex;align-items:center;justify-content:center">Take or choose photo<input type="file" accept="image/*" capture="environment" class="hidden" id="lbFile"></label>`);
   $('#lbFile', w).addEventListener('change', (ev) => { const f = ev.target.files && ev.target.files[0]; if (!f) return; tapAuth(); const nm = $('#lbName', w).value, br = $('#lbBrand', w).value; run('Saving label…', () => uploadLabelPhoto(f, nm, br), () => closeAllSheets()); });
 }
+/* Take photo: today's front / side / back, straight from the camera. */
+function openTakePhoto() {
+  const d = todayStr(), r = T('PhotoCheckins')[d] || {};
+  const w = openSheet('Progress photos · ' + shortDate(d), `<p class="muted">Bathroom mirror, fasted, same spot and light each time.</p>
+    <div class="grid3">${['front', 'side', 'back'].map((s) => `<label class="btn ${r[s + 'Id'] || r[s + 'Pending'] ? 'soft' : ''} big" style="display:flex;align-items:center;justify-content:center;text-transform:capitalize">${r[s + 'Id'] || r[s + 'Pending'] ? '✓ ' : ''}${s}<input type="file" accept="image/*" capture="environment" class="hidden" data-tp-slot="${s}"></label>`).join('')}</div>
+    <p class="muted small">A photo you've already added for today is replaced.</p>`);
+  w.addEventListener('change', (ev) => { const el = ev.target.closest('[data-tp-slot]'); const f = el && el.files && el.files[0]; if (!f) return; tapAuth(); const slot = el.dataset.tpSlot;
+    run('Saving photo…', () => CT.uploadcheckinphoto(d, slot, f), () => { pushDone('photo', d); closeAllSheets(); }); });
+}
 function setMenu(open) { $('#drawer').classList.toggle('hidden', !open); $('#scrim').classList.toggle('hidden', !open); $('#menu').setAttribute('aria-expanded', String(open)); }
 
 /* --- event wiring --- */
@@ -1852,6 +1874,8 @@ const ACT = {
   menu: () => setMenu($('#drawer').classList.contains('hidden')), menuClose: () => setMenu(false),
   quickLog: () => pickMeal(),
   quickWeigh: () => { UI.tab = 'cut'; render(); window.scrollTo(0, 0); },
+  goWeighin: () => { if (UI.tab !== 'cut') { UI.tab = 'cut'; render(); } const s = $('#weighin'); if (s) { if (s.hidden) { toast('The Weigh-in card is hidden. Tap + Weigh-in at the bottom to bring it back.', 'warn'); return; } s.scrollIntoView({ block: 'start', behavior: 'smooth' }); setTimeout(() => { const i = $('#wWeight'); if (i) i.focus(); }, 350); } },
+  takePhoto: () => openTakePhoto(),
   goPhotos: () => { UI.tab = 'cut'; render(); const s = $('#photos'); if (s) s.scrollIntoView({ block: 'start' }); },
   scanLabel: () => openLabelScan(),
   remDismiss: (el) => { const d = remDismissed(); d[el.dataset.k] = todayStr(); writeLS('ct_rem_dismiss', d); render(); },
@@ -1923,6 +1947,8 @@ document.addEventListener('click', (e) => {
   const fn = ACT[el.dataset.act]; if (fn) { if (el.tagName === 'BUTTON') e.preventDefault(); fn(el, e); }
 });
 document.addEventListener('change', (e) => { const el = e.target.closest('[data-act-change]'); if (el && CHANGE[el.dataset.actChange]) { CHANGE[el.dataset.actChange](el, e); return; }
+  if (e.target.id === 'gName') { nameSet(e.target.value); toast('Name saved for both apps', 'ok'); return; }
+  if (e.target.dataset && e.target.dataset.greet != null) { greetSet(Number(e.target.dataset.greet), e.target.value); e.target.value = greetGet()[Number(e.target.dataset.greet)]; toast('Greeting saved', 'ok'); return; }
   const rt = e.target.closest('[data-remtime]'); if (rt) { tapAuth(); saveRem({ [rt.dataset.remtime]: readTimePick(rt.dataset.remtime) }); return; }
   const rs = e.target.closest('[data-remset]'); if (rs) { const v = rs.value.trim(); if (!v) return; tapAuth(); saveRem({ [rs.dataset.remset]: v }); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').classList.contains('hidden')) { setMenu(false); $('#menu').focus(); } });
