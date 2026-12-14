@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1d3a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>The Fit Company by JBS · Food and Weight Tracking</title>
+<title>FitCo. Tracker</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -248,7 +248,7 @@ main.withbar{padding-bottom:96px}
 <script>setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},2000)</script>
 <header class="top">
   <button class="menu" id="menu" data-act="menu" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <a class="brand" href="https://tinyurl.com/2xgunwrr" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><img src="logo.png" alt=""><span class="bt"><span class="bn">The Fit <b>Company</b> <small>by JBS</small></span><span class="bs">Food and Weight Tracking</span></span></a>
+  <a class="brand" href="https://tinyurl.com/2xgunwrr" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><img src="logo.png" alt=""><span class="bt"><span class="bn">The Fit <b>Company</b> <small>by JBS</small></span><span class="bs">FitCo. Tracker</span></span></a>
   <button class="pill" id="syncPill" data-act="syncPill">…</button>
   <nav class="drawer hidden" id="drawer" aria-label="Sections">
     <button data-act="tab" data-tab="food">Food</button>
@@ -269,7 +269,7 @@ main.withbar{padding-bottom:96px}
 <script>
 'use strict';
 /* =====================================================================================
-   FitCo. Food and Weight Tracker — single-page, local-first PWA. Google Sheet (the TFC sheet) is the database.
+   FitCo. Tracker — single-page, local-first PWA. Google Sheet (the TFC sheet) is the database.
    Sections: 1 utils · 2 schema & local store · 3 upload queue · 4 Google auth · 5 Sheets/Drive I/O
    · 6 sync (flush + pull + stale-session recovery) · 7 domain math · 8 actions (§7 of the brief,
    exposed as window.CT) · 9 Open Food Facts + barcode · 10 photos · 11 UI · 12 boot
@@ -1052,11 +1052,11 @@ const CT = {
     return { status: 'ok', booking: rec, removed, message: `Swapped ${b.name} → ${rec.name} (${amountText(rec)}) from ${shortDate(start)} ✓` };
   },
   listbookings() { return Object.values(T('Bookings')).sort((a, b) => a.startDate.localeCompare(b.startDate)); },
-  exportjson() { return { app: 'FitCo. Food and Weight Tracker', version: APP_VERSION, exportedAt: nowIso(), tables: DB.tables }; },
+  exportjson() { return { app: 'FitCo. Tracker', version: APP_VERSION, exportedAt: nowIso(), tables: DB.tables }; },
   /* Import shape (also what Download JSON produces): { tables: { <Tab>: [rows] or {key: row} }, checkinPhotos: [{date, slot, dataUrl}] }.
      Rows use the CT_ column names. Calories are always recomputed from the macros; any kcal in the file is ignored. */
   async importjson(obj) {
-    if (!obj || (!obj.tables && !obj.checkinPhotos)) throw new Error('That file is not a FitCo. Food and Weight Tracker import (needs "tables" or "checkinPhotos").');
+    if (!obj || (!obj.tables && !obj.checkinPhotos)) throw new Error('That file is not a FitCo. Tracker import (needs "tables" or "checkinPhotos").');
     const counts = {}; let skipped = 0;
     for (const t of Object.keys(SCHEMA)) {
       const src = (obj.tables || {})[t]; if (!src) continue;

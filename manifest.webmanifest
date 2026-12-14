@@ -1,6 +1,6 @@
 {
-  "name": "The Fit Company by JBS · Food and Weight Tracking",
-  "short_name": "Food & Weight",
+  "name": "FitCo. Tracker",
+  "short_name": "FitCo. Tracker",
   "description": "Calorie, cut and bulk tracker",
   "start_url": "./",
   "scope": "./",
