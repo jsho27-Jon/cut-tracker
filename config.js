@@ -25,3 +25,4 @@ clientId:window.CT_CONFIG.GOOGLE_CLIENT_ID,
 scopes:'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file'
 };
 if (/PASTE/.test(window.FITCO_AUTH.broker)) window.FITCO_AUTH.broker = '';
+window.CT_CONFIG.PUSH_URL = 'https://fitco-push.jsho27.workers.dev';
