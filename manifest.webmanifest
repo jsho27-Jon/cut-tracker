@@ -1,13 +1,13 @@
 {
-  "name": "FitCo. Food and Weight Tracker",
-  "short_name": "FitCo Tracker",
+  "name": "The Fit Company by JBS · Food and Weight Tracking",
+  "short_name": "Food & Weight",
   "description": "Calorie, cut and bulk tracker",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#16220f",
-  "theme_color": "#24508a",
+  "background_color": "#0b1d3a",
+  "theme_color": "#0b1d3a",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

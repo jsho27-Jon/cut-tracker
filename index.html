@@ -3,16 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#24508a">
+<meta name="theme-color" content="#0b1d3a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>FitCo. Food and Weight Tracker</title>
+<title>The Fit Company by JBS · Food and Weight Tracking</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>/* Theme: shared by both FitCo apps on this phone (same site). Dark is the default. */
+(function(){var t='dark';try{t=localStorage.getItem('fitco-theme')||'dark'}catch(e){}
+var m=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(t==='light'?'light':'dark');
+document.documentElement.dataset.theme=m;var mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=m==='light'?'#e9eef5':'#0b1d3a'})();</script>
 <script src="version.js"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
@@ -26,14 +30,7 @@
   --radius:22px; --radius-sm:14px;
   --font:'Outfit','Nunito','Varela Round',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
 }
-@media (prefers-color-scheme: dark){
-  :root{
-    --ink:#e8eedc; --ink-soft:#a9b597; --bg1:#0d1309; --bg2:#141c10;
-    --glass:rgba(34,44,26,.55); --glass-strong:rgba(40,52,30,.82); --glass-border:rgba(160,180,120,.16);
-    --shadow:0 10px 30px rgba(0,0,0,.45); --track:rgba(200,220,170,.12);
-    --blue:#5b95d6; --olive:#9bb04a;
-  }
-}
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:hidden}
 body{font-family:var(--font);color:var(--ink);min-height:100vh;font-size:16px;line-height:1.35;
@@ -178,21 +175,94 @@ details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 .hidden{display:none!important}
 .center{text-align:center}
 .mt{margin-top:12px}
+/* ===== 1.5.0 look, shared with the workout app: navy + olive, liquid glass, orange only for actions ===== */
+:root,[data-theme=dark]{color-scheme:dark;
+  --ink:#f2f5f5; --ink-soft:#b3bcc6; --bg1:#0b1d3a; --bg2:#0b1d3a;
+  --glass:linear-gradient(170deg,rgba(255,255,255,.15),rgba(255,255,255,.05)); --glass-strong:rgba(255,255,255,.1); --glass-border:rgba(255,255,255,.26);
+  --sheet:#14294f; --shadow:inset 0 1px 0 rgba(255,255,255,.45),0 18px 44px rgba(0,0,0,.42); --track:rgba(255,255,255,.12);
+  --blue:#7fb0ff; --olive:#a9c25a; --olive-deep:#6b7d35; --ok:#d3f48a; --warn:#ffb877; --bad:#b3261e; --org:#ff8a2a;
+  --barfill:linear-gradient(90deg,#a9c25a,#d3f48a);
+  --font:'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --cond:'Barlow Condensed','Barlow',sans-serif}
+[data-theme=light]{color-scheme:light;
+  --ink:#0b1d3a; --ink-soft:#4f5b6b; --bg1:#e9eef5; --bg2:#e9eef5;
+  --glass:linear-gradient(170deg,rgba(255,255,255,.92),rgba(255,255,255,.62)); --glass-strong:rgba(255,255,255,.85); --glass-border:rgba(255,255,255,.95);
+  --sheet:#f6f8fb; --shadow:inset 0 1px 0 #fff,0 8px 24px rgba(11,29,58,.10); --track:rgba(11,29,58,.1);
+  --blue:#2361c9; --olive:#5b6b2e; --ok:#3f5a14; --warn:#a14a00; --barfill:linear-gradient(90deg,#6b7d35,#8fa046)}
+body{background:
+  radial-gradient(46% 38% at 8% 4%,rgba(42,91,176,.75),transparent 70%),
+  radial-gradient(40% 36% at 96% 34%,rgba(107,125,53,.55),transparent 70%),
+  radial-gradient(42% 34% at 6% 98%,rgba(255,138,42,.16),transparent 70%),
+  var(--bg1);background-attachment:fixed}
+[data-theme=light] body{background:radial-gradient(46% 38% at 8% 4%,rgba(127,166,232,.5),transparent 70%),radial-gradient(40% 36% at 96% 34%,rgba(185,201,122,.5),transparent 70%),radial-gradient(42% 34% at 6% 98%,rgba(255,179,107,.3),transparent 70%),var(--bg1);background-attachment:fixed}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%)}
+.card h2,.sheet-head h3,.meal-head h3{font-family:var(--cond);font-weight:700;font-size:22px;letter-spacing:.01em}
+.kcal-big .n,.hero .big,.hero-grid b{font-family:var(--cond);font-weight:800}
+.kcal-big .n{font-size:48px}
+.bar>i{background:var(--barfill)}
+.btn{color:#000;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.1) 48%,rgba(255,255,255,0) 52%),linear-gradient(180deg,#ffb877,#ff8a2a 55%,#e0700f);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 #fff,0 8px 22px rgba(0,0,0,.3);font-weight:700}
+.btn.soft{color:var(--ink);background:var(--glass-strong);border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.danger{color:#fff;background:var(--bad);border-color:transparent}
+.meal-actions .btn:not(.soft){color:var(--ink);background:rgba(169,194,90,.2);border:1px solid rgba(169,194,90,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.chip.on,.check.on{background:rgba(169,194,90,.35);color:var(--ink);border-color:var(--olive)}
+.hero{color:var(--ink);background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.06) 55%,rgba(107,125,53,.34));border:1px solid rgba(255,255,255,.34);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(28px) saturate(160%);backdrop-filter:blur(28px) saturate(160%)}
+[data-theme=light] .hero{background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.6) 55%,rgba(169,194,90,.35));border-color:#fff}
+.hero-grid div{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
+[data-theme=light] .hero-grid div{background:rgba(255,255,255,.6);border-color:rgba(11,29,58,.08)}
+.sheet,.toast,.menu-pop{background:var(--sheet)}
+.badge.blue{background:rgba(127,176,255,.16)} .badge.olive{background:rgba(169,194,90,.2)}
+/* header + drawer (same as the workout app) */
+header.top{position:sticky;top:0;z-index:45;flex-direction:row;align-items:center;gap:10px;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);background:linear-gradient(180deg,rgba(11,29,58,.85),rgba(11,29,58,.55))}
+[data-theme=light] header.top{background:linear-gradient(180deg,rgba(233,238,245,.92),rgba(233,238,245,.6))}
+.menu{flex:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--glass-border);background:var(--glass-strong);color:var(--ink);display:grid;place-items:center;padding:0;cursor:pointer}
+a.brand{flex:1;min-width:0;display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none}
+a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
+.bt{display:flex;flex-direction:column;min-width:0;overflow:hidden}.bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:800 20px/1 var(--cond)}.bn b{color:var(--olive)}.bn small{font:600 12px var(--font);color:var(--ink-soft)}
+.bs{font:600 12px/1.2 var(--font);color:var(--ink-soft);margin-top:3px}
+header.top .pill{font-size:12px;padding:4px 10px;min-height:30px;max-width:28vw;box-shadow:none;flex:none}
+.drawer{position:absolute;top:calc(60px + env(safe-area-inset-top));left:12px;z-index:41;width:min(270px,80vw);padding:8px;border-radius:22px;display:grid;gap:4px;background:var(--sheet);border:1px solid var(--glass-border);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.drawer.hidden{display:none}
+.drawer button{min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:14px;background:none;font:700 20px var(--cond);color:var(--ink);cursor:pointer}
+.drawer button[aria-current=page]{background:rgba(169,194,90,.24)}
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.4)}
+.vt{font:700 30px/1.05 var(--cond);margin:12px 0 4px}
+/* quick bar on the Food tab */
+.qbar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;max-width:620px;margin:0 auto;display:flex;gap:8px;padding:8px;border-radius:24px}
+.qbar .btn{flex:1;min-height:50px;padding:0 10px;font:800 17px var(--cond);letter-spacing:.03em}
+.qbar .btn.soft{font:800 17px var(--cond)}
+.qbar .scanb{flex:none;width:58px;padding:0;display:grid;place-items:center}
+main.withbar{padding-bottom:96px}
+#view.withbar ~ #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
+.remind{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,138,42,.65)!important;background:linear-gradient(170deg,rgba(255,138,42,.22),rgba(255,138,42,.06))!important}
+.remind .grow{flex:1;min-width:0}.remind b{display:block;font:700 20px/1.1 var(--cond)}
+.remind .btn{min-height:44px;padding:0 14px}
+.remind .x{border:none;background:none;color:var(--ink-soft);font-size:18px;min-width:40px;min-height:44px;cursor:pointer}
+.daychips{display:flex;gap:6px;flex-wrap:wrap}
+#splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(60% 45% at 50% 42%,rgba(42,91,176,.7),transparent 70%),#0b1d3a;transition:opacity .6s ease}
+#splash img{width:200px;height:200px;border-radius:50%;background:#fff;box-shadow:0 0 0 10px rgba(255,255,255,.08),0 30px 80px rgba(61,139,255,.4)}
+#splash p{margin:0;font:800 34px/1 var(--cond);color:#f2f5f5}#splash b{color:#a9c25a}#splash small{font:600 18px var(--font);color:#c4cbd3}
+#splash.out{opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><img src="logo.png" alt=""><p>The Fit <b>Company</b> <small>by JBS</small></p></div>
+<script>setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},2000)</script>
 <header class="top">
-  <div class="toprow">
-    <div class="brand"><img src="icon-192.png" alt=""><span>FitCo. Food and Weight Tracker</span></div>
-    <button class="pill" id="syncPill" data-act="syncPill">…</button>
-    <button class="icon-btn" data-act="tab" data-tab="admin" aria-label="Admin">⚙︎</button>
-  </div>
-  <nav class="tabs glass" id="tabs">
+  <button class="menu" id="menu" data-act="menu" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="https://tinyurl.com/2xgunwrr" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><img src="logo.png" alt=""><span class="bt"><span class="bn">The Fit <b>Company</b> <small>by JBS</small></span><span class="bs">Food and Weight Tracking</span></span></a>
+  <button class="pill" id="syncPill" data-act="syncPill">…</button>
+  <nav class="drawer hidden" id="drawer" aria-label="Sections">
     <button data-act="tab" data-tab="food">Food</button>
     <button data-act="tab" data-tab="cut">Progress</button>
+    <button data-act="tab" data-tab="admin">Admin</button>
   </nav>
 </header>
+<div class="scrim hidden" id="scrim" data-act="menuClose"></div>
 <main id="view"></main>
+<div class="qbar glass hidden" id="qbar">
+  <button class="btn" data-act="quickLog">LOG FOOD</button>
+  <button class="btn soft" data-act="quickWeigh">WEIGH IN</button>
+  <button class="btn soft scanb" data-act="scanLabel" aria-label="Scan a nutrition label"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg></button>
+</div>
 <div id="toast" class="toast glass hidden"></div>
 <div id="banner" class="banner hidden"><div class="msg"></div><button data-act="bannerRetry">Retry</button><button data-act="bannerClose" aria-label="Dismiss">✕</button></div>
 
@@ -258,7 +328,7 @@ const SCHEMA = {
   Daily: { key: 'date', cols: ['date', 'weight', 'waist', 'bodyFat', 'updatedAt'] },
   FoodEntries: { key: 'id', cols: ['id', 'day', 'meal', 'foodId', 'name', 'brand', 'grams', 'servings', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'canned', 'photoId', 'bookingId', 'clientRequestId', 'createdAt', 'updatedAt'] },
   Foods: { key: 'id', cols: ['id', 'name', 'brand', 'barcode', 'p100', 'c100', 'f100', 'fib100', 'kcal100', 'servingLabel', 'servingGrams', 'favorite', 'custom', 'canned', 'source', 'lastUsed', 'createdAt', 'updatedAt'] },
-  FoodPhotos: { key: 'id', cols: ['id', 'day', 'meal', 'status', 'entryId', 'requestedAt', 'createdAt', 'image'], lazy: 'image' },
+  FoodPhotos: { key: 'id', cols: ['id', 'day', 'meal', 'status', 'entryId', 'requestedAt', 'createdAt', 'image', 'note'], lazy: 'image' },
   Workouts: { key: 'date', cols: ['date', 'completed', 'mainSetsDone', 'dropsSkipped', 'session'] },
   AnchorLifts: { key: 'id', cols: ['id', 'name', 'weight', 'reps', 'date'] },
   PhotoCheckins: { key: 'date', cols: ['date', 'frontUrl', 'sideUrl', 'backUrl', 'frontId', 'sideId', 'backId', 'updatedAt'] },
@@ -276,7 +346,9 @@ const DEFAULTS = {
   training_days: '6,0,2,4', maintenance_days: '2026-11-26,2026-12-25',
   stall_slow_lb_wk: '0.5', stall_fast_lb_wk: '1.25',
   minicut_bf_pct: '15', minicut_min_weeks: '6', minicut_gain_pct_wk: '0.5', minicut_waist_in: '1',
-  creatine_g: '5', photo_anchor_date: '2026-12-12', photo_every_days: '14', drive_folder_id: ''
+  creatine_g: '5', photo_anchor_date: '2026-12-12', photo_every_days: '14', drive_folder_id: '',
+  fiber_g: '30',
+  rem_weigh_on: '1', rem_weigh_time: '07:00', rem_weigh_days: '0,1,2,3,4,5,6', rem_photo_on: '1', rem_photo_time: '08:00', rem_skip_done: '1'
 };
 const LS_DB = 'ct_db_v1', LS_Q = 'ct_queue_v1', LS_META = 'ct_meta_v1', LS_DRAFT = 'ct_drafts_v1';
 let DB = loadJSON(LS_DB) || { tables: {} };
@@ -842,22 +914,25 @@ const CT = {
     if (e.bookingId) skipBookingDate(e.bookingId, e.day);
     delRec('FoodEntries', id); return { status: 'ok', message: `Deleted ${e.name} ✓` };
   },
+  /* "Tomorrow" is always the real tomorrow (today + 1), whichever day is on screen. */
   copymealtotomorrow(day, meal, force) {
-    const src = entriesFor(day, meal); const to = addDays(day, 1); const dest = entriesFor(to, meal);
+    const to = addDays(todayStr(), 1); if (day === to) return { status: 'ok', copied: 0, message: `This is already tomorrow (${shortDate(to)})` };
+    const src = entriesFor(day, meal); const dest = entriesFor(to, meal);
     if (!src.length) return { status: 'ok', copied: 0, message: `Nothing in ${MEAL_NAME[meal]} to copy` };
     if (dest.length && !force) return { status: 'needs_confirm', existing: dest.length };
     for (const d of dest) CT.deleteentry(d.id);
     for (const e of src) copyEntry(e, to);
-    return { status: 'ok', copied: src.length, message: `Copied ${src.length} food${src.length === 1 ? '' : 's'} to tomorrow's ${MEAL_NAME[meal]} ✓` };
+    return { status: 'ok', copied: src.length, message: `Copied ${src.length} food${src.length === 1 ? '' : 's'} to ${MEAL_NAME[meal]} on ${shortDate(to)} ✓` };
   },
   copydaytotomorrow(day, force) {
-    const to = addDays(day, 1); const src = entriesFor(day);
+    const to = addDays(todayStr(), 1); if (day === to) return { status: 'ok', copied: 0, message: `This is already tomorrow (${shortDate(to)})` };
+    const src = entriesFor(day);
     if (!src.length) return { status: 'ok', copied: 0, message: 'Nothing on this day to copy' };
     const meals = [...new Set(src.map((e) => e.meal))]; const dest = entriesFor(to).filter((e) => meals.includes(e.meal));
     if (dest.length && !force) return { status: 'needs_confirm', existing: dest.length };
     for (const d of dest) CT.deleteentry(d.id);
     for (const e of src) copyEntry(e, to);
-    return { status: 'ok', copied: src.length, message: `Copied ${src.length} food${src.length === 1 ? '' : 's'} to tomorrow ✓` };
+    return { status: 'ok', copied: src.length, message: `Copied ${src.length} food${src.length === 1 ? '' : 's'} to ${shortDate(to)} ✓` };
   },
   clearmeal(day, meal) {
     const es = entriesFor(day, meal); const ps = photosFor(day, meal);
@@ -1140,6 +1215,16 @@ async function uploadFoodPhoto(day, meal, file) {
   putRec('FoodPhotos', rec);
   return { status: 'ok', photo: rec, message: `Photo saved to ${MEAL_NAME[meal]} ✓ — awaiting estimate` };
 }
+/* Nutrition label: a sharper photo (Muse has to read the small print), saved with meal = "label".
+   Muse reads it, adds the food to CT_Foods as a custom food, then marks the photo "estimated". */
+async function uploadLabelPhoto(file, name, brand) {
+  const image = await resizeToDataUrl(file, 1100, 0.72, 48000);
+  const rec = { id: uid('lb'), day: todayStr(), meal: 'label', status: 'awaiting', entryId: '', requestedAt: nowIso(), createdAt: nowIso(), image, note: [name, brand].map((x) => String(x || '').trim()).filter(Boolean).join(' | ') };
+  putRec('FoodPhotos', rec);
+  return { status: 'ok', photo: rec, message: 'Label saved ✓ — Muse will add it to your custom foods' };
+}
+const isLabel = (p) => p && p.meal === 'label';
+const photoTitle = (p) => isLabel(p) ? `Nutrition label${p.note ? ' · ' + p.note : ''}` : MEAL_NAME[p.meal] || p.meal;
 async function uploadCheckinPhoto(date, slot, file) {
   date = normDate(date); if (!['front', 'side', 'back'].includes(slot)) throw new Error('Unknown photo slot');
   const data = await resizeToDataUrl(file, 1080, 0.75, 0);
@@ -1200,12 +1285,14 @@ function inputBusy() { const a = document.activeElement; return a && $('#view').
 function softRender() { if (inputBusy()) { UI.pendingRender = true; renderPill(); return; } render(); }
 function render() {
   UI.pendingRender = false;
-  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === UI.tab));
+  $$('#drawer button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === UI.tab ? 'page' : 'false'));
   renderPill();
-  const v = $('#view');
-  if (UI.tab === 'food') v.innerHTML = fatalHtml() + viewFood();
-  else if (UI.tab === 'cut') { v.innerHTML = fatalHtml() + viewCut(); hydrateCheckinThumbs(); }
-  else v.innerHTML = fatalHtml() + viewAdmin();
+  const v = $('#view'), title = (t) => `<h1 class="vt">${t}</h1>`;
+  $('#qbar').classList.toggle('hidden', UI.tab !== 'food'); v.classList.toggle('withbar', UI.tab === 'food');
+  if (UI.tab === 'food') v.innerHTML = fatalHtml() + remindersHtml() + viewFood();
+  else if (UI.tab === 'cut') { v.innerHTML = fatalHtml() + title('Progress') + remindersHtml() + viewCut(); hydrateCheckinThumbs(); }
+  else v.innerHTML = fatalHtml() + title('Admin') + viewAdmin();
+  UI.remKey = remKey();
   for (const el of $$('[data-draft]', v)) if (DRAFTS[el.dataset.draft] != null) el.value = DRAFTS[el.dataset.draft];
   hydratePhotoThumbs();
 }
@@ -1219,6 +1306,7 @@ function viewFood() {
   const d = CT.getday(UI.day); const tg = d.targets, tot = d.totals;
   const kcalText = tg.kcalHigh ? `${fmt(tg.kcal)}–${fmt(tg.kcalHigh)}` : fmt(tg.kcal);
   const remK = d.remaining.kcal; const pFloor = d.remaining.proteinToFloor;
+  const tmr = addDays(todayStr(), 1), tmrTxt = parseYmd(tmr).toLocaleDateString(undefined, { weekday: 'short', month: 'numeric', day: 'numeric' });
   let h = `<div class="datebar glass mt">
     <button class="icon-btn" data-act="dayPrev" aria-label="Previous day">‹</button>
     <div class="d">${relDay(UI.day)}<small>${longDate(UI.day)}</small><input type="date" value="${UI.day}" data-act-change="pickDay" aria-label="Pick a date"></div>
@@ -1231,6 +1319,7 @@ function viewFood() {
     ${macroBar('Protein', tot.protein, tg.proteinMax || tg.proteinMin, 'g', { floor: tg.proteinMin, targetText: tg.proteinMin && tg.proteinMax && tg.proteinMin !== tg.proteinMax ? `${tg.proteinMin}–${tg.proteinMax}` : null, overTol: 1.15, note: pFloor > 0 ? `${fmt(pFloor)} g to floor` : 'floor met ✓' })}
     ${macroBar('Carbs', tot.carbs, tg.carbs, 'g', { note: tg.carbs != null ? (tg.carbs - tot.carbs >= 0 ? `${fmt(tg.carbs - tot.carbs)} left` : `${fmt(tot.carbs - tg.carbs)} over`) : '' })}
     ${macroBar('Fat', tot.fat, tg.fat, 'g', { note: tg.fat != null ? (tg.fat - tot.fat >= 0 ? `${fmt(tg.fat - tot.fat)} left` : `${fmt(tot.fat - tg.fat)} over`) : '' })}
+    ${(() => { const ft = SN('fiber_g'); return macroBar('Fiber', tot.fiber, ft, 'g', { overTol: 99, note: ft ? (ft - tot.fiber > 0 ? `${fmt(ft - tot.fiber)} to go` : 'target met ✓') : '' }); })()}
   </section>
   `;  for (const [k, name] of MEALS) {
     const list = d.meals[k], photos = d.photos[k], mt = totals(list);
@@ -1240,9 +1329,9 @@ function viewFood() {
     for (const e of list) h += `<div class="entry" data-act="editEntry" data-id="${esc(e.id)}"><div class="nm"><b>${esc(e.name)}</b><span class="muted small">${brandOf(e) ? esc(brandOf(e)) + ' · ' : ''}${esc(amountText(e))}${bool(e.canned) ? ' · drained' : ''}${e.bookingId ? ' · booked' : ''}${e.photoId ? ' · from photo' : ''}</span></div><div class="kc">${fmt(e.kcal)}<small>P ${fmt(e.protein)} · C ${fmt(e.carbs)} · F ${fmt(e.fat)}</small></div></div>`;
     if (!list.length) h += `<div class="muted small" style="padding:6px 4px">Nothing logged</div>`;
     if (photos.length) h += `<div class="photos">${photos.map((p) => `<div class="ph" data-act="openPhoto" data-id="${p.id}"><img data-photo="${p.id}" alt=""><span>${p.status === 'estimated' ? 'Estimated' : 'Awaiting'}</span></div>`).join('')}</div>`;
-    h += `<div class="meal-actions"><button class="btn" data-act="addTo" data-meal="${k}">+ Add to ${name}</button><button class="btn soft" data-act="copyMeal" data-meal="${k}">Copy to tomorrow</button></div></section>`;
+    h += `<div class="meal-actions"><button class="btn" data-act="addTo" data-meal="${k}">+ Add to ${name}</button><button class="btn soft" data-act="copyMeal" data-meal="${k}"${UI.day === tmr ? ' disabled' : ''}>Copy to ${tmrTxt}</button></div></section>`;
   }
-  h += `<button class="btn soft big mt" data-act="copyDay">Copy whole day to tomorrow</button>`;
+  h += `<button class="btn soft big mt" data-act="copyDay"${UI.day === tmr ? ' disabled' : ''}>Copy whole day to ${tmrTxt}</button>`;
   return h;
 }
 const FETCHING = new Set();
@@ -1270,8 +1359,8 @@ function viewCut() {
   if (s.minicut) h += `<section class="card glass"><h2>Mini cut check</h2><div class="flag ${s.minicut.due ? 'slow' : 'okk'}">${s.minicut.due ? 'A mini cut may be due.' : 'No mini cut needed yet.'}${s.minicut.reasons.length ? '<ul>' + s.minicut.reasons.map((r) => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}</div><p class="muted small">Expect one only after 3–4+ months of lean massing: 3–4 weeks at ~${esc(S('minicut_rate_pct'))}%/week. Never straight out of a long cut.</p></section>`;
   h += `<section class="card glass chart"><h2>Weight trend</h2>${chartSvg()}<div class="row muted small mt"><span>━ 7-day average</span><span>┅ target path (${esc(S('rate_low'))}–${esc(S('rate_high'))} lb/wk)</span></div></section>`;
   const wd = DRAFTS['w.date'] || todayStr();
-  h += `<section class="card glass"><h2>Weigh-in</h2><p class="muted small">Weigh daily, fasted. Waist at the navel, weekly.</p>
-    <div class="grid2"><div><label class="f">Date</label><input class="in" type="date" data-draft="w.date" value="${wd}"></div><div><label class="f">Weight (lb)</label><input class="in" inputmode="decimal" data-draft="w.weight" placeholder="159.0"></div></div>
+  h += `<section class="card glass" id="weighin"><h2>Weigh-in</h2><p class="muted small">Weigh daily, fasted. Waist at the navel, weekly.</p>
+    <div class="grid2"><div><label class="f">Date</label><input class="in" type="date" data-draft="w.date" value="${wd}"></div><div><label class="f">Weight (lb)</label><input class="in" inputmode="decimal" data-draft="w.weight" id="wWeight" placeholder="159.0"></div></div>
     <div class="grid2"><div><label class="f">Waist (in, optional)</label><input class="in" inputmode="decimal" data-draft="w.waist" placeholder="30.5"></div><div><label class="f">Body fat % (optional)</label><input class="in" inputmode="decimal" data-draft="w.bf" placeholder="13"></div></div>
     <button class="btn big mt" data-act="saveWeigh">Save weigh-in</button>
     <div class="mt">${weights().slice(-10).reverse().map((w) => `<div class="list-row"><div class="grow"><b>${r1(w.w)} lb${w.waist != null ? ` · ${r1(w.waist)} in` : ''}${w.bf != null ? ` · ${r1(w.bf)}%` : ''}</b><span class="muted small">${longDate(w.date)}</span></div><button class="btn soft sm" data-act="delWeigh" data-date="${w.date}">Delete</button></div>`).join('') || '<p class="muted">No weigh-ins yet.</p>'}</div></section>`;
@@ -1314,8 +1403,7 @@ function checkinDates() {
 }
 function checkinsHtml() {
   const dates = checkinDates(); const t = todayStr();
-  return `<section class="card glass"><h2>Progress photos</h2><p class="muted small">Every other Saturday · front / side / back · bathroom mirror, fasted. Compare against the 2022 North Star photos (~162–164 lb).</p>
-  <button class="btn soft big" data-act="restorePhotos">Restore previous photos</button>
+  return `<section class="card glass" id="photos"><h2>Progress photos</h2><p class="muted small">Every other Saturday · front / side / back · bathroom mirror, fasted. Compare against the 2022 North Star photos (~162–164 lb).</p>
   ${dates.map((d) => { const r = T('PhotoCheckins')[d] || {}; return `<div class="mt"><b>${longDate(d)}</b>${d > t ? ' <span class="badge blue">upcoming</span>' : ''}<div class="grid3 mt">${['front', 'side', 'back'].map((s) => `<div class="slot"><div class="ph"><img data-checkin="${d}|${s}" alt="" class="hidden"><div class="empty">${r[s + 'Pending'] ? 'Uploading…' : r[s + 'Id'] ? (signedIn() ? 'Loading…' : 'Sign in to view') : r[s + 'Url'] ? `<a href="${esc(r[s + 'Url'])}" target="_blank" rel="noopener">Open ${s}</a>` : s}</div></div>
     <label class="btn soft sm" style="display:flex;align-items:center;justify-content:center;width:100%">${r[s + 'Id'] || r[s + 'Pending'] ? 'Replace' : 'Add'}<input type="file" accept="image/*" class="hidden" data-act-change="checkinFile" data-date="${d}" data-slot="${s}"></label>
     ${r[s + 'Id'] || r[s + 'Pending'] ? `<button class="btn soft sm" style="width:100%" data-act="delCheckin" data-date="${d}" data-slot="${s}">Delete</button>` : ''}</div>`).join('')}</div></div>`; }).join('')}</section>`;
@@ -1325,7 +1413,7 @@ function hydrateCheckinThumbs() {
     const [d, s] = img.dataset.checkin.split('|'); const r = T('PhotoCheckins')[d] || {};
     const show = (src) => { img.src = src; img.classList.remove('hidden'); const e = img.nextElementSibling; if (e) e.classList.add('hidden'); };
     if (r[s + 'Pending']) { const data = readBlob(r[s + 'Pending']); if (data) show(data); }
-    else if (r[s + 'Id'] && signedIn()) driveImageUrl(r[s + 'Id']).then(show).catch((er) => { const e = img.nextElementSibling; if (e) e.textContent = er && (er.status === 404 || er.status === 403) ? 'Previous photo — use Restore previous photos' : 'Could not load — pull to refresh'; });
+    else if (r[s + 'Id'] && signedIn()) driveImageUrl(r[s + 'Id']).then(show).catch((er) => { const e = img.nextElementSibling; if (e) e.textContent = er && (er.status === 404 || er.status === 403) ? 'Older photo the app can’t open' : 'Could not load — pull to refresh'; });
   }
 }
 function smoothPath(pts) {
@@ -1381,8 +1469,9 @@ function viewAdmin() {
     <div class="row wrap mt"><button class="btn sm" data-act="signIn">${signedIn() ? 'Sync now' : 'Sign in'}</button>${signedIn() ? '<button class="btn soft sm" data-act="signOut">Sign out</button>' : ''}<button class="btn soft sm" data-act="checkUpdate">Check for update</button><button class="btn soft sm" data-act="reloadApp">Reload app</button></div>
     ${failed.length ? `<div class="flag slow mt">${failed.length} change${failed.length === 1 ? '' : 's'} could not upload (${esc(failed[0].lastError || '')}). <div class="row mt"><button class="btn sm" data-act="retryFailed">Retry</button><button class="btn soft sm" data-act="showFailed">Details</button></div></div>` : ''}
   </section>`;
-  h += `<section class="card glass"><h2>Meal photos awaiting estimate (${pend.length})</h2><p class="muted small">Muse estimates these in chat and logs them; you can also log one here.</p>
-    ${pend.map((p) => `<div class="list-row"><div class="ph" data-act="openPhoto" data-id="${p.id}" style="width:56px;height:56px"><img data-photo="${p.id}" alt=""></div><div class="grow"><b>${MEAL_NAME[p.meal]} · ${shortDate(p.day)}</b><span class="muted small">${esc(p.id)}</span></div><button class="btn soft sm" data-act="openPhoto" data-id="${p.id}">Open</button></div>`).join('') || '<p class="muted">None pending.</p>'}</section>`;
+  h += `<section class="card glass"><h2>Photos waiting for Muse (${pend.length})</h2><p class="muted small">Meal photos: Muse estimates and logs them (you can also log one here). Nutrition labels: Muse adds the food to your custom foods.</p>
+    ${pend.map((p) => `<div class="list-row"><div class="ph" data-act="openPhoto" data-id="${p.id}" style="width:56px;height:56px"><img data-photo="${p.id}" alt=""></div><div class="grow"><b>${esc(photoTitle(p))} · ${shortDate(p.day)}</b><span class="muted small">${esc(p.id)}</span></div><button class="btn soft sm" data-act="openPhoto" data-id="${p.id}">Open</button></div>`).join('') || '<p class="muted">None pending.</p>'}</section>`;
+  h += appSettingsHtml() + remindersAdminHtml();
   h += `<section class="card glass"><h2>Phase</h2><p>Now: <b>${PHASE_NAME[cur.phase]}</b> since ${longDate(cur.startDate)}</p>
     <div class="grid2"><div><label class="f">Switch to</label><select class="in" id="phSel">${PHASES.filter(([k]) => k !== cur.phase).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div><div><label class="f">Starting</label><input class="in" type="date" id="phDate" value="${todayStr()}"></div></div>
     <button class="btn big mt" data-act="switchPhase">Switch phase</button>
@@ -1421,6 +1510,8 @@ function targetsForm(phase) {
   <div class="grid2"><div><label class="f">Protein floor (g)</label><input class="in" inputmode="numeric" id="tg_proteinMin" value="${v(t.proteinMin)}"></div><div><label class="f">Protein top (g)</label><input class="in" inputmode="numeric" id="tg_proteinMax" value="${v(t.proteinMax)}"></div></div>
   <div class="grid2"><div><label class="f">Carbs (g)</label><input class="in" inputmode="numeric" id="tg_carbs" value="${v(t.carbs)}"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="numeric" id="tg_fat" value="${v(t.fat)}"></div></div>
   <p class="muted small" id="tg_break">${macroBreakdown(t.proteinMin, t.carbs, t.fat, t.kcal)}</p>
+  <div class="grid2"><div><label class="f">Fiber target (g/day, every phase)</label><input class="in" inputmode="numeric" id="fiberT" value="${esc(S('fiber_g'))}"></div></div>
+  <p class="muted small">Fiber doesn't change the calorie target; it gets its own bar on the Food tab.</p>
   <button class="btn big mt" data-act="saveTargets" data-phase="${phase}">Save ${PHASE_NAME[phase]} targets</button>`;
 }
 function settingsForm() {
@@ -1581,61 +1672,21 @@ function openPhoto(id) {
   const p = T('FoodPhotos')[id]; if (!p) { toast('That photo no longer exists', 'ok'); return; }
   const entry = p.entryId && T('FoodEntries')[p.entryId];
   const body = `<img id="pimg" style="width:100%;border-radius:18px;background:var(--track);min-height:120px" alt="Meal photo">
-    <p><b>${MEAL_NAME[p.meal]}</b> · ${longDate(p.day)} · <span class="badge ${p.status === 'estimated' ? 'olive' : 'warn'}">${p.status === 'estimated' ? 'Estimated' : 'Awaiting estimate'}</span></p>
+    <p><b>${esc(photoTitle(p))}</b> · ${longDate(p.day)} · <span class="badge ${p.status === 'estimated' ? 'olive' : 'warn'}">${p.status === 'estimated' ? (isLabel(p) ? 'Added to foods' : 'Estimated') : (isLabel(p) ? 'Waiting for Muse' : 'Awaiting estimate')}</span></p>
     ${entry ? `<p class="muted">Logged as ${esc(entry.name)} — ${fmt(entry.kcal)} kcal, P ${fmt(entry.protein)}</p>` : ''}
-    ${p.status !== 'estimated' ? `<details><summary>Log an estimate</summary><label class="f">Name</label><input class="in" id="en" value="Photo estimate">
+    ${isLabel(p) ? `<p class="muted">Muse reads this label and adds the food to your custom foods. Once it's there, find it under My custom foods when you add food.</p>` : ''}
+    ${p.status !== 'estimated' && !isLabel(p) ? `<details><summary>Log an estimate</summary><label class="f">Name</label><input class="in" id="en" value="Photo estimate">
     <div class="grid2"><div><label class="f">Portion (g, optional)</label><input class="in" inputmode="decimal" id="eg"></div><div><label class="f">Protein (g)</label><input class="in" inputmode="decimal" id="ep"></div><div><label class="f">Carbs (g)</label><input class="in" inputmode="decimal" id="ec"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="decimal" id="ef"></div><div><label class="f">Fiber (g, optional)</label><input class="in" inputmode="decimal" id="efb"></div></div>
     <p class="muted small">Totals for the whole portion. Calories are computed.</p><button class="btn big" id="elog">Log estimate</button></details>
     <button class="btn soft big mt" id="ereq">Re-request estimate</button>` : ''}
     <button class="btn danger big mt" id="pdel">Delete photo</button>`;
-  const w = openSheet('Meal photo', body);
+  const w = openSheet(isLabel(p) ? 'Nutrition label' : 'Meal photo', body);
   const show = (d) => { $('#pimg', w).src = d; };
   if (p.image) show(p.image); else if (signedIn()) fetchPhotoImage(id).then((d) => { if (d) { p.image = d; persist(); show(d); } else showBanner('That photo is no longer in the sheet.', null); }).catch((e) => showBanner("Couldn't load the photo: " + (e.message || e) + '.', () => openPhoto(id)));
   const elog = $('#elog', w); if (elog) elog.addEventListener('click', () => { tapAuth(); const est = { name: $('#en', w).value, grams: $('#eg', w).value, protein: $('#ep', w).value, carbs: $('#ec', w).value, fat: $('#ef', w).value, fiber: $('#efb', w).value };
     run('Logging estimate…', () => CT.logphotoestimate(id, est), () => closeAllSheets()); });
   const ereq = $('#ereq', w); if (ereq) ereq.addEventListener('click', () => { tapAuth(); run('Requesting…', () => CT.requestphotoestimate(id), () => closeSheet()); });
   $('#pdel', w).addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete photo?', 'Delete this meal photo? A food entry already logged from it stays.', 'Delete', true)) run('Deleting…', () => CT.deletefoodphoto(id), () => closeAllSheets()); });
-}
-
-/* Restore previous photos: photos the migration put in Drive can't be opened by the app (its Drive
-   access only covers files it uploaded). Pick them on the phone — the Android picker can browse Google
-   Drive — and the app uploads its own copies. Date and front/side/back are guessed from file names. */
-function guessPhoto(name) {
-  const n = String(name || '').toLowerCase(); let date = '';
-  let m = n.match(/(20\d\d)[-_. ]?(\d\d)[-_. ]?(\d\d)/); if (m) date = `${m[1]}-${m[2]}-${m[3]}`;
-  if (!date) { const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-    m = n.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-_. ]?(\d{1,2})/);
-    if (m) { const mo = MON.indexOf(m[1]) + 1; const y = mo >= 11 ? 2026 : 2027; date = `${y}-${String(mo).padStart(2, '0')}-${m[2].padStart(2, '0')}`; } }
-  const slot = /front/.test(n) ? 'front' : /side/.test(n) ? 'side' : /back/.test(n) ? 'back' : '';
-  return { date, slot };
-}
-function openRestorePhotos() {
-  const known = [...new Set([...Object.keys(T('PhotoCheckins')), ...checkinDates()])].sort();
-  const w = openSheet('Restore previous photos', `<p class="muted">Choose your previous progress photos — in the picker, open <b>Drive → FitCo Progress Photos</b> and select them all. Check each date and front/side/back, then upload. Each one replaces what's in that slot.</p>
-    <label class="btn big" style="display:flex;align-items:center;justify-content:center">Choose photos<input type="file" accept="image/*" multiple class="hidden" id="rpFiles"></label>
-    <div id="rpList" class="mt"></div><button class="btn big mt hidden" id="rpGo">Upload</button><p class="muted small mt" id="rpMsg"></p>`);
-  let items = [];
-  const dateOpts = (sel) => ['<option value="">— skip —</option>', ...[...new Set([...known, sel].filter(Boolean))].sort().map((d) => `<option value="${d}" ${d === sel ? 'selected' : ''}>${longDate(d)}</option>`)].join('');
-  $('#rpFiles', w).addEventListener('change', (ev) => {
-    items = Array.from(ev.target.files || []).map((f) => Object.assign({ f, url: URL.createObjectURL(f) }, guessPhoto(f.name)));
-    $('#rpList', w).innerHTML = items.map((it, i) => `<div class="list-row"><div class="ph" style="width:64px;height:84px"><img src="${it.url}" alt=""></div><div class="grow"><span class="muted small">${esc(it.f.name)}</span>
-      <select class="in" data-rp-d="${i}">${dateOpts(it.date)}</select><select class="in mt" data-rp-s="${i}">${['front', 'side', 'back'].map((s) => `<option ${s === it.slot ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>`).join('');
-    $('#rpGo', w).classList.toggle('hidden', !items.length); $('#rpGo', w).textContent = `Upload ${items.length} photo${items.length === 1 ? '' : 's'}`;
-  });
-  $('#rpGo', w).addEventListener('click', async () => {
-    const jobs = items.map((it, i) => ({ f: it.f, date: $(`[data-rp-d="${i}"]`, w).value, slot: $(`[data-rp-s="${i}"]`, w).value })).filter((j) => j.date);
-    const seen = new Set(); for (const j of jobs) { const k = j.date + j.slot; if (seen.has(k)) { $('#rpMsg', w).textContent = `Two photos are set to ${longDate(j.date)} ${j.slot}. Fix one, then upload.`; return; } seen.add(k); }
-    if (!jobs.length) { $('#rpMsg', w).textContent = 'Pick a date for at least one photo.'; return; }
-    tapAuth(); const btn = $('#rpGo', w); btn.disabled = true; let ok = 0; const fails = [];
-    for (const [n, j] of jobs.entries()) {
-      $('#rpMsg', w).textContent = `Saving ${n + 1} of ${jobs.length}…`;
-      try { await CT.uploadcheckinphoto(j.date, j.slot, j.f); ok++; } catch (e) { fails.push(`${j.f.name}: ${e.message || e}`); }
-    }
-    btn.disabled = false;
-    if (fails.length) { $('#rpMsg', w).textContent = `Saved ${ok}. Not saved: ${fails.join('; ')}`; showBanner(`${fails.length} photo${fails.length === 1 ? '' : 's'} could not be saved — see Restore previous photos.`, null); }
-    else { closeSheet(); toast(`${ok} photo${ok === 1 ? '' : 's'} saved ✓ — uploading to Drive`, 'ok'); render(); }
-    syncNow('restore');
-  });
 }
 
 function openSwapBooking(id) {
@@ -1659,9 +1710,123 @@ function openSwapBooking(id) {
   });
 }
 
+/* ---------- 1.5.0: reminders (in the app now; live push once the push Worker is set up) ---------- */
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const hm = (s) => { const m = String(s || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+function remSettings() {
+  return { weigh: { on: bool(S('rem_weigh_on')), time: S('rem_weigh_time') || '07:00', days: S('rem_weigh_days').split(',').map((x) => Number(x.trim())).filter((n) => n >= 0 && n <= 6) },
+    photo: { on: bool(S('rem_photo_on')), time: S('rem_photo_time') || '08:00', anchor: S('photo_anchor_date'), every: SN('photo_every_days') || 14 },
+    skipIfDone: bool(S('rem_skip_done')) };
+}
+function isPhotoDay(d) { const r = remSettings().photo; if (!r.anchor) return false; const n = daysBetween(r.anchor, d); return ((n % r.every) + r.every) % r.every === 0; }
+function weighDone(d) { const x = T('Daily')[d]; return !!(x && num(x.weight) != null); }
+function photosDone(d) { const r = T('PhotoCheckins')[d]; return !!(r && ['front', 'side', 'back'].some((s) => r[s + 'Id'] || r[s + 'Pending'])); }
+function remDismissed() { return loadJSON('ct_rem_dismiss') || {}; }
+function dueReminders() {
+  const r = remSettings(), t = todayStr(), now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), dis = remDismissed(), out = [];
+  if (r.weigh.on && r.weigh.days.includes(dow(t)) && mins >= (hm(r.weigh.time) ?? 0) && !(r.skipIfDone && weighDone(t)) && dis.weigh !== t) out.push('weigh');
+  if (r.photo.on && isPhotoDay(t) && mins >= (hm(r.photo.time) ?? 0) && !(r.skipIfDone && photosDone(t)) && dis.photo !== t) out.push('photo');
+  return out;
+}
+function remKey() { return dueReminders().join(',') + '|' + todayStr(); }
+function remindersHtml() {
+  return dueReminders().map((k) => k === 'weigh'
+    ? `<section class="card glass remind"><div class="grow"><b>Time to weigh in</b><span class="muted small">Fasted, after the bathroom, before food.</span></div><button class="btn" data-act="quickWeigh">Weigh in</button><button class="x" data-act="remDismiss" data-k="weigh" aria-label="Dismiss for today">✕</button></section>`
+    : `<section class="card glass remind"><div class="grow"><b>Progress photos today</b><span class="muted small">Front, side and back. Bathroom mirror, fasted.</span></div><button class="btn" data-act="goPhotos">Add photos</button><button class="x" data-act="remDismiss" data-k="photo" aria-label="Dismiss for today">✕</button></section>`).join('');
+}
+function remindersAdminHtml() {
+  const r = remSettings(), ps = pushState();
+  const pushLine = !CFG.PUSH_URL ? `<p class="muted small">Phone notifications aren't set up yet (Muse: see PUSH-SETUP.md). Until then, reminders show here in the app when you open it.</p>`
+    : ps === 'unsupported' ? `<p class="muted small">This browser can't receive notifications. Install the app from Chrome to get them.</p>`
+    : ps === 'blocked' ? `<p class="muted small">Notifications are blocked for this app. Allow them in Chrome › Site settings › Notifications, then come back.</p>`
+    : ps === 'on' ? `<div class="row wrap mt"><span class="badge olive">Phone notifications on ✓</span><button class="btn soft sm" data-act="pushTest">Send a test</button><button class="btn soft sm" data-act="pushOff">Turn off</button></div>`
+    : `<button class="btn big mt" data-act="pushOn">Turn on phone notifications</button>`;
+  return `<section class="card glass"><h2>Reminders</h2>
+    <label class="toggle-row glass" data-act="remToggle" data-k="rem_weigh_on"><span class="check ${r.weigh.on ? 'on' : ''}">${r.weigh.on ? '✓' : ''}</span><span><b>Weigh-in reminder</b></span></label>
+    <div class="grid2"><div><label class="f">Time</label><input class="in" type="time" data-remset="rem_weigh_time" value="${esc(r.weigh.time)}"></div></div>
+    <label class="f">Days</label><div class="daychips">${DOW.map((n, i) => `<button class="chip ${r.weigh.days.includes(i) ? 'on' : ''}" data-act="remDay" data-dow="${i}">${n}</button>`).join('')}</div>
+    <label class="toggle-row glass" data-act="remToggle" data-k="rem_photo_on"><span class="check ${r.photo.on ? 'on' : ''}">${r.photo.on ? '✓' : ''}</span><span><b>Progress photo reminder</b><span class="muted small" style="display:block">On photo days: every ${r.photo.every} days from ${shortDate(r.photo.anchor)} (next: ${shortDate(nextPhotoDay())})</span></span></label>
+    <div class="grid2"><div><label class="f">Time</label><input class="in" type="time" data-remset="rem_photo_time" value="${esc(r.photo.time)}"></div><div><label class="f">How often</label><select class="in" data-remset="photo_every_days">${[7, 14, 21, 28].map((n) => `<option value="${n}" ${n === r.photo.every ? 'selected' : ''}>Every ${n === 7 ? 'week' : n / 7 + ' weeks'}</option>`).join('')}</select></div></div>
+    <div class="grid2"><div><label class="f">Starting from</label><input class="in" type="date" data-remset="photo_anchor_date" value="${esc(r.photo.anchor)}"></div></div>
+    <label class="toggle-row glass" data-act="remToggle" data-k="rem_skip_done"><span class="check ${r.skipIfDone ? 'on' : ''}">${r.skipIfDone ? '✓' : ''}</span><span><b>Skip if already done</b><span class="muted small" style="display:block">No reminder if you've already weighed in or added a photo that day.</span></span></label>
+    ${pushLine}</section>`;
+}
+function nextPhotoDay() { let d = todayStr(); for (let i = 0; i < 60; i++) { if (isPhotoDay(d)) return d; d = addDays(d, 1); } return d; }
+function appSettingsHtml() {
+  let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'dark'; } catch (e) {}
+  return `<section class="card glass"><h2>Appearance</h2><select class="in" data-act-change="setTheme">${[['dark', 'Dark (default)'], ['light', 'Light'], ['auto', 'Match my phone']].map(([v, n]) => `<option value="${v}" ${v === t ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="muted small">Applies to both FitCo apps on this phone.</p></section>`;
+}
+function applyTheme() { let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'dark'; } catch (e) {}
+  const m = t === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : (t === 'light' ? 'light' : 'dark');
+  document.documentElement.dataset.theme = m; const mc = $('meta[name=theme-color]'); if (mc) mc.content = m === 'light' ? '#e9eef5' : '#0b1d3a'; }
+try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme); } catch (e) {}
+/* Live push (dormant until config.js has PUSH_URL). The push Worker keeps each phone's reminder settings
+   and sends at the set time; the app tells it when a weigh-in or photo is done so that day is skipped.
+   Nothing here needs the Google sign-in. */
+function pushState() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  return localStorage.getItem('ct_push') === 'on' && Notification.permission === 'granted' ? 'on' : 'off';
+}
+const b64u = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+async function pushFetch(path, body) {
+  const r = await withTimeout((signal) => fetch(CFG.PUSH_URL.replace(/\/$/, '') + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal } : { signal }), 15000);
+  if (!r.ok) throw new Error('Push server said ' + r.status); return r.json();
+}
+async function pushSub() { const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
+async function pushSync() {
+  if (!CFG.PUSH_URL || pushState() !== 'on') return;
+  const sub = await pushSub(); if (!sub) { localStorage.removeItem('ct_push'); return; }
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
+  await pushFetch('/subscribe', { sub: sub.toJSON(), settings: remSettings(), tz, done: { weigh: weighDone(todayStr()) ? todayStr() : '', photo: photosDone(todayStr()) ? todayStr() : '' } });
+}
+function pushDone(kind, date) {
+  if (!CFG.PUSH_URL || pushState() !== 'on') return;
+  pushSub().then((sub) => sub && pushFetch('/done', { endpoint: sub.endpoint, kind, date })).catch((e) => { META.lastError = 'Reminder server: ' + e.message; persist(); });
+}
+async function pushOn() {
+  const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('Notifications weren\'t allowed. Allow them for this app in Chrome, then try again.');
+  const { publicKey } = await pushFetch('/vapid');
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(publicKey) });
+  const c = await caches.open('fitco-push-cfg'); await c.put('push-cfg', new Response(JSON.stringify({ url: CFG.PUSH_URL.replace(/\/$/, '') })));
+  localStorage.setItem('ct_push', 'on'); await pushSync();
+  return { status: 'ok', message: 'Phone notifications on ✓' };
+}
+async function pushOff() {
+  const sub = await pushSub(); if (sub) { try { await pushFetch('/unsubscribe', { endpoint: sub.endpoint }); } catch (e) {} await sub.unsubscribe(); }
+  localStorage.removeItem('ct_push'); return { status: 'ok', message: 'Phone notifications off' };
+}
+function saveRem(obj) { CT.updatesettings(obj); render(); setTimeout(() => syncNow('settings'), 30); pushSync().catch((e) => showBanner('Saved, but the reminder server didn\'t get the change: ' + e.message, () => pushSync())); }
+function pickMeal() {
+  const h = new Date().getHours(); const guess = h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h < 17 ? 'snack' : h < 21 ? 'supper' : 'bedtime';
+  const w = openSheet('Log food to…', `<div class="grid2">${MEALS.map(([k, n]) => `<button class="btn ${k === guess ? '' : 'soft'}" data-meal-pick="${k}">${n}</button>`).join('')}</div>`);
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-meal-pick]'); if (!b) return; closeSheet(); openAdd(b.dataset.mealPick); });
+}
+function openLabelScan() {
+  const w = openSheet('Scan a nutrition label', `<p class="muted">Take a clear, straight-on photo of the Nutrition Facts panel. Muse reads it and adds the food to your custom foods, usually the next time you chat. Nothing is logged to a meal.</p>
+    <label class="f">Food name (optional)</label><input class="in" id="lbName" placeholder="e.g. Greek yogurt, vanilla">
+    <label class="f">Brand (optional)</label><input class="in" id="lbBrand" placeholder="e.g. Oikos Pro">
+    <label class="btn big mt" style="display:flex;align-items:center;justify-content:center">Take or choose photo<input type="file" accept="image/*" capture="environment" class="hidden" id="lbFile"></label>`);
+  $('#lbFile', w).addEventListener('change', (ev) => { const f = ev.target.files && ev.target.files[0]; if (!f) return; tapAuth(); const nm = $('#lbName', w).value, br = $('#lbBrand', w).value; run('Saving label…', () => uploadLabelPhoto(f, nm, br), () => closeAllSheets()); });
+}
+function setMenu(open) { $('#drawer').classList.toggle('hidden', !open); $('#scrim').classList.toggle('hidden', !open); $('#menu').setAttribute('aria-expanded', String(open)); }
+
 /* --- event wiring --- */
 const ACT = {
-  tab: (el) => { UI.tab = el.dataset.tab; UI.openMenu = null; render(); window.scrollTo(0, 0); },
+  tab: (el) => { setMenu(false); UI.tab = el.dataset.tab; UI.openMenu = null; render(); window.scrollTo(0, 0); },
+  menu: () => setMenu($('#drawer').classList.contains('hidden')), menuClose: () => setMenu(false),
+  quickLog: () => pickMeal(),
+  quickWeigh: () => { UI.tab = 'cut'; render(); const s = $('#weighin'); if (s) { s.scrollIntoView({ block: 'start' }); setTimeout(() => { const i = $('#wWeight'); if (i) i.focus(); }, 300); } },
+  goPhotos: () => { UI.tab = 'cut'; render(); const s = $('#photos'); if (s) s.scrollIntoView({ block: 'start' }); },
+  scanLabel: () => openLabelScan(),
+  remDismiss: (el) => { const d = remDismissed(); d[el.dataset.k] = todayStr(); writeLS('ct_rem_dismiss', d); render(); },
+  remToggle: (el) => { tapAuth(); saveRem({ [el.dataset.k]: bool(S(el.dataset.k)) ? '0' : '1' }); },
+  remDay: (el) => { tapAuth(); const set = new Set(remSettings().weigh.days); const d = Number(el.dataset.dow); set.has(d) ? set.delete(d) : set.add(d); saveRem({ rem_weigh_days: [...set].sort().join(',') }); },
+  pushOn: () => run('Turning on notifications…', () => pushOn()),
+  pushOff: () => run('Turning off…', () => pushOff()),
+  pushTest: () => run('Sending a test…', async () => { const sub = await pushSub(); if (!sub) throw new Error('Not subscribed on this phone.'); await pushFetch('/test', { endpoint: sub.endpoint }); return { status: 'ok', message: 'Test sent — it should arrive in a few seconds' }; }),
   syncPill: () => { if (!signedIn()) { signIn(); return; } const failed = QUEUE.filter((o) => o.failed); failed.forEach((o) => { o.failed = false; o.tries = 0; }); persist(); toast('Syncing…', 'progress'); syncNow('pill').then(() => toast(QUEUE.length ? `${QUEUE.length} still waiting` : 'Synced ✓', 'ok')); },
   signIn: () => { if (signedIn()) ACT.syncPill(); else signIn(); },
   signOut: async () => { if (await confirmBox('Sign out?', 'Both FitCo apps on this phone will be signed out. Anything not yet uploaded stays on the phone and uploads after you sign in again.', 'Sign out', true)) { await FA.signOut(); toast('Signed out', 'ok'); render(); } },
@@ -1673,9 +1838,9 @@ const ACT = {
     if (await confirmBox('Clear meal?', `Remove everything in ${MEAL_NAME[m]} on ${longDate(UI.day)}? Other meals and days are untouched.`, 'Clear meal', true)) run('Clearing…', () => CT.clearmeal(UI.day, m)); },
   addTo: (el) => openAdd(el.dataset.meal),
   copyMeal: (el) => { tapAuth(); const m = el.dataset.meal; const day = UI.day;
-    run('Copying…', () => CT.copymealtotomorrow(day, m, false), async (r) => { if (r.status === 'needs_confirm' && await confirmBox('Replace tomorrow?', `Tomorrow's ${MEAL_NAME[m]} already has ${r.existing} food${r.existing === 1 ? '' : 's'}. Replace ${r.existing === 1 ? 'it' : 'them'} with today's?`, 'Replace', false)) run('Copying…', () => CT.copymealtotomorrow(day, m, true)); }); },
+    run('Copying…', () => CT.copymealtotomorrow(day, m, false), async (r) => { if (r.status === 'needs_confirm' && await confirmBox('Replace tomorrow?', `${MEAL_NAME[m]} on ${longDate(addDays(todayStr(), 1))} already has ${r.existing} food${r.existing === 1 ? '' : 's'}. Replace ${r.existing === 1 ? 'it' : 'them'} with today's?`, 'Replace', false)) run('Copying…', () => CT.copymealtotomorrow(day, m, true)); }); },
   copyDay: () => { tapAuth(); const day = UI.day;
-    run('Copying…', () => CT.copydaytotomorrow(day, false), async (r) => { if (r.status === 'needs_confirm' && await confirmBox('Replace tomorrow?', `Tomorrow already has ${r.existing} food${r.existing === 1 ? '' : 's'} in the meals being copied. Replace them?`, 'Replace', false)) run('Copying…', () => CT.copydaytotomorrow(day, true)); }); },
+    run('Copying…', () => CT.copydaytotomorrow(day, false), async (r) => { if (r.status === 'needs_confirm' && await confirmBox('Replace tomorrow?', `${longDate(addDays(todayStr(), 1))} already has ${r.existing} food${r.existing === 1 ? '' : 's'} in the meals being copied. Replace them?`, 'Replace', false)) run('Copying…', () => CT.copydaytotomorrow(day, true)); }); },
   editEntry: (el) => { const e = T('FoodEntries')[el.dataset.id]; if (e) openAmount(e, { entry: e, day: e.day, meal: e.meal }); },
   pickFood: (el, ev) => { if (ev.target.closest('[data-act=fav]')) return; const f = STASH[el.dataset.id] || T('Foods')[el.dataset.id]; if (f) openAmount(f, { day: UI.day, meal: sheetMeal(el) }); },
   fav: (el, ev) => { ev.stopPropagation(); tapAuth(); try { const r = CT.togglefavorite(el.dataset.id); el.textContent = r.favorite ? '★' : '☆'; toast(r.message, 'ok'); syncNow('fav'); } catch (e) { showBanner(e.message, null); } },
@@ -1687,18 +1852,18 @@ const ACT = {
   bannerRetry: () => { const f = bannerRetry; hideBanner(); if (f) f(); }, bannerClose: () => hideBanner(),
   reloadApp: () => { persist(); location.reload(); },
   checkUpdate: () => checkForUpdate(true),
-  restorePhotos: () => openRestorePhotos(),
   swapBooking: (el) => openSwapBooking(el.dataset.id),
   saveWeigh: () => { tapAuth(); const d = { weight: DRAFTS['w.weight'] ?? '', waist: DRAFTS['w.waist'] ?? '', bodyFat: DRAFTS['w.bf'] ?? '' }; const date = DRAFTS['w.date'] || todayStr();
     if (!num(d.weight)) { showBanner('Enter a weight first.', null); return; }
     const payload = { weight: d.weight }; if (d.waist !== '') payload.waist = d.waist; if (d.bodyFat !== '') payload.bodyFat = d.bodyFat;
-    run('Saving…', () => CT.upsertdaily(date, payload), () => { for (const k of ['w.weight', 'w.waist', 'w.bf', 'w.date']) delete DRAFTS[k]; writeLS(LS_DRAFT, DRAFTS); render(); }); },
+    run('Saving…', () => CT.upsertdaily(date, payload), () => { for (const k of ['w.weight', 'w.waist', 'w.bf', 'w.date']) delete DRAFTS[k]; writeLS(LS_DRAFT, DRAFTS); render(); pushDone('weigh', normDate(date)); }); },
   delWeigh: async (el) => { tapAuth(); if (await confirmBox('Delete weigh-in?', `Delete the weigh-in for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletedaily(el.dataset.date)); },
   delCheckin: async (el) => { tapAuth(); if (await confirmBox('Delete photo?', `Delete the ${el.dataset.slot} photo for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletecheckinphoto(el.dataset.date, el.dataset.slot)); },
   switchPhase: async () => { tapAuth(); const p = $('#phSel').value, d = $('#phDate').value; if (await confirmBox('Switch phase?', `Switch to ${PHASE_NAME[p]} from ${longDate(d)}? Targets change; history is kept.`, 'Switch', false)) run('Switching…', () => CT.switchphase(p, d)); },
   saveTargets: (el) => { tapAuth(); const g = (id) => { const v = $('#tg_' + id).value.trim(); return v === '' ? null : num(v); }; const t = { kcal: g('kcal'), kcalHigh: g('kcalHigh'), proteinMin: g('proteinMin'), proteinMax: g('proteinMax'), carbs: g('carbs'), fat: g('fat') };
     const auto = macroKcal(t.proteinMin, t.carbs, t.fat); if (auto != null) t.kcal = auto;
     if (t.proteinMin != null && t.proteinMin < 170 && el.dataset.phase === 'cut') { showBanner('The cut protein floor is 170 g — never lower.', null); return; }
+    const fb = ($('#fiberT') || {}).value; if (fb != null && fb.trim() !== S('fiber_g')) { const n = num(fb); if (fb.trim() !== '' && !(n >= 0 && n <= 150)) { showBanner('Fiber target should be between 0 and 150 g.', null); return; } CT.updatesettings({ fiber_g: fb.trim() }); }
     run('Saving…', () => CT.updatetargets(el.dataset.phase, t)); },
   saveSettings: () => { tapAuth(); const o = {}; for (const i of $$('[data-setting]')) if (i.value !== S(i.dataset.setting)) o[i.dataset.setting] = i.value; if (!Object.keys(o).length) { toast('No changes to save', 'ok'); return; } run('Saving…', () => CT.updatesettings(o)); },
   tdToggle: (el) => { tapAuth(); const set = new Set(trainingDays()); const d = Number(el.dataset.dow); set.has(d) ? set.delete(d) : set.add(d); run('Saving…', () => CT.updatesettings({ training_days: [...set].join(',') })); },
@@ -1714,14 +1879,17 @@ const CHANGE = {
   pickDay: (el) => { if (el.value) setDay(el.value); },
   tgPhase: (el) => { UI.tgPhase = el.value; render(); },
   mealPhoto: (el) => { const f = el.files && el.files[0]; if (!f) return; tapAuth(); const meal = el.dataset.meal; const day = UI.day; run('Saving photo…', () => CT.uploadfoodphoto(day, meal, f), () => closeAllSheets()); },
-  checkinFile: (el) => { const f = el.files && el.files[0]; if (!f) return; tapAuth(); run('Saving photo…', () => CT.uploadcheckinphoto(el.dataset.date, el.dataset.slot, f)); },
+  checkinFile: (el) => { const f = el.files && el.files[0]; if (!f) return; tapAuth(); const d = el.dataset.date; run('Saving photo…', () => CT.uploadcheckinphoto(d, el.dataset.slot, f), () => pushDone('photo', normDate(d))); },
+  setTheme: (el) => { try { localStorage.setItem('fitco-theme', el.value); } catch (e) {} applyTheme(); toast('Appearance saved for both apps', 'ok'); },
   importJson: (el) => { const f = el.files && el.files[0]; if (!f) return; run('Importing…', async () => { const obj = JSON.parse(await f.text()); if (!(await confirmBox('Import data?', 'Rows in the file are added or replace rows with the same id. Nothing else is deleted.', 'Import', false))) return { status: 'ok', message: 'Import cancelled' }; return CT.importjson(obj); }); }
 };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]'); if (!el) { if (UI.openMenu && !e.target.closest('.menu-pop')) { UI.openMenu = null; render(); } return; }
   const fn = ACT[el.dataset.act]; if (fn) { if (el.tagName === 'BUTTON') e.preventDefault(); fn(el, e); }
 });
-document.addEventListener('change', (e) => { const el = e.target.closest('[data-act-change]'); if (el && CHANGE[el.dataset.actChange]) CHANGE[el.dataset.actChange](el, e); });
+document.addEventListener('change', (e) => { const el = e.target.closest('[data-act-change]'); if (el && CHANGE[el.dataset.actChange]) { CHANGE[el.dataset.actChange](el, e); return; }
+  const rs = e.target.closest('[data-remset]'); if (rs) { const v = rs.value.trim(); if (!v) return; tapAuth(); saveRem({ [rs.dataset.remset]: v }); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').classList.contains('hidden')) { setMenu(false); $('#menu').focus(); } });
 document.addEventListener('input', (e) => { const el = e.target; if (el.id && el.id.startsWith('tg_')) tgRecalc(); if (el.dataset && el.dataset.draft) { DRAFTS[el.dataset.draft] = el.value; writeLS(LS_DRAFT, DRAFTS); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (UI.pendingRender && !inputBusy() && !SHEETSTACK.length) render(); }, 50));
 function setDay(d) { UI.day = d; UI.parkedOnToday = d === todayStr(); UI.openMenu = null; toast(`${relDay(d)} · ${shortDate(d)}`, 'ok', 1200); render(); }
@@ -1729,7 +1897,8 @@ function setDay(d) { UI.day = d; UI.parkedOnToday = d === todayStr(); UI.openMen
 /* ---------- 12. boot: dates, refresh cadence, service worker ---------- */
 function dateTick() {
   const t = todayStr();
-  if (t !== UI.lastToday) { const wasParked = UI.day === UI.lastToday; UI.lastToday = t; if (wasParked) { UI.day = t; UI.parkedOnToday = true; } materializeAll(); softRender(); }
+  if (t !== UI.lastToday) { const wasParked = UI.day === UI.lastToday; UI.lastToday = t; if (wasParked) { UI.day = t; UI.parkedOnToday = true; } materializeAll(); softRender(); return; }
+  if (UI.tab !== 'admin' && remKey() !== UI.remKey) softRender();   /* a reminder came due (or was done elsewhere) */
 }
 let swReg = null;
 async function checkForUpdate(manual) {
@@ -1758,6 +1927,8 @@ setInterval(() => { if (document.visibilityState === 'visible') { syncNow('tick'
   pruneLocalImages(); materializeAll(); render(); registerSW();
   if (FA.lastError() && FA.lastError() !== 'expired') showBanner('Google sign-in did not finish (' + FA.lastError() + '). Your changes are safe on this phone.', () => signIn());
   const m = location.hash.match(/photo=([\w-]+)/); if (m) setTimeout(() => openPhoto(m[1]), 300);
+  const rm = location.hash.match(/remind=(weigh|photo)/); if (rm) setTimeout(() => (rm[1] === 'weigh' ? ACT.quickWeigh() : ACT.goPhotos()), 300);
+  if (CFG.PUSH_URL && pushState() === 'on') pushSync().catch(() => {});
   syncNow('open');
 })();
 </script>

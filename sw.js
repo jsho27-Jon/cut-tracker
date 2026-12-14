@@ -11,7 +11,7 @@ const SHELL = 'ct-shell-' + VERSION;
 const RUNTIME = 'ct-runtime-' + VERSION;
 const SHELL_FILES = [
   './', './index.html', './config.js', './version.js', './auth.js', './manifest.webmanifest',
-  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'
+  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './logo.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -27,7 +27,9 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== SHELL && k !== RUNTIME).map((k) => caches.delete(k)));
+    // Only this app's own old caches (ct-…). Both FitCo apps live on the same site; before 1.5.0 this
+    // line also wiped the workout app's offline copy (and its own push settings cache).
+    await Promise.all(keys.filter((k) => k.startsWith('ct-') && k !== SHELL && k !== RUNTIME).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -92,4 +94,27 @@ self.addEventListener('fetch', (event) => {
   if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || /cdn\.jsdelivr\.net$/.test(url.hostname)) {
     event.respondWith(staleWhileRevalidate(req));
   }
+});
+
+/* Reminders (live push). The push Worker sends an empty push at the set time; this worker asks it what
+   the reminder is and shows it. The Worker's address is saved by the page in the "fitco-push-cfg" cache. */
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let msg = { title: 'The Fit Company', body: 'Time for your check-in.', url: './', tag: 'fitco' };
+    try {
+      const c = await caches.open('fitco-push-cfg'); const r = await c.match('push-cfg'); const cfg = r && await r.json();
+      const sub = await self.registration.pushManager.getSubscription();
+      if (cfg && cfg.url && sub) { const x = await fetch(cfg.url + '/next?endpoint=' + encodeURIComponent(sub.endpoint), { cache: 'no-store' }); if (x.ok) msg = Object.assign(msg, await x.json()); }
+    } catch (e) { /* show the generic reminder */ }
+    await self.registration.showNotification(msg.title, { body: msg.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: msg.tag, renotify: true, data: { url: msg.url } });
+  })());
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) if (w.url.startsWith(self.registration.scope)) { await w.focus(); try { await w.navigate(url); } catch (e) {} return; }
+    await self.clients.openWindow(url);
+  })());
 });
