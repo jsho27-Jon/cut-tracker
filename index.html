@@ -19,6 +19,7 @@ var m=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'d
 document.documentElement.dataset.theme=m;var mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=m==='light'?'#e9eef5':'#0b1d3a'})();</script>
 <script src="version.js"></script>
 <script src="cards.js"></script>
+<script src="ptr.js"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <style>
@@ -238,6 +239,9 @@ main.withbar{padding-bottom:96px}
 .ai-item{display:grid;grid-template-columns:1fr auto;gap:6px 8px;padding:10px 0;border-top:1px solid var(--glass-border)}
 .ai-item .in{min-height:40px;padding:6px 10px}.ai-item .g5{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .ai-item .g5 label{font-size:11px;color:var(--ink-soft)}.ai-tot{font:700 18px var(--cond);margin:10px 0}
+.date-today{display:flex;gap:8px;align-items:stretch}.date-today .in{flex:1;min-width:0}.date-today .today-btn{flex:none;min-height:44px}
+.datebar{flex-wrap:wrap}.daytoday{flex:0 0 100%;min-height:40px;margin-top:4px}
+.smart .row{gap:10px}.smart b.big{font:800 26px var(--cond)}
 .checkin-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}.checkin-btns .btn{min-height:54px;font:800 18px var(--cond);letter-spacing:.03em}
 #view.withbar ~ #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 .remind{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,138,42,.65)!important;background:linear-gradient(170deg,rgba(255,138,42,.22),rgba(255,138,42,.06))!important}
@@ -264,13 +268,14 @@ main.withbar{padding-bottom:96px}
 #splash.out{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#splash .sp-icon{display:none}#splash .sp-logo,#splash p,#splash .sp-glow{animation:none;opacity:1}}
 </style>
+<style>.menu{padding:0!important;border-radius:50%!important;overflow:hidden;background:#fff!important;border:2px solid rgba(255,255,255,.35)!important}.menu img{width:100%;height:100%;display:block;border-radius:50%}</style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-glow"></div><img class="sp-icon" src="icon-512.png" alt=""><img class="sp-logo" src="logo.png" alt=""><div class="sp-text"><p class="sp-greet" id="sp-greet"></p><p class="sp-brand">The Fit <b>Company</b> <small>by JBS</small></p></div></div>
 <script>(function(){var g=document.getElementById('sp-greet');if(g)g.textContent=(function(){var h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4,g=['Early morning','Good morning','Good afternoon','Good evening','Late night'],n='';try{var c=JSON.parse(localStorage.getItem('fitco-greet')||'null');if(c&&c[i])g[i]=c[i];n=(localStorage.getItem('fitco-name')||'').trim()}catch(e){}return g[i]+(n?', '+n:'')})();setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},2400)})()</script>
 <header class="top">
-  <button class="menu" id="menu" data-act="menu" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><img src="logo.png" alt=""><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">by JBS · FitCo. Tracker</span></span></a>
+  <button class="menu" id="menu" data-act="menu" aria-label="Menu (The Fit Company logo)" aria-expanded="false" aria-controls="drawer"><img src="logo.png" alt=""></button>
+  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">by JBS · FitCo. Tracker</span></span></a>
   <button class="pill" id="syncPill" data-act="syncPill">…</button>
   <nav class="drawer hidden" id="drawer" aria-label="Sections">
     <button data-act="tab" data-tab="food">Food</button>
@@ -1377,7 +1382,7 @@ function render() {
   if (UI.tab === 'food') v.innerHTML = fatalHtml() + remindersHtml() + viewFood();
   else if (UI.tab === 'cut') { v.innerHTML = fatalHtml() + title('Progress') + `<div class="checkin-btns"><button class="btn big" data-act="goWeighin">Weigh in</button><button class="btn big" data-act="takePhoto">Take photo</button></div>` + remindersHtml() + `<div id="cutCards">${viewCut()}</div>`; window.FitcoCards && FitcoCards.apply($('#cutCards'), 'ct-progress'); hydrateCheckinThumbs(); }
   else v.innerHTML = fatalHtml() + title('Admin') + viewAdmin();
-  UI.remKey = remKey();
+  UI.remKey = remKey(); addTodayBtns(v);
   for (const el of $$('[data-draft]', v)) if (DRAFTS[el.dataset.draft] != null) el.value = DRAFTS[el.dataset.draft];
   hydratePhotoThumbs();
 }
@@ -1394,7 +1399,7 @@ function viewFood() {
   const tmr = addDays(todayStr(), 1), tmrTxt = parseYmd(tmr).toLocaleDateString(undefined, { weekday: 'short', month: 'numeric', day: 'numeric' });
   let h = `<div class="datebar glass mt">
     <button class="icon-btn" data-act="dayPrev" aria-label="Previous day">‹</button>
-    <div class="d">${relDay(UI.day)}<small>${longDate(UI.day)}</small><input type="date" value="${UI.day}" data-act-change="pickDay" aria-label="Pick a date"></div>
+    <div class="d">${relDay(UI.day)}<small>${longDate(UI.day)}</small><input type="date" value="${UI.day}" data-act-change="pickDay" aria-label="Pick a date"></div>${UI.day !== todayStr() ? `<button class="btn soft sm daytoday" data-act="goToday">Today</button>` : ''}
     <button class="icon-btn" data-act="dayNext" aria-label="Next day">›</button></div>
     <div id="reloadDay" class="reload-day hidden"><span class="muted">Still checking for updates…</span> <button data-act="reloadDay">Reload this day</button></div>
   <section class="card glass">
@@ -1440,6 +1445,7 @@ function viewCut() {
       <div><b>${waistTxt}</b><span>${esc(waistDelta)}</span></div>
       <div><b>${s.toGoal == null ? '—' : r1(Math.max(0, s.toGoal)) + ' lb'}</b><span>to goal ${esc(S('goal_low'))}–${esc(S('goal_high'))} lb</span></div>
     </div></section>`;
+  h += smartCardHtml();
   if (s.flag) h += `<section class="card glass" data-card="pace" data-title="Pace check"><h2>Pace check</h2><div class="flag ${s.flag.kind === 'slow' ? 'slow' : s.flag.kind === 'fast' ? 'fast' : 'okk'}">${esc(s.flag.text)}</div><p class="muted small">Suggest only — targets never change automatically.</p></section>`;
   if (s.minicut) h += `<section class="card glass" data-card="minicut" data-title="Mini cut check"><h2>Mini cut check</h2><div class="flag ${s.minicut.due ? 'slow' : 'okk'}">${s.minicut.due ? 'A mini cut may be due.' : 'No mini cut needed yet.'}${s.minicut.reasons.length ? '<ul>' + s.minicut.reasons.map((r) => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}</div><p class="muted small">Expect one only after 3–4+ months of lean massing: 3–4 weeks at ~${esc(S('minicut_rate_pct'))}%/week. Never straight out of a long cut.</p></section>`;
   h += `<section class="card glass chart" data-card="trend" data-title="Weight trend"><h2>Weight trend</h2>${chartSvg()}<div class="row muted small mt"><span>━ 7-day average</span><span>┅ target path (${esc(S('rate_low'))}–${esc(S('rate_high'))} lb/wk)</span></div></section>`;
@@ -1579,6 +1585,49 @@ function viewAdmin() {
 /* Calories follow the macros: protein floor × 4 + carbs × 4 + fat × 9. When all three are filled in,
    the calorie target is computed (read-only) and updates as the macros are edited. If carbs or fat
    are left blank (e.g. maintenance, bulk), calories stay a number he types. */
+/* ---------- 1.5.7: smart targets (no AI) ----------
+   Every 2 weeks, on your photo check-in days, the app compares the last two weeks' weight trend (7-day
+   averages) with your phase's target pace and how many days you logged food, and suggests a calorie change
+   taken from carbs. Nothing changes until you tap Apply. Cut / mini cut use the stall_slow / stall_fast
+   pace settings; bulk aims for 0.25–0.5 lb/week gained; maintenance holds within ±0.5 lb/week. */
+function lastCheckin(d) { const r = remSettings().photo; if (!r.anchor) return null; let n = daysBetween(r.anchor, d); if (n < 0) return null; return addDays(r.anchor, n - (n % r.every)); }
+function smartSuggestion() {
+  const today = todayStr(), ci = lastCheckin(today); if (!ci || S('smart_done') === ci) return null;
+  const s = computeStats(), ph = s.phase, t = settingsTargets(ph.phase);
+  if (!t || t.carbs == null || t.proteinMin == null || t.fat == null) return null;
+  const from = addDays(ci, -13); let logged = 0; for (let d = from; d <= ci; d = addDays(d, 1)) if (entriesFor(d).length) logged++;
+  const base = { checkin: ci, phase: ph.phase, logged, w1: s.w1, w2: s.w2, kcal: macroKcal(t.proteinMin, t.carbs, t.fat), carbs: t.carbs };
+  if (s.w1 == null || s.w2 == null) return { ...base, change: 0, why: 'Not enough weigh-ins yet: it needs two full weeks of them.' };
+  if (logged < 10) return { ...base, change: 0, why: `You logged food on ${logged} of the last 14 days. Log at least 10 for a reliable suggestion; no change for now.` };
+  const lossWk = (s.w1 + s.w2) / 2;   // positive = losing
+  let change = 0, why = '';
+  if (ph.phase === 'cut' || ph.phase === 'minicut') {
+    const slow = SN('stall_slow_lb_wk'), fast = SN('stall_fast_lb_wk');
+    if (lossWk < slow) { change = -150; why = `You lost ${r1(lossWk)} lb/week on average, under your ${slow} lb/week minimum.`; }
+    else if (lossWk > fast) { change = 150; why = `You lost ${r1(lossWk)} lb/week on average, over your ${fast} lb/week limit — easing off protects muscle.`; }
+    else why = `You lost ${r1(lossWk)} lb/week on average, inside your ${slow}–${fast} lb/week range. Hold.`;
+  } else if (ph.phase === 'bulk') {
+    const gain = -lossWk;
+    if (gain < 0.25) { change = 150; why = `You gained ${r1(gain)} lb/week on average, under 0.25 lb/week.`; }
+    else if (gain > 0.5) { change = -100; why = `You gained ${r1(gain)} lb/week on average, over 0.5 lb/week — slowing it keeps fat gain down.`; }
+    else why = `You gained ${r1(gain)} lb/week on average, inside 0.25–0.5 lb/week. Hold.`;
+  } else {
+    if (lossWk > 0.5) { change = 100; why = `You're losing ${r1(lossWk)} lb/week; maintenance should hold steady.`; }
+    else if (lossWk < -0.5) { change = -100; why = `You're gaining ${r1(-lossWk)} lb/week; maintenance should hold steady.`; }
+    else why = `Your weight is steady (${r1(-lossWk)} lb/week). Hold.`;
+  }
+  let newCarbs = Math.max(50, Math.round((t.carbs + change / 4) / 5) * 5);
+  if (change && newCarbs === t.carbs) { change = 0; why += ' Carbs are already at the 50 g floor, so no carb change is suggested.'; }
+  return { ...base, change, why, newCarbs, newKcal: macroKcal(t.proteinMin, newCarbs, t.fat) };
+}
+function smartCardHtml() {
+  const sg = smartSuggestion(); if (!sg) return '';
+  return `<section class="card glass smart" data-card="smart" data-title="Check-in suggestion"><h2>Check-in suggestion · ${shortDate(sg.checkin)}</h2>
+    <p>${esc(sg.why)}</p><p class="muted small">Logged food ${sg.logged}/14 days · phase: ${PHASE_NAME[sg.phase]}</p>
+    ${sg.change ? `<div class="row wrap"><div><span class="muted small" style="display:block">Now</span><b class="big">${fmt(sg.kcal)}</b> kcal · carbs ${fmt(sg.carbs)} g</div><div><span class="muted small" style="display:block">Suggested</span><b class="big">${fmt(sg.newKcal)}</b> kcal · carbs ${fmt(sg.newCarbs)} g</div></div>
+    <div class="row mt"><button class="btn big" data-act="smartApply">Apply</button><button class="btn soft big" data-act="smartSkip">Not now</button></div>`
+    : `<div class="row mt"><button class="btn soft big" data-act="smartSkip">Got it</button></div>`}</section>`;
+}
 function macroKcal(pMin, c, f) { return pMin == null || c == null || f == null ? null : Math.round(pMin * 4 + c * 4 + f * 9); }
 function macroBreakdown(pMin, c, f, saved) {
   const k = macroKcal(pMin, c, f);
@@ -1589,14 +1638,21 @@ function tgRecalc() {
   const n = (id) => { const el = $('#tg_' + id); if (!el) return null; const v = el.value.trim(); return v === '' ? null : num(v); };
   const k = macroKcal(n('proteinMin'), n('carbs'), n('fat')), kin = $('#tg_kcal'), br = $('#tg_break'); if (!kin || !br) return;
   const saved = num(kin.dataset.saved);
-  if (k != null) { kin.value = k; kin.readOnly = true; } else kin.readOnly = false;
+  if (k != null && document.activeElement !== kin) kin.value = k; kin.readOnly = false;
   br.innerHTML = macroBreakdown(n('proteinMin'), n('carbs'), n('fat'), saved);
-  const lab = $('#tg_kcal_l'); if (lab) lab.textContent = k != null ? 'Calories (from macros)' : 'Calories (kcal)';
+  const lab = $('#tg_kcal_l'); if (lab) lab.textContent = 'Calories (type a number and carbs adjust)';
+}
+/* Typing calories: keep protein floor and fat, set carbs so the macros add up (kcal = 4P + 4C + 9F). */
+function tgFromKcal() {
+  const n = (id) => { const el = $('#tg_' + id); const v = el ? el.value.trim() : ''; return v === '' ? null : num(v); };
+  const kcal = n('kcal'), p = n('proteinMin'), f = n('fat'), c = $('#tg_carbs'); if (kcal == null || p == null || f == null || !c) return;
+  const carbs = Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4));
+  c.value = carbs; $('#tg_break').innerHTML = macroBreakdown(p, carbs, f, num($('#tg_kcal').dataset.saved)) + (carbs === 0 && kcal < 4 * p + 9 * f ? ' <span style="color:var(--warn)">— that\'s fewer calories than protein and fat alone; lower fat or raise calories.</span>' : '');
 }
 function targetsForm(phase) {
   const t = settingsTargets(phase); const v = (x) => (x == null ? '' : x);
   const auto = macroKcal(t.proteinMin, t.carbs, t.fat);
-  return `<div class="grid2"><div><label class="f" id="tg_kcal_l">${auto != null ? 'Calories (from macros)' : 'Calories (kcal)'}</label><input class="in" inputmode="numeric" id="tg_kcal" data-saved="${v(t.kcal)}" value="${auto != null ? auto : v(t.kcal)}"${auto != null ? ' readonly' : ''}></div><div><label class="f">Calories high (range, optional)</label><input class="in" inputmode="numeric" id="tg_kcalHigh" value="${v(t.kcalHigh)}"></div></div>
+  return `<div class="grid2"><div><label class="f" id="tg_kcal_l">Calories (type a number and carbs adjust)</label><input class="in" inputmode="numeric" id="tg_kcal" data-saved="${v(t.kcal)}" value="${auto != null ? auto : v(t.kcal)}"></div><div><label class="f">Calories high (range, optional)</label><input class="in" inputmode="numeric" id="tg_kcalHigh" value="${v(t.kcalHigh)}"></div></div>
   <div class="grid2"><div><label class="f">Protein floor (g)</label><input class="in" inputmode="numeric" id="tg_proteinMin" value="${v(t.proteinMin)}"></div><div><label class="f">Protein top (g)</label><input class="in" inputmode="numeric" id="tg_proteinMax" value="${v(t.proteinMax)}"></div></div>
   <div class="grid2"><div><label class="f">Carbs (g)</label><input class="in" inputmode="numeric" id="tg_carbs" value="${v(t.carbs)}"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="numeric" id="tg_fat" value="${v(t.fat)}"></div></div>
   <p class="muted small" id="tg_break">${macroBreakdown(t.proteinMin, t.carbs, t.fat, t.kcal)}</p>
@@ -1618,10 +1674,19 @@ function settingsForm() {
 
 /* --- sheets (bottom panels) --- */
 const SHEETSTACK = [];
+/* A "Today" button beside each date box (Android's calendar has none). */
+function addTodayBtns(root) {
+  $$('input.in[type="date"]', root).forEach((inp) => {
+    if (inp.dataset.today) return; inp.dataset.today = '1';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn soft sm today-btn'; b.textContent = 'Today';
+    b.addEventListener('click', () => { inp.value = todayStr(); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); });
+    const wrap = document.createElement('div'); wrap.className = 'date-today'; inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp); wrap.appendChild(b);
+  });
+}
 function openSheet(title, body, onMount) {
   const w = document.createElement('div'); w.className = 'sheet-wrap';
   w.innerHTML = `<div class="sheet-backdrop" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-act="closeSheet" aria-label="Close">✕</button></div><div class="sheet-body">${body}</div></div>`;
-  document.body.appendChild(w); SHEETSTACK.push(w); if (onMount) onMount(w); return w;
+  document.body.appendChild(w); SHEETSTACK.push(w); addTodayBtns(w); if (onMount) onMount(w); return w;
 }
 function closeSheet() { const w = SHEETSTACK.pop(); if (w) w.remove(); if (!SHEETSTACK.some((s) => s.querySelector('video'))) stopScanner(); if (UI.pendingRender && !SHEETSTACK.length) softRender(); }
 function closeAllSheets() { while (SHEETSTACK.length) closeSheet(); }
@@ -1936,6 +2001,7 @@ function openTakePhoto() {
 }
 function setMenu(open) { $('#drawer').classList.toggle('hidden', !open); $('#scrim').classList.toggle('hidden', !open); $('#menu').setAttribute('aria-expanded', String(open)); }
 
+window.FitcoBeforeReload = () => syncNow('refresh');
 /* --- event wiring --- */
 const ACT = {
   tab: (el) => { setMenu(false); UI.tab = el.dataset.tab; UI.openMenu = null; render(); window.scrollTo(0, 0); },
@@ -1944,6 +2010,9 @@ const ACT = {
   quickWeigh: () => { UI.tab = 'cut'; render(); window.scrollTo(0, 0); },
   goWeighin: () => { if (UI.tab !== 'cut') { UI.tab = 'cut'; render(); } const s = $('#weighin'); if (s) { if (s.hidden) { toast('The Weigh-in card is hidden. Tap + Weigh-in at the bottom to bring it back.', 'warn'); return; } s.scrollIntoView({ block: 'start', behavior: 'smooth' }); setTimeout(() => { const i = $('#wWeight'); if (i) i.focus(); }, 350); } },
   takePhoto: () => openTakePhoto(),
+  goToday: () => { UI.day = todayStr(); render(); },
+  smartApply: () => { const sg = smartSuggestion(); if (!sg || !sg.change) return; tapAuth(); run('Updating targets…', () => { const r = CT.updatetargets(sg.phase, { carbs: sg.newCarbs, kcal: sg.newKcal }); CT.updatesettings({ smart_done: sg.checkin }); return { status: 'ok', message: `Targets updated: ${fmt(sg.newKcal)} kcal, carbs ${fmt(sg.newCarbs)} g ✓` }; }); },
+  smartSkip: () => { const sg = smartSuggestion(); if (!sg) return; CT.updatesettings({ smart_done: sg.checkin }); render(); setTimeout(() => syncNow('settings'), 30); },
   resetCards: async () => { if (!(await confirmBox('Reset card layout?', 'Put the Progress cards back in their original order, with every card showing?', 'Reset'))) return; FitcoCards.reset('ct-progress'); toast('Card layout reset ✓', 'ok'); },
   goPhotos: () => { UI.tab = 'cut'; render(); const s = $('#photos'); if (s) s.scrollIntoView({ block: 'start' }); },
   scanLabel: () => openLabelScan(),
@@ -2021,7 +2090,7 @@ document.addEventListener('change', (e) => { const el = e.target.closest('[data-
   const rt = e.target.closest('[data-remtime]'); if (rt) { tapAuth(); saveRem({ [rt.dataset.remtime]: readTimePick(rt.dataset.remtime) }); return; }
   const rs = e.target.closest('[data-remset]'); if (rs) { const v = rs.value.trim(); if (!v) return; tapAuth(); saveRem({ [rs.dataset.remset]: v }); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').classList.contains('hidden')) { setMenu(false); $('#menu').focus(); } });
-document.addEventListener('input', (e) => { const el = e.target; if (el.id && el.id.startsWith('tg_')) tgRecalc(); if (el.dataset && el.dataset.draft) { DRAFTS[el.dataset.draft] = el.value; writeLS(LS_DRAFT, DRAFTS); } });
+document.addEventListener('input', (e) => { const el = e.target; if (el.id === 'tg_kcal') tgFromKcal(); else if (el.id && el.id.startsWith('tg_')) tgRecalc(); if (el.dataset && el.dataset.draft) { DRAFTS[el.dataset.draft] = el.value; writeLS(LS_DRAFT, DRAFTS); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (UI.pendingRender && !inputBusy() && !SHEETSTACK.length) render(); }, 50));
 function setDay(d) { UI.day = d; UI.parkedOnToday = d === todayStr(); UI.openMenu = null; toast(`${relDay(d)} · ${shortDate(d)}`, 'ok', 1200); render(); }
 
