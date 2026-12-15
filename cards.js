@@ -10,6 +10,7 @@
 (function () {
   const LP_MS = 480, MOVE_TOL = 10;
   const state = {};   // screen key → { editing, draft: {order, hidden}, snap }
+  const natural = {}; // screen key → the cards' original order, as the app first drew them
   const load = (k) => { try { return JSON.parse(localStorage.getItem('fitco-cards:' + k)) || {}; } catch (e) { return {}; } };
   const save = (k, v) => { try { localStorage.setItem('fitco-cards:' + k, JSON.stringify(v)); } catch (e) {} };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -34,6 +35,11 @@
 .fc-foot{margin-top:14px;display:flex;justify-content:center}
 .fc-add{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 16px;border-radius:999px;border:1px dashed currentColor;background:transparent;color:inherit;font:600 15px system-ui,sans-serif;cursor:pointer;opacity:.85}
 .fc-add b{font-size:20px;line-height:1}
+.fc-rail{position:fixed;right:2px;top:calc(76px + env(safe-area-inset-top));bottom:calc(16px + env(safe-area-inset-bottom));width:46px;z-index:40;touch-action:none;cursor:pointer}
+.fc-rail::before{content:"";position:absolute;right:10px;top:0;bottom:0;width:10px;border-radius:6px;background:rgba(127,140,160,.35)}
+.fc-rail i{position:absolute;right:4px;width:22px;min-height:64px;border-radius:12px;background:#a9c25a;border:2px solid #0b1d3a;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.fc-rail i::after{content:"";position:absolute;left:5px;right:5px;top:50%;height:8px;margin-top:-4px;border-top:2px solid #0b1d3a;border-bottom:2px solid #0b1d3a}
+.fc-edit{padding-right:34px}
 .fc-hint{margin:12px 0 0;font:500 12px system-ui,sans-serif;opacity:.6;text-align:center}
 .fc-menu{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 .fc-menu .fc-sheet{width:min(560px,100%);max-height:70vh;overflow:auto;background:#14294f;color:#f2f5f5;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -20px 60px rgba(0,0,0,.5)}
@@ -52,7 +58,8 @@
   function layoutFor(key, cards) {
     const st = state[key], src = st && st.editing ? st.draft : load(key);
     const order = src.order || [], known = new Set(src.known || order), hidden = new Set(src.hidden || []);
-    const now = cards.map((el) => el.dataset.card), have = new Set(now);
+    let now = cards.map((el) => el.dataset.card); const have = new Set(now);
+    if (natural[key]) now = [...natural[key].filter((k) => have.has(k)), ...now.filter((k) => !natural[key].includes(k))];
     const keys = [...order.filter((k) => have.has(k)), ...now.filter((k) => !order.includes(k) && known.has(k)), ...now.filter((k) => !order.includes(k) && !known.has(k))];
     return { keys, hidden, hasSaved: !!src.order };
   }
@@ -63,12 +70,14 @@
     const st = state[key] || (state[key] = { editing: false });
     const cards = cardsOf(container), byKey = {};
     cards.forEach((el) => { byKey[el.dataset.card] = el; });
+    if (container.dataset.fcNat !== key) { container.dataset.fcNat = key; natural[key] = cards.map((el) => el.dataset.card); }   // a freshly drawn screen = original order
     const lay = layoutFor(key, cards);
     container.querySelectorAll(':scope > .fc-bar, :scope > .fc-foot, :scope > .fc-hint').forEach((n) => n.remove());
     lay.keys.forEach((k) => { const el = byKey[k]; container.appendChild(el); el.hidden = lay.hidden.has(k); el.querySelectorAll(':scope > .fc-ctl').forEach((x) => x.remove()); });
     // remember which cards this screen has seen, so ones added later land at the bottom
     if (!st.editing) { const s = load(key); const seen = new Set(s.known || []); let ch = false; lay.keys.forEach((k) => { if (!seen.has(k)) { seen.add(k); ch = true; } }); if (ch) { s.known = [...seen]; if (s.order) s.order = lay.keys; save(key, s); } }
     container.classList.toggle('fc-edit', st.editing);
+    rail(st.editing);
     const hid = lay.keys.filter((k) => lay.hidden.has(k));
     if (st.editing) {
       const vis = lay.keys.filter((k) => !lay.hidden.has(k));
@@ -192,6 +201,24 @@
       d.card.classList.remove('fc-drag'); d.card.style.translate = '';
       if (d.moved) { state[key].draft.order = currentDraft(container, key).order; apply(container, key); }
     }
+  }
+  /* Scroll bar while editing: the cards don't scroll the page then (they're for dragging), so this rail does.
+     Drag the thumb, or tap anywhere on the rail to jump there. */
+  let railEl = null, railTick = null;
+  function rail(on) {
+    if (!on) { if (railEl) { railEl.remove(); railEl = null; window.removeEventListener('scroll', railTick); } return; }
+    if (railEl) { railTick(); return; }
+    railEl = document.createElement('div'); railEl.className = 'fc-rail'; railEl.setAttribute('role', 'scrollbar'); railEl.setAttribute('aria-label', 'Scroll the page'); railEl.setAttribute('aria-orientation', 'vertical');
+    railEl.innerHTML = '<i></i>'; document.body.appendChild(railEl);
+    const thumb = railEl.firstChild;
+    const geo = () => { const r = railEl.getBoundingClientRect(), max = Math.max(1, document.documentElement.scrollHeight - innerHeight), th = Math.max(64, r.height * innerHeight / document.documentElement.scrollHeight); return { r, max, th }; };
+    railTick = () => { if (!railEl) return; const g = geo(); thumb.style.height = g.th + 'px'; thumb.style.top = ((g.r.height - g.th) * (scrollY / g.max)) + 'px'; railEl.setAttribute('aria-valuenow', String(Math.round(100 * scrollY / g.max))); };
+    let grab = null;
+    const go = (y) => { const g = geo(); const f = Math.min(1, Math.max(0, (y - g.r.top - grab) / Math.max(1, g.r.height - g.th))); window.scrollTo(0, f * g.max); };
+    railEl.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const t = thumb.getBoundingClientRect(); grab = (e.clientY >= t.top && e.clientY <= t.bottom) ? e.clientY - t.top : t.height / 2; try { railEl.setPointerCapture(e.pointerId); } catch (er) {} go(e.clientY); });
+    railEl.addEventListener('pointermove', (e) => { if (grab != null) { e.preventDefault(); go(e.clientY); } });
+    ['pointerup', 'pointercancel'].forEach((t) => railEl.addEventListener(t, () => { grab = null; }));
+    window.addEventListener('scroll', railTick, { passive: true }); railTick();
   }
   window.FitcoCards = {
     apply,
