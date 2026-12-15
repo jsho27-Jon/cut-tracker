@@ -232,6 +232,12 @@ header.top .pill{font-size:12px;padding:4px 10px;min-height:30px;max-width:28vw;
 .qbar .btn.soft{font:800 17px var(--cond)}
 .qbar .scanb{flex:none;width:58px;padding:0;display:grid;place-items:center}
 main.withbar{padding-bottom:96px}
+.pp{display:inline-flex;gap:8px;flex-wrap:wrap}.pp label{display:inline-flex;align-items:center;justify-content:center}
+.btn.big + .btn.big{margin-top:0}.pp .btn.big{flex:1 1 140px}
+.tp-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--glass-border)}.tp-row:first-of-type{border-top:0}.tp-row b{font:700 18px var(--cond)}
+.ai-item{display:grid;grid-template-columns:1fr auto;gap:6px 8px;padding:10px 0;border-top:1px solid var(--glass-border)}
+.ai-item .in{min-height:40px;padding:6px 10px}.ai-item .g5{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ai-item .g5 label{font-size:11px;color:var(--ink-soft)}.ai-tot{font:700 18px var(--cond);margin:10px 0}
 .checkin-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}.checkin-btns .btn{min-height:54px;font:800 18px var(--cond);letter-spacing:.03em}
 #view.withbar ~ #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 .remind{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,138,42,.65)!important;background:linear-gradient(170deg,rgba(255,138,42,.22),rgba(255,138,42,.06))!important}
@@ -1235,6 +1241,65 @@ async function uploadFoodPhoto(day, meal, file) {
   putRec('FoodPhotos', rec);
   return { status: 'ok', photo: rec, message: `Photo saved to ${MEAL_NAME[meal]} ✓ — awaiting estimate` };
 }
+/* ---------- 1.5.4: photo reading (Google Gemini, through the FitCo Worker) ----------
+   The phone sends a sharp copy of the photo to the Worker, which asks Gemini and sends back numbers.
+   Nothing is saved until you check the numbers and tap Save / Log. If reading isn't set up yet or fails,
+   the photo goes to Muse as before. */
+const aiBase = () => (CFG.AI_URL || CFG.PUSH_URL || '').replace(/\/$/, '');
+function photoPick(takeTxt, chooseTxt, attrs, cls) {
+  return `<span class="pp"><label class="${cls}">${takeTxt}<input type="file" accept="image/*" capture="environment" class="hidden" ${attrs}></label><label class="${cls} soft">${chooseTxt}<input type="file" accept="image/*" class="hidden" ${attrs}></label></span>`;
+}
+async function aiRead(kind, fileOrUrl, hint) {
+  if (!aiBase()) { const e = new Error('Photo reading isn\'t set up yet.'); e.notSetUp = true; throw e; }
+  const image = typeof fileOrUrl === 'string' ? fileOrUrl : await resizeToDataUrl(fileOrUrl, 1280, 0.8, 1400000);
+  const r = await withTimeout((signal) => fetch(aiBase() + '/read-photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, image, hint: String(hint || '').slice(0, 120) }), signal }), 60000);
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 501) { const e = new Error('Photo reading isn\'t set up yet.'); e.notSetUp = true; throw e; }
+  if (!r.ok) throw new Error(j.error || ('Photo reader said ' + r.status));
+  return j;
+}
+function readLabel(file, name, brand) {
+  toast('Reading the label…', 'progress');
+  aiRead('label', file, [name, brand].filter(Boolean).join(' · ')).then((x) => {
+    toast('Label read ✓ — check the numbers', 'ok');
+    if (!x.readable) { showBanner('Couldn\'t read that label clearly. Try again straight-on, with good light.', null); return; }
+    closeAllSheets();
+    const sg = num(x.servingGrams);
+    openCustom(null, { name: name || x.name || '', brand: brand || x.brand || '', servingLabel: x.servingLabel || '1 serving', servingGrams: sg || '', basis: 'serving',
+      p100: num(x.protein) ?? '', c100: num(x.carbs) ?? '', f100: num(x.fat) ?? '', fib100: num(x.fiber) ?? '',
+      note: `Read from your photo${x.kcal != null ? ` (label says ${fmt(num(x.kcal))} kcal per serving)` : ''}. Numbers below are per serving — check them, then save.${sg ? '' : ' The label didn\'t show a weight in grams: enter the serving weight before saving.'}` });
+  }).catch((e) => {
+    if (e.notSetUp) { run('Saving label…', () => uploadLabelPhoto(file, name, brand), () => closeAllSheets()); return; }
+    toast('', 'ok'); confirmBox('Couldn\'t read the label', `${esc(e.message)}. Send the photo to Muse instead?`, 'Send to Muse').then((ok) => { if (ok) run('Saving label…', () => uploadLabelPhoto(file, name, brand), () => closeAllSheets()); });
+  });
+}
+/* Meal photo → items with portions and macros → you check them → one logged entry for the meal. */
+function readMeal(photoId, fileOrUrl) {
+  const p = T('FoodPhotos')[photoId]; if (!p) return;
+  toast('Reading your meal…', 'progress');
+  aiRead('meal', fileOrUrl, MEAL_NAME[p.meal]).then((x) => { toast('Meal read ✓ — check the portions', 'ok'); openMealReview(photoId, x); })
+    .catch((e) => { if (e.notSetUp) { toast('Photo saved ✓ — Muse will estimate it', 'ok'); return; } showBanner('Couldn\'t read the meal photo: ' + e.message + '. It\'s saved; Muse can estimate it, or tap it to try again.', null); });
+}
+function openMealReview(photoId, x) {
+  const p = T('FoodPhotos')[photoId]; if (!p) return;
+  const items = (x.items || []).length ? x.items : [{ name: 'Meal', grams: '', protein: '', carbs: '', fat: '', fiber: '' }];
+  const row = (it, i) => `<div class="ai-item" data-i="${i}"><input class="in" data-k="name" value="${esc(it.name || '')}" aria-label="Food"><input class="in" data-k="grams" inputmode="decimal" style="width:84px" value="${esc(it.grams ?? '')}" aria-label="Grams" placeholder="g">
+    <div class="g5">${[['protein', 'Protein g'], ['carbs', 'Carbs g'], ['fat', 'Fat g'], ['fiber', 'Fiber g']].map(([k, l]) => `<label>${l}<input class="in" data-k="${k}" inputmode="decimal" value="${esc(it[k] ?? '')}"></label>`).join('')}<label>&nbsp;<button class="btn soft sm" data-rm="${i}" aria-label="Remove ${esc(it.name || 'item')}">✕</button></label></div></div>`;
+  const w = openSheet(`Check your ${MEAL_NAME[p.meal]}`, `<p class="muted">Estimated from your photo${x.confidence ? ` (${esc(x.confidence)} confidence)` : ''}. Fix any portion or food, then log it.${x.notes ? ' ' + esc(x.notes) : ''}</p>
+    <div id="aiItems">${items.map(row).join('')}</div><button class="btn soft sm mt" id="aiAdd">+ Add an item</button>
+    <div class="ai-tot" id="aiTot"></div><button class="btn big" id="aiLog">Log to ${MEAL_NAME[p.meal]}</button><button class="btn soft big mt" id="aiLater">Not now (Muse can estimate it)</button>`);
+  const read = () => $$('.ai-item', w).map((el) => { const g = (k) => $(`[data-k="${k}"]`, el).value.trim(); return { name: g('name'), grams: num(g('grams')), protein: num(g('protein')) || 0, carbs: num(g('carbs')) || 0, fat: num(g('fat')) || 0, fiber: num(g('fiber')) || 0 }; }).filter((it) => it.name || it.protein || it.carbs || it.fat);
+  const tot = () => { const its = read(); const t = its.reduce((a, it) => ({ g: a.g + (it.grams || 0), p: a.p + it.protein, c: a.c + it.carbs, f: a.f + it.fat, fb: a.fb + it.fiber }), { g: 0, p: 0, c: 0, f: 0, fb: 0 });
+    $('#aiTot', w).textContent = `${fmt(kcalPer100(t.p, t.c, t.f, t.fb))} kcal · P ${fmt(t.p)} · C ${fmt(t.c)} · F ${fmt(t.f)} · Fiber ${fmt(t.fb)}`; return { its, t }; };
+  w.addEventListener('input', tot); tot();
+  w.addEventListener('click', (e) => { const rm = e.target.closest('[data-rm]'); if (rm) { rm.closest('.ai-item').remove(); tot(); } });
+  $('#aiAdd', w).addEventListener('click', () => { $('#aiItems', w).insertAdjacentHTML('beforeend', row({ name: '' }, $$('.ai-item', w).length)); });
+  $('#aiLater', w).addEventListener('click', () => closeAllSheets());
+  $('#aiLog', w).addEventListener('click', () => { const { its, t } = tot(); if (!its.length) { showBanner('Add at least one food.', null); return; } tapAuth();
+    const name = its.map((it) => it.name || 'Food').join(', ').slice(0, 90);
+    run('Logging…', () => CT.logphotoestimate(photoId, { name, grams: t.g || '', protein: t.p, carbs: t.c, fat: t.f, fiber: t.fb }), () => closeAllSheets()); });
+}
+
 /* Nutrition label: a sharper photo (Muse has to read the small print), saved with meal = "label".
    Muse reads it, adds the food to CT_Foods as a custom food, then marks the photo "estimated". */
 async function uploadLabelPhoto(file, name, brand) {
@@ -1571,7 +1636,7 @@ function confirmBox(title, msg, okLabel, danger) {
 function openAdd(meal) {
   const body = `<input class="in" id="q" placeholder="Search your foods, then Open Food Facts" autocomplete="off" enterkeyhint="search">
     <div class="row wrap mt"><button class="btn soft sm" data-act="scan">📷 Scan barcode</button><button class="btn soft sm" data-act="typeBarcode">Type barcode</button><button class="btn soft sm" data-act="newCustom">+ Custom food</button>
-    <label class="btn soft sm" style="display:inline-flex;align-items:center">Meal photo<input type="file" accept="image/*" class="hidden" data-act-change="mealPhoto" data-meal="${meal}"></label></div>
+    ${photoPick('📷 Meal photo', 'Choose photo', `data-act-change="mealPhoto" data-meal="${meal}"`, 'btn soft sm')}</div>
     <div id="results"></div>`;
   const w = openSheet(`Add to ${MEAL_NAME[meal]}`, body, (w) => { w.dataset.meal = meal; renderQuick(w); });
   const input = $('#q', w); let deb = null, seq = 0;
@@ -1655,7 +1720,7 @@ function customPrefill(src, grams) {
 }
 function openCustom(food, prefill) {
   const f = food || prefill || {}; const isEdit = !!food;
-  const body = `<label class="f">Name</label><input class="in" id="cn" value="${esc(f.name || '')}">
+  const body = `${f.note ? `<p class="muted">${esc(f.note)}</p>` : ''}<label class="f">Name</label><input class="in" id="cn" value="${esc(f.name || '')}">
     <label class="f">Brand (optional)</label><input class="in" id="cb" value="${esc(f.brand || '')}">
     <div class="grid2"><div><label class="f">Serving label (optional)</label><input class="in" id="csl" placeholder="1 stick, 1/2 cup" value="${esc(f.servingLabel || '')}"></div><div><label class="f">Serving weight (g)</label><input class="in" inputmode="decimal" id="csg" value="${esc(f.servingGrams || '')}"></div></div>
     <label class="f">Macros are per</label><div class="chips"><button class="chip on" data-basis="100">100 g</button><button class="chip" data-basis="serving">1 serving</button></div>
@@ -1671,6 +1736,7 @@ function openCustom(food, prefill) {
     $('#cpv', w).textContent = x.p100 == null || x.c100 == null || x.f100 == null ? 'Calories are computed from protein, carbs and fat.' : `${fmt(kcalPer100(x.p100, x.c100, x.f100, x.fib100))} kcal per 100 g${x.servingGrams ? ` · ${fmt(kcalPer100(x.p100, x.c100, x.f100, x.fib100) * x.servingGrams / 100)} kcal per ${x.servingLabel || 'serving'}` : ''} (computed)`; };
   w.addEventListener('input', upd); upd();
   $$('[data-basis]', w).forEach((b) => b.addEventListener('click', () => { basis = b.dataset.basis; $$('[data-basis]', w).forEach((x) => x.classList.toggle('on', x === b)); upd(); }));
+  if (f.basis === 'serving') { const sb = $('[data-basis="serving"]', w); if (sb) sb.click(); }   /* label numbers are per serving */
   $('#csave', w).addEventListener('click', () => { tapAuth(); const x = read(); run('Saving…', () => (isEdit ? CT.updatecustomfood(food.id, x) : CT.createcustomfood(x)), () => closeSheet()); });
   const del = $('#cdel', w); if (del) del.addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete custom food?', `Delete ${food.name}? Entries you already logged keep their name and macros.`, 'Delete', true)) run('Deleting…', () => CT.deletecustomfood(food.id), () => closeAllSheets()); });
 }
@@ -1703,13 +1769,14 @@ function openPhoto(id) {
     ${p.status !== 'estimated' && !isLabel(p) ? `<details><summary>Log an estimate</summary><label class="f">Name</label><input class="in" id="en" value="Photo estimate">
     <div class="grid2"><div><label class="f">Portion (g, optional)</label><input class="in" inputmode="decimal" id="eg"></div><div><label class="f">Protein (g)</label><input class="in" inputmode="decimal" id="ep"></div><div><label class="f">Carbs (g)</label><input class="in" inputmode="decimal" id="ec"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="decimal" id="ef"></div><div><label class="f">Fiber (g, optional)</label><input class="in" inputmode="decimal" id="efb"></div></div>
     <p class="muted small">Totals for the whole portion. Calories are computed.</p><button class="btn big" id="elog">Log estimate</button></details>
-    <button class="btn soft big mt" id="ereq">Re-request estimate</button>` : ''}
+    <button class="btn soft big mt" id="ereq">Re-request estimate</button>${aiBase() ? `<button class="btn big mt" id="eai">Estimate it now (read the photo)</button>` : ''}` : ''}
     <button class="btn danger big mt" id="pdel">Delete photo</button>`;
   const w = openSheet(isLabel(p) ? 'Nutrition label' : 'Meal photo', body);
   const show = (d) => { $('#pimg', w).src = d; };
   if (p.image) show(p.image); else if (signedIn()) fetchPhotoImage(id).then((d) => { if (d) { p.image = d; persist(); show(d); } else showBanner('That photo is no longer in the sheet.', null); }).catch((e) => showBanner("Couldn't load the photo: " + (e.message || e) + '.', () => openPhoto(id)));
   const elog = $('#elog', w); if (elog) elog.addEventListener('click', () => { tapAuth(); const est = { name: $('#en', w).value, grams: $('#eg', w).value, protein: $('#ep', w).value, carbs: $('#ec', w).value, fat: $('#ef', w).value, fiber: $('#efb', w).value };
     run('Logging estimate…', () => CT.logphotoestimate(id, est), () => closeAllSheets()); });
+  const eai = $('#eai', w); if (eai) eai.addEventListener('click', () => { if (!p.image) { showBanner('The photo is still loading. Try again in a moment.', null); return; } closeAllSheets(); readMeal(id, p.image); });
   const ereq = $('#ereq', w); if (ereq) ereq.addEventListener('click', () => { tapAuth(); run('Requesting…', () => CT.requestphotoestimate(id), () => closeSheet()); });
   $('#pdel', w).addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete photo?', 'Delete this meal photo? A food entry already logged from it stays.', 'Delete', true)) run('Deleting…', () => CT.deletefoodphoto(id), () => closeAllSheets()); });
 }
@@ -1799,6 +1866,7 @@ function nameSet(v){try{localStorage.setItem('fitco-name',String(v||'').trim().s
 function appSettingsHtml() {
   let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'dark'; } catch (e) {}
   return `<section class="card glass"><h2>Appearance</h2><select class="in" data-act-change="setTheme">${[['dark', 'Dark (default)'], ['light', 'Light'], ['auto', 'Match my phone']].map(([v, n]) => `<option value="${v}" ${v === t ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="muted small">Applies to both FitCo apps on this phone.</p>
+    <button class="btn soft big mt" data-act="resetCards">Reset card layout</button><p class="muted small">Puts the Progress cards back in their original order, with every card showing.</p>
     <label class="f">Your first name (for the greeting when the app opens)</label><input class="in" id="gName" maxlength="30" value="${esc(nameGet())}" placeholder="e.g. Jonathan">
     <details class="mt"><summary>Greeting wording</summary><div class="grid2">${greetGet().map((g, i) => `<div><label class="f">${['3–7 am', '7 am–noon', 'Noon–5 pm', '5–10 pm', '10 pm–3 am'][i]}</label><input class="in" data-greet="${i}" maxlength="40" value="${esc(g)}"></div>`).join('')}</div><p class="muted small">Shared by both apps. Clear a box to go back to the original wording.</p></details></section>`;
 }
@@ -1851,17 +1919,17 @@ function pickMeal() {
   w.addEventListener('click', (e) => { const b = e.target.closest('[data-meal-pick]'); if (!b) return; closeSheet(); openAdd(b.dataset.mealPick); });
 }
 function openLabelScan() {
-  const w = openSheet('Scan a nutrition label', `<p class="muted">Take a clear, straight-on photo of the Nutrition Facts panel. Muse reads it and adds the food to your custom foods, usually the next time you chat. Nothing is logged to a meal.</p>
+  const w = openSheet('Scan a nutrition label', `<p class="muted">Take a clear, straight-on photo of the Nutrition Facts panel. The app reads it and fills in a new custom food for you to check and save. Nothing is logged to a meal.</p>
     <label class="f">Food name (optional)</label><input class="in" id="lbName" placeholder="e.g. Greek yogurt, vanilla">
     <label class="f">Brand (optional)</label><input class="in" id="lbBrand" placeholder="e.g. Oikos Pro">
-    <label class="btn big mt" style="display:flex;align-items:center;justify-content:center">Take or choose photo<input type="file" accept="image/*" capture="environment" class="hidden" id="lbFile"></label>`);
-  $('#lbFile', w).addEventListener('change', (ev) => { const f = ev.target.files && ev.target.files[0]; if (!f) return; tapAuth(); const nm = $('#lbName', w).value, br = $('#lbBrand', w).value; run('Saving label…', () => uploadLabelPhoto(f, nm, br), () => closeAllSheets()); });
+    <div class="mt">${photoPick('📷 Take picture', 'Choose from phone', 'data-lb-file', 'btn big')}</div>`);
+  w.addEventListener('change', (ev) => { const el = ev.target.closest('[data-lb-file]'); const f = el && el.files && el.files[0]; if (!f) return; tapAuth(); const nm = $('#lbName', w).value, br = $('#lbBrand', w).value; readLabel(f, nm, br); });
 }
 /* Take photo: today's front / side / back, straight from the camera. */
 function openTakePhoto() {
   const d = todayStr(), r = T('PhotoCheckins')[d] || {};
   const w = openSheet('Progress photos · ' + shortDate(d), `<p class="muted">Bathroom mirror, fasted, same spot and light each time.</p>
-    <div class="grid3">${['front', 'side', 'back'].map((s) => `<label class="btn ${r[s + 'Id'] || r[s + 'Pending'] ? 'soft' : ''} big" style="display:flex;align-items:center;justify-content:center;text-transform:capitalize">${r[s + 'Id'] || r[s + 'Pending'] ? '✓ ' : ''}${s}<input type="file" accept="image/*" capture="environment" class="hidden" data-tp-slot="${s}"></label>`).join('')}</div>
+    ${['front', 'side', 'back'].map((s) => `<div class="tp-row"><b>${r[s + 'Id'] || r[s + 'Pending'] ? '✓ ' : ''}${s[0].toUpperCase() + s.slice(1)}</b>${photoPick('📷 Take', 'Choose', `data-tp-slot="${s}"`, 'btn sm' + (r[s + 'Id'] || r[s + 'Pending'] ? ' soft' : ''))}</div>`).join('')}
     <p class="muted small">A photo you've already added for today is replaced.</p>`);
   w.addEventListener('change', (ev) => { const el = ev.target.closest('[data-tp-slot]'); const f = el && el.files && el.files[0]; if (!f) return; tapAuth(); const slot = el.dataset.tpSlot;
     run('Saving photo…', () => CT.uploadcheckinphoto(d, slot, f), () => { pushDone('photo', d); closeAllSheets(); }); });
@@ -1876,6 +1944,7 @@ const ACT = {
   quickWeigh: () => { UI.tab = 'cut'; render(); window.scrollTo(0, 0); },
   goWeighin: () => { if (UI.tab !== 'cut') { UI.tab = 'cut'; render(); } const s = $('#weighin'); if (s) { if (s.hidden) { toast('The Weigh-in card is hidden. Tap + Weigh-in at the bottom to bring it back.', 'warn'); return; } s.scrollIntoView({ block: 'start', behavior: 'smooth' }); setTimeout(() => { const i = $('#wWeight'); if (i) i.focus(); }, 350); } },
   takePhoto: () => openTakePhoto(),
+  resetCards: async () => { if (!(await confirmBox('Reset card layout?', 'Put the Progress cards back in their original order, with every card showing?', 'Reset'))) return; FitcoCards.reset('ct-progress'); toast('Card layout reset ✓', 'ok'); },
   goPhotos: () => { UI.tab = 'cut'; render(); const s = $('#photos'); if (s) s.scrollIntoView({ block: 'start' }); },
   scanLabel: () => openLabelScan(),
   remDismiss: (el) => { const d = remDismissed(); d[el.dataset.k] = todayStr(); writeLS('ct_rem_dismiss', d); render(); },
@@ -1937,7 +2006,7 @@ const ACT = {
 const CHANGE = {
   pickDay: (el) => { if (el.value) setDay(el.value); },
   tgPhase: (el) => { UI.tgPhase = el.value; render(); },
-  mealPhoto: (el) => { const f = el.files && el.files[0]; if (!f) return; tapAuth(); const meal = el.dataset.meal; const day = UI.day; run('Saving photo…', () => CT.uploadfoodphoto(day, meal, f), () => closeAllSheets()); },
+  mealPhoto: (el) => { const f = el.files && el.files[0]; if (!f) return; tapAuth(); const meal = el.dataset.meal; const day = UI.day; run('Saving photo…', () => CT.uploadfoodphoto(day, meal, f), (r) => { closeAllSheets(); if (r && r.photo && aiBase()) readMeal(r.photo.id, f); }); },
   checkinFile: (el) => { const f = el.files && el.files[0]; if (!f) return; tapAuth(); const d = el.dataset.date; run('Saving photo…', () => CT.uploadcheckinphoto(d, el.dataset.slot, f), () => pushDone('photo', normDate(d))); },
   setTheme: (el) => { try { localStorage.setItem('fitco-theme', el.value); } catch (e) {} applyTheme(); toast('Appearance saved for both apps', 'ok'); },
   importJson: (el) => { const f = el.files && el.files[0]; if (!f) return; run('Importing…', async () => { const obj = JSON.parse(await f.text()); if (!(await confirmBox('Import data?', 'Rows in the file are added or replace rows with the same id. Nothing else is deleted.', 'Import', false))) return { status: 'ok', message: 'Import cancelled' }; return CT.importjson(obj); }); }
