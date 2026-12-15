@@ -1,12 +1,13 @@
 /* FitCo pull-to-refresh (1.5.7), the same in both apps.
    Pull down from the very top of the page and let go: the app first saves anything waiting to upload
    (window.FitcoBeforeReload, set by each app), then reloads completely, like a fresh open.
-   Chrome's own pull gesture is turned off so only this one runs. Skipped while arranging cards or
+   Chrome's own pull gesture is turned off (on <html> only: also setting it on <body> broke touch scrolling
+   in the Food app, together with its overflow-x rule — fixed in 1.5.8) so only this one runs. Skipped while arranging cards or
    when a sheet / pop-up is open. */
 (function () {
   const TRIGGER = 90, MAX = 140;
   const st = document.createElement('style');
-  st.textContent = `html,body{overscroll-behavior-y:none}
+  st.textContent = `html{overscroll-behavior-y:none}
 #fc-ptr{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));z-index:200;width:48px;height:48px;margin-left:-24px;border-radius:50%;background:#0b1d3a;border:2px solid #a9c25a;color:#a9c25a;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.45);transform:translateY(-80px);opacity:0;transition:opacity .15s;pointer-events:none}
 #fc-ptr svg{transition:transform .1s}
 #fc-ptr.go svg{animation:fcSpin .8s linear infinite}

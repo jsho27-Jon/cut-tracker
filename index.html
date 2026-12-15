@@ -16,10 +16,11 @@
 <script>/* Theme: shared by both FitCo apps on this phone (same site). Dark is the default. */
 (function(){var t='dark';try{t=localStorage.getItem('fitco-theme')||'dark'}catch(e){}
 var m=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(t==='light'?'light':'dark');
-document.documentElement.dataset.theme=m;var mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=m==='light'?'#e9eef5':'#0b1d3a'})();</script>
+document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElement.dataset.amoled='1';var mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=t==='amoled'?'#000000':m==='light'?'#e9eef5':'#0b1d3a'})();</script>
 <script src="version.js"></script>
 <script src="cards.js"></script>
 <script src="ptr.js"></script>
+<script src="qa.js"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <style>
@@ -34,7 +35,7 @@ document.documentElement.dataset.theme=m;var mc=document.querySelector('meta[nam
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;overflow-x:hidden}
+html,body{margin:0;padding:0;overflow-x:clip}
 body{font-family:var(--font);color:var(--ink);min-height:100vh;font-size:16px;line-height:1.35;
   background:
     radial-gradient(120% 70% at 0% 0%, rgba(47,111,179,.38), transparent 60%),
@@ -240,7 +241,8 @@ main.withbar{padding-bottom:96px}
 .ai-item .in{min-height:40px;padding:6px 10px}.ai-item .g5{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .ai-item .g5 label{font-size:11px;color:var(--ink-soft)}.ai-tot{font:700 18px var(--cond);margin:10px 0}
 .date-today{display:flex;gap:8px;align-items:stretch}.date-today .in{flex:1;min-width:0}.date-today .today-btn{flex:none;min-height:44px}
-.datebar{flex-wrap:wrap}.daytoday{flex:0 0 100%;min-height:40px;margin-top:4px}
+.datebar .daytoday{position:relative;z-index:2;display:inline-flex;align-items:center;margin-top:4px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--olive);background:rgba(169,194,90,.18);color:var(--ink);font:600 13px var(--font);cursor:pointer}
+.datebar .daytoday::after{content:"";position:absolute;inset:-6px -2px}
 .smart .row{gap:10px}.smart b.big{font:800 26px var(--cond)}
 .checkin-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}.checkin-btns .btn{min-height:54px;font:800 18px var(--cond);letter-spacing:.03em}
 #view.withbar ~ #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
@@ -269,10 +271,20 @@ main.withbar{padding-bottom:96px}
 @media (prefers-reduced-motion:reduce){#splash .sp-icon{display:none}#splash .sp-logo,#splash p,#splash .sp-glow{animation:none;opacity:1}}
 </style>
 <style>.menu{padding:0!important;border-radius:50%!important;overflow:hidden;background:#fff!important;border:2px solid rgba(255,255,255,.35)!important}.menu img{width:100%;height:100%;display:block;border-radius:50%}</style>
+<style>
+/* AMOLED (1.5.8): true black, for OLED screens. Same as Dark, minus the colour glows and glass tints. */
+[data-amoled]{--bg:#000;--bg1:#000;--bg2:#000;--card:#0b0b0b;--glass:#0b0b0b;--glass-strong:#141414;--glass-border:rgba(255,255,255,.12);--line:rgba(255,255,255,.12);--sheet:#0f0f0f}
+[data-amoled] body{background:#000!important}
+[data-amoled] body::before{display:none!important}
+[data-amoled] header.top{background:#000!important}
+[data-amoled] .panel,[data-amoled] .ex,[data-amoled] .kpi,[data-amoled] .card,[data-amoled] .hero,[data-amoled] .day,[data-amoled] .glass,[data-amoled] .cue,[data-amoled] .bar-save,[data-amoled] .drawer,[data-amoled] .qbar{background:#0b0b0b!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;border-color:rgba(255,255,255,.12)!important}
+[data-amoled] .panel::before,[data-amoled] .panel::after,[data-amoled] .ex::before,[data-amoled] .ex::after,[data-amoled] .hero::before,[data-amoled] .hero::after,[data-amoled] .kpi::after{display:none!important}
+[data-amoled] th{background:#000!important}
+</style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-glow"></div><img class="sp-icon" src="icon-512.png" alt=""><img class="sp-logo" src="logo.png" alt=""><div class="sp-text"><p class="sp-greet" id="sp-greet"></p><p class="sp-brand">The Fit <b>Company</b> <small>by JBS</small></p></div></div>
-<script>(function(){var g=document.getElementById('sp-greet');if(g)g.textContent=(function(){var h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4,g=['Early morning','Good morning','Good afternoon','Good evening','Late night'],n='';try{var c=JSON.parse(localStorage.getItem('fitco-greet')||'null');if(c&&c[i])g[i]=c[i];n=(localStorage.getItem('fitco-name')||'').trim()}catch(e){}return g[i]+(n?', '+n:'')})();setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},2400)})()</script>
+<script>(function(){var g=document.getElementById('sp-greet');if(g)g.textContent=(function(){var h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4,g=['Early morning','Good morning','Good afternoon','Good evening','Late night'],n='';try{var c=JSON.parse(localStorage.getItem('fitco-greet')||'null');if(c&&c[i])g[i]=c[i];n=(localStorage.getItem('fitco-name')||'').trim()}catch(e){}return g[i]+(n?', '+n:'')})();setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},3000)})()</script>
 <header class="top">
   <button class="menu" id="menu" data-act="menu" aria-label="Menu (The Fit Company logo)" aria-expanded="false" aria-controls="drawer"><img src="logo.png" alt=""></button>
   <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">by JBS · FitCo. Tracker</span></span></a>
@@ -437,7 +449,10 @@ const CONFIGURED = !!(CFG.GOOGLE_CLIENT_ID && !/PASTE/.test(CFG.GOOGLE_CLIENT_ID
 /* Per-user sheet: a link saved on this phone (Admin › Google Sheet) wins; otherwise the sheet in
    config.js. That is how one install serves a second person with their own sheet. */
 const LS_SHEET_URL = 'ct_sheet_url_v1';
-function sheetUrl() { const u = loadJSON(LS_SHEET_URL); return (typeof u === 'string' && u.trim()) ? u.trim() : (CFG.SHEET_URL || ''); }
+function sharedSheet() { try { return (localStorage.getItem('fitco-sheet-url') || '').trim(); } catch (e) { return ''; } }
+function ownSheet() { const u = loadJSON(LS_SHEET_URL); return (typeof u === 'string' && u.trim()) ? u.trim() : sharedSheet(); }
+/* This phone's own sheet (set in Admin or by "Set up for a new person"), shared with the Fitness app; else config.js. */
+function sheetUrl() { return ownSheet() || (CFG.SHEET_URL || ''); }
 function parseSheetId(u) { const m = String(u || '').match(/\/d\/([a-zA-Z0-9-_]+)/); return m ? m[1] : (/^[a-zA-Z0-9-_]{20,}$/.test(String(u || '').trim()) ? String(u).trim() : ''); }
 function SHEET_ID() { return parseSheetId(sheetUrl()); }
 const FA = window.FitcoAuth;
@@ -630,7 +645,7 @@ async function driveImageUrl(fileId) {
 
 /* ---------- 6. sync: flush + pull + stale-session recovery ---------- */
 const SYNC = { flushing: false, pulling: false, pullStart: 0, failStreak: 0, lastFailSig: '', abort: null };
-function canNet() { return CONFIGURED && navigator.onLine && signedIn(); }
+function canNet() { return !window.FITCO_QA && CONFIGURED && navigator.onLine && signedIn(); }   // never sync while Run checks is going
 async function performOp(op) {
   await ensureSetup();
   if (op.kind === 'upsert') {
@@ -716,6 +731,7 @@ async function pull(light) {
       try { await ensureSetup(); const isLight = light && META.entryRows > 450; const server = await sheetReadAll(isLight); mergePulled(server, isLight ? new Set(['FoodEntries']) : null); if (!isLight) META.lastFull = Date.now(); META.lastSync = nowIso(); META.lastError = null; noteSuccess(); persist(); return; }
       catch (e) { lastErr = e; if (e.kind === 'auth' || e.kind === 'client') break; noteFailure(e); if (attempt < 3) await sleep(800 * attempt * attempt); }
     }
+    if (lastErr && (lastErr.status === 403 || lastErr.status === 404) && !ownSheet() && !UI.setupOffered) { UI.setupOffered = true; setTimeout(() => openSetup(true), 300); }
     if (lastErr) throw lastErr;
   } finally { SYNC.pulling = false; renderPill(); }
 }
@@ -1399,7 +1415,7 @@ function viewFood() {
   const tmr = addDays(todayStr(), 1), tmrTxt = parseYmd(tmr).toLocaleDateString(undefined, { weekday: 'short', month: 'numeric', day: 'numeric' });
   let h = `<div class="datebar glass mt">
     <button class="icon-btn" data-act="dayPrev" aria-label="Previous day">‹</button>
-    <div class="d">${relDay(UI.day)}<small>${longDate(UI.day)}</small><input type="date" value="${UI.day}" data-act-change="pickDay" aria-label="Pick a date"></div>${UI.day !== todayStr() ? `<button class="btn soft sm daytoday" data-act="goToday">Today</button>` : ''}
+    <div class="d">${relDay(UI.day)}<small>${longDate(UI.day)}</small><input type="date" value="${UI.day}" data-act-change="pickDay" aria-label="Pick a date">${UI.day !== todayStr() ? `<button class="daytoday" data-act="goToday">↩ Today</button>` : ''}</div>
     <button class="icon-btn" data-act="dayNext" aria-label="Next day">›</button></div>
     <div id="reloadDay" class="reload-day hidden"><span class="muted">Still checking for updates…</span> <button data-act="reloadDay">Reload this day</button></div>
   <section class="card glass">
@@ -1563,6 +1579,7 @@ function viewAdmin() {
   h += `<section class="card glass"><h2>Google Sheet</h2><p class="muted small">Everything you log is saved in your Google Sheet. The CT_ tabs hold the data. No other tabs are touched. Saves made without signal wait on this phone and upload when you're back online.</p>
     <label class="f">Sheet link</label><input class="in" id="ct-sheet-url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(sheetUrl())}">
     <div class="row wrap mt"><button class="btn sm" data-act="sheetSave">Save sheet link</button><button class="btn soft sm" data-act="sheetSetup">Set up CT tabs</button></div>
+    <button class="btn soft big mt" data-act="newPerson">Set up for a new person…</button><p class="muted small">For someone else using the app on their own phone: their own Google sign-in, their own Sheet, name and starting targets.</p>
     <p class="muted small" id="ct-sheet-msg"></p>
     <p class="muted small mt">This link is saved on this phone only. To use the app with a different sheet, paste its link here and tap Set up CT tabs. Leave it alone and the app keeps using the sheet it came with.</p></section>`;
   h += `<section class="card glass"><h2>Photos waiting for Muse (${pend.length})</h2><p class="muted small">Meal photos: Muse estimates and logs them (you can also log one here). Nutrition labels: Muse adds the food to your custom foods.</p>
@@ -1930,14 +1947,16 @@ function nameGet(){try{return localStorage.getItem('fitco-name')||''}catch(e){re
 function nameSet(v){try{localStorage.setItem('fitco-name',String(v||'').trim().split(/\s+/)[0]||'')}catch(e){}}
 function appSettingsHtml() {
   let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'dark'; } catch (e) {}
-  return `<section class="card glass"><h2>Appearance</h2><select class="in" data-act-change="setTheme">${[['dark', 'Dark (default)'], ['light', 'Light'], ['auto', 'Match my phone']].map(([v, n]) => `<option value="${v}" ${v === t ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="muted small">Applies to both FitCo apps on this phone.</p>
-    <button class="btn soft big mt" data-act="resetCards">Reset card layout</button><p class="muted small">Puts the Progress cards back in their original order, with every card showing.</p>
+  return `<section class="card glass"><h2>Appearance</h2><select class="in" data-act-change="setTheme">${[['dark', 'Dark (default)'], ['amoled', 'AMOLED (true black)'], ['light', 'Light'], ['auto', 'Match my phone']].map(([v, n]) => `<option value="${v}" ${v === t ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="muted small">Applies to both FitCo apps on this phone.</p>
+    <button class="btn soft big mt" data-act="resetCards">Reset card layout</button>
+    <button class="btn soft big mt" data-act="runChecks">Run checks</button><p class="muted small">Tests every feature on a safe copy (your data and Sheet aren't touched), then restarts the app.</p><p class="muted small">Puts the Progress cards back in their original order, with every card showing.</p>
     <label class="f">Your first name (for the greeting when the app opens)</label><input class="in" id="gName" maxlength="30" value="${esc(nameGet())}" placeholder="e.g. Jonathan">
     <details class="mt"><summary>Greeting wording</summary><div class="grid2">${greetGet().map((g, i) => `<div><label class="f">${['3–7 am', '7 am–noon', 'Noon–5 pm', '5–10 pm', '10 pm–3 am'][i]}</label><input class="in" data-greet="${i}" maxlength="40" value="${esc(g)}"></div>`).join('')}</div><p class="muted small">Shared by both apps. Clear a box to go back to the original wording.</p></details></section>`;
 }
 function applyTheme() { let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'dark'; } catch (e) {}
   const m = t === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : (t === 'light' ? 'light' : 'dark');
-  document.documentElement.dataset.theme = m; const mc = $('meta[name=theme-color]'); if (mc) mc.content = m === 'light' ? '#e9eef5' : '#0b1d3a'; }
+  document.documentElement.dataset.theme = m; if (t === 'amoled') document.documentElement.dataset.amoled = '1'; else delete document.documentElement.dataset.amoled;
+  const mc = $('meta[name=theme-color]'); if (mc) mc.content = t === 'amoled' ? '#000000' : m === 'light' ? '#e9eef5' : '#0b1d3a'; }
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme); } catch (e) {}
 /* Live push (dormant until config.js has PUSH_URL). The push Worker keeps each phone's reminder settings
    and sends at the set time; the app tells it when a weigh-in or photo is done so that day is skipped.
@@ -1999,6 +2018,50 @@ function openTakePhoto() {
   w.addEventListener('change', (ev) => { const el = ev.target.closest('[data-tp-slot]'); const f = el && el.files && el.files[0]; if (!f) return; tapAuth(); const slot = el.dataset.tpSlot;
     run('Saving photo…', () => CT.uploadcheckinphoto(d, slot, f), () => { pushDone('photo', d); closeAllSheets(); }); });
 }
+/* ---------- 1.5.8: set up for a new person ----------
+   Their own Google sign-in, their own Sheet (made for them, or a link they paste), first name for the
+   greeting, and a starting point (phase, weight, goal, calories, protein, fat → carbs). The Sheet link is
+   shared with the Fitness app on the same phone. In Google Cloud, each person's Gmail must be on the
+   OAuth consent screen's Test users list first (see README). */
+function openSetup(auto) {
+  const t = settingsTargets('cut') || {};
+  const w = openSheet(auto ? 'Welcome! Set up your own space' : 'Set up for a new person', `${auto ? `<p>This phone can't open the default Sheet, so this looks like a new person. Set up your own — it takes a minute.</p>` : `<p class="muted">Use this on the new person's phone, signed in with their Google account.</p>`}
+    <label class="f">First name</label><input class="in" id="suName" maxlength="30" value="${esc(nameGet())}">
+    <label class="f">Google Sheet</label><select class="in" id="suMode"><option value="create">Make a new Sheet for me</option><option value="paste">I have a Sheet (paste the link)</option></select>
+    <div id="suPasteBox" class="hidden"><input class="in mt" id="suUrl" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…"></div>
+    <label class="f">Starting phase</label><select class="in" id="suPhase"><option value="cut">Cut (lose fat)</option><option value="maintenance">Maintenance</option><option value="bulk">Bulk (gain)</option></select>
+    <div class="grid2"><div><label class="f">Current weight (lb)</label><input class="in" id="suW" inputmode="decimal"></div><div><label class="f">Goal weight (lb)</label><input class="in" id="suG" inputmode="decimal"></div></div>
+    <div class="grid2"><div><label class="f">Calories / day</label><input class="in" id="suK" inputmode="numeric" value="${esc(t.kcal ?? '')}"></div><div><label class="f">Protein (g)</label><input class="in" id="suP" inputmode="numeric" value="${esc(t.proteinMin ?? '')}"></div></div>
+    <div class="grid2"><div><label class="f">Fat (g)</label><input class="in" id="suF" inputmode="numeric" value="${esc(t.fat ?? '')}"></div><div><label class="f">Carbs (g, worked out)</label><input class="in" id="suC" readonly></div></div>
+    <button class="btn big mt" id="suGo">Set up</button><p class="muted small" id="suMsg"></p>`);
+  const v = (id) => $('#' + id, w).value.trim();
+  const calc = () => { const k = num(v('suK')), p = num(v('suP')), f = num(v('suF')); $('#suC', w).value = k != null && p != null && f != null ? Math.max(0, Math.round((k - 4 * p - 9 * f) / 4)) : ''; };
+  w.addEventListener('input', calc); calc();
+  $('#suMode', w).addEventListener('change', () => $('#suPasteBox', w).classList.toggle('hidden', v('suMode') !== 'paste'));
+  $('#suGo', w).addEventListener('click', () => {
+    const o = { name: v('suName'), mode: v('suMode'), url: v('suUrl'), phase: v('suPhase'), weight: num(v('suW')), goal: num(v('suG')), kcal: num(v('suK')), protein: num(v('suP')), fat: num(v('suF')) };
+    const bad = !o.name ? 'Enter a first name.' : o.mode === 'paste' && !parseSheetId(o.url) ? 'That doesn\'t look like a Google Sheets link.' : !(o.weight > 50) ? 'Enter the current weight.' : !(o.kcal > 800 && o.protein > 0 && o.fat > 0) ? 'Enter calories, protein and fat.' : '';
+    if (bad) { $('#suMsg', w).textContent = bad; return; }
+    tapAuth(); $('#suGo', w).disabled = true; $('#suMsg', w).textContent = 'Setting up…';
+    applySetup(o).then((r) => { closeAllSheets(); toast(r.message, 'ok'); render(); }).catch((e) => { $('#suGo', w).disabled = false; $('#suMsg', w).textContent = 'Couldn\'t finish: ' + (e.message || e) + '. Check you\'re signed in with this person\'s Google account.'; });
+  });
+}
+async function applySetup(o) {
+  let url = o.url;
+  if (o.mode === 'create') {
+    const r = await gfetch(SHEETS.replace(/\/$/, ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ properties: { title: `FitCo · ${o.name}` } }) }, 20000);
+    url = r.spreadsheetUrl || ('https://docs.google.com/spreadsheets/d/' + r.spreadsheetId);
+  }
+  nameSet(o.name);
+  writeLS(LS_SHEET_URL, url); try { localStorage.setItem('fitco-sheet-url', url); } catch (e) {}
+  setupDone = false; SHEETMETA = {};
+  const carbs = Math.max(0, Math.round((o.kcal - 4 * o.protein - 9 * o.fat) / 4)), t = todayStr();
+  CT.updatesettings({ phase: o.phase, start_weight: String(o.weight), start_date: t, goal_low: String(o.goal || o.weight), goal_high: String(o.goal || o.weight), photo_anchor_date: t });
+  CT.updatetargets(o.phase, { kcal: macroKcal(o.protein, carbs, o.fat), proteinMin: o.protein, proteinMax: o.protein + 10, carbs, fat: o.fat });
+  CT.upsertdaily(t, { weight: String(o.weight) });
+  setTimeout(() => syncNow('setup'), 50);
+  return { status: 'ok', url, message: `All set, ${o.name} ✓ Your Sheet is ready.` };
+}
 function setMenu(open) { $('#drawer').classList.toggle('hidden', !open); $('#scrim').classList.toggle('hidden', !open); $('#menu').setAttribute('aria-expanded', String(open)); }
 
 window.FitcoBeforeReload = () => syncNow('refresh');
@@ -2011,6 +2074,8 @@ const ACT = {
   goWeighin: () => { if (UI.tab !== 'cut') { UI.tab = 'cut'; render(); } const s = $('#weighin'); if (s) { if (s.hidden) { toast('The Weigh-in card is hidden. Tap + Weigh-in at the bottom to bring it back.', 'warn'); return; } s.scrollIntoView({ block: 'start', behavior: 'smooth' }); setTimeout(() => { const i = $('#wWeight'); if (i) i.focus(); }, 350); } },
   takePhoto: () => openTakePhoto(),
   goToday: () => { UI.day = todayStr(); render(); },
+  newPerson: () => openSetup(false),
+  runChecks: () => FitcoQA.run('FitCo. Tracker', APP_VERSION),
   smartApply: () => { const sg = smartSuggestion(); if (!sg || !sg.change) return; tapAuth(); run('Updating targets…', () => { const r = CT.updatetargets(sg.phase, { carbs: sg.newCarbs, kcal: sg.newKcal }); CT.updatesettings({ smart_done: sg.checkin }); return { status: 'ok', message: `Targets updated: ${fmt(sg.newKcal)} kcal, carbs ${fmt(sg.newCarbs)} g ✓` }; }); },
   smartSkip: () => { const sg = smartSuggestion(); if (!sg) return; CT.updatesettings({ smart_done: sg.checkin }); render(); setTimeout(() => syncNow('settings'), 30); },
   resetCards: async () => { if (!(await confirmBox('Reset card layout?', 'Put the Progress cards back in their original order, with every card showing?', 'Reset'))) return; FitcoCards.reset('ct-progress'); toast('Card layout reset ✓', 'ok'); },
@@ -2025,7 +2090,7 @@ const ACT = {
   syncPill: () => { if (!signedIn()) { signIn(); return; } const failed = QUEUE.filter((o) => o.failed); failed.forEach((o) => { o.failed = false; o.tries = 0; }); persist(); toast('Syncing…', 'progress'); syncNow('pill').then(() => toast(QUEUE.length ? `${QUEUE.length} still waiting` : 'Synced ✓', 'ok')); },
   signIn: () => { if (signedIn()) ACT.syncPill(); else signIn(); },
   signOut: async () => { if (await confirmBox('Sign out?', 'Both FitCo apps on this phone will be signed out. Anything not yet uploaded stays on the phone and uploads after you sign in again.', 'Sign out', true)) { await FA.signOut(); toast('Signed out', 'ok'); render(); } },
-  sheetSave: () => { tapAuth(); const el = $('#ct-sheet-url'); const msg = $('#ct-sheet-msg'); const url = el.value.trim(); if (url && !parseSheetId(url)) { msg.textContent = 'That doesn’t look like a Google Sheets link.'; return; } if (QUEUE.length) { msg.textContent = 'Upload the waiting changes first (Sync now), then change the sheet link.'; return; } writeLS(LS_SHEET_URL, url); msg.textContent = 'Sheet link saved.'; setupDone = false; SHEETMETA = {}; syncNow('sheet').then(() => { render(); if (META.lastError) showBanner('Couldn’t read that sheet (' + META.lastError + '). Check the link and that the sheet is shared with the Google account signed in here.', null); else toast('Sheet changed — loaded from the new sheet ✓', 'ok'); }); },
+  sheetSave: () => { tapAuth(); const el = $('#ct-sheet-url'); const msg = $('#ct-sheet-msg'); const url = el.value.trim(); if (url && !parseSheetId(url)) { msg.textContent = 'That doesn’t look like a Google Sheets link.'; return; } if (QUEUE.length) { msg.textContent = 'Upload the waiting changes first (Sync now), then change the sheet link.'; return; } writeLS(LS_SHEET_URL, url); try { localStorage.setItem('fitco-sheet-url', url); } catch (e) {} msg.textContent = 'Sheet link saved (for both apps on this phone).'; setupDone = false; SHEETMETA = {}; syncNow('sheet').then(() => { render(); if (META.lastError) showBanner('Couldn’t read that sheet (' + META.lastError + '). Check the link and that the sheet is shared with the Google account signed in here.', null); else toast('Sheet changed — loaded from the new sheet ✓', 'ok'); }); },
   sheetSetup: () => run('Setting up the sheet…', async () => { tapAuth(); setupDone = false; await ensureSetup(); return { message: 'CT tabs are ready ✓' }; }),
   dayPrev: () => setDay(addDays(UI.day, -1)), dayNext: () => setDay(addDays(UI.day, 1)),
   reloadDay: () => { $('#reloadDay').classList.add('hidden'); SYNC.pulling = false; toast('Reloading this day…', 'progress'); syncNow('day').then(() => toast('Day reloaded ✓', 'ok')); },
@@ -2132,5 +2197,6 @@ setInterval(() => { if (document.visibilityState === 'visible') { syncNow('tick'
   syncNow('open');
 })();
 </script>
+<script src="qa-tests.js"></script>
 </body>
 </html>
