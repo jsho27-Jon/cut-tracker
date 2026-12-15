@@ -11,7 +11,7 @@ const SHELL = 'ct-shell-' + VERSION;
 const RUNTIME = 'ct-runtime-' + VERSION;
 const SHELL_FILES = [
   './', './index.html', './config.js', './version.js', './auth.js', './manifest.webmanifest',
-  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './logo.png', './cards.js', './ptr.js', './qa.js', './qa-tests.js'
+  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './logo.png', './cards.js', './ptr.js', './qa.js', './qa-tests.js', './flags.js'
 ];
 
 self.addEventListener('install', (event) => {

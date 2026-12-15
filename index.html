@@ -21,6 +21,7 @@ document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElemen
 <script src="cards.js"></script>
 <script src="ptr.js"></script>
 <script src="qa.js"></script>
+<script src="flags.js"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <style>
@@ -287,7 +288,7 @@ main.withbar{padding-bottom:96px}
 <script>(function(){var g=document.getElementById('sp-greet');if(g)g.textContent=(function(){var h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4,g=['Early morning','Good morning','Good afternoon','Good evening','Late night'],n='';try{var c=JSON.parse(localStorage.getItem('fitco-greet')||'null');if(c&&c[i])g[i]=c[i];n=(localStorage.getItem('fitco-name')||'').trim()}catch(e){}return g[i]+(n?', '+n:'')})();setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},3000)})()</script>
 <header class="top">
   <button class="menu" id="menu" data-act="menu" aria-label="Menu (The Fit Company logo)" aria-expanded="false" aria-controls="drawer"><img src="logo.png" alt=""></button>
-  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company by JBS website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">by JBS · FitCo. Tracker</span></span></a>
+  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">FitCo. Tracker</span></span></a>
   <button class="pill" id="syncPill" data-act="syncPill">…</button>
   <nav class="drawer hidden" id="drawer" aria-label="Sections">
     <button data-act="tab" data-tab="food">Food</button>
@@ -463,7 +464,7 @@ function signIn() {
   if (!CONFIGURED) { toast('Not configured yet — see config.js', 'progress'); return; }
   persist(); writeLS(LS_DRAFT, DRAFTS);
   if (FA.mode === 'broker') { toast('Opening Google sign-in…', 'progress'); FA.signIn(); return; }
-  FA.signIn().then(() => { setupDone = false; toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin'); })
+  FA.signIn().then(() => { setupDone = false; toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin'); flagsRefresh(true); })
     .catch((e) => { renderPill(); if (e && e.code !== 'popup_closed') showBanner('Google sign-in did not finish (' + (e.message || e.code) + '). Your changes are safe on this phone.', () => signIn()); });
 }
 /* GIS fallback only: renew inside a saving tap. In broker mode nothing is needed here. */
@@ -743,7 +744,7 @@ async function syncNow(reason) {
   catch (e) { if (e.kind !== 'auth') META.lastError = e.message; }
   finally { softRender(); }
 }
-function noteSuccess() { SYNC.failStreak = 0; SYNC.lastFailSig = ''; if (UI.fatal) { UI.fatal = null; softRender(); } }
+function noteSuccess() { flagsRefresh(); SYNC.failStreak = 0; SYNC.lastFailSig = ''; if (UI.fatal) { UI.fatal = null; softRender(); } }
 function noteFailure(e) {
   const sig = (e.kind || '') + ':' + (e.message || '');
   if (!navigator.onLine || !(e.kind === 'network' || e.kind === 'timeout')) return;
@@ -1271,6 +1272,7 @@ function photoPick(takeTxt, chooseTxt, attrs, cls) {
   return `<span class="pp"><label class="${cls}">${takeTxt}<input type="file" accept="image/*" capture="environment" class="hidden" ${attrs}></label><label class="${cls} soft">${chooseTxt}<input type="file" accept="image/*" class="hidden" ${attrs}></label></span>`;
 }
 async function aiRead(kind, fileOrUrl, hint) {
+  if (!FitcoFlags.on('photoRead')) { const e = new Error('Photo reading is off.'); e.notSetUp = true; throw e; }
   if (!aiBase()) { const e = new Error('Photo reading isn\'t set up yet.'); e.notSetUp = true; throw e; }
   const image = typeof fileOrUrl === 'string' ? fileOrUrl : await resizeToDataUrl(fileOrUrl, 1280, 0.8, 1400000);
   const r = await withTimeout((signal) => fetch(aiBase() + '/read-photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, image, hint: String(hint || '').slice(0, 120) }), signal }), 60000);
@@ -1291,7 +1293,7 @@ function readLabel(file, name, brand) {
       note: `Read from your photo${x.kcal != null ? ` (label says ${fmt(num(x.kcal))} kcal per serving)` : ''}. Numbers below are per serving — check them, then save.${sg ? '' : ' The label didn\'t show a weight in grams: enter the serving weight before saving.'}` });
   }).catch((e) => {
     if (e.notSetUp) { run('Saving label…', () => uploadLabelPhoto(file, name, brand), () => closeAllSheets()); return; }
-    toast('', 'ok'); confirmBox('Couldn\'t read the label', `${esc(e.message)}. Send the photo to Muse instead?`, 'Send to Muse').then((ok) => { if (ok) run('Saving label…', () => uploadLabelPhoto(file, name, brand), () => closeAllSheets()); });
+    toast('', 'ok'); confirmBox('Couldn\'t read the label', `${esc(e.message)}. ${museReaches() ? 'Send the photo to Muse instead?' : 'Save the photo to read later?'}`, museReaches() ? 'Send to Muse' : 'Save for later').then((ok) => { if (ok) run('Saving label…', () => uploadLabelPhoto(file, name, brand), () => closeAllSheets()); });
   });
 }
 /* Meal photo → items with portions and macros → you check them → one logged entry for the meal. */
@@ -1299,7 +1301,7 @@ function readMeal(photoId, fileOrUrl) {
   const p = T('FoodPhotos')[photoId]; if (!p) return;
   toast('Reading your meal…', 'progress');
   aiRead('meal', fileOrUrl, MEAL_NAME[p.meal]).then((x) => { toast('Meal read ✓ — check the portions', 'ok'); openMealReview(photoId, x); })
-    .catch((e) => { if (e.notSetUp) { toast('Photo saved ✓ — Muse will estimate it', 'ok'); return; } showBanner('Couldn\'t read the meal photo: ' + e.message + '. It\'s saved; Muse can estimate it, or tap it to try again.', null); });
+    .catch((e) => { if (e.notSetUp) { toast('Photo saved ✓ ' + laterText(), 'ok'); return; } showBanner('Couldn\'t read the meal photo: ' + e.message + '. It\'s saved; ' + (museReaches() ? 'Muse can estimate it, or tap it to try again.' : 'tap it on your Photos list later to try again.'), null); });
 }
 function openMealReview(photoId, x) {
   const p = T('FoodPhotos')[photoId]; if (!p) return;
@@ -1308,7 +1310,7 @@ function openMealReview(photoId, x) {
     <div class="g5">${[['protein', 'Protein g'], ['carbs', 'Carbs g'], ['fat', 'Fat g'], ['fiber', 'Fiber g']].map(([k, l]) => `<label>${l}<input class="in" data-k="${k}" inputmode="decimal" value="${esc(it[k] ?? '')}"></label>`).join('')}<label>&nbsp;<button class="btn soft sm" data-rm="${i}" aria-label="Remove ${esc(it.name || 'item')}">✕</button></label></div></div>`;
   const w = openSheet(`Check your ${MEAL_NAME[p.meal]}`, `<p class="muted">Estimated from your photo${x.confidence ? ` (${esc(x.confidence)} confidence)` : ''}. Fix any portion or food, then log it.${x.notes ? ' ' + esc(x.notes) : ''}</p>
     <div id="aiItems">${items.map(row).join('')}</div><button class="btn soft sm mt" id="aiAdd">+ Add an item</button>
-    <div class="ai-tot" id="aiTot"></div><button class="btn big" id="aiLog">Log to ${MEAL_NAME[p.meal]}</button><button class="btn soft big mt" id="aiLater">Not now (Muse can estimate it)</button>`);
+    <div class="ai-tot" id="aiTot"></div><button class="btn big" id="aiLog">Log to ${MEAL_NAME[p.meal]}</button><button class="btn soft big mt" id="aiLater">Not now (${museReaches() ? 'Muse can estimate it' : 'read it later'})</button>`);
   const read = () => $$('.ai-item', w).map((el) => { const g = (k) => $(`[data-k="${k}"]`, el).value.trim(); return { name: g('name'), grams: num(g('grams')), protein: num(g('protein')) || 0, carbs: num(g('carbs')) || 0, fat: num(g('fat')) || 0, fiber: num(g('fiber')) || 0 }; }).filter((it) => it.name || it.protein || it.carbs || it.fat);
   const tot = () => { const its = read(); const t = its.reduce((a, it) => ({ g: a.g + (it.grams || 0), p: a.p + it.protein, c: a.c + it.carbs, f: a.f + it.fat, fb: a.fb + it.fiber }), { g: 0, p: 0, c: 0, f: 0, fb: 0 });
     $('#aiTot', w).textContent = `${fmt(kcalPer100(t.p, t.c, t.f, t.fb))} kcal · P ${fmt(t.p)} · C ${fmt(t.c)} · F ${fmt(t.f)} · Fiber ${fmt(t.fb)}`; return { its, t }; };
@@ -1327,7 +1329,7 @@ async function uploadLabelPhoto(file, name, brand) {
   const image = await resizeToDataUrl(file, 1100, 0.72, 48000);
   const rec = { id: uid('lb'), day: todayStr(), meal: 'label', status: 'awaiting', entryId: '', requestedAt: nowIso(), createdAt: nowIso(), image, note: [name, brand].map((x) => String(x || '').trim()).filter(Boolean).join(' | ') };
   putRec('FoodPhotos', rec);
-  return { status: 'ok', photo: rec, message: 'Label saved ✓ — Muse will add it to your custom foods' };
+  return { status: 'ok', photo: rec, message: museReaches() ? 'Label saved ✓ Muse will add it to your custom foods' : 'Label saved ✓ Tap it on your Photos list later to read it again' };
 }
 const isLabel = (p) => p && p.meal === 'label';
 const photoTitle = (p) => isLabel(p) ? `Nutrition label${p.note ? ' · ' + p.note : ''}` : MEAL_NAME[p.meal] || p.meal;
@@ -1576,13 +1578,14 @@ function viewAdmin() {
     <div class="row wrap mt"><button class="btn sm" data-act="signIn">${signedIn() ? 'Sync now' : 'Sign in'}</button>${signedIn() ? '<button class="btn soft sm" data-act="signOut">Sign out</button>' : ''}<button class="btn soft sm" data-act="checkUpdate">Check for update</button><button class="btn soft sm" data-act="reloadApp">Reload app</button></div>
     ${failed.length ? `<div class="flag slow mt">${failed.length} change${failed.length === 1 ? '' : 's'} could not upload (${esc(failed[0].lastError || '')}). <div class="row mt"><button class="btn sm" data-act="retryFailed">Retry</button><button class="btn soft sm" data-act="showFailed">Details</button></div></div>` : ''}
   </section>`;
-  h += `<section class="card glass"><h2>Google Sheet</h2><p class="muted small">Everything you log is saved in your Google Sheet. The CT_ tabs hold the data. No other tabs are touched. Saves made without signal wait on this phone and upload when you're back online.</p>
+  h += userDataHtml() + peopleHtml();
+  h += `<section class="card glass admin-only"><h2>Google Sheet</h2><p class="muted small">Everything you log is saved in your Google Sheet. The CT_ tabs hold the data. No other tabs are touched. Saves made without signal wait on this phone and upload when you're back online.</p>
     <label class="f">Sheet link</label><input class="in" id="ct-sheet-url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(sheetUrl())}">
     <div class="row wrap mt"><button class="btn sm" data-act="sheetSave">Save sheet link</button><button class="btn soft sm" data-act="sheetSetup">Set up CT tabs</button></div>
     <button class="btn soft big mt" data-act="newPerson">Set up for a new person…</button><p class="muted small">For someone else using the app on their own phone: their own Google sign-in, their own Sheet, name and starting targets.</p>
     <p class="muted small" id="ct-sheet-msg"></p>
     <p class="muted small mt">This link is saved on this phone only. To use the app with a different sheet, paste its link here and tap Set up CT tabs. Leave it alone and the app keeps using the sheet it came with.</p></section>`;
-  h += `<section class="card glass"><h2>Photos waiting for Muse (${pend.length})</h2><p class="muted small">Meal photos: Muse estimates and logs them (you can also log one here). Nutrition labels: Muse adds the food to your custom foods.</p>
+  h += `<section class="card glass admin-only"><h2>Photos waiting for Muse (${pend.length})</h2><p class="muted small">Meal photos: Muse estimates and logs them (you can also log one here). Nutrition labels: Muse adds the food to your custom foods.</p>
     ${pend.map((p) => `<div class="list-row"><div class="ph" data-act="openPhoto" data-id="${p.id}" style="width:56px;height:56px"><img data-photo="${p.id}" alt=""></div><div class="grow"><b>${esc(photoTitle(p))} · ${shortDate(p.day)}</b><span class="muted small">${esc(p.id)}</span></div><button class="btn soft sm" data-act="openPhoto" data-id="${p.id}">Open</button></div>`).join('') || '<p class="muted">None pending.</p>'}</section>`;
   h += appSettingsHtml() + remindersAdminHtml();
   h += `<section class="card glass"><h2>Phase</h2><p>Now: <b>${PHASE_NAME[cur.phase]}</b> since ${longDate(cur.startDate)}</p>
@@ -1638,6 +1641,7 @@ function smartSuggestion() {
   return { ...base, change, why, newCarbs, newKcal: macroKcal(t.proteinMin, newCarbs, t.fat) };
 }
 function smartCardHtml() {
+  if (!FitcoFlags.on('smartTargets')) return '';
   const sg = smartSuggestion(); if (!sg) return '';
   return `<section class="card glass smart" data-card="smart" data-title="Check-in suggestion"><h2>Check-in suggestion · ${shortDate(sg.checkin)}</h2>
     <p>${esc(sg.why)}</p><p class="muted small">Logged food ${sg.logged}/14 days · phase: ${PHASE_NAME[sg.phase]}</p>
@@ -1845,19 +1849,20 @@ function openPhoto(id) {
   const p = T('FoodPhotos')[id]; if (!p) { toast('That photo no longer exists', 'ok'); return; }
   const entry = p.entryId && T('FoodEntries')[p.entryId];
   const body = `<img id="pimg" style="width:100%;border-radius:18px;background:var(--track);min-height:120px" alt="Meal photo">
-    <p><b>${esc(photoTitle(p))}</b> · ${longDate(p.day)} · <span class="badge ${p.status === 'estimated' ? 'olive' : 'warn'}">${p.status === 'estimated' ? (isLabel(p) ? 'Added to foods' : 'Estimated') : (isLabel(p) ? 'Waiting for Muse' : 'Awaiting estimate')}</span></p>
+    <p><b>${esc(photoTitle(p))}</b> · ${longDate(p.day)} · <span class="badge ${p.status === 'estimated' ? 'olive' : 'warn'}">${p.status === 'estimated' ? (isLabel(p) ? 'Added to foods' : 'Estimated') : (isLabel(p) ? (museReaches() ? 'Waiting for Muse' : 'Waiting to be read') : 'Awaiting estimate')}</span></p>
     ${entry ? `<p class="muted">Logged as ${esc(entry.name)} — ${fmt(entry.kcal)} kcal, P ${fmt(entry.protein)}</p>` : ''}
-    ${isLabel(p) ? `<p class="muted">Muse reads this label and adds the food to your custom foods. Once it's there, find it under My custom foods when you add food.</p>` : ''}
+    ${isLabel(p) ? `<p class="muted">${museReaches() ? 'Muse reads this label and adds the food to your custom foods. Once it\'s there, find it under My custom foods when you add food.' : 'This label is waiting to be read.'}</p>${p.status !== 'estimated' && aiBase() ? `<button class="btn big mt" id="lai">Read it now</button>` : ''}` : ''}
     ${p.status !== 'estimated' && !isLabel(p) ? `<details><summary>Log an estimate</summary><label class="f">Name</label><input class="in" id="en" value="Photo estimate">
     <div class="grid2"><div><label class="f">Portion (g, optional)</label><input class="in" inputmode="decimal" id="eg"></div><div><label class="f">Protein (g)</label><input class="in" inputmode="decimal" id="ep"></div><div><label class="f">Carbs (g)</label><input class="in" inputmode="decimal" id="ec"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="decimal" id="ef"></div><div><label class="f">Fiber (g, optional)</label><input class="in" inputmode="decimal" id="efb"></div></div>
     <p class="muted small">Totals for the whole portion. Calories are computed.</p><button class="btn big" id="elog">Log estimate</button></details>
-    <button class="btn soft big mt" id="ereq">Re-request estimate</button>${aiBase() ? `<button class="btn big mt" id="eai">Estimate it now (read the photo)</button>` : ''}` : ''}
+    ${museReaches() ? '<button class="btn soft big mt" id="ereq">Re-request estimate</button>' : ''}${aiBase() ? `<button class="btn big mt" id="eai">Estimate it now (read the photo)</button>` : ''}` : ''}
     <button class="btn danger big mt" id="pdel">Delete photo</button>`;
   const w = openSheet(isLabel(p) ? 'Nutrition label' : 'Meal photo', body);
   const show = (d) => { $('#pimg', w).src = d; };
   if (p.image) show(p.image); else if (signedIn()) fetchPhotoImage(id).then((d) => { if (d) { p.image = d; persist(); show(d); } else showBanner('That photo is no longer in the sheet.', null); }).catch((e) => showBanner("Couldn't load the photo: " + (e.message || e) + '.', () => openPhoto(id)));
   const elog = $('#elog', w); if (elog) elog.addEventListener('click', () => { tapAuth(); const est = { name: $('#en', w).value, grams: $('#eg', w).value, protein: $('#ep', w).value, carbs: $('#ec', w).value, fat: $('#ef', w).value, fiber: $('#efb', w).value };
     run('Logging estimate…', () => CT.logphotoestimate(id, est), () => closeAllSheets()); });
+  const lai = $('#lai', w); if (lai) lai.addEventListener('click', () => { if (!p.image) { showBanner('The photo is still loading. Try again in a moment.', null); return; } closeAllSheets(); readLabel(p.image, p.name || '', p.brand || ''); });
   const eai = $('#eai', w); if (eai) eai.addEventListener('click', () => { if (!p.image) { showBanner('The photo is still loading. Try again in a moment.', null); return; } closeAllSheets(); readMeal(id, p.image); });
   const ereq = $('#ereq', w); if (ereq) ereq.addEventListener('click', () => { tapAuth(); run('Requesting…', () => CT.requestphotoestimate(id), () => closeSheet()); });
   $('#pdel', w).addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete photo?', 'Delete this meal photo? A food entry already logged from it stays.', 'Delete', true)) run('Deleting…', () => CT.deletefoodphoto(id), () => closeAllSheets()); });
@@ -1904,11 +1909,13 @@ function dueReminders() {
 }
 function remKey() { return dueReminders().join(',') + '|' + todayStr(); }
 function remindersHtml() {
+  if (!FitcoFlags.on('reminders')) return '';
   return dueReminders().map((k) => k === 'weigh'
     ? `<section class="card glass remind"><div class="grow"><b>Time to weigh in</b><span class="muted small">Fasted, after the bathroom, before food.</span></div><button class="btn" data-act="quickWeigh">Weigh in</button><button class="x" data-act="remDismiss" data-k="weigh" aria-label="Dismiss for today">✕</button></section>`
     : `<section class="card glass remind"><div class="grow"><b>Progress photos today</b><span class="muted small">Front, side and back. Bathroom mirror, fasted.</span></div><button class="btn" data-act="goPhotos">Add photos</button><button class="x" data-act="remDismiss" data-k="photo" aria-label="Dismiss for today">✕</button></section>`).join('');
 }
 function remindersAdminHtml() {
+  if (!FitcoFlags.on('reminders')) return '';
   const r = remSettings(), ps = pushState();
   const pushLine = !CFG.PUSH_URL ? `<p class="muted small">Phone notifications aren't set up yet (Muse: see PUSH-SETUP.md). Until then, reminders show here in the app when you open it.</p>`
     : ps === 'unsupported' ? `<p class="muted small">This browser can't receive notifications. Install the app from Chrome to get them.</p>`
@@ -1948,8 +1955,8 @@ function nameSet(v){try{localStorage.setItem('fitco-name',String(v||'').trim().s
 function appSettingsHtml() {
   let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'dark'; } catch (e) {}
   return `<section class="card glass"><h2>Appearance</h2><select class="in" data-act-change="setTheme">${[['dark', 'Dark (default)'], ['amoled', 'AMOLED (true black)'], ['light', 'Light'], ['auto', 'Match my phone']].map(([v, n]) => `<option value="${v}" ${v === t ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="muted small">Applies to both FitCo apps on this phone.</p>
-    <button class="btn soft big mt" data-act="resetCards">Reset card layout</button>
-    <button class="btn soft big mt" data-act="runChecks">Run checks</button><p class="muted small">Tests every feature on a safe copy (your data and Sheet aren't touched), then restarts the app.</p><p class="muted small">Puts the Progress cards back in their original order, with every card showing.</p>
+    <button class="btn soft big mt" data-act="resetCards">Reset card layout</button><p class="muted small">Puts the Progress cards back in their original order, with every card showing.</p>
+    <div class="admin-only"><button class="btn soft big mt" data-act="runChecks">Run checks</button><p class="muted small">Tests every feature on a safe copy (your data and Sheet aren't touched), then restarts the app. Only you see this.</p></div>
     <label class="f">Your first name (for the greeting when the app opens)</label><input class="in" id="gName" maxlength="30" value="${esc(nameGet())}" placeholder="e.g. Jonathan">
     <details class="mt"><summary>Greeting wording</summary><div class="grid2">${greetGet().map((g, i) => `<div><label class="f">${['3–7 am', '7 am–noon', 'Noon–5 pm', '5–10 pm', '10 pm–3 am'][i]}</label><input class="in" data-greet="${i}" maxlength="40" value="${esc(g)}"></div>`).join('')}</div><p class="muted small">Shared by both apps. Clear a box to go back to the original wording.</p></details></section>`;
 }
@@ -2060,7 +2067,36 @@ async function applySetup(o) {
   CT.updatetargets(o.phase, { kcal: macroKcal(o.protein, carbs, o.fat), proteinMin: o.protein, proteinMax: o.protein + 10, carbs, fat: o.fat });
   CT.upsertdaily(t, { weight: String(o.weight) });
   setTimeout(() => syncNow('setup'), 50);
-  return { status: 'ok', url, message: `All set, ${o.name} ✓ Your Sheet is ready.` };
+  const sh = await FitcoFlags.shareWithCoach(FA.token(), parseSheetId(url));
+  flagsRefresh(true);
+  return { status: 'ok', url, shared: sh, message: `All set, ${o.name} ✓ Your Sheet is ready` + (sh === 'ok' ? ' and shared with your coach (view only).' : sh === 'self' ? '.' : '. It isn\'t shared with your coach yet: tap Share with my coach in Admin.') };
+}
+/* ---------- 1.5.9: admin, flags, coach sharing ---------- */
+function museReaches() { return SHEET_ID() && SHEET_ID() === parseSheetId(CFG.SHEET_URL || ''); }   // Muse reads Jonathan's Sheet only
+const laterText = () => museReaches() ? 'Muse will estimate it' : 'it waits on your Photos list; tap it later to read it again';
+let flagsAt = 0;
+function flagsRefresh(force) {
+  const t = FA.token(); if (!t || (!force && Date.now() - flagsAt < 30 * 60000)) return; flagsAt = Date.now();
+  FitcoFlags.refresh(t, { app: 'tracker', sheet: ownSheet() || '' });
+}
+window.addEventListener('fitco-flags', () => { if (!FitcoFlags.on('reminders') && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
+function userDataHtml() {
+  const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
+  return `<section class="card glass user-only"><h2>Your data</h2><p class="muted small">Everything you log is saved in your own Google Sheet${signedIn() ? '' : ' once you sign in'}. Saves made without signal wait on this phone and upload when you're back online.</p>
+    ${ownSheet() ? `<p>${shared ? 'Shared with your coach (view only) ✓' : 'Not shared with your coach yet.'}</p>${shared ? '' : `<button class="btn soft big" data-act="shareCoach">Share with my coach</button>`}<p class="muted small" id="coachMsg"></p>`
+      : `<button class="btn soft big mt" data-act="newPerson">Set up my own space…</button><p class="muted small">Your own Sheet, first name and starting targets.</p>`}</section>`;
+}
+function peopleHtml() {
+  return `<section class="card glass admin-only"><h2>People & features</h2><p class="muted small">Everyone who has signed in. Turn features on or off for each person. "Default" means they get it unless it's still unfinished. Only you see this.</p>
+    <div id="fcPeople"><button class="btn soft big" data-act="loadPeople">Show people</button></div></section>
+    <section class="card glass admin-only"><h2>Test photo reading</h2><p class="muted small">Sends a photo to Google's reader through your Worker and shows exactly what came back. A sample label is built in; for a meal, take or pick a real photo. Each successful read counts toward the 300 a day.</p>
+    <div class="row wrap"><button class="btn soft" data-act="testLabel">Test the sample label</button></div>${photoPick('Test a meal photo', 'Choose a meal photo', 'data-testmeal="1"', 'btn soft mt')}
+    <pre class="muted small" id="aiTestOut" style="white-space:pre-wrap;word-break:break-word"></pre></section>`;
+}
+async function aiTest(kind, file) {
+  const out = $('#aiTestOut'); if (!out) return; out.textContent = 'Reading… (can take up to a minute)'; const t0 = Date.now();
+  try { const x = await aiRead(kind, file, kind === 'label' ? 'FitCo sample oats' : 'test'); out.textContent = `Worked in ${((Date.now() - t0) / 1000).toFixed(1)} s with ${x.model}${x.tried && x.tried.length ? ` (busy first: ${x.tried.join(', ')})` : ''}.\n` + JSON.stringify(x, null, 1); }
+  catch (e) { out.textContent = `Failed after ${((Date.now() - t0) / 1000).toFixed(1)} s: ${e.message}`; }
 }
 function setMenu(open) { $('#drawer').classList.toggle('hidden', !open); $('#scrim').classList.toggle('hidden', !open); $('#menu').setAttribute('aria-expanded', String(open)); }
 
@@ -2075,6 +2111,9 @@ const ACT = {
   takePhoto: () => openTakePhoto(),
   goToday: () => { UI.day = todayStr(); render(); },
   newPerson: () => openSetup(false),
+  loadPeople: () => { const t = FA.token(); const go = () => FitcoFlags.renderPeople($('#fcPeople'), async () => FA.token() || FA.ensure()); if (!t && !signedIn()) { toast('Sign in first', 'ok'); return; } go(); },
+  testLabel: () => fetch('qa-label.jpg').then((r) => r.blob()).then((b) => aiTest('label', b)).catch((e) => { const o = $('#aiTestOut'); if (o) o.textContent = 'Couldn\'t load the sample: ' + e.message; }),
+  shareCoach: () => { tapAuth(); const m = $('#coachMsg'); if (m) m.textContent = 'Sharing…'; FitcoFlags.shareWithCoach(FA.token(), SHEET_ID()).then((r) => { if (r === 'ok' || r === 'self') { toast('Shared with your coach ✓', 'ok'); render(); } else if (m) m.textContent = r === 'noaccess' ? FitcoFlags.shareHelp : 'Couldn\'t share right now. Sign in, then try again.'; }); },
   runChecks: () => FitcoQA.run('FitCo. Tracker', APP_VERSION),
   smartApply: () => { const sg = smartSuggestion(); if (!sg || !sg.change) return; tapAuth(); run('Updating targets…', () => { const r = CT.updatetargets(sg.phase, { carbs: sg.newCarbs, kcal: sg.newKcal }); CT.updatesettings({ smart_done: sg.checkin }); return { status: 'ok', message: `Targets updated: ${fmt(sg.newKcal)} kcal, carbs ${fmt(sg.newCarbs)} g ✓` }; }); },
   smartSkip: () => { const sg = smartSuggestion(); if (!sg) return; CT.updatesettings({ smart_done: sg.checkin }); render(); setTimeout(() => syncNow('settings'), 30); },
@@ -2089,7 +2128,7 @@ const ACT = {
   pushTest: () => run('Sending a test…', async () => { const sub = await pushSub(); if (!sub) throw new Error('Not subscribed on this phone.'); await pushFetch('/test', { endpoint: sub.endpoint }); return { status: 'ok', message: 'Test sent — it should arrive in a few seconds' }; }),
   syncPill: () => { if (!signedIn()) { signIn(); return; } const failed = QUEUE.filter((o) => o.failed); failed.forEach((o) => { o.failed = false; o.tries = 0; }); persist(); toast('Syncing…', 'progress'); syncNow('pill').then(() => toast(QUEUE.length ? `${QUEUE.length} still waiting` : 'Synced ✓', 'ok')); },
   signIn: () => { if (signedIn()) ACT.syncPill(); else signIn(); },
-  signOut: async () => { if (await confirmBox('Sign out?', 'Both FitCo apps on this phone will be signed out. Anything not yet uploaded stays on the phone and uploads after you sign in again.', 'Sign out', true)) { await FA.signOut(); toast('Signed out', 'ok'); render(); } },
+  signOut: async () => { if (await confirmBox('Sign out?', 'Both FitCo apps on this phone will be signed out. Anything not yet uploaded stays on the phone and uploads after you sign in again.', 'Sign out', true)) { await FA.signOut(); FitcoFlags.signedOut(); toast('Signed out', 'ok'); render(); } },
   sheetSave: () => { tapAuth(); const el = $('#ct-sheet-url'); const msg = $('#ct-sheet-msg'); const url = el.value.trim(); if (url && !parseSheetId(url)) { msg.textContent = 'That doesn’t look like a Google Sheets link.'; return; } if (QUEUE.length) { msg.textContent = 'Upload the waiting changes first (Sync now), then change the sheet link.'; return; } writeLS(LS_SHEET_URL, url); try { localStorage.setItem('fitco-sheet-url', url); } catch (e) {} msg.textContent = 'Sheet link saved (for both apps on this phone).'; setupDone = false; SHEETMETA = {}; syncNow('sheet').then(() => { render(); if (META.lastError) showBanner('Couldn’t read that sheet (' + META.lastError + '). Check the link and that the sheet is shared with the Google account signed in here.', null); else toast('Sheet changed — loaded from the new sheet ✓', 'ok'); }); },
   sheetSetup: () => run('Setting up the sheet…', async () => { tapAuth(); setupDone = false; await ensureSetup(); return { message: 'CT tabs are ready ✓' }; }),
   dayPrev: () => setDay(addDays(UI.day, -1)), dayNext: () => setDay(addDays(UI.day, 1)),
@@ -2149,7 +2188,7 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]'); if (!el) { if (UI.openMenu && !e.target.closest('.menu-pop')) { UI.openMenu = null; render(); } return; }
   const fn = ACT[el.dataset.act]; if (fn) { if (el.tagName === 'BUTTON') e.preventDefault(); fn(el, e); }
 });
-document.addEventListener('change', (e) => { const el = e.target.closest('[data-act-change]'); if (el && CHANGE[el.dataset.actChange]) { CHANGE[el.dataset.actChange](el, e); return; }
+document.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.testmeal) { const f = e.target.files && e.target.files[0]; if (f) aiTest('meal', f); return; } const el = e.target.closest('[data-act-change]'); if (el && CHANGE[el.dataset.actChange]) { CHANGE[el.dataset.actChange](el, e); return; }
   if (e.target.id === 'gName') { nameSet(e.target.value); toast('Name saved for both apps', 'ok'); return; }
   if (e.target.dataset && e.target.dataset.greet != null) { greetSet(Number(e.target.dataset.greet), e.target.value); e.target.value = greetGet()[Number(e.target.dataset.greet)]; toast('Greeting saved', 'ok'); return; }
   const rt = e.target.closest('[data-remtime]'); if (rt) { tapAuth(); saveRem({ [rt.dataset.remtime]: readTimePick(rt.dataset.remtime) }); return; }
