@@ -137,7 +137,13 @@ label.f{display:block;font-size:14px;font-weight:600;margin:10px 0 4px;color:var
 input.in,select.in,textarea.in{width:100%;min-height:48px;border-radius:14px;border:1px solid var(--glass-border);background:var(--glass-strong);
   color:var(--ink);font:500 17px var(--font);padding:10px 14px;outline:none}
 input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,111,179,.2)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;align-items:end}
+/* 1.6.0: every field is label-on-top and fills its cell; cells line up at the bottom even when one label wraps;
+   a date (with its Today button) or a field marked .full gets the whole row. */
+.grid2>div{min-width:0;display:flex;flex-direction:column;justify-content:flex-end}
+.grid2>div:has(input[type=date]),.grid2>div.full,
+.grid2>div:nth-last-child(1 of div:not(:has(input[type=date]))):nth-child(odd of div:not(:has(input[type=date]))){grid-column:1/-1}   /* a field left on its own gets the whole row */
+.grid2 label.f{margin-top:12px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chip{border:1px solid var(--glass-border);background:var(--glass-strong);color:var(--ink);border-radius:999px;min-height:40px;min-width:48px;padding:0 12px;font:600 15px var(--font);cursor:pointer}
@@ -249,7 +255,15 @@ main.withbar{padding-bottom:96px}
 #view.withbar ~ #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 .remind{display:flex;gap:12px;align-items:center;border:1px solid rgba(255,138,42,.65)!important;background:linear-gradient(170deg,rgba(255,138,42,.22),rgba(255,138,42,.06))!important}
 .remind .grow{flex:1;min-width:0}.remind b{display:block;font:700 20px/1.1 var(--cond)}
-.remind .btn{min-height:44px;padding:0 14px}
+.remind .btn{min-height:44px;padding:0 14px}.remind.tap{cursor:pointer}.remind.tap:active{transform:scale(.99)}
+/* 1.6.0: full-screen photo viewer (tap a progress photo) */
+.pv{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column}
+.pv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;color:#fff}
+.pv-top b{font:700 18px var(--font)}.pv-top button{min-width:48px;min-height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:22px}
+.pv-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:center;justify-content:center;touch-action:pan-x pan-y pinch-zoom}
+.pv-body img{max-width:100%;max-height:100%;object-fit:contain}.pv-body.zoom{display:block}.pv-body.zoom img{max-width:none;max-height:none;width:220%}
+.pv-hint{color:rgba(255,255,255,.6);text-align:center;font-size:13px;padding:8px 0 calc(10px + env(safe-area-inset-bottom))}
+.slot img[data-checkin]{cursor:zoom-in}
 .remind .x{border:none;background:none;color:var(--ink-soft);font-size:18px;min-width:40px;min-height:44px;cursor:pointer}
 .daychips{display:flex;gap:6px;flex-wrap:wrap}
 .tpick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.tpick .in{padding-left:10px;padding-right:6px}
@@ -300,7 +314,7 @@ main.withbar{padding-bottom:96px}
 <main id="view"></main>
 <div class="qbar glass hidden" id="qbar">
   <button class="btn" data-act="quickLog">LOG FOOD</button>
-  <button class="btn soft scanb" data-act="scanLabel" aria-label="Scan a nutrition label"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg></button>
+  <button class="btn soft scanb" data-flag="photoRead" data-act="scanLabel" aria-label="Scan a nutrition label"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg></button>
 </div>
 <div id="toast" class="toast glass hidden"></div>
 <div id="banner" class="banner hidden"><div class="msg"></div><button data-act="bannerRetry">Retry</button><button data-act="bannerClose" aria-label="Dismiss">✕</button></div>
@@ -646,7 +660,7 @@ async function driveImageUrl(fileId) {
 
 /* ---------- 6. sync: flush + pull + stale-session recovery ---------- */
 const SYNC = { flushing: false, pulling: false, pullStart: 0, failStreak: 0, lastFailSig: '', abort: null };
-function canNet() { return !window.FITCO_QA && CONFIGURED && navigator.onLine && signedIn(); }   // never sync while Run checks is going
+function canNet() { return !window.FITCO_QA && !window.FITCO_QA_HOLD && CONFIGURED && navigator.onLine && signedIn(); }   // never sync while Run checks is going
 async function performOp(op) {
   await ensureSetup();
   if (op.kind === 'upsert') {
@@ -857,9 +871,16 @@ function maintenanceDays() { return S('maintenance_days').split(',').map((s) => 
 function trainingDays() { return S('training_days').split(',').map((s) => Number(s.trim())).filter((n) => n >= 0 && n <= 6); }
 function isTrainingDay(day) { return trainingDays().includes(dow(day)); }
 function targetsFor(day) {
-  if (maintenanceDays().includes(day)) return Object.assign(settingsTargets('maintenance'), { phase: 'maintenance', maintenanceDay: true });
   const ph = phaseOn(day); const base = settingsTargets(ph.phase || 'cut'); const t = { phase: ph.phase || 'cut' };
   for (const k of ['kcal', 'kcalHigh', 'proteinMin', 'proteinMax', 'carbs', 'fat']) t[k] = num(ph[k]) ?? base[k];
+  /* 1.6.0: a maintenance day works like any other day of the phase: same protein and fat, only the calorie
+     allowance goes up to maintenance, and the extra calories go to carbs. */
+  if (maintenanceDays().includes(day)) {
+    const mk = num(settingsTargets('maintenance').kcal);
+    if (mk != null && t.proteinMin != null && t.fat != null) { t.kcal = mk; t.kcalHigh = null; t.carbs = Math.max(0, Math.round((mk - 4 * t.proteinMin - 9 * t.fat) / 4)); }
+    else if (mk != null) t.kcal = mk;
+    t.maintenanceDay = true; t.phaseKcal = num(base.kcal);
+  }
   return t;
 }
 /* Weight math — judged only on 7-day averages, never one day. */
@@ -1421,7 +1442,7 @@ function viewFood() {
     <button class="icon-btn" data-act="dayNext" aria-label="Next day">›</button></div>
     <div id="reloadDay" class="reload-day hidden"><span class="muted">Still checking for updates…</span> <button data-act="reloadDay">Reload this day</button></div>
   <section class="card glass">
-    <div class="row"><span class="badge ${tg.maintenanceDay ? 'warn' : 'olive'}">${tg.maintenanceDay ? 'Maintenance day — eat at maintenance, no making up' : PHASE_NAME[tg.phase] || tg.phase}</span>${isTrainingDay(UI.day) ? '<span class="badge blue">Training day</span>' : ''}</div>
+    <div class="row"><span class="badge ${tg.maintenanceDay ? 'warn' : 'olive'}">${tg.maintenanceDay ? `Maintenance day: ${fmt(tg.kcal)} kcal${tg.phaseKcal != null && tg.kcal > tg.phaseKcal ? ` (+${fmt(tg.kcal - tg.phaseKcal)}, all as carbs)` : ''}. No making up.` : PHASE_NAME[tg.phase] || tg.phase}</span>${isTrainingDay(UI.day) ? '<span class="badge blue">Training day</span>' : ''}</div>
     <div class="kcal-big mt"><span class="n">${fmt(tot.kcal)}</span><span class="muted">of ${kcalText} kcal · ${remK == null ? '' : remK >= 0 ? `${fmt(remK)} left` : `${fmt(-remK)} over`}</span></div>
     <div class="bar ${tg.kcal && tot.kcal > (tg.kcalHigh || tg.kcal) * 1.02 ? 'over' : ''}" style="height:14px"><i style="width:${tg.kcal ? Math.min(100, (tot.kcal / (tg.kcalHigh || tg.kcal)) * 100) : 0}%"></i></div>
     ${macroBar('Protein', tot.protein, tg.proteinMax || tg.proteinMin, 'g', { floor: tg.proteinMin, targetText: tg.proteinMin && tg.proteinMax && tg.proteinMin !== tg.proteinMax ? `${tg.proteinMin}–${tg.proteinMax}` : null, overTol: 1.15, note: pFloor > 0 ? `${fmt(pFloor)} g to floor` : 'floor met ✓' })}
@@ -1469,7 +1490,7 @@ function viewCut() {
   h += `<section class="card glass chart" data-card="trend" data-title="Weight trend"><h2>Weight trend</h2>${chartSvg()}<div class="row muted small mt"><span>━ 7-day average</span><span>┅ target path (${esc(S('rate_low'))}–${esc(S('rate_high'))} lb/wk)</span></div></section>`;
   const wd = DRAFTS['w.date'] || todayStr();
   h += `<section class="card glass" id="weighin" data-card="weighin" data-title="Weigh-in"><h2>Weigh-in</h2><p class="muted small">Weigh daily, fasted. Waist at the navel, weekly.</p>
-    <div class="grid2"><div><label class="f">Date</label><input class="in" type="date" data-draft="w.date" value="${wd}"></div><div><label class="f">Weight (lb)</label><input class="in" inputmode="decimal" data-draft="w.weight" id="wWeight" placeholder="159.0"></div></div>
+    <div class="grid2"><div><label class="f">Date</label><input class="in" type="date" data-draft="w.date" value="${wd}"></div><div class="full"><label class="f">Weight (lb)</label><input class="in" inputmode="decimal" data-draft="w.weight" id="wWeight" placeholder="159.0"></div></div>
     <div class="grid2"><div><label class="f">Waist (in, optional)</label><input class="in" inputmode="decimal" data-draft="w.waist" placeholder="30.5"></div><div><label class="f">Body fat % (optional)</label><input class="in" inputmode="decimal" data-draft="w.bf" placeholder="13"></div></div>
     <button class="btn big mt" data-act="saveWeigh">Save weigh-in</button>
     <div class="mt">${weights().slice(-10).reverse().map((w) => `<div class="list-row"><div class="grow"><b>${r1(w.w)} lb${w.waist != null ? ` · ${r1(w.waist)} in` : ''}${w.bf != null ? ` · ${r1(w.bf)}%` : ''}</b><span class="muted small">${longDate(w.date)}</span></div><button class="btn soft sm" data-act="delWeigh" data-date="${w.date}">Delete</button></div>`).join('') || '<p class="muted">No weigh-ins yet.</p>'}</div></section>`;
@@ -1513,10 +1534,22 @@ function checkinDates() {
 function checkinsHtml() {
   const dates = checkinDates(); const t = todayStr();
   return `<section class="card glass" id="photos" data-card="photos" data-title="Progress photos"><h2>Progress photos</h2><p class="muted small">Every other Saturday · front / side / back · bathroom mirror, fasted. Compare against the 2022 North Star photos (~162–164 lb).</p>
-  ${dates.map((d) => { const r = T('PhotoCheckins')[d] || {}; return `<div class="mt"><b>${longDate(d)}</b>${d > t ? ' <span class="badge blue">upcoming</span>' : ''}<div class="grid3 mt">${['front', 'side', 'back'].map((s) => `<div class="slot"><div class="ph"><img data-checkin="${d}|${s}" alt="" class="hidden"><div class="empty">${r[s + 'Pending'] ? 'Uploading…' : r[s + 'Id'] ? (signedIn() ? 'Loading…' : 'Sign in to view') : r[s + 'Url'] ? `<a href="${esc(r[s + 'Url'])}" target="_blank" rel="noopener">Open ${s}</a>` : s}</div></div>
+  ${dates.map((d) => { const r = T('PhotoCheckins')[d] || {}; return `<div class="mt"><b>${longDate(d)}</b>${d > t ? ' <span class="badge blue">upcoming</span>' : ''}<div class="grid3 mt">${['front', 'side', 'back'].map((s) => `<div class="slot"><div class="ph"><img data-checkin="${d}|${s}" data-act="viewPhoto" alt="${s} photo, ${longDate(d)}. Tap to view larger." class="hidden"><div class="empty">${r[s + 'Pending'] ? 'Uploading…' : r[s + 'Id'] ? (signedIn() ? 'Loading…' : 'Sign in to view') : r[s + 'Url'] ? `<a href="${esc(r[s + 'Url'])}" target="_blank" rel="noopener">Open ${s}</a>` : s}</div></div>
     <label class="btn soft sm" style="display:flex;align-items:center;justify-content:center;width:100%">${r[s + 'Id'] || r[s + 'Pending'] ? 'Replace' : 'Add'}<input type="file" accept="image/*" class="hidden" data-act-change="checkinFile" data-date="${d}" data-slot="${s}"></label>
     ${r[s + 'Id'] || r[s + 'Pending'] ? `<button class="btn soft sm" style="width:100%" data-act="delCheckin" data-date="${d}" data-slot="${s}">Delete</button>` : ''}</div>`).join('')}</div></div>`; }).join('')}</section>`;
 }
+/* 1.6.0: tap a progress photo to see it full screen. No download: it shows the copy already on the phone.
+   Double-tap (or tap the photo) to zoom in and pan; ✕ or Back closes. */
+function openViewer(src, title) {
+  closeViewer(); const v = document.createElement('div'); v.className = 'pv'; v.id = 'pv'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', title);
+  v.innerHTML = `<div class="pv-top"><b>${esc(title)}</b><button type="button" aria-label="Close">✕</button></div><div class="pv-body"><img alt="${esc(title)}"></div><div class="pv-hint">Tap the photo to zoom in or out</div>`;
+  v.querySelector('img').src = src; document.body.appendChild(v); document.body.style.overflow = 'hidden';
+  v.querySelector('.pv-top button').addEventListener('click', closeViewer);
+  v.querySelector('.pv-body').addEventListener('click', (e) => { if (e.target.tagName === 'IMG') e.currentTarget.classList.toggle('zoom'); else closeViewer(); });
+  try { history.pushState({ pv: 1 }, ''); } catch (e) {}
+}
+function closeViewer() { const v = $('#pv'); if (!v) return; v.remove(); document.body.style.overflow = ''; }
+window.addEventListener('popstate', () => closeViewer());
 function hydrateCheckinThumbs() {
   for (const img of $$('img[data-checkin]')) {
     const [d, s] = img.dataset.checkin.split('|'); const r = T('PhotoCheckins')[d] || {};
@@ -1589,7 +1622,7 @@ function viewAdmin() {
     ${pend.map((p) => `<div class="list-row"><div class="ph" data-act="openPhoto" data-id="${p.id}" style="width:56px;height:56px"><img data-photo="${p.id}" alt=""></div><div class="grow"><b>${esc(photoTitle(p))} · ${shortDate(p.day)}</b><span class="muted small">${esc(p.id)}</span></div><button class="btn soft sm" data-act="openPhoto" data-id="${p.id}">Open</button></div>`).join('') || '<p class="muted">None pending.</p>'}</section>`;
   h += appSettingsHtml() + remindersAdminHtml();
   h += `<section class="card glass"><h2>Phase</h2><p>Now: <b>${PHASE_NAME[cur.phase]}</b> since ${longDate(cur.startDate)}</p>
-    <div class="grid2"><div><label class="f">Switch to</label><select class="in" id="phSel">${PHASES.filter(([k]) => k !== cur.phase).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div><div><label class="f">Starting</label><input class="in" type="date" id="phDate" value="${todayStr()}"></div></div>
+    <div class="grid2"><div class="full"><label class="f">Switch to</label><select class="in" id="phSel">${PHASES.filter(([k]) => k !== cur.phase).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div><div><label class="f">Starting</label><input class="in" type="date" id="phDate" value="${todayStr()}"></div></div>
     <button class="btn big mt" data-act="switchPhase">Switch phase</button>
     <p class="muted small mt">History: ${phaseRows().map((p) => `${PHASE_NAME[p.phase]} from ${shortDate(p.startDate)}`).join(' → ')}</p></section>`;
   h += `<section class="card glass"><h2>Targets</h2><label class="f">Phase</label><select class="in" id="tgPhase" data-act-change="tgPhase">${PHASES.map(([k, n]) => `<option value="${k}" ${k === (UI.tgPhase || cur.phase) ? 'selected' : ''}>${n}</option>`).join('')}</select>${targetsForm(UI.tgPhase || cur.phase)}</section>`;
@@ -1682,14 +1715,14 @@ function targetsForm(phase) {
   <button class="btn big mt" data-act="saveTargets" data-phase="${phase}">Save ${PHASE_NAME[phase]} targets</button>`;
 }
 function settingsForm() {
-  const f = (k, label, mode = 'decimal') => `<div><label class="f">${label}</label><input class="in" ${mode === 'date' ? 'type="date"' : `inputmode="${mode}"`} data-setting="${k}" value="${esc(S(k))}"></div>`;
+  const f = (k, label, mode = 'decimal', full) => `<div${full ? ' class="full"' : ''}><label class="f">${label}</label><input class="in" ${mode === 'date' ? 'type="date"' : `inputmode="${mode}"`} data-setting="${k}" value="${esc(S(k))}"></div>`;
   const td = trainingDays(); const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return `<section class="card glass"><h2>Plan settings</h2>
-  <div class="grid2">${f('start_weight', 'Start weight (lb)')}${f('start_date', 'Start date', 'date')}${f('goal_low', 'Goal low (lb)')}${f('goal_high', 'Goal high (lb)')}${f('rate_low', 'Loss rate low (lb/wk)')}${f('rate_high', 'Loss rate high (lb/wk)')}${f('start_bodyfat', 'Start body fat %')}</div>
+  <div class="grid2">${f('start_date', 'Start date', 'date')}${f('start_weight', 'Start weight (lb)')}${f('start_bodyfat', 'Start body fat %')}${f('goal_low', 'Goal low (lb)')}${f('goal_high', 'Goal high (lb)')}${f('rate_low', 'Loss rate low (lb/wk)')}${f('rate_high', 'Loss rate high (lb/wk)')}</div>
   <label class="f">Training days (drive training-day bookings)</label><div class="chips">${names.map((n, i) => `<button class="chip ${td.includes(i) ? 'on' : ''}" data-act="tdToggle" data-dow="${i}">${n}</button>`).join('')}</div>
   <label class="f">Maintenance days</label><div class="chips">${maintenanceDays().map((d) => `<button class="chip" data-act="mdRemove" data-date="${d}">${shortDate(d)} ✕</button>`).join('')}</div>
   <div class="row mt"><input class="in" type="date" id="mdAdd"><button class="btn sm" data-act="mdAdd">Add</button></div>
-  <details class="mt"><summary>Stall and mini-cut thresholds</summary><div class="grid2">${f('stall_slow_lb_wk', 'Stall if under (lb/wk)')}${f('stall_fast_lb_wk', 'Too fast if over (lb/wk)')}${f('minicut_bf_pct', 'Mini cut: body fat %')}${f('minicut_min_weeks', 'Mini cut: weeks massing')}${f('minicut_gain_pct_wk', 'Mini cut: gain %/wk')}${f('minicut_waist_in', 'Mini cut: waist gain (in)')}${f('bulk_gain_low_lb_month', 'Bulk gain low (lb/mo)')}${f('bulk_gain_high_lb_month', 'Bulk gain high (lb/mo)')}${f('photo_anchor_date', 'Photo check-in anchor', 'date')}${f('photo_every_days', 'Photo every (days)', 'numeric')}</div></details>
+  <details class="mt"><summary>Stall and mini-cut thresholds</summary><div class="grid2">${f('stall_slow_lb_wk', 'Stall if under (lb/wk)')}${f('stall_fast_lb_wk', 'Too fast if over (lb/wk)')}${f('minicut_bf_pct', 'Mini cut: body fat %')}${f('minicut_min_weeks', 'Mini cut: weeks massing')}${f('minicut_gain_pct_wk', 'Mini cut: gain %/wk')}${f('minicut_waist_in', 'Mini cut: waist gain (in)')}${f('bulk_gain_low_lb_month', 'Bulk gain low (lb/mo)')}${f('bulk_gain_high_lb_month', 'Bulk gain high (lb/mo)')}${f('photo_every_days', 'Photo every (days)', 'numeric', true)}${f('photo_anchor_date', 'Photo check-in anchor', 'date')}</div></details>
   <button class="btn big mt" data-act="saveSettings">Save settings</button></section>`;
 }
 
@@ -1851,11 +1884,11 @@ function openPhoto(id) {
   const body = `<img id="pimg" style="width:100%;border-radius:18px;background:var(--track);min-height:120px" alt="Meal photo">
     <p><b>${esc(photoTitle(p))}</b> · ${longDate(p.day)} · <span class="badge ${p.status === 'estimated' ? 'olive' : 'warn'}">${p.status === 'estimated' ? (isLabel(p) ? 'Added to foods' : 'Estimated') : (isLabel(p) ? (museReaches() ? 'Waiting for Muse' : 'Waiting to be read') : 'Awaiting estimate')}</span></p>
     ${entry ? `<p class="muted">Logged as ${esc(entry.name)} — ${fmt(entry.kcal)} kcal, P ${fmt(entry.protein)}</p>` : ''}
-    ${isLabel(p) ? `<p class="muted">${museReaches() ? 'Muse reads this label and adds the food to your custom foods. Once it\'s there, find it under My custom foods when you add food.' : 'This label is waiting to be read.'}</p>${p.status !== 'estimated' && aiBase() ? `<button class="btn big mt" id="lai">Read it now</button>` : ''}` : ''}
+    ${isLabel(p) ? `<p class="muted">${museReaches() ? 'Muse reads this label and adds the food to your custom foods. Once it\'s there, find it under My custom foods when you add food.' : 'This label is waiting to be read.'}</p>${p.status !== 'estimated' && aiBase() && FitcoFlags.on('photoRead') ? `<button class="btn big mt" id="lai">Read it now</button>` : ''}` : ''}
     ${p.status !== 'estimated' && !isLabel(p) ? `<details><summary>Log an estimate</summary><label class="f">Name</label><input class="in" id="en" value="Photo estimate">
     <div class="grid2"><div><label class="f">Portion (g, optional)</label><input class="in" inputmode="decimal" id="eg"></div><div><label class="f">Protein (g)</label><input class="in" inputmode="decimal" id="ep"></div><div><label class="f">Carbs (g)</label><input class="in" inputmode="decimal" id="ec"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="decimal" id="ef"></div><div><label class="f">Fiber (g, optional)</label><input class="in" inputmode="decimal" id="efb"></div></div>
     <p class="muted small">Totals for the whole portion. Calories are computed.</p><button class="btn big" id="elog">Log estimate</button></details>
-    ${museReaches() ? '<button class="btn soft big mt" id="ereq">Re-request estimate</button>' : ''}${aiBase() ? `<button class="btn big mt" id="eai">Estimate it now (read the photo)</button>` : ''}` : ''}
+    ${museReaches() ? '<button class="btn soft big mt" id="ereq">Re-request estimate</button>' : ''}${aiBase() && FitcoFlags.on('photoRead') ? `<button class="btn big mt" id="eai">Estimate it now (read the photo)</button>` : ''}` : ''}
     <button class="btn danger big mt" id="pdel">Delete photo</button>`;
   const w = openSheet(isLabel(p) ? 'Nutrition label' : 'Meal photo', body);
   const show = (d) => { $('#pimg', w).src = d; };
@@ -1911,8 +1944,8 @@ function remKey() { return dueReminders().join(',') + '|' + todayStr(); }
 function remindersHtml() {
   if (!FitcoFlags.on('reminders')) return '';
   return dueReminders().map((k) => k === 'weigh'
-    ? `<section class="card glass remind"><div class="grow"><b>Time to weigh in</b><span class="muted small">Fasted, after the bathroom, before food.</span></div><button class="btn" data-act="quickWeigh">Weigh in</button><button class="x" data-act="remDismiss" data-k="weigh" aria-label="Dismiss for today">✕</button></section>`
-    : `<section class="card glass remind"><div class="grow"><b>Progress photos today</b><span class="muted small">Front, side and back. Bathroom mirror, fasted.</span></div><button class="btn" data-act="goPhotos">Add photos</button><button class="x" data-act="remDismiss" data-k="photo" aria-label="Dismiss for today">✕</button></section>`).join('');
+    ? `<section class="card glass remind tap" data-act="quickWeigh" role="button" tabindex="0" aria-label="Time to weigh in. Tap to weigh in."><div class="grow"><b>Time to weigh in</b><span class="muted small">Fasted, after the bathroom, before food. Tap to weigh in.</span></div><button class="x" data-act="remDismiss" data-k="weigh" aria-label="Dismiss for today">✕</button></section>`
+    : `<section class="card glass remind tap" data-act="goPhotos" role="button" tabindex="0" aria-label="Progress photos today. Tap to add photos."><div class="grow"><b>Progress photos today</b><span class="muted small">Front, side and back. Bathroom mirror, fasted. Tap to add photos.</span></div><button class="x" data-act="remDismiss" data-k="photo" aria-label="Dismiss for today">✕</button></section>`).join('');
 }
 function remindersAdminHtml() {
   if (!FitcoFlags.on('reminders')) return '';
@@ -2091,12 +2124,16 @@ function peopleHtml() {
     <div id="fcPeople"><button class="btn soft big" data-act="loadPeople">Show people</button></div></section>
     <section class="card glass admin-only"><h2>Test photo reading</h2><p class="muted small">Sends a photo to Google's reader through your Worker and shows exactly what came back. A sample label is built in; for a meal, take or pick a real photo. Each successful read counts toward the 300 a day.</p>
     <div class="row wrap"><button class="btn soft" data-act="testLabel">Test the sample label</button></div>${photoPick('Test a meal photo', 'Choose a meal photo', 'data-testmeal="1"', 'btn soft mt')}
-    <pre class="muted small" id="aiTestOut" style="white-space:pre-wrap;word-break:break-word"></pre></section>`;
+    <pre class="muted small" id="aiTestOut" style="white-space:pre-wrap;word-break:break-word">${esc(UI.aiTest || '')}</pre></section>`;
 }
+/* The result is kept in UI.aiTest and the box is looked up again when the read finishes, so a sync that
+   redraws Admin during the (up to a minute) read can't swallow it. peopleHtml() redraws the last result. */
+function aiTestShow() { const out = $('#aiTestOut'); if (out) out.textContent = UI.aiTest || ''; }
 async function aiTest(kind, file) {
-  const out = $('#aiTestOut'); if (!out) return; out.textContent = 'Reading… (can take up to a minute)'; const t0 = Date.now();
-  try { const x = await aiRead(kind, file, kind === 'label' ? 'FitCo sample oats' : 'test'); out.textContent = `Worked in ${((Date.now() - t0) / 1000).toFixed(1)} s with ${x.model}${x.tried && x.tried.length ? ` (busy first: ${x.tried.join(', ')})` : ''}.\n` + JSON.stringify(x, null, 1); }
-  catch (e) { out.textContent = `Failed after ${((Date.now() - t0) / 1000).toFixed(1)} s: ${e.message}`; }
+  UI.aiTest = 'Reading… (can take up to a minute)'; aiTestShow(); const t0 = Date.now();
+  try { const x = await aiRead(kind, file, kind === 'label' ? 'FitCo sample oats' : 'test'); UI.aiTest = `Worked in ${((Date.now() - t0) / 1000).toFixed(1)} s with ${x.model}${x.tried && x.tried.length ? ` (busy first: ${x.tried.join(', ')})` : ''}.\n` + JSON.stringify(x, null, 1); }
+  catch (e) { UI.aiTest = `Failed after ${((Date.now() - t0) / 1000).toFixed(1)} s: ${e.message}`; }
+  aiTestShow();
 }
 function setMenu(open) { $('#drawer').classList.toggle('hidden', !open); $('#scrim').classList.toggle('hidden', !open); $('#menu').setAttribute('aria-expanded', String(open)); }
 
@@ -2106,7 +2143,8 @@ const ACT = {
   tab: (el) => { setMenu(false); UI.tab = el.dataset.tab; UI.openMenu = null; render(); window.scrollTo(0, 0); },
   menu: () => setMenu($('#drawer').classList.contains('hidden')), menuClose: () => setMenu(false),
   quickLog: () => pickMeal(),
-  quickWeigh: () => { UI.tab = 'cut'; render(); window.scrollTo(0, 0); },
+  quickWeigh: () => { UI.tab = 'cut'; render(); const c = $('#weighin'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); setTimeout(() => { const i = $('#wWeight'); if (i) i.focus({ preventScroll: true }); }, 350); } else window.scrollTo(0, 0); },
+  viewPhoto: (el) => { if (el.classList.contains('hidden') || !el.src) return; const [d, s] = (el.dataset.checkin || '').split('|'); openViewer(el.src, s ? `${s[0].toUpperCase() + s.slice(1)} · ${shortDate(d)}` : 'Photo'); },
   goWeighin: () => { if (UI.tab !== 'cut') { UI.tab = 'cut'; render(); } const s = $('#weighin'); if (s) { if (s.hidden) { toast('The Weigh-in card is hidden. Tap + Weigh-in at the bottom to bring it back.', 'warn'); return; } s.scrollIntoView({ block: 'start', behavior: 'smooth' }); setTimeout(() => { const i = $('#wWeight'); if (i) i.focus(); }, 350); } },
   takePhoto: () => openTakePhoto(),
   goToday: () => { UI.day = todayStr(); render(); },

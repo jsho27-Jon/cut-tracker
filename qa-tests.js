@@ -9,7 +9,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '1.5.9'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '1.6.0'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -94,8 +94,8 @@
   });
   A('Feature flags', '1.5.9', 'Flags load from the Worker after sign-in', async ({ eq }) => {
     const [, calls] = await fakeFetch((u) => u.includes('drive/v3/about') ? new Response(JSON.stringify({ user: { emailAddress: 'Beta@Example.com', displayName: 'Beta' } })) : new Response(JSON.stringify({ email: 'beta@example.com', admin: false, flags: { reminders: false } })),
-      async () => { window.FITCO_QA = false; try { await FitcoFlags.refresh('tok', { app: 'tracker', sheet: '' }); } finally { window.FITCO_QA = true; } });
-    eq(FitcoFlags.me().email, 'beta@example.com'); eq(FitcoFlags.on('reminders'), false); eq(JSON.parse(calls[1][1].body).app, 'tracker');
+      async () => { window.FITCO_QA_HOLD = true; window.FITCO_QA = false; try { await FitcoFlags.refresh('tok', { app: 'tracker', sheet: '' }); } finally { window.FITCO_QA = true; window.FITCO_QA_HOLD = false; } });
+    eq(FitcoFlags.me().email, 'beta@example.com'); eq(FitcoFlags.on('reminders'), false); const meCall = calls.find((c) => c[0].endsWith('/me')); eq(!!meCall, true); eq(JSON.parse(meCall[1].body).app, 'tracker');
     localStorage.removeItem('fitco-flags'); asUser(null);
   });
   A('Coach sharing', '1.5.9', 'Shares the Sheet with fitco.jbs@gmail.com, view only', async ({ eq }) => {
@@ -111,4 +111,56 @@
     if (!ownSheet() && CFG.SHEET_URL) assert(museReaches(), 'Jonathan\'s sheet not recognised');
   });
   A('Photo reading', '1.5.9', 'Sample label for the photo test is in the app', async ({ assert }) => { const r = await fetch('qa-label.jpg'); assert(r.ok && (await r.blob()).size > 5000, 'missing'); });
+
+  /* ---- 1.6.0 ---- */
+  A('Fields', '1.6.0', 'Every Admin field fills its space (label on top)', async ({ assert }) => {
+    asUser('jsho27@gmail.com'); await go('admin'); document.querySelectorAll('#view details').forEach((d) => { d.open = true; });
+    const bad = [];
+    for (const cell of document.querySelectorAll('#view .grid2 > div')) { const f = cell.querySelector('input.in, select.in'); if (!f || !shown(f)) continue;
+      const fr = f.getBoundingClientRect(), cr = cell.getBoundingClientRect(), lab = cell.querySelector('label.f');
+      if (fr.width < 110) bad.push((lab ? lab.textContent : f.id || '?') + ' only ' + Math.round(fr.width) + 'px');
+      if (f.type === 'date' && cr.width < cell.parentElement.getBoundingClientRect().width - 2) bad.push((lab ? lab.textContent : 'date') + ' not full row');
+      if (lab && lab.getBoundingClientRect().bottom > fr.top + 1) bad.push((lab.textContent) + ' label not above'); }
+    assert(!bad.length, bad.slice(0, 4).join('; ')); asUser(null);
+  });
+  A('Fields', '1.6.0', 'Phase "Switch to" and weigh-in Weight get the whole row', async ({ assert }) => {
+    asUser('jsho27@gmail.com'); await go('admin'); const sel = document.getElementById('phSel'); assert(sel && sel.getBoundingClientRect().width > 250, 'Switch to too narrow');
+    await go('cut'); const w = document.getElementById('wWeight'); assert(w && w.getBoundingClientRect().width > 250, 'Weight too narrow'); asUser(null);
+  });
+  A('Weigh-in banner', '1.6.0', 'No button pill; tapping the banner opens the weigh-in', async ({ assert }) => {
+    const real = dueReminders; dueReminders = () => ['weigh'];
+    try { await go('food', todayStr()); const b = document.querySelector('.remind.tap'); assert(b, 'no banner'); assert(!b.querySelector('.btn'), 'still has a pill button');
+      b.click(); await new Promise((r) => setTimeout(r, 450)); assert(UI.tab === 'cut' && document.activeElement && document.activeElement.id === 'wWeight', 'weigh-in not opened'); }
+    finally { dueReminders = real; }
+  });
+  A('Maintenance days', '1.6.0', 'Same protein and fat as the phase; extra calories go to carbs', ({ eq, assert }) => {
+    const md = maintenanceDays()[0]; assert(md, 'no maintenance day set'); const ph = phaseOn(md).phase || 'cut', base = settingsTargets(ph), t = targetsFor(md), mk = num(settingsTargets('maintenance').kcal);
+    assert(t.maintenanceDay, 'not flagged'); eq(t.proteinMin, num(phaseOn(md).proteinMin) ?? base.proteinMin); eq(t.fat, num(phaseOn(md).fat) ?? base.fat);
+    if (mk != null) { eq(t.kcal, mk); eq(t.carbs, Math.max(0, Math.round((mk - 4 * t.proteinMin - 9 * t.fat) / 4))); }
+  });
+  A('Progress photos', '1.6.0', 'Tap a photo to see it full screen, then close', async ({ assert }) => {
+    openViewer('qa-label.jpg', 'Front · test'); const v = document.getElementById('pv'); assert(v && v.querySelector('img'), 'viewer did not open');
+    v.querySelector('.pv-body img').click(); assert(v.querySelector('.pv-body').classList.contains('zoom'), 'no zoom');
+    v.querySelector('.pv-top button').click(); assert(!document.getElementById('pv'), 'did not close');
+  });
+  A('Feature flags', '1.6.0', 'Photo reading off hides the label scan button too', async ({ assert }) => {
+    asUser('beta@example.com'); localStorage.setItem('fitco-flags', JSON.stringify({ photoRead: false })); FitcoFlags.apply(); await go('food', todayStr());
+    const b = document.querySelector('[data-act=scanLabel]'); try { assert(!b || !shown(b), 'scan button showing'); } finally { localStorage.removeItem('fitco-flags'); asUser(null); }
+  });
+  A('Photo reading', '1.6.0', 'Test result survives the page redrawing mid-read', async ({ assert }) => {
+    asUser('jsho27@gmail.com'); await go('admin'); const real = aiRead; aiRead = () => new Promise((r) => setTimeout(() => r({ model: 'qa-model', kcal: 150 }), 120));
+    try { const p = aiTest('label', new Blob(['x'])); render(); await p; const out = document.getElementById('aiTestOut'); assert(out && /Worked/.test(out.textContent) && /qa-model/.test(out.textContent), 'result lost: ' + (out ? out.textContent : 'no box')); }
+    finally { aiRead = real; UI.aiTest = ''; asUser(null); }
+  });
+  A('Photo banner', '1.6.0', 'No button pill; tapping the banner opens Progress photos', async ({ assert }) => {
+    const real = dueReminders; dueReminders = () => ['photo'];
+    try { await go('food', todayStr()); const b = document.querySelector('.remind.tap'); assert(b, 'no banner'); assert(!b.querySelector('.btn'), 'still has a pill button');
+      b.click(); await new Promise((r) => setTimeout(r, 300)); assert(UI.tab === 'cut' && document.getElementById('photos'), 'photos not opened'); }
+    finally { dueReminders = real; }
+  });
+  A('Photo banner', '1.6.0', 'The ✕ dismisses without opening anything', async ({ assert }) => {
+    const real = dueReminders; let k = null; const rd = ACT.remDismiss; dueReminders = () => ['photo']; ACT.remDismiss = (el) => { k = el.dataset.k; };
+    try { await go('food', todayStr()); document.querySelector('.remind.tap .x').click(); await new Promise((r) => setTimeout(r, 100)); assert(k === 'photo' && UI.tab === 'food', 'banner opened or not dismissed'); }
+    finally { dueReminders = real; ACT.remDismiss = rd; }
+  });
 })();
