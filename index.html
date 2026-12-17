@@ -22,6 +22,7 @@ document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElemen
 <script src="ptr.js"></script>
 <script src="qa.js"></script>
 <script src="flags.js"></script>
+<script src="extras.js"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <style>
@@ -478,7 +479,7 @@ function signIn() {
   if (!CONFIGURED) { toast('Not configured yet — see config.js', 'progress'); return; }
   persist(); writeLS(LS_DRAFT, DRAFTS);
   if (FA.mode === 'broker') { toast('Opening Google sign-in…', 'progress'); FA.signIn(); return; }
-  FA.signIn().then(() => { setupDone = false; toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin'); flagsRefresh(true); })
+  FA.signIn().then(() => { setupDone = false; toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin'); flagsRefresh(true); FitcoExtras.activity('Signed in'); })
     .catch((e) => { renderPill(); if (e && e.code !== 'popup_closed') showBanner('Google sign-in did not finish (' + (e.message || e.code) + '). Your changes are safe on this phone.', () => signIn()); });
 }
 /* GIS fallback only: renew inside a saving tap. In broker mode nothing is needed here. */
@@ -760,6 +761,7 @@ async function syncNow(reason) {
 }
 function noteSuccess() { flagsRefresh(); SYNC.failStreak = 0; SYNC.lastFailSig = ''; if (UI.fatal) { UI.fatal = null; softRender(); } }
 function noteFailure(e) {
+  if (!(e.kind === 'network' || e.kind === 'timeout' || e.kind === 'auth')) FitcoExtras.error('Sync failed: ' + (e.message || e), (e.kind || '') + ' ' + (e.status || ''));
   const sig = (e.kind || '') + ':' + (e.message || '');
   if (!navigator.onLine || !(e.kind === 'network' || e.kind === 'timeout')) return;
   SYNC.failStreak = sig === SYNC.lastFailSig ? SYNC.failStreak + 1 : 1; SYNC.lastFailSig = sig;
@@ -1038,15 +1040,15 @@ const CT = {
     return { status: 'ok', message: `${PHASE_NAME[phase]} targets saved ✓` };
   },
   updatesettings(obj) { for (const [k, v] of Object.entries(obj)) putRec('Settings', { key: k, value: v == null ? '' : String(v) }); return { status: 'ok', message: 'Settings saved ✓' }; },
-  switchphase(phase, startDate) {
+  switchphase(phase, startDate, restart) {
     const cur = currentPhase();
     if (phase === 'minicut' && (cur.phase === 'cut' || cur.phase === 'minicut')) throw new Error('A mini cut only comes out of a lean bulk — never straight out of a long cut.');
-    if (phase === cur.phase) throw new Error(`Already in ${PHASE_NAME[phase]}.`);
+    if (phase === cur.phase && !restart) throw new Error(`Already in ${PHASE_NAME[phase]}.`);
     ensurePhaseRow();
     const t = settingsTargets(phase);
     putRec('Phases', { id: uid('ph'), phase, startDate: startDate || todayStr(), kcal: t.kcal ?? '', kcalHigh: t.kcalHigh ?? '', proteinMin: t.proteinMin ?? '', proteinMax: t.proteinMax ?? '', carbs: t.carbs ?? '', fat: t.fat ?? '', note: '' });
     putRec('Settings', { key: 'phase', value: phase });
-    return { status: 'ok', message: `Switched to ${PHASE_NAME[phase]} ✓ (history kept)` };
+    return { status: 'ok', message: restart ? `${PHASE_NAME[phase]} restarted from ${longDate(startDate || todayStr())} ✓ (history kept)` : `Switched to ${PHASE_NAME[phase]} ✓ (history kept)` };
   },
   upsertdaily(date, d) {
     date = normDate(date); const ex = T('Daily')[date] || { date };
@@ -1293,26 +1295,26 @@ function photoPick(takeTxt, chooseTxt, attrs, cls) {
   return `<span class="pp"><label class="${cls}">${takeTxt}<input type="file" accept="image/*" capture="environment" class="hidden" ${attrs}></label><label class="${cls} soft">${chooseTxt}<input type="file" accept="image/*" class="hidden" ${attrs}></label></span>`;
 }
 async function aiRead(kind, fileOrUrl, hint) {
-  if (!FitcoFlags.on('photoRead')) { const e = new Error('Photo reading is off.'); e.notSetUp = true; throw e; }
+  if (!FitcoFlags.on('photoRead') || FitcoFlags.aiMode() === 'muse') { const e = new Error('Photo reading is off.'); e.notSetUp = true; throw e; }
   if (!aiBase()) { const e = new Error('Photo reading isn\'t set up yet.'); e.notSetUp = true; throw e; }
   const image = typeof fileOrUrl === 'string' ? fileOrUrl : await resizeToDataUrl(fileOrUrl, 1280, 0.8, 1400000);
-  const r = await withTimeout((signal) => fetch(aiBase() + '/read-photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, image, hint: String(hint || '').slice(0, 120) }), signal }), 60000);
+  const r = await withTimeout((signal) => fetch(aiBase() + '/read-photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, image, hint: String(hint || '').slice(0, 120) }), signal }), 120000);   // 1.6.1: the Worker gives up at ~80 s; this used to cut it off at 60
   const j = await r.json().catch(() => ({}));
   if (r.status === 501) { const e = new Error('Photo reading isn\'t set up yet.'); e.notSetUp = true; throw e; }
-  if (!r.ok) throw new Error(j.error || ('Photo reader said ' + r.status));
+  if (!r.ok) { const e = new Error(j.error || ('Photo reader said ' + r.status)); FitcoExtras.error('Photo read failed (' + kind + '): ' + e.message, (j.tried || []).join(', ')); throw e; }
   return j;
 }
 function readLabel(file, name, brand) {
   toast('Reading the label…', 'progress');
   aiRead('label', file, [name, brand].filter(Boolean).join(' · ')).then((x) => {
-    toast('Label read ✓ — check the numbers', 'ok');
+    toast('Label read ✓ Check the numbers', 'ok');
     if (!x.readable) { showBanner('Couldn\'t read that label clearly. Try again straight-on, with good light.', null); return; }
     closeAllSheets();
     const sg = num(x.servingGrams);
     openCustom(null, { name: name || x.name || '', brand: brand || x.brand || '', servingLabel: x.servingLabel || '1 serving', servingGrams: sg || '', basis: 'serving',
       p100: num(x.protein) ?? '', c100: num(x.carbs) ?? '', f100: num(x.fat) ?? '', fib100: num(x.fiber) ?? '',
       note: `Read from your photo${x.kcal != null ? ` (label says ${fmt(num(x.kcal))} kcal per serving)` : ''}. Numbers below are per serving — check them, then save.${sg ? '' : ' The label didn\'t show a weight in grams: enter the serving weight before saving.'}` });
-  }).catch((e) => {
+  }).catch((e) => { toastClear(); if (e.name === 'AbortError' || /abort/i.test(e.message)) e.message = 'It took too long (Google\'s reader is busy)';
     if (e.notSetUp) { run('Saving label…', () => uploadLabelPhoto(file, name, brand), () => closeAllSheets()); return; }
     toast('', 'ok'); confirmBox('Couldn\'t read the label', `${esc(e.message)}. ${museReaches() ? 'Send the photo to Muse instead?' : 'Save the photo to read later?'}`, museReaches() ? 'Send to Muse' : 'Save for later').then((ok) => { if (ok) run('Saving label…', () => uploadLabelPhoto(file, name, brand), () => closeAllSheets()); });
   });
@@ -1321,8 +1323,8 @@ function readLabel(file, name, brand) {
 function readMeal(photoId, fileOrUrl) {
   const p = T('FoodPhotos')[photoId]; if (!p) return;
   toast('Reading your meal…', 'progress');
-  aiRead('meal', fileOrUrl, MEAL_NAME[p.meal]).then((x) => { toast('Meal read ✓ — check the portions', 'ok'); openMealReview(photoId, x); })
-    .catch((e) => { if (e.notSetUp) { toast('Photo saved ✓ ' + laterText(), 'ok'); return; } showBanner('Couldn\'t read the meal photo: ' + e.message + '. It\'s saved; ' + (museReaches() ? 'Muse can estimate it, or tap it to try again.' : 'tap it on your Photos list later to try again.'), null); });
+  aiRead('meal', fileOrUrl, MEAL_NAME[p.meal]).then((x) => { toast('Meal read ✓ Check the portions', 'ok'); openMealReview(photoId, x); })
+    .catch((e) => { toastClear(); if (e.notSetUp) { toast('Photo saved ✓ ' + laterText(), 'ok'); return; } if (e.name === 'AbortError' || /abort/i.test(e.message)) e.message = 'It took too long (Google\'s reader is busy)'; showBanner('Couldn\'t read the meal photo: ' + e.message + '. It\'s saved; ' + (museReaches() ? 'Muse can estimate it, or tap it to try again.' : 'tap it on your Photos list later to try again.'), null); });
 }
 function openMealReview(photoId, x) {
   const p = T('FoodPhotos')[photoId]; if (!p) return;
@@ -1367,6 +1369,7 @@ async function uploadCheckinPhoto(date, slot, file) {
 /* ---------- 11. UI ---------- */
 const UI = { tab: 'food', day: todayStr(), parkedOnToday: true, openMenu: null, lastToday: todayStr(), pendingRender: false };
 let toastTimer = null, bannerRetry = null;
+function toastClear() { const t = $('#toast'); if (t && t.classList.contains('progress')) t.classList.add('hidden'); }
 function toast(msg, kind = 'ok', ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.className = 'toast glass ' + kind; clearTimeout(toastTimer);
   if (kind !== 'progress') toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
@@ -1611,7 +1614,7 @@ function viewAdmin() {
     <div class="row wrap mt"><button class="btn sm" data-act="signIn">${signedIn() ? 'Sync now' : 'Sign in'}</button>${signedIn() ? '<button class="btn soft sm" data-act="signOut">Sign out</button>' : ''}<button class="btn soft sm" data-act="checkUpdate">Check for update</button><button class="btn soft sm" data-act="reloadApp">Reload app</button></div>
     ${failed.length ? `<div class="flag slow mt">${failed.length} change${failed.length === 1 ? '' : 's'} could not upload (${esc(failed[0].lastError || '')}). <div class="row mt"><button class="btn sm" data-act="retryFailed">Retry</button><button class="btn soft sm" data-act="showFailed">Details</button></div></div>` : ''}
   </section>`;
-  h += userDataHtml() + peopleHtml();
+  h += userDataHtml() + peopleHtml() + helpHtml();
   h += `<section class="card glass admin-only"><h2>Google Sheet</h2><p class="muted small">Everything you log is saved in your Google Sheet. The CT_ tabs hold the data. No other tabs are touched. Saves made without signal wait on this phone and upload when you're back online.</p>
     <label class="f">Sheet link</label><input class="in" id="ct-sheet-url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(sheetUrl())}">
     <div class="row wrap mt"><button class="btn sm" data-act="sheetSave">Save sheet link</button><button class="btn soft sm" data-act="sheetSetup">Set up CT tabs</button></div>
@@ -1624,6 +1627,7 @@ function viewAdmin() {
   h += `<section class="card glass"><h2>Phase</h2><p>Now: <b>${PHASE_NAME[cur.phase]}</b> since ${longDate(cur.startDate)}</p>
     <div class="grid2"><div class="full"><label class="f">Switch to</label><select class="in" id="phSel">${PHASES.filter(([k]) => k !== cur.phase).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div><div><label class="f">Starting</label><input class="in" type="date" id="phDate" value="${todayStr()}"></div></div>
     <button class="btn big mt" data-act="switchPhase">Switch phase</button>
+    <button class="btn soft big mt" data-act="restartPhase">Restart ${PHASE_NAME[cur.phase]}</button><p class="muted small">Starts ${PHASE_NAME[cur.phase]} over from the Starting date above, with the same targets. History is kept.</p>
     <p class="muted small mt">History: ${phaseRows().map((p) => `${PHASE_NAME[p.phase]} from ${shortDate(p.startDate)}`).join(' → ')}</p></section>`;
   h += `<section class="card glass"><h2>Targets</h2><label class="f">Phase</label><select class="in" id="tgPhase" data-act-change="tgPhase">${PHASES.map(([k, n]) => `<option value="${k}" ${k === (UI.tgPhase || cur.phase) ? 'selected' : ''}>${n}</option>`).join('')}</select>${targetsForm(UI.tgPhase || cur.phase)}</section>`;
   h += settingsForm();
@@ -2083,8 +2087,14 @@ function openSetup(auto) {
     const bad = !o.name ? 'Enter a first name.' : o.mode === 'paste' && !parseSheetId(o.url) ? 'That doesn\'t look like a Google Sheets link.' : !(o.weight > 50) ? 'Enter the current weight.' : !(o.kcal > 800 && o.protein > 0 && o.fat > 0) ? 'Enter calories, protein and fat.' : '';
     if (bad) { $('#suMsg', w).textContent = bad; return; }
     tapAuth(); $('#suGo', w).disabled = true; $('#suMsg', w).textContent = 'Setting up…';
-    applySetup(o).then((r) => { closeAllSheets(); toast(r.message, 'ok'); render(); }).catch((e) => { $('#suGo', w).disabled = false; $('#suMsg', w).textContent = 'Couldn\'t finish: ' + (e.message || e) + '. Check you\'re signed in with this person\'s Google account.'; });
+    applySetup(o).then((r) => { closeAllSheets(); toast(r.message, 'ok'); render(); FitcoExtras.setupDone(); offerReminders(); }).catch((e) => { $('#suGo', w).disabled = false; $('#suMsg', w).textContent = 'Couldn\'t finish: ' + (e.message || e) + '. Check you\'re signed in with this person\'s Google account.'; });
   });
+}
+/* 1.6.1: reminders are on by default; the phone needs one tap on Allow, so setup ends by asking for it. */
+function offerReminders() {
+  if (!FitcoFlags.on('reminders') || pushState() === 'on' || pushState() === 'unsupported' || !CFG.PUSH_URL) return;
+  setTimeout(() => openSheet('Turn on reminders', `<p>Your weigh-in reminder (7 AM) and progress photo reminder are switched on. Tap Allow so your phone can show them. You can change times and days in Admin › Reminders.</p>
+    <button class="btn big" data-act="remOn">Allow reminders</button><button class="btn soft big mt" data-act="closeSheet">Not now</button><p class="muted small" id="remMsg"></p>`), 600);
 }
 async function applySetup(o) {
   let url = o.url;
@@ -2105,13 +2115,22 @@ async function applySetup(o) {
   return { status: 'ok', url, shared: sh, message: `All set, ${o.name} ✓ Your Sheet is ready` + (sh === 'ok' ? ' and shared with your coach (view only).' : sh === 'self' ? '.' : '. It isn\'t shared with your coach yet: tap Share with my coach in Admin.') };
 }
 /* ---------- 1.5.9: admin, flags, coach sharing ---------- */
-function museReaches() { return SHEET_ID() && SHEET_ID() === parseSheetId(CFG.SHEET_URL || ''); }   // Muse reads Jonathan's Sheet only
+function museReaches() { return FitcoFlags.aiMode() !== 'gemini' && SHEET_ID() && SHEET_ID() === parseSheetId(CFG.SHEET_URL || ''); }   // Muse reads Jonathan's Sheet only; "Gemini only" people aren't offered Muse   // Muse reads Jonathan's Sheet only
 const laterText = () => museReaches() ? 'Muse will estimate it' : 'it waits on your Photos list; tap it later to read it again';
 let flagsAt = 0;
 function flagsRefresh(force) {
   const t = FA.token(); if (!t || (!force && Date.now() - flagsAt < 30 * 60000)) return; flagsAt = Date.now();
   FitcoFlags.refresh(t, { app: 'tracker', sheet: ownSheet() || '' });
 }
+FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: () => { if (!signedIn()) tapAuth(); openSetup(false); }, sheetId: () => (ownSheet() ? SHEET_ID() : ''),
+  existing: () => Object.keys(T('FoodEntries') || {}).length > 0 || Object.keys(T('Daily') || {}).length > 0,
+  tour: [['Log your food', 'Tap + on the Food screen to add what you eat. Swipe left or right, or use the arrows, to move between days. Your calories, protein, carbs, fat and fiber fill up as you go.'],
+    ['Weigh in', 'Weigh in each morning: fasted, after the bathroom, before food. Tap Weigh in on Progress. The trend matters more than any single day.'],
+    ['Progress photos', 'Every two weeks, take front, side and back photos on Progress. Same mirror, same light. They stay private to you and your coach.']],
+  help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
+    ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
+    ['How do reminders work?', 'Admin › Reminders: pick times and days for weigh-ins and photos. Your phone must allow notifications for this app.']],
+  whatsNew: { '1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if (!FitcoFlags.on('reminders') && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -2119,9 +2138,14 @@ function userDataHtml() {
     ${ownSheet() ? `<p>${shared ? 'Shared with your coach (view only) ✓' : 'Not shared with your coach yet.'}</p>${shared ? '' : `<button class="btn soft big" data-act="shareCoach">Share with my coach</button>`}<p class="muted small" id="coachMsg"></p>`
       : `<button class="btn soft big mt" data-act="newPerson">Set up my own space…</button><p class="muted small">Your own Sheet, first name and starting targets.</p>`}</section>`;
 }
+function helpHtml() {
+  return `<section class="card glass"><h2>Help</h2><div class="grid2" style="row-gap:10px"><button class="btn soft" data-act="fxHelp">Help & FAQ</button><button class="btn soft" data-act="fxReport">Report a problem</button><button class="btn soft" data-act="fxNew">What's new</button><button class="btn soft" data-act="fxTour">Replay the tour</button></div>
+    <button class="btn soft big mt" data-act="fxLeave">Delete my data from this phone…</button><p class="muted small">Version ${esc(APP_VERSION)}</p></section>`;
+}
 function peopleHtml() {
-  return `<section class="card glass admin-only"><h2>People & features</h2><p class="muted small">Everyone who has signed in. Turn features on or off for each person. "Default" means they get it unless it's still unfinished. Only you see this.</p>
-    <div id="fcPeople"><button class="btn soft big" data-act="loadPeople">Show people</button></div></section>
+  return `<section class="card glass admin-only"><h2>People & features</h2><p class="muted small">Everyone who has signed in. Turn features on or off for each person, and pick who reads their food photos. "Default" means they get it unless it's still unfinished. Only you see this.</p>
+    <div class="grid2"><button class="btn" data-act="fxInvite">Invite someone…</button><button class="btn soft" data-act="fxLog">Log & invites</button></div><div id="fxLogBox"></div>
+    <div id="fcPeople" class="mt"><button class="btn soft big" data-act="loadPeople">Show people</button></div></section>
     <section class="card glass admin-only"><h2>Test photo reading</h2><p class="muted small">Sends a photo to Google's reader through your Worker and shows exactly what came back. A sample label is built in; for a meal, take or pick a real photo. Each successful read counts toward the 300 a day.</p>
     <div class="row wrap"><button class="btn soft" data-act="testLabel">Test the sample label</button></div>${photoPick('Test a meal photo', 'Choose a meal photo', 'data-testmeal="1"', 'btn soft mt')}
     <pre class="muted small" id="aiTestOut" style="white-space:pre-wrap;word-break:break-word">${esc(UI.aiTest || '')}</pre></section>`;
@@ -2149,6 +2173,10 @@ const ACT = {
   takePhoto: () => openTakePhoto(),
   goToday: () => { UI.day = todayStr(); render(); },
   newPerson: () => openSetup(false),
+  fxHelp: () => FitcoExtras.help(), fxReport: () => FitcoExtras.report(), fxNew: () => FitcoExtras.whatsNew(true), fxTour: () => FitcoExtras.tour(true), fxLeave: () => FitcoExtras.leave(),
+  fxInvite: () => { if (!signedIn()) { toast('Sign in first', 'ok'); return; } FitcoExtras.inviteForm(); },
+  fxLog: () => { if (!signedIn()) { toast('Sign in first', 'ok'); return; } FitcoExtras.renderLogs($('#fxLogBox')); },
+  remOn: async (el) => { el.disabled = true; try { const r = await pushOn(); toast(r.message, 'ok'); closeAllSheets(); render(); } catch (e) { el.disabled = false; const m = $('#remMsg'); if (m) m.textContent = e.message; } },
   loadPeople: () => { const t = FA.token(); const go = () => FitcoFlags.renderPeople($('#fcPeople'), async () => FA.token() || FA.ensure()); if (!t && !signedIn()) { toast('Sign in first', 'ok'); return; } go(); },
   testLabel: () => fetch('qa-label.jpg').then((r) => r.blob()).then((b) => aiTest('label', b)).catch((e) => { const o = $('#aiTestOut'); if (o) o.textContent = 'Couldn\'t load the sample: ' + e.message; }),
   shareCoach: () => { tapAuth(); const m = $('#coachMsg'); if (m) m.textContent = 'Sharing…'; FitcoFlags.shareWithCoach(FA.token(), SHEET_ID()).then((r) => { if (r === 'ok' || r === 'self') { toast('Shared with your coach ✓', 'ok'); render(); } else if (m) m.textContent = r === 'noaccess' ? FitcoFlags.shareHelp : 'Couldn\'t share right now. Sign in, then try again.'; }); },
@@ -2198,6 +2226,7 @@ const ACT = {
     run('Saving…', () => CT.upsertdaily(date, payload), () => { for (const k of ['w.weight', 'w.waist', 'w.bf', 'w.date']) delete DRAFTS[k]; writeLS(LS_DRAFT, DRAFTS); render(); pushDone('weigh', normDate(date)); }); },
   delWeigh: async (el) => { tapAuth(); if (await confirmBox('Delete weigh-in?', `Delete the weigh-in for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletedaily(el.dataset.date)); },
   delCheckin: async (el) => { tapAuth(); if (await confirmBox('Delete photo?', `Delete the ${el.dataset.slot} photo for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletecheckinphoto(el.dataset.date, el.dataset.slot)); },
+  restartPhase: async () => { tapAuth(); const p = currentPhase().phase, d = $('#phDate').value; if (await confirmBox('Restart this phase?', `Start ${PHASE_NAME[p]} over from ${longDate(d)}? Targets stay the same; history is kept.`, 'Restart', false)) run('Restarting…', () => CT.switchphase(p, d, true)); },
   switchPhase: async () => { tapAuth(); const p = $('#phSel').value, d = $('#phDate').value; if (await confirmBox('Switch phase?', `Switch to ${PHASE_NAME[p]} from ${longDate(d)}? Targets change; history is kept.`, 'Switch', false)) run('Switching…', () => CT.switchphase(p, d)); },
   saveTargets: (el) => { tapAuth(); const g = (id) => { const v = $('#tg_' + id).value.trim(); return v === '' ? null : num(v); }; const t = { kcal: g('kcal'), kcalHigh: g('kcalHigh'), proteinMin: g('proteinMin'), proteinMax: g('proteinMax'), carbs: g('carbs'), fat: g('fat') };
     const auto = macroKcal(t.proteinMin, t.carbs, t.fat); if (auto != null) t.kcal = auto;
@@ -2234,6 +2263,14 @@ document.addEventListener('change', (e) => { if (e.target.dataset && e.target.da
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').classList.contains('hidden')) { setMenu(false); $('#menu').focus(); } });
 document.addEventListener('input', (e) => { const el = e.target; if (el.id === 'tg_kcal') tgFromKcal(); else if (el.id && el.id.startsWith('tg_')) tgRecalc(); if (el.dataset && el.dataset.draft) { DRAFTS[el.dataset.draft] = el.value; writeLS(LS_DRAFT, DRAFTS); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (UI.pendingRender && !inputBusy() && !SHEETSTACK.length) render(); }, 50));
+/* 1.6.1: swipe the Food screen left for the next day, right for the day before. The arrows stay.
+   Only clear sideways swipes count; not inside inputs, sheets or anything that scrolls sideways. */
+(() => { let x0 = null, y0 = 0, t0 = 0;
+  const ok = (t) => UI.tab === 'food' && FitcoFlags.on('swipeDays') && !SHEETSTACK.length && !$('#pv') && !$('#fx') && !document.querySelector('[data-cards-editing]') && !t.closest('input,select,textarea,button,.sheet-wrap,.hscroll,.chips,[data-noswipe]');
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = e.touches.length === 1 && ok(e.target) ? t.clientX : null; y0 = t.clientY; t0 = Date.now(); }, { passive: true });
+  document.addEventListener('touchend', (e) => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - t0 < 700) ACT[dx < 0 ? 'dayNext' : 'dayPrev'](); }, { passive: true });
+})();
 function setDay(d) { UI.day = d; UI.parkedOnToday = d === todayStr(); UI.openMenu = null; toast(`${relDay(d)} · ${shortDate(d)}`, 'ok', 1200); render(); }
 
 /* ---------- 12. boot: dates, refresh cadence, service worker ---------- */

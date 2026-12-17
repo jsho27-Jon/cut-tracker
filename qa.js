@@ -15,7 +15,9 @@
   function eq(a, b, msg) { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new Error((msg ? msg + ': ' : '') + `expected ${B}, got ${A}`); }
   function near(a, b, tol, msg) { if (!(Math.abs(a - b) <= (tol ?? 0.01))) throw new Error((msg ? msg + ': ' : '') + `expected ≈${b}, got ${a}`); }
 
-  const css = `#fc-qa{position:fixed;inset:0;z-index:300;background:#0b1d3a;color:#f2f5f5;overflow:auto;font:15px/1.4 system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+  /* 1.6.1: the panel sits above everything, and the app behind it is hidden while checks run, so the
+     safe copy the checks change (like a test exercise at Sets 4) never shows through a modal. */
+  const css = `html.fc-qa-running body>*:not(#fc-qa){visibility:hidden!important}#fc-qa{position:fixed;inset:0;z-index:2147483000;background:#0b1d3a;color:#f2f5f5;overflow:auto;font:15px/1.4 system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
 #fc-qa h2{margin:0 0 4px;font:800 26px system-ui,sans-serif}#fc-qa .sub{margin:0 0 14px;color:#b3bcc6;font-size:13px}
 #fc-qa .sum{display:flex;gap:10px;margin:0 0 14px;flex-wrap:wrap}#fc-qa .sum b{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1)}
 #fc-qa .sum .ok{color:#d3f48a}#fc-qa .sum .bad{color:#ff8a80}
@@ -38,7 +40,7 @@
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     const box = document.createElement('div'); box.id = 'fc-qa'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Checks');
     box.innerHTML = `<h2>Checks · ${appName} ${version}</h2><p class="sub">Running on a safe copy. Your real data and Sheet aren't touched.</p><div class="sum" id="qa-sum"><b>Running…</b></div><div id="qa-list"></div><button class="fin" id="qa-fin" disabled>Finish and restart the app</button>`;
-    document.body.appendChild(box);
+    document.body.appendChild(box); document.documentElement.classList.add('fc-qa-running');
     const list = box.querySelector('#qa-list'); let pass = 0, fail = 0, lastFeat = '';
     const byFeat = [...tests].sort((a, b) => a.feature.localeCompare(b.feature));
     for (const t of byFeat) {

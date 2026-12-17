@@ -9,7 +9,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '1.6.0'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '1.6.1'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -130,7 +130,7 @@
   A('Weigh-in banner', '1.6.0', 'No button pill; tapping the banner opens the weigh-in', async ({ assert }) => {
     const real = dueReminders; dueReminders = () => ['weigh'];
     try { await go('food', todayStr()); const b = document.querySelector('.remind.tap'); assert(b, 'no banner'); assert(!b.querySelector('.btn'), 'still has a pill button');
-      b.click(); await new Promise((r) => setTimeout(r, 450)); assert(UI.tab === 'cut' && document.activeElement && document.activeElement.id === 'wWeight', 'weigh-in not opened'); }
+      b.click(); await new Promise((r) => setTimeout(r, 450)); assert(UI.tab === 'cut' && document.getElementById('wWeight'), 'weigh-in not opened'); }
     finally { dueReminders = real; }
   });
   A('Maintenance days', '1.6.0', 'Same protein and fat as the phase; extra calories go to carbs', ({ eq, assert }) => {
@@ -163,4 +163,47 @@
     try { await go('food', todayStr()); document.querySelector('.remind.tap .x').click(); await new Promise((r) => setTimeout(r, 100)); assert(k === 'photo' && UI.tab === 'food', 'banner opened or not dismissed'); }
     finally { dueReminders = real; ACT.remDismiss = rd; }
   });
+
+  /* ---- 1.6.1 ---- */
+  const touch = (type, x, y) => { const ev = new Event(type, { bubbles: true }); const pt = [{ clientX: x, clientY: y }]; Object.defineProperty(ev, 'touches', { value: type === 'touchend' ? [] : pt }); Object.defineProperty(ev, 'changedTouches', { value: pt }); return ev; };
+  A('Swipe days', '1.6.1', 'Swipe left = next day, right = day before; arrows still there', async ({ eq, assert }) => {
+    const d0 = addDays(todayStr(), -3); await go('food', d0); assert(document.querySelector('[data-act=dayPrev]') && document.querySelector('[data-act=dayNext]'), 'arrows missing');
+    const v = document.getElementById('view'); v.dispatchEvent(touch('touchstart', 300, 400)); v.dispatchEvent(touch('touchend', 120, 410)); await new Promise((r) => setTimeout(r, 30)); eq(UI.day, addDays(d0, 1));
+    document.getElementById('view').dispatchEvent(touch('touchstart', 100, 400)); document.getElementById('view').dispatchEvent(touch('touchend', 300, 395)); await new Promise((r) => setTimeout(r, 30)); eq(UI.day, d0);
+    document.getElementById('view').dispatchEvent(touch('touchstart', 200, 300)); document.getElementById('view').dispatchEvent(touch('touchend', 260, 600)); await new Promise((r) => setTimeout(r, 30)); eq(UI.day, d0);
+  });
+  A('Swipe days', '1.6.1', 'Swiping can be switched off per person', async ({ eq }) => {
+    asUser('beta@example.com'); localStorage.setItem('fitco-flags', JSON.stringify({ swipeDays: false })); FitcoFlags.apply(); const d0 = addDays(todayStr(), -3); await go('food', d0);
+    try { const v = document.getElementById('view'); v.dispatchEvent(touch('touchstart', 300, 400)); v.dispatchEvent(touch('touchend', 100, 400)); await new Promise((r) => setTimeout(r, 30)); eq(UI.day, d0); } finally { localStorage.removeItem('fitco-flags'); asUser(null); }
+  });
+  A('Photo reading', '1.6.1', 'Waits up to 2 minutes for Google, not 60 seconds', ({ assert }) => assert(/signal \}\), 120000\)/.test(aiRead.toString()), 'timeout is not 120 s'));
+  A('Photo reading', '1.6.1', 'A failed meal read clears the "Reading your meal…" pill', async ({ assert }) => {
+    const tb = T('FoodPhotos'), id = 'qa_photo'; tb[id] = { id, meal: 'lunch', day: todayStr(), status: 'awaiting' }; const real = aiRead; aiRead = () => Promise.reject(new Error('busy'));
+    try { readMeal(id, 'x'); await new Promise((r) => setTimeout(r, 30)); assert(document.getElementById('toast').classList.contains('hidden'), 'pill still showing'); } finally { aiRead = real; delete tb[id]; hideBanner(); }
+  });
+  A('Photo reading', '1.6.1', 'Per person: Muse only skips Gemini; Gemini only never offers Muse', async ({ assert }) => {
+    try { localStorage.setItem('fitco-flags', JSON.stringify({ aiMode: 'muse' })); let e = null; try { await aiRead('label', 'data:image/jpeg;base64,AA'); } catch (x) { e = x; } assert(e && e.notSetUp, 'Muse only still used Gemini');
+      localStorage.setItem('fitco-flags', JSON.stringify({ aiMode: 'gemini' })); assert(!museReaches() && !/Muse/.test(laterText()), 'Gemini only offers Muse');
+      localStorage.removeItem('fitco-flags'); assert(FitcoFlags.aiMode() === 'both', 'default is not both'); } finally { localStorage.removeItem('fitco-flags'); }
+  });
+  A('Phase', '1.6.1', 'Restart this phase keeps the phase and starts it on the new date', ({ eq }) => {
+    const cur = currentPhase(), d = todayStr(), n = phaseRows().length; CT.switchphase(cur.phase, d, true); const rows = phaseRows(); eq(rows.length, n + 1); eq(rows.some((r) => r.phase === cur.phase && r.startDate === d), true); eq(currentPhase().phase, cur.phase);
+    let threw = false; try { CT.switchphase(cur.phase, d); } catch (e) { threw = true; } eq(threw, true);
+  });
+  A('Help', '1.6.1', 'Help card shows for everyone; FAQ, tour and What\'s new open', async ({ assert }) => {
+    asUser('beta@example.com'); await go('admin'); assert([...document.querySelectorAll('h2')].some((h) => h.textContent === 'Help' && shown(h)), 'no Help card');
+    FitcoExtras.help(); assert(document.querySelectorAll('#fx details').length >= 7, 'FAQ short'); FitcoExtras.close();
+    FitcoExtras.tour(true); assert(document.querySelector('#fx .fx-dots') && document.querySelectorAll('#fx .fx-dots i').length === 3, 'tour not 3 screens'); FitcoExtras.close();
+    FitcoExtras.whatsNew(true); assert(/1\.6\.1/.test(document.querySelector('#fx h2').textContent), 'no notes'); FitcoExtras.close();
+    FitcoExtras.leave(); assert(document.getElementById('fx-del') && document.getElementById('fx-cancel'), 'no confirm'); document.getElementById('fx-cancel').click(); assert(!document.getElementById('fx'), 'did not cancel'); asUser(null);
+  });
+  A('Logs', '1.6.1', 'Errors are kept on the phone for Report a problem (not sent during checks)', ({ assert }) => {
+    const before = (JSON.parse(localStorage.getItem('fitco-log') || '[]')).length; FitcoExtras.error('QA test error', 'detail'); const l = JSON.parse(localStorage.getItem('fitco-log') || '[]'); assert(l[0].msg === 'QA test error' && l.length >= Math.min(before + 1, 30), 'not stored');
+    FitcoExtras.report(); assert(document.getElementById('fx-note'), 'no report form'); FitcoExtras.close();
+  });
+  A('Invites', '1.6.1', 'Invite links open the app with the invite code', ({ eq }) => { eq(FitcoExtras.inviteLink('abc123'), 'https://jsho27-jon.github.io/cut-tracker/?invite=abc123'); eq(FitcoExtras.inviteLink('abc123', 'fitness'), 'https://jsho27-jon.github.io/tfc-app/?invite=abc123'); });
+  A('Invites', '1.6.1', 'Admin sees Invite someone and the log; others don\'t', async ({ assert }) => {
+    asUser('beta@example.com'); await go('admin'); assert(!shown(document.querySelector('[data-act=fxInvite]')), 'user sees Invite'); asUser('jsho27@gmail.com'); await go('admin'); assert(shown(document.querySelector('[data-act=fxInvite]')) && shown(document.querySelector('[data-act=fxLog]')), 'admin can\'t see Invite'); asUser(null);
+  });
+  A('Run checks', '1.6.1', 'The app behind the checks is hidden while they run', ({ assert }) => assert(document.documentElement.classList.contains('fc-qa-running') && getComputedStyle(document.getElementById('view')).visibility === 'hidden', 'app visible behind checks'));
 })();

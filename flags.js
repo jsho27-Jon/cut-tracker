@@ -15,6 +15,7 @@
     { key: 'photoRead', app: 'tracker', label: 'Read photos with AI (labels and meals)', def: true },
     { key: 'smartTargets', app: 'tracker', label: 'Smart target suggestions', def: true },
     { key: 'reminders', app: 'tracker', label: 'Phone reminders', def: true },
+    { key: 'swipeDays', app: 'tracker', label: 'Swipe left/right between days', def: true },
     { key: 'restTimer', app: 'fitness', label: 'Rest timer', def: true },
     { key: 'specialization', app: 'fitness', label: 'Specialization (extra sets)', def: true }
   ];
@@ -30,6 +31,10 @@
     const o = (get(K_FL) || {})[key];
     return typeof o === 'boolean' ? o : (isAdmin() ? true : f.def);
   }
+  /* 1.6.1: who reads this person's food photos: 'gemini' (Gemini only), 'muse' (saved for Muse; Muse only
+     reaches Jonathan's Sheet) or 'both' (Gemini first, Muse if it fails). Default 'both'. */
+  const AI_MODES = [['both', 'Gemini first, Muse if it fails'], ['gemini', 'Gemini only'], ['muse', 'Muse only']];
+  function aiMode() { const v = (get(K_FL) || {}).aiMode; return ['gemini', 'muse', 'both'].includes(v) ? v : 'both'; }
   function apply() {
     const root = document.documentElement;
     if (isAdmin()) root.dataset.admin = '1'; else delete root.dataset.admin;
@@ -100,18 +105,19 @@
     const opt = (u, f) => { const v = u.flags[f.key]; const d = f.def ? 'On' : 'Off (unfinished)';
       return `<select data-fc-email="${esc(u.email)}" data-fc-key="${f.key}" aria-label="${esc(f.label)} for ${esc(u.name || u.email)}"><option value=""${typeof v !== 'boolean' ? ' selected' : ''}>Default: ${d}</option><option value="1"${v === true ? ' selected' : ''}>On</option><option value="0"${v === false ? ' selected' : ''}>Off</option></select>`; };
     host.innerHTML = users.map((u) => `<details class="who"><summary><span class="nm">${esc(u.name || u.email)}</span>${u.admin ? ' · admin' : ''}<div class="sm">${esc(u.email)} · last seen ${when(u.last)}${u.sheet ? ` · <a href="${esc(u.sheet)}" target="_blank" rel="noopener">their Sheet</a>` : ''}</div></summary>
-      ${['tracker', 'fitness'].map((a) => `<div class="app">${a === 'tracker' ? 'FitCo. Tracker' : 'FitCo. Fitness'}</div>` + FEATURES.filter((f) => f.app === a).map((f) => `<div class="fl"><span>${esc(f.label)}</span>${opt(u, f)}</div>`).join('')).join('')}
+      ${['tracker', 'fitness'].map((a) => `<div class="app">${a === 'tracker' ? 'FitCo. Tracker' : 'FitCo. Fitness'}</div>` + (a === 'tracker' ? `<div class="fl"><span>Food photos read by</span><select data-fc-email="${esc(u.email)}" data-fc-key="aiMode" aria-label="Food photos read by, for ${esc(u.name || u.email)}">${AI_MODES.map(([v, l]) => `<option value="${v}"${(u.flags.aiMode || 'both') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>` : '') + FEATURES.filter((f) => f.app === a).map((f) => `<div class="fl"><span>${esc(f.label)}</span>${opt(u, f)}</div>`).join('')).join('')}
       <p class="sm fc-msg" aria-live="polite"></p></details>`).join('');
     host.onchange = async (ev) => {
       const s = ev.target.closest('select[data-fc-key]'); if (!s) return;
       const msg = s.closest('.who').querySelector('.fc-msg'); msg.textContent = 'Saving…';
-      try { const token = await getToken(); await post('/admin/flag', { token, email: s.dataset.fcEmail, key: s.dataset.fcKey, on: s.value === '' ? null : s.value === '1' });
+      const isAi = s.dataset.fcKey === 'aiMode';
+      try { const token = await getToken(); await post('/admin/flag', isAi ? { token, email: s.dataset.fcEmail, key: 'aiMode', value: s.value } : { token, email: s.dataset.fcEmail, key: s.dataset.fcKey, on: s.value === '' ? null : s.value === '1' });
         msg.textContent = 'Saved. It takes effect next time they open the app.';
-        const m = me(); if (m && m.email === s.dataset.fcEmail) { const f = get(K_FL) || {}; if (s.value === '') delete f[s.dataset.fcKey]; else f[s.dataset.fcKey] = s.value === '1'; set(K_FL, f); apply(); }
+        const m = me(); if (m && m.email === s.dataset.fcEmail) { const f = get(K_FL) || {}; if (isAi) f.aiMode = s.value; else if (s.value === '') delete f[s.dataset.fcKey]; else f[s.dataset.fcKey] = s.value === '1'; set(K_FL, f); apply(); }
       } catch (e) { msg.textContent = "Couldn't save: " + e.message; }
     };
   }
 
-  window.FitcoFlags = { FEATURES, ADMINS, COACH, me, isAdmin, on, apply, refresh, signedOut, shareWithCoach, sharedWithCoach, shareHelp, renderPeople, worker };
+  window.FitcoFlags = { aiMode, AI_MODES, FEATURES, ADMINS, COACH, me, isAdmin, on, apply, refresh, signedOut, shareWithCoach, sharedWithCoach, shareHelp, renderPeople, worker };
   apply();
 })();
