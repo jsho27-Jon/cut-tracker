@@ -2,7 +2,7 @@
    Pull down from the very top of the page and let go: the app first saves anything waiting to upload
    (window.FitcoBeforeReload, set by each app), then reloads completely, like a fresh open.
    Chrome's own pull gesture is turned off (on <html> only: also setting it on <body> broke touch scrolling
-   in the Food app, together with its overflow-x rule — fixed in 1.5.8) so only this one runs. Skipped while arranging cards or
+   in the Food app, together with its overflow-x rule – fixed in 1.5.8) so only this one runs. Skipped while arranging cards or
    when a sheet / pop-up is open. */
 (function () {
   const TRIGGER = 90, MAX = 140;
@@ -21,7 +21,7 @@
   if (document.body) ready(); else document.addEventListener('DOMContentLoaded', ready);
 
   let y0 = null, d = 0, busy = false;
-  const blocked = (t) => document.querySelector('.fc-edit, .fc-menu, #splash') ||
+  const blocked = (t) => !window.FitcoFlags?.on('gestures') || document.querySelector('.fc-edit, .fc-menu, #splash, #fx, #pv:not([hidden]):not(.hidden)') ||
     document.querySelector('.sheet-wrap:not(.hidden), .sheet.open, #ovl:not([hidden]), .ovl:not([hidden])') ||
     (t && t.closest && t.closest('input, select, textarea, .fc-rail, [data-no-ptr]'));
   const show = (px) => {
@@ -36,6 +36,7 @@
   addEventListener('touchend', async () => {
     if (y0 == null) return; y0 = null;
     if (d < TRIGGER || busy) { hide(); return; }
+    if(window.FITCO_EMBED){hide();if(!parent.FitcoShell.busy())parent.FitcoShell.go('retry');return;}
     busy = true; el.classList.add('go'); el.style.opacity = '1'; el.style.transform = 'translateY(24px)'; tx.style.opacity = '1'; tx.textContent = 'Saving, then refreshing…';
     try { if (window.FitcoBeforeReload) await Promise.race([window.FitcoBeforeReload(), new Promise((r) => setTimeout(r, 5000))]); } catch (er) { /* reload anyway: unsent changes stay saved on the phone */ }
     location.reload();

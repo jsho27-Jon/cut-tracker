@@ -1,4 +1,4 @@
-/* FitCo shared sign-in — the SAME file ships in both repos (cut-tracker and tfc-app).
+/* FitCo shared sign-in – the SAME file ships in both repos (cut-tracker and tfc-app).
  *
  * Both apps live on https://jsho27-jon.github.io, so they share this browser storage: signing in
  * once signs in both apps.
@@ -7,7 +7,7 @@
  * which keeps Google's refresh token. The phone keeps only
  *   - fitco_auth_session : a random session key the Worker recognises (not a Google token)
  *   - fitco_auth_token   : the current 1-hour Google access token + its expiry
- * A new access token is fetched with a plain request — no pop-up, no tap needed — on open, on
+ * A new access token is fetched with a plain request – no pop-up, no tap needed – on open, on
  * return from the background, and ~5 minutes before expiry. So refresh, reopen and background
  * never ask him to sign in. Sign-in is asked again only when Google ends the refresh token
  * (every 7 days while the Google app is in Testing).
@@ -31,6 +31,7 @@
 
   /* Coming back from the sign-in page: #fitco_session=…&fitco_token=…&fitco_exp=… */
   (function readReturn() {
+    if(!broker()||window.FITCO_SANDBOX)return;
     const h = location.hash || '';
     if (!/fitco_(session|auth_error)=/.test(h)) return;
     const p = new URLSearchParams(h.slice(1));
@@ -55,7 +56,7 @@
     try { res = await fetch(broker() + '/token', { method: 'POST', headers: { Authorization: 'Bearer ' + sid }, signal: ctrl.signal, cache: 'no-store' }); }
     catch (e) { throw err('network', e.name === 'AbortError' ? 'Sign-in server timed out' : 'Could not reach the sign-in server'); }
     finally { clearTimeout(to); }
-    if (res.status === 401) { set(K_SESSION, null); set(K_TOKEN, null); lastError = 'expired'; emit(); throw err('signin', 'Google ended the sign-in — sign in again'); }
+    if (res.status === 401) { set(K_SESSION, null); set(K_TOKEN, null); lastError = 'expired'; emit(); throw err('signin', 'Google ended the sign-in – sign in again'); }
     if (!res.ok) throw err('server', 'Sign-in server error ' + res.status);
     const j = await res.json();
     set(K_TOKEN, { t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 });
@@ -78,12 +79,13 @@
   }
   /** Broker: leaves the page and comes back signed in (no pop-up). GIS: must run inside a tap. */
   function signIn() {
+    if(window.FITCO_EMBED)return parent.FitcoShell.authenticate();
     if (broker()) {
       location.assign(broker() + '/login?return=' + encodeURIComponent(location.href.split('#')[0]));
       return new Promise(() => {});
     }
     return new Promise((resolve, reject) => {
-      if (!gisClient) { loadGis(); return reject(err('loading', 'Google sign-in is still loading — tap again in a moment')); }
+      if (!gisClient) { loadGis(); return reject(err('loading', 'Google sign-in is still loading – tap again in a moment')); }
       gisClient.callback = (r) => {
         if (r.error) return reject(err(r.error));
         set(K_TOKEN, { t: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }); set(K_HINT, 1); emit(); resolve(r.access_token);
@@ -102,6 +104,7 @@
   function invalidate() { set(K_TOKEN, null); emit(); }
 
   function loadGis() {
+    if(window.FITCO_EMBED||window.FITCO_SANDBOX)return;
     if (broker() || gisClient || !C.clientId) return;
     const init = () => { if (window.google && google.accounts && google.accounts.oauth2 && !gisClient) gisClient = google.accounts.oauth2.initTokenClient({ client_id: C.clientId, scope: C.scopes, callback: () => {} }); };
     if (window.google && google.accounts) return init();

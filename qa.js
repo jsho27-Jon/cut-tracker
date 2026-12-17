@@ -1,14 +1,5 @@
-/* FitCo QA (1.5.8): Admin › Run checks, the same runner in both apps.
-   Each app registers checks with FitcoQA.add(feature, sinceVersion, name, fn); new features add new
-   checks, so the list grows into a full regression test release by release.
-   Safety: before the checks run, everything the apps keep on this phone is copied aside, and every call
-   to Google, Cloudflare or any other site is blocked, so nothing reaches your Sheet, Drive or reminders.
-   When you tap Finish, the copy is put back exactly and the app restarts. If the app is closed in the
-   middle, the copy is put back the next time it opens. */
-(function () {
-  const BK = 'fitco-qa-backup';
-  // an interrupted run: put the real data back first
-  try { const b = sessionStorage.getItem(BK) || localStorage.getItem('__' + BK); if (b) restore(JSON.parse(b)); } catch (e) {}
+/* In-memory checks only. */
+(function(){
   const tests = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function assert(cond, msg) { if (!cond) throw new Error(msg || 'check failed'); }
@@ -29,17 +20,11 @@
 
   async function run(appName, version) {
     if (document.getElementById('fc-qa')) return;
-    // 1. copy everything aside (kept in two places in case the app is closed mid-run)
-    const snap = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== '__' + BK) snap[k] = localStorage.getItem(k); }
-    try { const j = JSON.stringify(snap); sessionStorage.setItem(BK, j); localStorage.setItem('__' + BK, j); } catch (e) {}
-    // 2. no network to anything but this app's own files
-    window.FITCO_QA = true;
-    const realFetch = window.fetch;
-    window.fetch = (u, o) => { const url = String(u && u.url || u); if (new URL(url, location.href).origin !== location.origin) return Promise.reject(new Error('blocked during checks')); return realFetch(u, o); };
+    if(!window.FITCO_SANDBOX)return parent.FitcoShell.runChecks(window.FITCO_EMBED);
     // 3. the results screen
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     const box = document.createElement('div'); box.id = 'fc-qa'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Checks');
-    box.innerHTML = `<h2>Checks · ${appName} ${version}</h2><p class="sub">Running on a safe copy. Your real data and Sheet aren't touched.</p><div class="sum" id="qa-sum"><b>Running…</b></div><div id="qa-list"></div><button class="fin" id="qa-fin" disabled>Finish and restart the app</button>`;
+    box.innerHTML = `<h2>Checks · ${appName} ${version}</h2><p class="sub">Running with temporary data. Your real data and Sheet aren't touched.</p><div class="sum" id="qa-sum"><b>Running…</b></div><div id="qa-list"></div><button class="fin" id="qa-fin" disabled>Finish and restart the app</button>`;
     document.body.appendChild(box); document.documentElement.classList.add('fc-qa-running');
     const list = box.querySelector('#qa-list'); let pass = 0, fail = 0, lastFeat = '';
     const byFeat = [...tests].sort((a, b) => a.feature.localeCompare(b.feature));
@@ -53,11 +38,8 @@
     }
     const fin = box.querySelector('#qa-fin'); fin.disabled = false; fin.focus();
     window.__fitcoQaResult = { pass, fail, tests: tests.map((t) => ({ feature: t.feature, since: t.since, name: t.name, result: t.result, error: t.error })) };
-    fin.addEventListener('click', () => { restore(snap); location.reload(); });
+    fin.addEventListener('click', () => { parent.FitcoShell?.finish(); });
     return window.__fitcoQaResult;
-  }
-  function restore(snap) {
-    try { localStorage.clear(); Object.entries(snap).forEach(([k, v]) => localStorage.setItem(k, v)); sessionStorage.removeItem(BK); localStorage.removeItem('__' + BK); } catch (e) {}
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   window.FitcoQA = { add: (feature, since, name, fn) => tests.push({ feature, since, name, fn }), run, tests };

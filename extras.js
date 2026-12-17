@@ -22,7 +22,7 @@
   /* ---------- logging ---------- */
   let sentThisSession = 0;
   function send(kind, msg, detail, extra) {
-    if (window.FITCO_QA) return Promise.resolve(false);
+    if (window.FITCO_QA || window.FITCO_SANDBOX) return Promise.resolve(false);
     if (kind === 'error' && ++sentThisSession > 25) return Promise.resolve(false);   // a broken loop can't flood the log
     const body = { token: token() || undefined, kind, app: C.app, version: C.version, msg: String(msg || '').slice(0, 300), detail: String(detail || '').slice(0, 2000), ua: navigator.userAgent.slice(0, 160), ...(extra || {}) };
     return fetch(worker() + '/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).then((r) => r.ok).catch(() => false);
@@ -98,7 +98,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   /* ---------- Welcome tour (once per app) and What's new (once per version) ---------- */
   function tour(force) {
     const key = 'fitco-tour-' + C.app; if (!force && lsGet(key, 0)) return false;
-    const pages = C.tour || []; if (!pages.length) return false;
+    const pages = (C.tour || []).filter((page,i)=>C.app!=='tracker'||window.FITCO_QA||FitcoFlags.on(['nutrition','weight','photos'][i])); if (!pages.length) return false;
     let i = 0;
     const show = () => { const [h, p] = pages[i]; const last = i === pages.length - 1;
       const c = open(`<h2>${esc(h)}</h2><p>${esc(p)}</p><div class="fx-dots">${pages.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
@@ -125,39 +125,100 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
       return d.ok;
     } catch (e) { return false; }
   }
-  function leave() {
-    const c = open(`<h2>Delete my data from this phone</h2><p>This will:</p><ul><li>clear both FitCo apps on this phone</li><li>turn off reminders</li><li>stop sharing your Sheet with your coach</li><li>sign you out</li></ul>
-      <p>Your Google Sheet stays in your Google Drive and stays yours. You can delete it there if you want.</p><p class="fx-m">Anything not uploaded yet will be lost.</p>
-      <button class="fx-b pri" type="button" id="fx-del">Delete from this phone</button><button class="fx-b" type="button" id="fx-cancel">Cancel</button><p class="fx-m" id="fx-msg" aria-live="polite"></p>`);
-    c.querySelector('#fx-cancel').addEventListener('click', close);
-    c.querySelector('#fx-del').addEventListener('click', async () => {
-      const m = c.querySelector('#fx-msg'); m.textContent = 'Working…';
-      const unshared = await unshareCoach(C.sheetId && C.sheetId());
-      try { if (C.beforeLeave) await C.beforeLeave(); } catch (e) {}
-      try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const sub = reg && reg.pushManager && await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
-      await activity('Left: deleted data from phone' + (unshared ? '' : ' (coach sharing not removed)'));
-      try { window.FitcoAuth && window.FitcoAuth.signOut && await window.FitcoAuth.signOut(); } catch (e) {}
-      try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
-      m.textContent = unshared ? 'Done. Restarting…' : `Done. Couldn't stop sharing automatically; in Google Sheets, remove ${'fitco.jbs@gmail.com'} under Share. Restarting…`;
-      setTimeout(() => location.replace(location.pathname), unshared ? 900 : 4000);
-    });
+  async function request(path,values={}){
+    const r=await fetch(worker()+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,token:token()}),signal:AbortSignal.timeout(18000)});
+    const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j;
   }
-
-  /* ---------- Invites ---------- */
+  function leave(){
+    if(window.FITCO_EMBED)return parent.FitcoShell.go('leave');
+    if(!FitcoFlags.on('safeLeave'))return;
+    const box=open('<h2>Leave FitCo.</h2><p>Remove FitCo data from this browser, including local drafts, unsent label reviews and preferences. Your Sheet and Drive files stay in Google. Shared access for the coach will be removed for client accounts. Back up first.</p><button class="fx-b pri" id="fx-del">Remove from this browser</button><button id="fx-cancel" class="fx-b">Cancel</button><p role="status"></p>');
+    box.querySelector('#fx-cancel').onclick=close;
+    box.querySelector('#fx-del').onclick=async e=>{
+      if(window.FITCO_QA)return;
+      const b=e.target,msg=box.querySelector('[role=status]');b.disabled=true;
+      try{
+        if(!token())throw Error('Sign in first to verify removal.');
+        if(['ct_queue_v1','tfc-queue'].some(k=>lsGet(k,[]).length)||FitcoShell.busy())throw Error('Close editors and sync both apps first.');
+        if(!confirm('Permanently remove local FitCo data on this device?'))return;
+        const o=FitcoGuard.owner();if(await FitcoGuard.identity(token())!==o?.email)throw Error('Wrong Google account.');
+        const reg=await navigator.serviceWorker?.getRegistration('/cut-tracker/'), sub=await reg?.pushManager?.getSubscription();
+        if(sub){await request('/unsubscribe',{endpoint:sub.endpoint});if(!await sub.unsubscribe())throw Error('Check notification permissions and retry.')}
+        if(o.id&&!FitcoFlags.isAdmin()&&!await unshareCoach(o.id))throw Error('Could not confirm coach removal. Check Drive permissions and retry. Local data kept.');
+        if(['ct_queue_v1','tfc-queue'].some(k=>lsGet(k,[]).length)||FitcoShell.busy())throw Error('Finish saving before removal. Local data kept.');
+        document.querySelector('#panes').replaceChildren();
+        await FitcoAuth.signOut();
+        for(const k of Object.keys(localStorage))if(/^(ct_|fitco[-_]|tfc[-_]|cpb-|fc-cards-)/.test(k))localStorage.removeItem(k);
+        location.replace('./');
+      }catch(err){msg.textContent=err.message}finally{b.disabled=false}
+    };
+  }
+  async function trackStep(step){
+    const invite=lsGet('fitco-last-invite','');
+    if(!invite||!token()||window.FITCO_QA||!FitcoFlags.on('inviteTracking'))return;
+    try{await request('/invite/step',{invite,step})}catch(e){lsSet('fitco-step-error',e.message)}
+  }
+  function setupDone({shared,synced}={}){
+    activity('Set up');trackStep(C.app);trackStep('setup');if(shared)trackStep('shared');if(synced)trackStep('sync');
+  }
+  window.addEventListener('appinstalled',()=>trackStep('installed'));
+  async function install(){
+    if(installEvt){const e=installEvt;installEvt=null;await e.prompt();return}
+    open('<h2>Install FitCo.</h2><p>In Chrome, open the browser menu and look for Install app or Add to Home screen. In Safari on iPhone, use Share, then Add to Home Screen. If already installed, open the existing icon.</p>');
+  }
+  async function renderLogs(host){
+    const advanced=FitcoFlags.on('logTools');
+    host.innerHTML=`<form><input placeholder="Search this log" aria-label="Search log"><select aria-label="Type"><option value="">All events</option><option>activity</option><option>report</option><option>error</option></select><button>Search</button></form><div class="events"></div><button class="next">Load older events</button><p role="status"></p>`;
+    const form=host.querySelector('form'),area=host.querySelector('.events'),next=host.querySelector('.next'),msg=host.querySelector('[role=status]');
+    form.hidden=!advanced;
+    async function load(cursor){
+      msg.textContent='Loading…';next.disabled=true;
+      try{
+        const data=await request('/admin/logs',{cursor,kind:form.querySelector('select').value,query:form.querySelector('input').value});
+        if(!cursor)area.replaceChildren();
+        for(const inv of data.invites){
+          const d=document.createElement('details');
+          d.innerHTML=`<summary>Invite · ${esc(inv.name)}</summary><p>${esc(inv.email)} · ${esc(inv.steps.join(' · ')||'Waiting')}</p><a href="${esc(inviteLink(inv.code))}" target="_blank" rel="noopener">Invitation</a>`;
+          if(!inv.steps.includes('testReady')&&FitcoFlags.on('inviteTracking')){
+            const b=document.createElement('button');b.textContent='Mark Google test user added';d.append(b);
+            b.onclick=()=>request('/admin/invite/update',{code:inv.code}).then(()=>b.textContent='Marked ready').catch(e=>msg.textContent=e.message);
+          }
+          area.append(d)
+        }
+        for(const x of data.logs){
+          const d=document.createElement('details');
+          d.innerHTML=`<summary>${x.resolved?'✓ ':''}${esc(x.kind)} · ${esc(x.msg)}</summary><p>${esc(x.email)} · ${esc(x.app)} ${esc(x.version)} · ${new Date(x.t).toLocaleString()}</p><p>${esc(x.detail)} ${esc(x.note)}</p>`;
+          if(advanced&&!x.resolved&&x.kind!=='activity'){
+            const b=document.createElement('button');b.textContent='Mark resolved';d.append(b);
+            b.onclick=()=>request('/admin/log/resolve',{id:x.id}).then(()=>b.textContent='Resolved').catch(e=>msg.textContent=e.message)
+          }
+          area.append(d)
+        }
+        msg.textContent=data.logs.length?'':'No matching events on this page.';
+        next.hidden=!data.cursor||!advanced;next.onclick=()=>load(data.cursor);
+      }catch(e){msg.textContent=e.message}finally{next.disabled=false}
+    }
+    form.onsubmit=e=>{e.preventDefault();load()};await load();
+  }
   const inviteLink = (code, app) => (APPS[app || 'tracker'].url) + '?invite=' + encodeURIComponent(code);
   function inviteForm() {
-    const c = open(`<h2>Invite someone</h2><p class="fx-m">They get a personal link that walks them through installing both apps, signing in and setting up. The link works for 30 days.</p>
+    const c = open(`<h2>Invite someone</h2><p class="fx-m">They get a personal link that walks them through installing FitCo., signing in and setting up. The link works for 30 days.</p>
       <label for="fx-in">First name</label><input id="fx-in" maxlength="40" autocomplete="off">
       <label for="fx-ie">Their Gmail (the Google account they'll sign in with)</label><input id="fx-ie" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
       <button class="fx-b pri" type="button" id="fx-go">Make invite link</button><div id="fx-out" aria-live="polite"></div>`);
+    c.querySelector('#fx-go').insertAdjacentHTML('beforebegin',`<p>Choose access for this account. Existing grants will be replaced.</p>
+    ${['combined','nutrition','weight','photos','workouts'].map(k=>'<label style="display:flex;gap:10px"><input type="checkbox" style="width:24px" data-grant="'+k+'">'+esc(FitcoFlags.FEATURES.find(f=>f.key===k).label)+'</label>').join('')}
+    ${FitcoFlags.on('clientProfiles')?'<details><summary>Starting values (optional)</summary>'+['kcal','protein','fat','phase','training_days','maintenance_days','program'].map(k=>'<label>'+esc(k)+'<input data-profile="'+k+'"></label>').join('')+'<p>Phase cut, maintenance or bulk. Training days 0 to 6 from Sunday. Separate days and YYYY-MM-DD dates with commas. Programs ul, pp or ppl.</p></details>':''}`);
     c.querySelector('#fx-go').addEventListener('click', async () => {
       const name = c.querySelector('#fx-in').value.trim(), email = c.querySelector('#fx-ie').value.trim(), out = c.querySelector('#fx-out');
+      if(!c.querySelector('[data-grant]:checked')&&!confirm('This invite enables no modules. Continue?'))return;
+      if(!email||!c.querySelector('#fx-ie').checkValidity()){out.textContent='Enter a valid email address.';return}
       if (!name) { out.innerHTML = '<p>Enter their first name.</p>'; return; }
       out.innerHTML = '<p>Making the link…</p>';
       try {
-        const r = await fetch(worker() + '/admin/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token(), name, email }) });
+        const r = await fetch(worker() + '/admin/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token:token(), name,email,flags:Object.fromEntries([...c.querySelectorAll('[data-grant]')].map(x=>[x.dataset.grant,x.checked])),profile:Object.fromEntries([...c.querySelectorAll('[data-profile]')].map(x=>[x.dataset.profile,x.value.trim()])) }) });
         const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
-        const link = inviteLink(j.code), text = `Hi ${name}! Here's your invite to The Fit Company apps. Open this link on your phone and follow the steps: ${link}`;
+        const link = inviteLink(j.code), text = `Hi ${name}! Here's your invite to FitCo.. Open this link on your phone and follow the steps: ${link}`;
         out.innerHTML = `<p><b>Step 1, before they sign in:</b> add ${esc(email || 'their Gmail')} as a Test user in Google Cloud (Google blocks their sign-in until you do).</p>
           <a class="fx-b" href="${TEST_USERS_URL}" target="_blank" rel="noopener">Open Google Cloud test users</a>
           <p><b>Step 2:</b> send them the link.</p><button class="fx-b pri" type="button" id="fx-share">Send invite…</button><p class="fx-m" style="word-break:break-all">${esc(link)}</p>`;
@@ -169,49 +230,14 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
   /* The person opens the link: welcome page with the steps. */
   let installEvt = null; window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
-  async function welcome(code) {
-    lsSet('fitco-invite', code);
-    let name = ''; try { const r = await fetch(worker() + '/invite?c=' + encodeURIComponent(code)); const j = await r.json(); name = j.name || ''; if (!r.ok) throw new Error(j.error); }
-    catch (e) { if (!navigator.onLine) return; lsSet('fitco-invite', ''); open(`<h2>Welcome</h2><p>${esc(e.message || "This invite link didn't work.")}</p>`); return; }
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), other = C.app === 'tracker' ? 'fitness' : 'tracker';
-    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    const c = open(`<h2>Welcome${name ? ', ' + esc(name) : ''}!</h2><p>Jonathan invited you to The Fit Company apps. Three quick steps:</p>
-      <div class="fx-step"><b class="n">1</b><div><b>Add ${esc(APPS[C.app].name)} to your Home Screen</b><br>${standalone ? 'Done ✓' : installEvt ? '<button class="fx-b" type="button" id="fx-inst">Install</button>' : ios ? 'In Safari tap Share, then "Add to Home Screen".' : 'In Chrome tap ⋮, then "Add to Home screen".'}</div></div>
-      <div class="fx-step"><b class="n">2</b><div><b>Add ${esc(APPS[other].name)} too</b><br><a class="fx-b" href="${inviteLink(code, other)}" target="_blank" rel="noopener">Open ${esc(APPS[other].name)}</a></div></div>
-      <div class="fx-step"><b class="n">3</b><div><b>Sign in with Google and set up</b><br>Use the Google account you gave Jonathan. You'll get your own private Sheet; Jonathan can view it to coach you.</div></div>
-      <button class="fx-b pri" type="button" id="fx-setup">Sign in and set up</button><button class="fx-b" type="button" id="fx-later">Later</button>`, { noX: true });
-    const inst = c.querySelector('#fx-inst'); if (inst) inst.addEventListener('click', async () => { try { installEvt.prompt(); await installEvt.userChoice; } catch (e) {} inst.textContent = 'Done ✓'; });
-    c.querySelector('#fx-later').addEventListener('click', close);
-    c.querySelector('#fx-setup').addEventListener('click', () => { close(); if (C.onSetup) C.onSetup(name); });
-  }
-  /* Called by the app when setup finishes: marks the invite accepted for the admin's list. */
-  function setupDone() { const code = lsGet('fitco-invite', ''); activity('Set up', code ? { invite: code } : undefined); if (code) lsSet('fitco-invite', ''); }
-
-  /* ---------- Admin: logs and invites ---------- */
-  async function renderLogs(host) {
-    if (!host) return; css(); host.innerHTML = '<p class="fx-m">Loading…</p>';
-    try {
-      const r = await fetch(worker() + '/admin/logs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token() }) });
-      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
-      const when = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-      const inv = (j.invites || []).map((v) => `<div class="fx-log"><b>${esc(v.name)}</b> ${esc(v.email || '')} · invited ${when(v.t)} · ${v.accepted ? 'set up ✓ ' + esc(v.accepted.email) : 'not set up yet'}</div>`).join('');
-      const logs = (j.logs || []).slice(0, 150).map((e) => `<div class="fx-log"><span class="fx-tag ${e.kind}">${e.kind}</span><b>${esc(e.msg || e.note)}</b><div>${when(e.t)} · ${esc(e.email)} · ${esc(e.app)} ${esc(e.version)}</div>${e.note && e.note !== e.msg ? `<pre>${esc(e.note)}</pre>` : ''}${e.detail ? `<details><summary>Details</summary><pre>${esc(e.detail)}</pre></details>` : ''}</div>`).join('');
-      host.innerHTML = `<h3 style="margin:12px 0 4px">Invites</h3>${inv || '<p class="fx-m">None yet.</p>'}<h3 style="margin:16px 0 4px">Log (last 30 days)</h3>${logs || '<p class="fx-m">Nothing logged yet.</p>'}`;
-    } catch (e) { host.innerHTML = `<p class="fx-m">Couldn't load the log: ${esc(e.message)}. Sign in, then try again.</p>`; }
-  }
-
   function init(opts) {
     C = { ...C, ...opts };
     try { wasExisting = !!C.existing(); } catch (e) {}
+    if(window.FITCO_SANDBOX||window.FitcoShell)return;
+    if(window.FITCO_EMBED){if(wasExisting&&!lsGet('fitco-tour-'+C.app,0))lsSet('fitco-tour-'+C.app,1);return}
     if (wasExisting && !lsGet('fitco-tour-' + C.app, 0)) lsSet('fitco-tour-' + C.app, 1);   // people already using the app skip the tour
     try { const prev = lsGet('fitco-ver-' + C.app, ''); if (prev !== C.version) { lsSet('fitco-ver-' + C.app, C.version); if (prev) setTimeout(() => activity(`Updated ${prev} → ${C.version}`), 4000); } } catch (e) {}
-    /* An invite link: remember the code at once (the first visit can reload the page while the app installs
-       itself), and keep showing the welcome steps on each open until they finish setup. */
-    const urlCode = new URLSearchParams(location.search).get('invite');
-    if (urlCode) { lsSet('fitco-invite', urlCode); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
-    const code = lsGet('fitco-invite', '');
-    if (code && !window.FITCO_QA) { setTimeout(() => welcome(code), 3300); return; }   // after the opening screen
-    setTimeout(() => { if (!window.FITCO_QA && !tour(false)) whatsNew(false); }, 3300);
+
   }
-  window.FitcoExtras = { init, error, activity, report, help, tour, whatsNew, leave, inviteForm, welcome, setupDone, renderLogs, close, open, inviteLink };
+  window.FitcoExtras={init,error,activity,report,help,tour,whatsNew,leave,inviteForm,setupDone,renderLogs,close,open,inviteLink,install,step:trackStep,trackStep};
 })();

@@ -1,6 +1,6 @@
-/* FitCo. Tracker — built-in checks (Admin › Run checks). Grows with each release: every new or changed
+/* FitCo. Tracker – built-in checks (Admin › Run checks). Grows with each release: every new or changed
    feature adds its checks here, tagged with the version it arrived in, so running them all is the full
-   regression test. They run on a safe copy (see qa.js): no syncing, no Google, real data restored after. */
+   regression test. They run in temporary storage with external requests blocked. */
 (function () {
   if (!window.FitcoQA) return;
   const A = FitcoQA.add;
@@ -9,7 +9,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '1.6.1'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.0.0'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -88,7 +88,7 @@
     localStorage.removeItem('fitco-flags'); FitcoFlags.apply();
   });
   A('Feature flags', '1.5.9', 'Unfinished features: only admins see them', ({ assert }) => {
-    const f = { key: 'qaUnfinished', app: 'tracker', label: 'QA', def: false }; FitcoFlags.FEATURES.push(f);
+    const f = { key: 'qaUnfinished', app: 'tracker', label: 'QA', def: false,adminDefault:true }; FitcoFlags.FEATURES.push(f);
     try { asUser('beta@example.com'); assert(!FitcoFlags.on('qaUnfinished'), 'user sees it'); localStorage.setItem('fitco-flags', JSON.stringify({ qaUnfinished: true })); assert(FitcoFlags.on('qaUnfinished'), 'switch-on ignored'); localStorage.removeItem('fitco-flags'); asUser('jsho27@gmail.com'); assert(FitcoFlags.on('qaUnfinished'), 'admin can\'t see it'); }
     finally { FitcoFlags.FEATURES.splice(FitcoFlags.FEATURES.indexOf(f), 1); FitcoFlags.apply(); }
   });
@@ -176,7 +176,7 @@
     asUser('beta@example.com'); localStorage.setItem('fitco-flags', JSON.stringify({ swipeDays: false })); FitcoFlags.apply(); const d0 = addDays(todayStr(), -3); await go('food', d0);
     try { const v = document.getElementById('view'); v.dispatchEvent(touch('touchstart', 300, 400)); v.dispatchEvent(touch('touchend', 100, 400)); await new Promise((r) => setTimeout(r, 30)); eq(UI.day, d0); } finally { localStorage.removeItem('fitco-flags'); asUser(null); }
   });
-  A('Photo reading', '1.6.1', 'Waits up to 2 minutes for Google, not 60 seconds', ({ assert }) => assert(/signal \}\), 120000\)/.test(aiRead.toString()), 'timeout is not 120 s'));
+  A('Photo reading', '1.6.1', 'Waits up to 2 minutes for Google, not 60 seconds', ({ assert }) => assert(/signal \}\), 120000\)/.test(realAiRead.toString()), 'timeout is not 120 s'));
   A('Photo reading', '1.6.1', 'A failed meal read clears the "Reading your meal…" pill', async ({ assert }) => {
     const tb = T('FoodPhotos'), id = 'qa_photo'; tb[id] = { id, meal: 'lunch', day: todayStr(), status: 'awaiting' }; const real = aiRead; aiRead = () => Promise.reject(new Error('busy'));
     try { readMeal(id, 'x'); await new Promise((r) => setTimeout(r, 30)); assert(document.getElementById('toast').classList.contains('hidden'), 'pill still showing'); } finally { aiRead = real; delete tb[id]; hideBanner(); }
@@ -194,7 +194,7 @@
     asUser('beta@example.com'); await go('admin'); assert([...document.querySelectorAll('h2')].some((h) => h.textContent === 'Help' && shown(h)), 'no Help card');
     FitcoExtras.help(); assert(document.querySelectorAll('#fx details').length >= 7, 'FAQ short'); FitcoExtras.close();
     FitcoExtras.tour(true); assert(document.querySelector('#fx .fx-dots') && document.querySelectorAll('#fx .fx-dots i').length === 3, 'tour not 3 screens'); FitcoExtras.close();
-    FitcoExtras.whatsNew(true); assert(/1\.6\.1/.test(document.querySelector('#fx h2').textContent), 'no notes'); FitcoExtras.close();
+    FitcoExtras.whatsNew(true); assert(/2\.0\.0/.test(document.querySelector('#fx h2').textContent), 'no notes'); FitcoExtras.close();
     FitcoExtras.leave(); assert(document.getElementById('fx-del') && document.getElementById('fx-cancel'), 'no confirm'); document.getElementById('fx-cancel').click(); assert(!document.getElementById('fx'), 'did not cancel'); asUser(null);
   });
   A('Logs', '1.6.1', 'Errors are kept on the phone for Report a problem (not sent during checks)', ({ assert }) => {
@@ -206,4 +206,52 @@
     asUser('beta@example.com'); await go('admin'); assert(!shown(document.querySelector('[data-act=fxInvite]')), 'user sees Invite'); asUser('jsho27@gmail.com'); await go('admin'); assert(shown(document.querySelector('[data-act=fxInvite]')) && shown(document.querySelector('[data-act=fxLog]')), 'admin can\'t see Invite'); asUser(null);
   });
   A('Run checks', '1.6.1', 'The app behind the checks is hidden while they run', ({ assert }) => assert(document.documentElement.classList.contains('fc-qa-running') && getComputedStyle(document.getElementById('view')).visibility === 'hidden', 'app visible behind checks'));
+})();
+
+// Release 2.0. Run in the volatile test document.
+(()=>{
+ const test=(name,fn)=>FitcoQA.add('Combined app','2.0.0',name,fn);
+ test('Checks use temporary storage only',({assert})=>assert(window.FITCO_SANDBOX&&!(localStorage instanceof Storage)));
+ test('A new client sees no modules by default',({assert})=>{
+   localStorage.setItem('fitco-me',JSON.stringify({email:'new@example.com'}));localStorage.removeItem('fitco-flags');
+   assert(['nutrition','weight','photos','workouts','combined'].every(x=>!FitcoFlags.on(x)));
+ });
+ test('Both admin addresses get initial access',({assert})=>{
+   for(const email of FitcoFlags.ADMINS){localStorage.setItem('fitco-me',JSON.stringify({email}));assert(['nutrition','weight','photos','workouts','combined'].every(FitcoFlags.on))}
+   localStorage.removeItem('fitco-me');
+ });
+ test('Emergency pause keeps modules and account checks',({assert})=>{
+   localStorage.setItem('fitco-flags',JSON.stringify({nutrition:true,pauseEnhancements:true}));
+   assert(FitcoFlags.on('nutrition')&&FitcoFlags.on('accountGuard')&&!FitcoFlags.on('foodUndo'));
+   localStorage.removeItem('fitco-flags');
+ });
+ test('Planned meal counts after confirmation only when enabled',({eq})=>{
+   const row={day:'2026-04-05',bookingId:'recipe',id:'plan'};
+   eq(FoodKit.eaten([row]).length,1);
+   localStorage.setItem('fitco-flags','{"plannedMeals":true}');eq(FoodKit.eaten([row]).length,0);
+   writeLS('ct_food_plan_'+row.day+'_'+SHEET_ID(),['plan']);eq(FoodKit.eaten([row]).length,1);
+   localStorage.removeItem('fitco-flags');
+ });
+ test('Copy skips duplicates and preserves unrelated meals',({eq})=>{
+   const a={meal:'lunch',name:'Sample',grams:20},b={...a,meal:'supper'};
+   eq(FoodKit.copyPlan([a],[a,b],'skip').add.length,0);
+   eq(FoodKit.copyPlan([a],[a,b],'replace').remove,[a]);
+ });
+ test('Label warns about impossible totals and missing serving',({assert})=>{
+   assert(FoodKit.labelWarnings({servingGrams:0,p100:100,c100:5,f100:50},100).length>=2)
+ });
+ test('Portion edits respect manually corrected protein',({eq})=>{
+   const r=document.createElement('div');r.className='ai-item';r.dataset.i=0;
+   r.innerHTML='<input data-k="grams" value="50"><input data-k="protein" value="8"><input data-k="carbs" value="40">';
+   const orig=[{grams:100,protein:20,carbs:40}];
+   FoodKit.scalePortion({target:r.children[1]},orig);FoodKit.scalePortion({target:r.children[0]},orig);
+   eq(r.children[1].value,'8');eq(r.children[2].value,'20');
+ });
+ test('Guided check-in only completes with three photos',({assert})=>{
+   const d='2099-01-01',r=T('PhotoCheckins')[d]={frontId:'1'};
+   assert(!photosDone(d));r.sideId='2';r.backPending='3';assert(photosDone(d));delete T('PhotoCheckins')[d];
+ });
+ test('Snooze suppresses in-app reminders',({assert})=>{writeLS('ct_quiet',{snoozeUntil:Date.now()+60000});assert(Checkins.silent());localStorage.removeItem('ct_quiet')});
+ test('Empty evidence never recommends a calorie change',({assert})=>assert(FoodKit.evidence('2099-01-01',{startDate:'2098-01-01',phase:'cut'}).why));
+ test('Account binding parses a Sheet URL and rejects unknown URLs',({eq})=>{eq(FitcoGuard.sheet('https://docs.google.com/spreadsheets/d/abcabcdefghijklmno/edit'),'abcabcdefghijklmno');eq(FitcoGuard.sheet('https://example.org/'),'')});
 })();

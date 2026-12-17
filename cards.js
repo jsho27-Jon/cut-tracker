@@ -221,7 +221,7 @@
     window.addEventListener('scroll', railTick, { passive: true }); railTick();
   }
   window.FitcoCards = {
-    apply,
+    apply,startEdit,
     isEditing: (k) => !!(state[k] && state[k].editing),
     /* Admin › Reset card layout: back to the original order with every card showing. */
     reset: (k) => { const s = load(k); save(k, { hinted: s.hinted }); if (state[k]) state[k].editing = false; }
