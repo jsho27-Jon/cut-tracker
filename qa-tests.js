@@ -9,7 +9,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.0.0'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.0.1'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -105,10 +105,10 @@
     const [r2] = await fakeFetch(() => new Response('{}', { status: 403 }), () => FitcoFlags.shareWithCoach('tok', 'SHEET2')); eq(r2, 'noaccess');
     asUser('jsho27@gmail.com'); const [r3, c3] = await fakeFetch(() => new Response('{}'), () => FitcoFlags.shareWithCoach('tok', 'SHEET3')); eq(r3, 'self'); eq(c3.length, 0); asUser(null);
   });
-  A('Photo reading', '1.5.9', 'Beta users are not told Muse will read their photos', ({ assert }) => {
+  A('Photo reading', '1.5.9', 'No third-party review queue on either Sheet', ({ assert }) => {
     const own = localStorage.getItem(LS_SHEET_URL); localStorage.setItem(LS_SHEET_URL, JSON.stringify('https://docs.google.com/spreadsheets/d/1BetaUserSheetAbcdefghijklmnop/edit'));
-    try { assert(!museReaches(), 'thinks Muse reaches it'); assert(!/Muse/.test(laterText()), 'mentions Muse'); } finally { if (own == null) localStorage.removeItem(LS_SHEET_URL); else localStorage.setItem(LS_SHEET_URL, own); }
-    if (!ownSheet() && CFG.SHEET_URL) assert(museReaches(), 'Jonathan\'s sheet not recognised');
+    try { assert(FitcoFlags.AI_MODES.every(([mode])=>['manual','gemini'].includes(mode)), 'unexpected review option'); assert(!/Muse/.test(laterText()), 'unexpected reader'); } finally { if (own == null) localStorage.removeItem(LS_SHEET_URL); else localStorage.setItem(LS_SHEET_URL, own); }
+    if (!ownSheet() && CFG.SHEET_URL) assert(FitcoFlags.AI_MODES.every(([mode])=>['manual','gemini'].includes(mode)), 'unexpected external queue');
   });
   A('Photo reading', '1.5.9', 'Sample label for the photo test is in the app', async ({ assert }) => { const r = await fetch('qa-label.jpg'); assert(r.ok && (await r.blob()).size > 5000, 'missing'); });
 
@@ -181,10 +181,10 @@
     const tb = T('FoodPhotos'), id = 'qa_photo'; tb[id] = { id, meal: 'lunch', day: todayStr(), status: 'awaiting' }; const real = aiRead; aiRead = () => Promise.reject(new Error('busy'));
     try { readMeal(id, 'x'); await new Promise((r) => setTimeout(r, 30)); assert(document.getElementById('toast').classList.contains('hidden'), 'pill still showing'); } finally { aiRead = real; delete tb[id]; hideBanner(); }
   });
-  A('Photo reading', '1.6.1', 'Per person: Muse only skips Gemini; Gemini only never offers Muse', async ({ assert }) => {
-    try { localStorage.setItem('fitco-flags', JSON.stringify({ aiMode: 'muse' })); let e = null; try { await aiRead('label', 'data:image/jpeg;base64,AA'); } catch (x) { e = x; } assert(e && e.notSetUp, 'Muse only still used Gemini');
-      localStorage.setItem('fitco-flags', JSON.stringify({ aiMode: 'gemini' })); assert(!museReaches() && !/Muse/.test(laterText()), 'Gemini only offers Muse');
-      localStorage.removeItem('fitco-flags'); assert(FitcoFlags.aiMode() === 'both', 'default is not both'); } finally { localStorage.removeItem('fitco-flags'); }
+  A('Photo reading', '1.6.1', 'Manual mode blocks scans and Gemini mode never routes to another reader', async ({ assert }) => {
+    try { localStorage.setItem('fitco-flags', JSON.stringify({ aiMode: 'muse' })); let e = null; try { await aiRead('label', 'data:image/jpeg;base64,AA'); } catch (x) { e = x; } assert(e && e.notSetUp, 'Unexpected Gemini call');
+      localStorage.setItem('fitco-flags', JSON.stringify({ aiMode: 'gemini' })); assert(FitcoFlags.AI_MODES.every(([mode])=>['manual','gemini'].includes(mode)) && !/Muse/.test(laterText()), 'Unexpected fallback');
+      localStorage.removeItem('fitco-flags'); assert(FitcoFlags.aiMode() === 'gemini', 'wrong default reader'); } finally { localStorage.removeItem('fitco-flags'); }
   });
   A('Phase', '1.6.1', 'Restart this phase keeps the phase and starts it on the new date', ({ eq }) => {
     const cur = currentPhase(), d = todayStr(), n = phaseRows().length; CT.switchphase(cur.phase, d, true); const rows = phaseRows(); eq(rows.length, n + 1); eq(rows.some((r) => r.phase === cur.phase && r.startDate === d), true); eq(currentPhase().phase, cur.phase);
@@ -194,7 +194,7 @@
     asUser('beta@example.com'); await go('admin'); assert([...document.querySelectorAll('h2')].some((h) => h.textContent === 'Help' && shown(h)), 'no Help card');
     FitcoExtras.help(); assert(document.querySelectorAll('#fx details').length >= 7, 'FAQ short'); FitcoExtras.close();
     FitcoExtras.tour(true); assert(document.querySelector('#fx .fx-dots') && document.querySelectorAll('#fx .fx-dots i').length === 3, 'tour not 3 screens'); FitcoExtras.close();
-    FitcoExtras.whatsNew(true); assert(/2\.0\.0/.test(document.querySelector('#fx h2').textContent), 'no notes'); FitcoExtras.close();
+    FitcoExtras.whatsNew(true); assert(/2\.0\.1/.test(document.querySelector('#fx h2').textContent), 'no notes'); FitcoExtras.close();
     FitcoExtras.leave(); assert(document.getElementById('fx-del') && document.getElementById('fx-cancel'), 'no confirm'); document.getElementById('fx-cancel').click(); assert(!document.getElementById('fx'), 'did not cancel'); asUser(null);
   });
   A('Logs', '1.6.1', 'Errors are kept on the phone for Report a problem (not sent during checks)', ({ assert }) => {

@@ -85,7 +85,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     ['What does "Synced" mean?', 'Everything you saved is in your Sheet. If it says changes are waiting, they are saved on this phone and upload as soon as you have signal and are signed in.'],
     ['Can I use it without signal?', 'Yes. Log as usual; it uploads later. Photo reading needs signal.'],
     ['How do I install it?', 'Android (Chrome): tap ⋮ then "Add to Home screen". iPhone (Safari): tap Share then "Add to Home Screen". Open it from the new icon from then on.'],
-    ['How do I get the latest version?', 'Pull down on the page to refresh. Updates also arrive on their own when you reopen the app.'],
+    ['How do I get the latest version?', 'Open More and check for updates. Close every app window and reopen to load an installed update. Pull down to sync your data.'],
     ['Something looks wrong', 'Use Report a problem (Admin › Help). It sends your note and the app version to your coach.'],
     ['How do I stop using the apps?', 'Admin › Help › Delete my data from this phone. It clears this phone, turns off reminders and stops sharing with your coach. Your Google Sheet stays yours.']
   ];

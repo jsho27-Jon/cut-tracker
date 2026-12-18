@@ -37,7 +37,7 @@ window.Checkins=(()=>{
     if(!window.FITCO_EMBED)return;
     for(const h of $$('section h2',v)){
       const s=h.closest('section'),name=h.textContent.trim();
-      if((!on('nutrition')&&/^(Bookings|Custom foods|Targets|Plan settings|Photos waiting for Muse|Photo reader)/.test(name))||(!on('nutrition')&&!on('weight')&&/^(Phase|Plan settings)/.test(name))||(!on('weight')&&!on('photos')&&name==='Reminders'))s.remove();
+      if((!on('nutrition')&&/^(Bookings|Custom foods|Targets|Plan settings|Pending photos|Photo reader)/.test(name))||(!on('nutrition')&&!on('weight')&&/^(Phase|Plan settings)/.test(name))||(!on('weight')&&!on('photos')&&name==='Reminders'))s.remove();
     }
     const card=$('[data-card=photos]',v);
     if(card&&on('photos')&&FitcoFlags.on('comparePhotos')){
@@ -63,7 +63,7 @@ window.Checkins=(()=>{
     if(FitcoFlags.on('ctPush')&&pushState()==='on')action('Check delivery',async()=>{
       const sub=await pushSub();if(!sub)throw Error('Turn notifications on again.');
       const r=await pushFetch('/status',{endpoint:sub.endpoint}),a=r.lastAttempt;
-      openSheet('Reminder delivery',!r.subscribed?'Reconnect notifications.':!a?'Subscribed. No recent attempts.':esc(new Date(a.at).toLocaleString()+' · '+(a.ok?'Accepted by push service':'Failed ('+a.status+')')));
+      openSheet('Reminder delivery',!r.subscribed?'Reconnect notifications.':!a?'Subscribed. No recent attempts.':esc(new Date(a.at).toLocaleString()+' · '+(a.ok?'Accepted by push service':a.status?'Failed ('+a.status+')':'Could not contact the push service. Try a test again.')));
     });
   }
   return {decorate,prefs,silent};

@@ -5,33 +5,34 @@ const files={
   "auth.js": "6ac417cf60b480fbc356163ae4bac6a109d6b23aa4a5d38c94ac13455cc902ed",
   "cards.js": "ba8b35447a277ee5cb78196a2cdc3dd8f9d32f6704a308957c37437bb4008c5f",
   "config.js": "b5f0b51f53d2c355ecb3694847c07b3a3b6b81cdc12b135d0fea10cff47dd54a",
-  "extras.js": "187134ab5d0f9c56e7f985a4a0513b07d24a1b3c2a4695b1ec7fff71c32fd5d8",
-  "features.js": "33d499dff91b7d929d635984773795ce9d6103cfa9b6d8f6ec5c210538aa78e1",
+  "extras.js": "31fe46ba003b43af0f07ec085f28b79425951d3f4ec6cb88996d70991382a1d6",
+  "features.js": "7e763cff9c45817d51f9d25989719ba9fbd81422ee665d74c361cd2e2f4ba3d2",
   "fitness-config.js": "df576a0bd08f6ef910f422a0136dda25552f13cd1e901a0285c927de05f029a1",
-  "fitness.html": "91ec23b3582d33e10021ed05d15def5d97717a780c3094aa844c982af3d81a24",
-  "flags.js": "80bef415ff70868e61f8be6054064817c5e3344660d19b9f381beaf252af49d6",
-  "food.css": "65d800be04fe2b950ba4d7c473c05a554a28d660eb4497e334a3b7885a408181",
-  "food.js": "526bf3ecf1c14ba00040a5a1b4732cb92fe23fd6c24ea89d9b030d4b1d47b7d7",
+  "fitness.html": "f832d62ce3564b05254685553fa2df3b2a21fdd3aee365123da5707b954b4e6d",
+  "flags.js": "cbd7a4e9bb94345fcaca54396c920e4f35087f1829d8050c4e1ba81f1e3fc1d6",
+  "food.css": "ceec579e952808b85085e7f3be86234aefb683f18a525a16e2ef694e0b2a6d21",
+  "food.js": "d06cc357b2a37b4eddefcf98a2e2f48b3274695fa535e2acad81af4e78a56e92",
   "guard.js": "a7b56cb93c30ad2547852f5398789b50e15127bcdb9a4bf400b1f93081d55228",
   "icon-192.png": "18ab1dc029d32536ce66066ece0e5a492713520f8778e6e9dead28ce1b9cf03b",
   "icon-512.png": "d3c3df4dd76720a29eb8bd0f7ea8140dc47610acca490e2b62bcef3d7eaf01f4",
   "icon-maskable-512.png": "29c6dae23eb40f4a557220fb4d908582de603e02f4b5d473aca08971de54ebdd",
-  "index.html": "80e2e03de1e89196c68519184a28a316d1ddbb39c5edc3b404a0157aa4cafe6c",
+  "index.html": "3920ae0e12ae2ec06d327e4d1f5c4139085c8d615d76d1a161366362acc63d24",
   "logo.png": "ac2f5ec82eaae0d215bda6bd35724caf9f171f881e493c437d428cf9b28686a5",
-  "manifest.webmanifest": "41d6450df5c4e579d61fc0da50ac3e07d4f564237966bba445733767635ebaf8",
-  "ptr.js": "76b962e5ec9c0c9949f647add879948a56b713e32e9c76e69d8243ad1def68f9",
+  "manifest.webmanifest": "1d9ddb0bf75eea8be404cafbc16f65e2ca9b787afda25f8ba370ff6e9dd28de7",
+  "ptr.js": "ce01b52d4cff3813513c3c216a5fbc2beb8b2a1c326e03042edb7bb8ece3b620",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "1161e5492e207580ef91ec3deaa99683748e22558b3b7ac671cf819f4443859d",
+  "qa-tests.js": "ed6816b04e2167913b7353f19013d13b2887785e84b4dbf2ac5559ede0819775",
   "qa.js": "ec9f05c6b830924f6bc02b30662eedf7691a08b5809a5645ca93215bd39ad912",
-  "shell.css": "13278c2c1c8badd2904034869d3a9ef4782f4b03bae93ff0f32e96ccb1e60fa3",
-  "shell.js": "2b8fb745ce26fcd6d52b4542d2f3696b12b0ac93260cb0085583de4618a464cf",
-  "tracker-checkins.js": "99a1dbe6b0af01f657eaaaef48a7d4f0650d57e9042f4412042396759b0da901",
+  "shell.css": "193e09aeeae8f1c5fa37208c5ba8f402f6c8b4003ce7781f35bca09a20df4e91",
+  "shell.js": "a7e0b381ae1bffb94aaeeffe4d68402c052a842e42f9d5a12379039838c302bd",
+  "signals.js": "5a028be6f3104726b8623e0bb5fe2ad8bed1b54c84acf19c021c10a93e6d6130",
+  "tracker-checkins.js": "06e68c88989307dcd26f7ef394f610494780ad77ebfded2f3301e945982b80fe",
   "tracker-setup.js": "2250ba00a0508c1b23b2e1d5e068006a50a607b5a07fa59883d73c4b784a6189",
   "tracker-store.js": "b359fc277287e586bc3d1bb34025fd999a2f3429d2271cf912a814d3c36bcb4f",
-  "tracker.html": "ed27ccef368c5c8f90c255157c08f60f391d05be72af57595b3e36d6fd168fa5",
-  "version.js": "bcccc105c08abf868e469fd08f875a18b53a9b784ee9f7a0d89d6b1df59bb95c"
+  "tracker.html": "ba1f62d4b50cd875976d116cc584de51e2653555a9eec26bba22044a66a77e46",
+  "version.js": "9824dcb3e7066c2ad8c36a6506971929060d3b185074e8b0118863b3e9d5e5c3"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-4d7706aba327';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-288e4c000a00';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(cacheName);
  await Promise.all(Object.entries(files).map(async ([path,want])=>{
@@ -64,7 +65,7 @@ self.addEventListener('push', (event) => {
       const sub = await self.registration.pushManager.getSubscription();
       if (cfg && cfg.url && sub) { const x = await fetch(cfg.url + '/next?endpoint=' + encodeURIComponent(sub.endpoint), { cache: 'no-store' }); if (x.ok) msg = Object.assign(msg, await x.json()); }
     } catch (e) { /* show the generic reminder */ }
-    await self.registration.showNotification(msg.title, { body: msg.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: msg.tag, renotify: true, data: { url: msg.url } });
+    await self.registration.showNotification('The Fit Company', { body: msg.title==='The Fit Company'?msg.body:msg.title+' · '+msg.body, icon: 'icon-192.png', badge: 'icon-192.png', tag: msg.tag, renotify: true, data: { url: msg.url } });
   })());
 });
 self.addEventListener('notificationclick', (event) => {

@@ -41,3 +41,22 @@ a{color:var(--good)}.muted{color:var(--sub)}
 @media(min-width:700px){header,nav{padding-inline:max(20px,calc(50vw - 350px))}}
 
 .pair button.action{padding:10px;font-size:15px;gap:4px}.pair button.action:after{display:none}.pair .action{flex:1 1 100px}#tools summary{overflow-wrap:anywhere}.fc-ppl .fl>div{min-width:0}#tools .fl select{width:100%;max-width:100%;font-size:14px;padding:5px 3px}#tools .fl{grid-template-columns:minmax(0,1fr) 119px}.fc-ppl details{padding:10px}#page button.action{overflow-wrap:anywhere}
+
+html,#page{overscroll-behavior-y:none}
+#home{font-size:clamp(16px,5vw,21px);letter-spacing:-.6px;line-height:1.1;min-width:0}#home strong{min-width:0}
+#status{flex:none;padding:4px 9px;max-width:33vw;line-height:1.2}
+html[data-centered] button,html[data-centered] button.action{text-align:center;align-items:center;justify-content:center}
+html[data-centered] button.action:after{display:none}
+.folder details{padding:12px 15px;margin:8px 0}.folder summary{line-height:2}
+.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px}
+.shortcuts button.action{margin:0}.sig{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
+.sig p{margin:8px 0}.sig-bars{display:flex;gap:4px;align-items:end;overflow:auto;margin:10px 0}.sig-bars span{display:grid;justify-items:center;flex:1;min-width:34px;font-size:12px}.sig-bars i{width:75%}
+.targets{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+.targets div{background:var(--bg);padding:8px 11px;border-radius:12px}.targets strong{font-size:14px}
+#hello{padding:24px;text-align:center}#hello .monogram{display:none}
+#hello .brand-logo{width:min(48vw,215px);height:auto}#hello.slow .monogram{display:block;position:absolute;width:min(48vw,215px);border-radius:20%;animation:mono-fade 1.95s both}
+#hello.slow .brand-logo,#hello.slow b{animation:welcome-in 1s 1.48s both}
+#hello.slow{animation:welcome-out .48s 3.82s both}
+@keyframes mono-fade{0%,58%{opacity:1}100%{opacity:0}}
+@keyframes welcome-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes welcome-out{to{opacity:0}}

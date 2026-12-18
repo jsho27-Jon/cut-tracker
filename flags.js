@@ -39,7 +39,7 @@
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(['foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
+  const canPause = new Set(['oneSettings','centerLabels','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
     'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
     'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','smartReminders','fastLaunch',
     'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting']);
@@ -63,10 +63,10 @@
     const p = get(K_PROFILE);
     return p && p.owner && p.owner === me()?.email && on('clientProfiles') ? p.data || {} : {};
   }
-  /* 1.6.1: who reads this person's food photos: 'gemini' (Gemini only), 'muse' (saved for Muse; Muse only
-     reaches Jonathan's Sheet) or 'both' (Gemini first, Muse if it fails). Default 'both'. */
-  const AI_MODES = [['both', 'Gemini first, Muse if it fails'], ['gemini', 'Gemini only'], ['muse', 'Muse only']];
-  function aiMode() { const v = overrides().aiMode; return ['gemini', 'muse', 'both'].includes(v) ? v : 'both'; }
+  const AI_MODES = [['gemini','Gemini + manual'],['manual','Manual only']];
+  // Never enable AI for people who previously opted out of Gemini.
+  const readerMode = v => ['muse','manual'].includes(v)?'manual':'gemini';
+  const aiMode = () => readerMode(overrides().aiMode);
   function apply() {
     const root = document.documentElement;
     if (isAdmin()) root.dataset.admin = '1'; else delete root.dataset.admin;
@@ -182,12 +182,12 @@
       return `<div class="fl" data-match="${esc(f.key)}"><div>${esc(f.label)}<small>${esc(detail+why)}</small></div>
         <select data-fc-email="${esc(u.email)}" data-fc-key="${esc(f.key)}" aria-label="${esc(f.label)} for ${esc(u.name||u.email)}"><option value=""${typeof v!=='boolean'?' selected':''}>Default ${pref?'on':'off'}</option><option value="1"${v===true?' selected':''}>On</option><option value="0"${v===false?' selected':''}>Off</option></select></div>`;
     };
-    const legacyAI = u=>`<div class="fl"><div>Food photos read by<small>Needs photo reading. Muse is limited to the coach's configured Sheet.</small></div><select data-fc-email="${esc(u.email)}" data-fc-key="aiMode" aria-label="Photo reader for ${esc(u.name||u.email)}">${AI_MODES.map(([v,l])=>`<option value="${v}"${(u.flags.aiMode||'both')===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
+    const legacyAI = u=>`<div class="fl"><div>Food photos read by<small>Manual entry is always available. Scans use the shared Gemini reader.</small></div><select data-fc-email="${esc(u.email)}" data-fc-key="aiMode" aria-label="Photo reader for ${esc(u.name||u.email)}">${AI_MODES.map(([v,l])=>`<option value="${v}"${readerMode(u.flags.aiMode)===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
     const groups=['Access','Nutrition','Workouts','Progress','Shared tools','Reliability'];
     const category = f => {
       if (MODULES.includes(f.key) || f.key==='pauseEnhancements') return 'Access';
       if (/^(fit[A-Z]|ct[A-Z]|workerControls|aiRouting|safeLeave|flagTools|logTools|account|sync|guard|safe|qa|offline|integrity)/.test(f.key)) return 'Reliability';
-      if (/^(clientProfiles|inviteTracking|smartReminders|reminders)/.test(f.key)) return 'Shared tools';
+      if (/^(oneSettings|centerLabels|slowWelcome|quietSync|signals|clientProfiles|inviteTracking|smartReminders|reminders)/.test(f.key)) return 'Shared tools';
       if (/^(smartTargets|checkinEvidence|guidedPhotos|comparePhotos)/.test(f.key)) return 'Progress';
       if (f.app==='fitness') return 'Workouts';
       if (f.app==='tracker') return 'Nutrition';
@@ -246,7 +246,7 @@
           s.disabled=false;
           if (s.tagName==='SELECT') {
             const k=s.dataset.fcKey,v=u.flags[k];
-            s.value=k==='aiMode'?(v||'both'):typeof v==='boolean'?(v?'1':'0'):'';
+            s.value=k==='aiMode'?readerMode(v):typeof v==='boolean'?(v?'1':'0'):'';
           }
         });
         if (msg.isConnected) person.insertBefore(msg,control.closest('.group')||control);

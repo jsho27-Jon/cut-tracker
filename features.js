@@ -45,6 +45,16 @@ fitSignEvents Sign-in event accuracy
 fitDrafts Per-program drafts`,{safety:true});
   group('tracker',`
 today Today overview
+oneSettings Shared settings
+centerLabels Center button and pill labels
+slowWelcome Slower logo welcome
+quietSync Pull to sync with quiet status
+phaseLabel Bold current phase
+dayMotion Day transition
+singleFood One food at a time
+scanFlow Guided nutrition label scan
+homeTargets Nutrition targets on Today
+signals Weekly nutrition and training signals
 syncCenter Sync center
 fastLaunch Quick launch controls
 polish Shared styling
@@ -71,6 +81,10 @@ smartReminders Smart reminders
 ctAdaptive Adaptive Tracker refresh`);
   group('fitness',`
 focusMode Focus mode
+clearExercise Clear exercise with undo
+quietWorkout Hide progression hints
+lastDone Completed workout summary
+trainingDay Training day or rest day
 tapSet One-tap set completion
 finishReview Review before advancing
 restPlus Extended timer

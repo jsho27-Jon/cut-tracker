@@ -179,8 +179,9 @@ window.FoodKit = (() => {
       const score = Math.min(need,t.protein)*8 + Math.min(fiber,t.fiber)*4 - over('fat')*5 - over('carbs')*2 - Math.abs(budget-t.kcal)*0.15;
       ranked.push({score,t,items});
     }
+    const single=on('singleFood');
     portions.forEach((p,i) => {
-      offer([p]); for (let j=0;j<i;j++) if (p.food !== portions[j].food) offer([p,portions[j]]);
+      offer([p]); if(single)return; for (let j=0;j<i;j++) if (p.food !== portions[j].food) offer([p,portions[j]]);
     });
     const distinct = new Set();
     return ranked.sort((a,b)=>b.score-a.score).filter(p => {
@@ -189,15 +190,20 @@ window.FoodKit = (() => {
   }
   function openIdeas() {
     const day = UI.day, d = CT.getday(day), list = ideas(d);
+    const single=on('singleFood');
     const w = openSheet('What can I still eat?', !list.length ? '<p>No matching portions. Check your remaining calories or add foods to your library.</p>' :
-      '<p>Suggestions from your own foods. Preview includes everything counted for ' + shortDate(day) + '.</p><label class="f">Log to</label><select class="in" id="fkMeal">' + meals() + '</select>' +
+      '<p>From your foods, based on what’s left for ' + shortDate(day) + '.</p><label class="f">Log to</label><select class="in" id="fkMeal">' + meals() + '</select>' +
       list.map(({items,t},i) => {
         const after = totals([d.totals,t]);
-        return '<section class="card glass"><b>' + items.map(p=>esc(p.food.name)+' · '+p.grams+' g').join('<br>') + '</b><p>' +
+        return '<section class="card glass" data-pick="'+i+'" '+(single&&i?'hidden':'')+'><b>' + items.map(p=>esc(p.food.name)+' · '+p.grams+' g').join('<br>') + '</b><p>' +
           fmt(t.kcal)+' kcal · P '+fmt(t.protein)+' · C '+fmt(t.carbs)+' · F '+fmt(t.fat)+' · Fiber '+fmt(t.fiber)+'</p><p class="muted small">Day after adding · ' +
           fmt(after.kcal)+' kcal · P '+fmt(after.protein)+' · C '+fmt(after.carbs)+' · F '+fmt(after.fat)+' · Fiber '+fmt(after.fiber)+'</p>' +
           '<button class="btn big" data-idea="' + i + '">Log this option</button></section>';
-      }).join(''));
+      }).join('')+(single&&list.length>1?'<button class="btn big soft" id="nextIdea">Another idea</button>':''));
+    let index=0;
+    if($('#nextIdea',w))$('#nextIdea',w).onclick=()=>{
+      index=(index+1)%list.length;w.querySelectorAll('[data-pick]').forEach(el=>el.hidden=+el.dataset.pick!==index);
+    };
     w.addEventListener('click', e => {
       const b = e.target.closest('[data-idea]'); if (!b) return;
       if (JSON.stringify(CT.getday(day).totals) !== JSON.stringify(d.totals)) { closeSheet();openIdeas();return; }
@@ -276,7 +282,7 @@ window.FoodKit = (() => {
   function setJob(id, value) {
     const all = jobs();
     if (value) all[id] = value; else delete all[id];
-    writeLS(jobKey(), all);
+    if(!writeLS(jobKey(), all))throw Error('Could not save the review on this phone.');
     refreshStatus();
   }
   function pending() {
@@ -288,7 +294,7 @@ window.FoodKit = (() => {
     }).sort((a,b)=>String(b.row.createdAt).localeCompare(String(a.row.createdAt)));
   }
   const background = () => on('photoInbox') && on('backgroundReads');
-  const canRead = () => on('photoRead') && FitcoFlags.aiMode() !== 'muse' && aiBase();
+  const canRead = () => on('photoRead') && FitcoFlags.aiMode() === 'gemini' && aiBase();
   function inboxLabel() {
     const rows = pending(), n = rows.filter(x=>x.state === 'Review').length;
     return 'Photo inbox · ' + (n ? n + ' ready' : rows.length);
@@ -300,9 +306,9 @@ window.FoodKit = (() => {
       (job?.error && !active.has(row.id) ? '<p class="muted small">' + esc(job.error) + '</p>' : '') +
       '<div class="row wrap mt" data-job="' + esc(row.id) + '">' +
       (job?.result && canRead() ? button('review','Review') : '') +
-      (row.local && !active.has(row.id) && canRead() && !job.result ? button('retry','Try again') : '') +
-      (row.local && !active.has(row.id) && museReaches() ? button('send','Send to Muse') : '') +
-      (!row.local ? button('open','Open photo') : button('view','See label')) +
+      ((row.local||job?.image)&&!active.has(row.id)&&canRead()&&!job?.result?button('retry','Retry scan'):'') +
+      (row.local && !active.has(row.id) ? button('manual','Enter manually') : '') +
+      (!row.local ? (!active.has(row.id)?button('open',isLabel(row)?'View label':'View meal'):'') : button('view','See label')) +
       (row.local && !active.has(row.id) ? button('discard','Delete') : '') +
       '</div></div>').join('') : '<p>Your meal and label photos will appear here when they need review.</p>';
   }
@@ -312,7 +318,7 @@ window.FoodKit = (() => {
   }
   function inbox() {
     if (!on('photoInbox')) return;
-    openSheet('Photo inbox','<div id="fkJobs">' + inboxRows() + '</div><p class="muted small">Leave the app open during reads. If interrupted, reopen the photo to retry. You review every estimate.</p>');
+    openSheet('Photo inbox','<div id="fkJobs">' + inboxRows() + '</div><p class="muted small">Keep the app open during a scan. Nothing is logged until you save.</p>');
   }
   function openLabelResult(x, name, brand, original, id, day) {
     const grams = num(x.servingGrams), ml = num(x.servingMl);
@@ -327,7 +333,7 @@ window.FoodKit = (() => {
     const j = jobs()[id], p = j?.local ? j : T('FoodPhotos')[id];
     if (!j?.result || !p || p.status === 'estimated' || !canRead()) return showBanner('This photo is no longer awaiting review.',null);
     closeAllSheets();
-    if (isLabel(p)) openLabelResult(j.result,j.name,j.brand,p.image || j.image,id,p.day);
+    if (isLabel(p)) openLabelResult(j.result,j.name,j.brand,j.image || p.image,id,p.day);
     else openMealReview(id,j.result);
   }
   async function start(job, file) {
@@ -337,8 +343,8 @@ window.FoodKit = (() => {
     active.add(id);
     try {
       setJob(id,job);
-      if (label) closeAllSheets();
-      toast('Reading in the background. See Photo inbox.', 'ok');
+      if (label) {closeAllSheets();if(on('scanFlow'))inbox()}
+      if(!label||!on('scanFlow'))toast('Reading in the background. See Photo inbox.', 'ok');
       const x = await aiRead(label?'label':'meal',file,label ? [job.name,job.brand].filter(Boolean).join(' · ') : MEAL_NAME[job.meal]);
       if (key !== jobKey() || !jobs()[id]) return;
       if (!job.local && (!T('FoodPhotos')[id] || T('FoodPhotos')[id].status === 'estimated')) { setJob(id,null);return; }
@@ -351,15 +357,20 @@ window.FoodKit = (() => {
       if (key !== jobKey()) return;
       if (jobs()[id]) {
         try { setJob(id,{...job,error:String(error.message || 'Read interrupted').slice(0,180)}); } catch (_) {}
-        showBanner('Photo saved. Open Photo inbox to retry or enter it manually.',null);
+        if(!$('#fkJobs'))showBanner('Photo saved. Open Photo inbox to retry or enter it manually.',null);
       } else showBanner('Could not save a review on this phone. Free space and try again.',null);
     } finally { active.delete(id);refreshStatus(); }
   }
   async function label(file, name, brand, id) {
-    const day = UI.day;
+    const day = (id&&T('FoodPhotos')[id]?.day)||UI.day;
     if (!background() || !canRead()) return false;
-    const local = !id || !!jobs()[id]?.local;
+    let local = !id || !!jobs()[id]?.local;
     const image = typeof file === 'string' ? file : await resizeToDataUrl(file,1100,0.8,100000);
+    if(!id&&on('scanFlow')){
+      // Keep a sharp local copy for retries. The existing Sheet stores only a thumbnail.
+      const rec=(await uploadLabelPhoto(typeof file==='string'?dataUrlToBlob(file):file,name,brand,day)).photo;
+      id=rec.id;local=false;
+    }
     await start({id:id || uid('label'),day,meal:'label',name,brand,image,local,note:[name,brand].filter(Boolean).join(' | '),createdAt:nowIso()}, file);
     return true;
   }
@@ -384,13 +395,16 @@ window.FoodKit = (() => {
     const j = jobs()[id];
     if (cmd === 'open') { closeSheet(); openPhoto(id);return; }
     if (cmd === 'review') return review(id);
+    if(cmd==='retry'&&canRead()&&j?.image&&!active.has(id))return start({...j,error:''},j.image);
     if (!j?.local) return;
     if (cmd === 'view') return openViewer(j.image,'Nutrition label');
     if (cmd === 'discard' && await confirmBox('Delete this label?', 'This removes the saved photo from this phone.', 'Delete', true)) forget(id);
-    if (cmd === 'retry' && canRead()) return start({...j,error:''},j.image);
-    if (cmd === 'send' && museReaches()) {
-      run('Saving label…', () => uploadLabelPhoto(dataUrlToBlob(j.image),j.name,j.brand), () => forget(id));
-    }
+
+    if(cmd==='manual'&&!active.has(id)){closeAllSheets();manualLabel(j)}
+  }
+  function manualLabel(j){
+    const [name,brand]=String(j.note||'').split(' | ');
+    openCustom(null,{photoKey:j.id,original:j.image,basis:'serving',name:j.name||name||'',brand:j.brand||brand||'',day:j.day});
   }
 
   function tools(d) {
@@ -421,6 +435,6 @@ window.FoodKit = (() => {
     if ((cmd === 'adjust' || cmd === 'repeat') && on('quickPortions')) repeat(el,cmd === 'adjust');
   });
   return { tools, eaten, confirmed, planTag, withUndo, quick, evidence, copyPlan, ideas,
-    validMeal, scalePortion, labelPreview, labelWarnings, inbox, track, label, meal, finishLabel, forget, openLabelResult,
-    working:id=>active.has(id), background, canRead };
+    validMeal, scalePortion, labelPreview, labelWarnings, inbox, track, manualLabel, label, meal, finishLabel, forget, openLabelResult,
+    reviewImage:id=>jobs()[id]?.image,working:id=>active.has(id), background, canRead };
 })();
