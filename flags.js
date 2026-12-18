@@ -42,7 +42,7 @@
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
   const canPause = new Set(['approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','smoothLaunch','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
     'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
-    'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','smartReminders','fastLaunch',
+    'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','pushRepair','smartReminders','fastLaunch',
     'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting']);
   const overrides = () => {
     const owner = get(K_OWNER);
@@ -50,7 +50,7 @@
     return get(K_FL) || {};
   };
   const blockedBy = {labelReview:'photoRead',labelLog:'photoRead',backgroundReads:'photoRead',
-    restPlus:'restTimer',smartReminders:'reminders',checkinEvidence:'smartTargets'};
+    restPlus:'restTimer',pushRepair:'reminders',smartReminders:'reminders',checkinEvidence:'smartTargets'};
   function on(key) {
     const f = feature(key);
     if (!f) return false;
@@ -191,7 +191,7 @@
     const category = f => {
       if (MODULES.includes(f.key) || f.key==='pauseEnhancements') return 'Access';
       if (/^(fit[A-Z]|ct[A-Z]|workerControls|aiRouting|safeLeave|flagTools|flagHelp|logTools|account|sync|guard|safe|qa|offline|integrity|accessEdits|scanBudget|sheetRecovery|photoReceipts|singleEditor|isolatedChecks|releaseChecks|reminderRecovery)/.test(f.key)) return 'Reliability';
-      if (/^(oneSettings|centerLabels|today|fastLaunch|lowLight|gestures|polish|thumbNav|keepPlace|findSettings|invitePages|smoothLaunch|slowWelcome|quietSync|signals|clientProfiles|inviteTracking|smartReminders|reminders)/.test(f.key)) return 'Shared tools';
+      if (/^(oneSettings|centerLabels|today|fastLaunch|lowLight|gestures|polish|thumbNav|keepPlace|findSettings|invitePages|smoothLaunch|slowWelcome|quietSync|signals|clientProfiles|inviteTracking|smartReminders|pushRepair|reminders)/.test(f.key)) return 'Shared tools';
       if (/^(smartTargets|clientSummary|signalAdvice|checkinEvidence|guidedPhotos|comparePhotos)/.test(f.key)) return 'Progress';
       if (f.app==='fitness') return 'Workouts';
       if (f.app==='tracker') return 'Nutrition';

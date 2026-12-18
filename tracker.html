@@ -2081,7 +2081,7 @@ function remindersAdminHtml() {
   const pushLine = !CFG.PUSH_URL ? `<p class="muted small">Phone notifications aren't set up yet. Until then, reminders show here in the app when you open it.</p>`
     : ps === 'unsupported' ? `<p class="muted small">This browser can't receive notifications. Install the app from Chrome to get them.</p>`
     : ps === 'blocked' ? `<p class="muted small">Notifications are blocked for this app. Allow them in Chrome › Site settings › Notifications, then come back.</p>`
-    : ps === 'on' ? `<div class="row wrap mt"><span class="badge olive">Phone notifications on ✓</span><button class="btn soft sm" data-act="pushTest">Send a test</button><button class="btn soft sm" data-act="pushOff">Turn off</button></div>`
+    : ps === 'on' ? `<div class="row wrap mt"><span class="badge" id="push-health">${esc(pushStatus)}</span>${pushRecovery()?'<button class="btn soft sm" data-act="pushRepair">Reconnect</button>':''}<button class="btn soft sm" data-act="pushTest">Send a test</button><button class="btn soft sm" data-act="pushOff">Turn off</button></div>`
     : `<button class="btn big mt" data-act="pushOn">Turn on phone notifications</button>`;
   return `<section class="card glass"><h2>Reminders</h2>
     <div data-flag="weight"><label class="toggle-row glass" data-act="remToggle" data-k="rem_weigh_on"><span class="check ${r.weigh.on ? 'on' : ''}">${r.weigh.on ? '✓' : ''}</span><span><b>Weigh-in reminder</b></span></label>
@@ -2138,20 +2138,116 @@ const b64u = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const b = 
 async function pushFetch(path, body) {
   if(body)body.token=FA.token();
   const r = await withTimeout((signal) => fetch(CFG.PUSH_URL.replace(/\/$/, '') + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal } : { signal }), 15000);
-  if (!r.ok) {const detail=await r.json().catch(()=>({}));throw new Error(detail.error||('Reminder service unavailable ('+r.status+')'))} return r.json();
+  if (!r.ok) {const detail=await r.json().catch(()=>({}));throw Object.assign(new Error(detail.error||('Reminder service unavailable ('+r.status+')')),{http:r.status,expired:path==='/test'&&r.status===502&&/^Push service did not accept the reminder \((404|410)\)\.$/.test(detail.error||'')})} return r.json();
 }
 async function pushSub() { const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
-async function pushSync() {
-  if (!CFG.PUSH_URL || pushState() !== 'on') return;
-  const sub = await pushSub(); if (!sub) { localStorage.removeItem('ct_push'); return; }
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
-  await pushFetch('/subscribe', { sub: sub.toJSON(), settings: remSettings(), tz, done: { weigh: weighDone(todayStr()) ? todayStr() : '', photo: photosDone(todayStr()) ? todayStr() : '' } });
+// One operation at a time. A browser permission is not a delivery receipt.
+let pushTail=Promise.resolve(),pushStatus='Delivery unverified',pushTestPending;
+function pushSerial(fn){
+ const task=pushTail.then(fn);
+ pushTail=task.catch(()=>{});
+ return task;
+}
+function pushLabel(text){
+ pushStatus=text;
+ const node=document.getElementById('push-health');
+ if(node)node.textContent=text;
+}
+function pushRecovery(){return FitcoFlags.on('pushRepair')&&FitcoFlags.on('reminders')&&FitcoFlags.on('workerControls')}
+function pushAllowed(){
+ if(!FA.token())throw Error('Sign in again to check reminders.');
+ if(!FitcoFlags.on('reminders')||!FitcoFlags.on('workerControls')||!(FitcoFlags.on('photos')||FitcoFlags.on('weight')))throw Error('Reminders are paused.');
+}
+function expiredPush(status){return status===404||status===410}
+async function newPushSubscription(){
+ const {publicKey}=await pushFetch('/vapid');
+ const reg=await navigator.serviceWorker.ready;
+ return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(publicKey)});
+}
+async function registerPush(sub){
+ const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Chicago';
+ await pushFetch('/subscribe',{sub:sub.toJSON(),settings:remSettings(),tz,done:{weigh:weighDone(todayStr())?todayStr():'',photo:photosDone(todayStr())?todayStr():''}});
+}
+async function replacePush(old){
+ pushAllowed();
+ pushLabel('Reconnecting…');
+ localStorage.setItem('ct_push_repair','needed');
+ try{
+   if(old)await old.unsubscribe();
+   const sub=await pushSub()||await newPushSubscription();
+   if(!sub||sub.endpoint===old?.endpoint)throw Error('Unchanged subscription');
+   pushAllowed();
+   await registerPush(sub);
+   localStorage.removeItem('ct_push_repair');
+   pushLabel('Reconnected · send a test');
+   return sub;
+ }catch(e){
+   pushLabel('Reconnect needed');
+   throw Error('Could not renew notifications. Open the app online, sign in and tap Reconnect.');
+ }
+}
+async function ensurePush(test=false){
+ pushAllowed();
+ const sub=await pushSub();
+ if(!pushRecovery()){
+   if(!sub){localStorage.removeItem('ct_push');throw Error('Turn on phone notifications again.')}
+   if(!test)await registerPush(sub);
+   return sub;
+ }
+ if(!sub)return replacePush(null);
+ let state;
+ if(FitcoFlags.on('ctPush')&&!FitcoFlags.on('pauseEnhancements')){
+   state=await pushFetch('/status',{endpoint:sub.endpoint});
+   if(expiredPush(state.lastAttempt?.status))return replacePush(sub);
+ }
+ if(!test||state?.subscribed===false)await registerPush(sub);
+ localStorage.removeItem('ct_push_repair');
+ pushLabel(state?.lastAttempt?.ok?'Last push accepted':state?.lastAttempt?'Last push failed':'Registered · delivery unverified');
+ return sub;
+}
+function pushSync(){
+ return pushSerial(async()=>{
+   if(!CFG.PUSH_URL||pushState()!=='on')return;
+   try{await ensurePush()}
+   catch(e){pushLabel(localStorage.getItem('ct_push_repair')?'Reconnect needed':'Delivery unverified');throw e}
+ });
+}
+function checkPushOnReturn(){
+ if(pushRecovery()&&ownSheet()&&navigator.onLine&&FA.token()&&pushState()==='on'&&!localStorage.getItem('ct_push_repair'))
+   pushSync().catch(()=>{});
+}
+function testPush(){
+ if(pushTestPending)return pushTestPending;
+ pushTestPending=pushSerial(async()=>{
+   if(pushState()!=='on')throw Error('Turn on phone notifications first.');
+   let sub=await ensurePush(true);
+   for(let attempt=0;attempt<2;attempt++){
+     try{
+       await pushFetch('/test',{endpoint:sub.endpoint});
+       pushLabel('Last test accepted');
+       return {status:'ok',message:'Push service accepted the test. Check your phone.'};
+     }catch(e){
+       pushLabel('Test failed');
+       if(!pushRecovery())throw e;
+       if(e.expired){
+         if(!attempt){sub=await replacePush(sub);continue}
+         localStorage.setItem('ct_push_repair','needed');
+         pushLabel('Reconnect needed');
+         throw Error('The replacement subscription was rejected. Tap Reconnect before testing again.');
+       }
+       if(!attempt&&e.http===404&&e.message==='Not subscribed.'){await registerPush(sub);continue}
+       throw e;
+     }
+   }
+ }).finally(()=>{pushTestPending=null});
+ return pushTestPending;
 }
 function pushDone(kind, date) {
   if (!CFG.PUSH_URL || pushState() !== 'on') return;
   pushSub().then((sub) => sub && pushFetch('/done', { endpoint: sub.endpoint, kind, date })).catch((e) => { META.lastError = 'Reminder server: ' + e.message; persist(); });
 }
 async function pushOn() {
+  pushAllowed();
   const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('Notifications weren\'t allowed. Allow them for this app in Chrome, then try again.');
   const { publicKey } = await pushFetch('/vapid');
   const reg = await navigator.serviceWorker.ready;
@@ -2159,11 +2255,12 @@ async function pushOn() {
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(publicKey) });
   const c = await caches.open('fitco-push-cfg'); await c.put('push-cfg', new Response(JSON.stringify({ url: CFG.PUSH_URL.replace(/\/$/, '') })));
   localStorage.setItem('ct_push', 'on');try{await pushSync()}catch(e){localStorage.removeItem('ct_push');throw e}
-  return { status: 'ok', message: 'Phone notifications on ✓' };
+  return { status: 'ok', message: 'Registered. Send a test to check delivery.' };
 }
-async function pushOff() {
+function pushOff(){return pushSerial(disablePush)}
+async function disablePush() {
   const sub = await pushSub(); if (sub) { await pushFetch('/unsubscribe', { endpoint: sub.endpoint });if(!await sub.unsubscribe())throw Error('Check your phone notification settings and retry.'); }
-  localStorage.removeItem('ct_push'); return { status: 'ok', message: 'Phone notifications off' };
+  localStorage.removeItem('ct_push_repair');pushLabel('Delivery unverified');localStorage.removeItem('ct_push'); return { status: 'ok', message: 'Phone notifications off' };
 }
 function saveRem(obj) { CT.updatesettings(obj); render(); setTimeout(() => syncNow('settings'), 30); pushSync().catch((e) => showBanner('Saved, but the reminder server didn\'t get the change: ' + e.message, () => pushSync())); }
 function pickMeal() {
@@ -2244,7 +2341,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'Admin › Reminders: pick times and days for weigh-ins and photos. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||(!FitcoFlags.on('weight')&&!FitcoFlags.on('photos'))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -2305,7 +2402,12 @@ const ACT = {
   remDay: (el) => { tapAuth(); const set = new Set(remSettings().weigh.days); const d = Number(el.dataset.dow); set.has(d) ? set.delete(d) : set.add(d); saveRem({ rem_weigh_days: [...set].sort().join(',') }); },
   pushOn: () => run('Turning on notifications…', () => pushOn()),
   pushOff: () => run('Turning off…', () => pushOff()),
-  pushTest: () => run('Sending a test…', async () => { const sub = await pushSub(); if (!sub) throw new Error('Not subscribed on this phone.'); await pushFetch('/test', { endpoint: sub.endpoint }); return { status: 'ok', message: 'Test sent – it should arrive in a few seconds' }; }),
+  pushTest: () => run('Sending a test…',testPush),
+  pushRepair: () => run('Reconnecting…',()=>pushSerial(async()=>{
+    if(!pushRecovery()||pushState()!=='on')throw Error('Turn on notifications first.');
+    await replacePush(await pushSub());
+    return {status:'ok',message:'Reconnected. Send a test to check delivery.'};
+  })),
   syncPill: () => { if(window.FITCO_EMBED&&FitcoFlags.on("quietSync"))return parent.FitcoShell.refreshQuiet(true); if (!signedIn()) { signIn(); return; } const failed = QUEUE.filter((o) => o.failed); failed.forEach((o) => { o.failed = false; o.tries = 0; }); persist(); toast('Syncing…', 'progress'); syncNow('pill').then(ok => toast(ok ? 'Synced ✓' : QUEUE.length ? `${QUEUE.length} still waiting` : 'Sync incomplete. Check settings.', ok?'ok':'warn')); },
   signIn: () => { if (signedIn()) ACT.syncPill(); else signIn(); },
   signOut: async () => { if (await confirmBox('Sign out?', 'Both FitCo apps on this phone will be signed out. Anything not yet uploaded stays on the phone and uploads after you sign in again.', 'Sign out', true)) { await FA.signOut(); FitcoFlags.signedOut(); toast('Signed out', 'ok'); render(); } },
@@ -2425,9 +2527,9 @@ window.TrackerBridge={
  busy:()=>!!(SYNC.pending||FoodBusy()||SHEETSTACK.length||inputBusy()||TrackerSetupFlow.pending()),
  snapshot:()=>({day:FitcoFlags.on('nutrition')?CT.getday(todayStr()):null,error:META.lastError,pending:QUEUE.length,last:META.lastSync})
 };
-function onForeground() { dateTick(); checkForUpdate(false); syncNow('foreground'); }
+function onForeground() { checkPushOnReturn();dateTick(); checkForUpdate(false); syncNow('foreground'); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onForeground(); });
-window.addEventListener('online', () => { renderPill(); syncNow('online'); });
+window.addEventListener('online', () => { checkPushOnReturn();renderPill(); syncNow('online'); });
 window.addEventListener('offline', renderPill);
 setInterval(dateTick, 30000);
 setInterval(TrackerStore.poll, 60000);

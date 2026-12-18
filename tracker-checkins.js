@@ -63,6 +63,12 @@ window.Checkins=(()=>{
     if(FitcoFlags.on('ctPush')&&pushState()==='on')action('Check delivery',async()=>{
       const sub=await pushSub();if(!sub)throw Error('Turn notifications on again.');
       const r=await pushFetch('/status',{endpoint:sub.endpoint}),a=r.lastAttempt;
+      if(pushRecovery()&&expiredPush(a?.status)){
+        await pushSync();
+        openSheet('Reminder delivery','The old subscription expired. Reconnected. Send a test to check delivery.');
+        return;
+      }
+      pushLabel(!r.subscribed?'Reconnect needed':a?.ok?'Last push accepted':a?'Last push failed':'Registered · delivery unverified');
       openSheet('Reminder delivery',!r.subscribed?'Reconnect notifications.':!a?'Subscribed. No recent attempts.':esc(new Date(a.at).toLocaleString()+' · '+(a.ok?'Accepted by push service':a.status?'Failed ('+a.status+')':'Could not contact the push service. Try a test again.')));
     });
   }

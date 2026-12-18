@@ -87,6 +87,7 @@ foodIdeas Food suggestions
 checkinEvidence Check-in evidence
 guidedPhotos Guided check-in
 comparePhotos Compare photos
+pushRepair Repair expired phone notifications
 reminderRecovery Bounded reminder retries
 smartReminders Smart reminders
 ctAdaptive Adaptive Tracker refresh`);
@@ -194,6 +195,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "checkinEvidence": "Checks two weeks of confirmed food logs and weigh-ins before suggesting new targets. Explains when more data is needed.",
   "guidedPhotos": "Counts a photo check-in as complete only after front, side and back are captured. Turning it off counts any one view.",
   "comparePhotos": "Adds a side-by-side comparison of saved progress photos. Needs access to progress photos.",
+  "pushRepair": "Replaces expired phone subscriptions and retries a rejected test once. Check delivery must be enabled to detect scheduled failures on return. Reconnect allows a manual repair.",
   "reminderRecovery": "Lets the server retry eligible reminder failures a limited number of times. Turning it off disables that recovery step.",
   "smartReminders": "Adds quiet hours, a one-hour snooze and a dismissible Today reminder for changes waiting to sync.",
   "ctAdaptive": "Reduces routine Tracker refreshes when data is recent and nothing is waiting to upload.",

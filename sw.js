@@ -7,10 +7,10 @@ const files={
   "config.js": "b5f0b51f53d2c355ecb3694847c07b3a3b6b81cdc12b135d0fea10cff47dd54a",
   "core.js": "6fdb9ff194a17831759f9587d81d4a839ea229958af32e899c589a59ec42989a",
   "extras.js": "db6758fc01bed0453608d1bb5560cd2f74d6f17990a5c3d5d331ba83bfd8bd9f",
-  "features.js": "484d125e903e36e6da4f2f0e2e854024a9f44e529329cbad389b1b2c0353e000",
+  "features.js": "8ecb005cead6f51f41a53c435f0d73ed1ee4602bec2fa8df143225141a71a129",
   "fitness-config.js": "df576a0bd08f6ef910f422a0136dda25552f13cd1e901a0285c927de05f029a1",
-  "fitness.html": "452d30d4745fb25762ca924159075732f20fae8fe85dfc36da851aaba66d847a",
-  "flags.js": "1cc6c48266bffd8b87a304f39e84eea8caf8107075767b6f7e8623d517cb8177",
+  "fitness.html": "308b11fde20c60e22c40c3b5db8cf6d97ddf3c4c0c915a70325172cd87f3d284",
+  "flags.js": "c7051bbe0f0d1e692a56a17aaa50d201b2a58a3e10a8d0bc0dab062e59d88bfe",
   "food.css": "ceec579e952808b85085e7f3be86234aefb683f18a525a16e2ef694e0b2a6d21",
   "food.js": "db6f93bc46a3a42c9ae663b63d2b5c078a665ef791ba680adc732f1c3d9b4c76",
   "guard.js": "a7b56cb93c30ad2547852f5398789b50e15127bcdb9a4bf400b1f93081d55228",
@@ -23,18 +23,18 @@ const files={
   "planner.js": "ddd4064be345e2263b7f71189aaddee2939cf8c90832ed9e374c251cb7f187d3",
   "ptr.js": "ce01b52d4cff3813513c3c216a5fbc2beb8b2a1c326e03042edb7bb8ece3b620",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "866f884b277998e837a540f31cefea7fdd640b879a9715303a27ab83f4de3820",
+  "qa-tests.js": "f16170fcaeed2acd18aa2347f6226455a0bb3f00c14bf66f25c052113b4fe02a",
   "qa.js": "ec9f05c6b830924f6bc02b30662eedf7691a08b5809a5645ca93215bd39ad912",
   "shell.css": "3e0637e6e8aec2deddf46ac2d2195c2376921a52d520964effcba82f9713f69e",
   "shell.js": "8973a5d93e7cc2de3010c9230c8596f45706dfa9a529afba54c2f4a49a1c6755",
   "signals.js": "ee608fa40521ea672a7bd9f54427a735e519abe77254638f4f0e2585c4de2d43",
-  "tracker-checkins.js": "06e68c88989307dcd26f7ef394f610494780ad77ebfded2f3301e945982b80fe",
+  "tracker-checkins.js": "390ab595eaae903e134cf5dcb81b33abeabcff76781a0e9da9c25a1612eea193",
   "tracker-setup.js": "ba9c8ca9a38dc6244414c0b34a982a06a2e8a6679edd7084b4b7dbce2185d973",
   "tracker-store.js": "b359fc277287e586bc3d1bb34025fd999a2f3429d2271cf912a814d3c36bcb4f",
-  "tracker.html": "555d12ac1e4373774ad4de4003f875b6c64f594f3014369deeefccc0a7eeaf03",
-  "version.js": "3e47bb4877535291f169544625f933f65a4308cdfcab0f3e90b842cf9252e1d3"
+  "tracker.html": "1c9235714f1222a0c1d4a08dc76803b3b492b8ef5f705fb349ca9c6c7a270716",
+  "version.js": "de85b67bc48eb901d08dcd887786148fc0c162cc442a86894f2e02ceeec46204"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-b5fb22d60b6b';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-01a3c6113be0';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(cacheName);
  await Promise.all(Object.entries(files).map(async ([path,want])=>{
