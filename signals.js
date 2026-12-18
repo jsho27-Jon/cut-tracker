@@ -34,15 +34,29 @@ window.TrainingSignals=(()=>{
    const {common,rows}=best;
    const points=rows.map(w=>({date:w.from,days:w.days.size,kcal:Math.round(w.kcal/w.days.size),protein:Math.round(w.protein/w.days.size),
      index:Math.round(100*common.reduce((n,id)=>n+w.lifts.get(id)/rows[0].lifts.get(id),0)/common.length)}));
-   return {points,lifts:common.map(id=>JSON.parse(id)[1])};
+   return {points,stale:rows.at(-1)!==weeks.at(-1),lifts:common.map(id=>JSON.parse(id)[1])};
  }
- function html(data,full=false){
+ function advice({points:p,lifts,stale}){
+   if(stale)return 'Your most recent complete week is missing. Log a new week before acting on this trend.';
+   const a=p.at(-3),b=p.at(-2),c=p.at(-1);
+   if(Math.min(a.days,b.days,c.days)<5)return 'Recent weeks include just four logged days. Fill in another day next week before comparing your food and lifts.';
+   const strength=c.index-a.index,food=c.kcal-a.kcal,protein=c.protein-a.protein;
+   const trend=strength<=-3&&a.index>b.index&&b.index>c.index;
+   if(trend&&food<=-100&&b.kcal<a.kcal&&c.kcal<b.kcal)return 'Food and estimated strength fell together twice. Check for missed meals in your log and compare the same lifts next week before changing targets.';
+   if(trend&&protein<=-10)return 'Estimated strength declined twice while logged protein fell. Review your protein target and check your last two training notes.';
+   if(trend)return 'Estimated strength declined twice. Check your training notes for equipment or routine changes and review the next easy week.';
+   if(strength>=3&&a.index<b.index&&b.index<c.index)return 'Your matched lifts improved two weeks running. Repeat the same setup next week to see if the trend holds.';
+   if(Math.abs(food)>=150||Math.abs(protein)>=15)return 'Your food averages shifted without a consistent performance trend. Compare the same weekdays and check portion sizes.';
+   return 'No consistent shift in the last three weeks. Keep logging the same lifts for a clearer comparison.';
+ }
+ function html(data,full=false,suggest=false){
    const intro='Signals needs three consecutive completed weeks with food logged on at least four days each and a weighted lift repeated every week.';
    if(!data)return '<section class="sig"><h2>Signals</h2><p>'+intro+'</p></section>';
    const {points:p,lifts}=data, a=p[0],b=p.at(-1),delta=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
    const date=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
    let h='<section class="sig"><h2>Signals</h2><small>Weeks of '+date(a.date)+' – '+date(b.date)+' · '+lifts.length+' matched lift'+(lifts.length===1?'':'s')+'</small>'+
     '<p>Daily average on logged days <b>'+delta(b.kcal-a.kcal)+' kcal</b> and <b>'+delta(b.protein-a.protein)+' g protein</b>. Estimated strength <b>'+delta(b.index-100)+'%</b> over the same period.</p>';
+   if(suggest)h+='<p><b>Next check · </b>'+advice(data)+'</p>';
    if(full){
      for(const [k,name,color] of [['kcal','Calories per logged day','#f0a15b'],['protein','Protein per logged day (g)','#70b2e6'],['index','Strength index','#86bc63']]){
        const values=p.map(q=>q[k]),max=Math.max(...values,1);
@@ -53,5 +67,5 @@ window.TrainingSignals=(()=>{
    }
    return h+'<small>These changes may be unrelated. Your targets and program stay the same.</small></section>';
  }
- return {series,html};
+ return {series,html,advice};
 })();

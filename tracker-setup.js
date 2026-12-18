@@ -85,8 +85,7 @@ window.TrackerSetupFlow=(()=>{
       if(o.mode==='create'){
         if(partial?.email===email && partial.url) url=partial.url;
         else {
-          const r=await gfetch(SHEETS.slice(0,-1),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({properties:{title:'FitCo · '+o.name}})},20000);
-          url=r.spreadsheetUrl||'https://docs.google.com/spreadsheets/d/'+r.spreadsheetId;
+          url=await FitcoCore.createSheet(tok,o.name);
           writeLS('ct_setup_pending',{email,url});
         }
       }

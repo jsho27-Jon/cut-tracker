@@ -9,7 +9,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.0.1'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.1.0'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -194,7 +194,7 @@
     asUser('beta@example.com'); await go('admin'); assert([...document.querySelectorAll('h2')].some((h) => h.textContent === 'Help' && shown(h)), 'no Help card');
     FitcoExtras.help(); assert(document.querySelectorAll('#fx details').length >= 7, 'FAQ short'); FitcoExtras.close();
     FitcoExtras.tour(true); assert(document.querySelector('#fx .fx-dots') && document.querySelectorAll('#fx .fx-dots i').length === 3, 'tour not 3 screens'); FitcoExtras.close();
-    FitcoExtras.whatsNew(true); assert(/2\.0\.1/.test(document.querySelector('#fx h2').textContent), 'no notes'); FitcoExtras.close();
+    FitcoExtras.whatsNew(true); assert(/2\.1\.0/.test(document.querySelector('#fx h2').textContent), 'no notes'); FitcoExtras.close();
     FitcoExtras.leave(); assert(document.getElementById('fx-del') && document.getElementById('fx-cancel'), 'no confirm'); document.getElementById('fx-cancel').click(); assert(!document.getElementById('fx'), 'did not cancel'); asUser(null);
   });
   A('Logs', '1.6.1', 'Errors are kept on the phone for Report a problem (not sent during checks)', ({ assert }) => {

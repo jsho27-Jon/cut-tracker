@@ -127,7 +127,7 @@ function showHome(initial){
 function signals(full=false){
  if(!on('signals')||!on('nutrition')||!permits('fitness')||!permits('tracker')||!bridge('tracker')||!bridge('fitness'))return '';
  const result=TrainingSignals.series(date(),bridge('tracker').logged(),bridge('fitness').logged());
- return TrainingSignals.html(result,full);
+ return TrainingSignals.html(result,full,on('signalAdvice'));
 }
 function targets(day){
  if(!on('homeTargets')||!day?.targets||!read('ct_meta_v1')?.lastSync)return '';

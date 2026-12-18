@@ -39,7 +39,7 @@
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(['oneSettings','centerLabels','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
+  const canPause = new Set(['approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
     'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
     'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','smartReminders','fastLaunch',
     'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting']);
@@ -86,7 +86,7 @@
     } finally {clearTimeout(to);}
   };
   function clearPerson() {
-    for (const k of [K_ME,K_FL,K_OWNER,K_PROFILE,K_STATUS]) set(k,null);
+    for (const k of [K_ME,K_FL,K_OWNER,K_PROFILE,K_STATUS,'fitco-flag-version']) set(k,null);
   }
   let busy = null, epoch = 0, refreshFailure = '';
   function signedOut() {
@@ -103,10 +103,13 @@
       if (!email || !j.flags || typeof j.flags !== 'object') throw Error('Incomplete account response');
       if (me()?.email !== email) clearPerson();
       set(K_OWNER,email);
+      const version=get('fitco-flag-version');
+      if(version?.email===email&&version.revision>j.revision)return me();
       set(K_FL,j.flags);
+      set('fitco-flag-version',{email,revision:j.revision});
       set(K_PROFILE,j.profile ? {owner:email,data:j.profile} : null);
       set(K_STATUS,{at:Date.now(),error:''});
-      set(K_ME,{email,name:j.name||'',admin:!!j.admin});
+      set(K_ME,{email,name:j.name||'',admin:!!j.admin,linked:!!j.linked});
       refreshFailure = '';
     } catch (e) {
       if (!current()) return me();
@@ -235,9 +238,10 @@
       const controls=[...person.querySelectorAll('select,button')]; controls.forEach(s=>s.disabled=true);
       msg.textContent='Saving…';
       try {
-        const j=await post('/admin/flag',{token:await getToken(),email:u.email,key,...patch});
+        const j=await post('/admin/flag',{token:await getToken(),email:u.email,revision:u.revision,key,...patch});
         if (!j.flags) throw Error('Could not verify updated settings. Refresh the list.');
-        u.flags=j.flags;
+        u.flags=j.flags;u.revision=j.revision;
+        if(me()?.email===u.email)set('fitco-flag-version',{email:u.email,revision:u.revision});
         msg.textContent='Saved. Clients receive changes when features next refresh.';
         if (me()?.email===u.email) {set(K_FL,u.flags);apply();}
       } catch(e) {msg.textContent='Could not save. '+e.message;}

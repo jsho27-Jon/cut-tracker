@@ -16,8 +16,13 @@ workouts Workout module`,{def:false,adminDefault:true,core:true});
   group('tracker',`
 pauseEnhancements Pause optional enhancements
 compactMacros Compact food summary
+resumeScans Resume queued photos after reconnect
 plannedMeals Confirm planned meals`,{def:false});
   group('tracker',`
+accessEdits Allow revision-checked permission edits
+scanBudget Enforce scan budget or pause reading
+sheetRecovery Protected Sheet creation
+photoReceipts Verified Drive photo uploads
 accountGuard Account and Sheet verification
 singleEditor Single active editor
 ctAccount Tracker account checks
@@ -34,6 +39,7 @@ releaseChecks Release diagnostics
 inviteTracking Verified onboarding
 clientProfiles Client starting profiles
 logTools Searchable logs`,{safety:true});
+  group('fitness','approveProgram Save reviewed program as a new copy',{def:false});
   group('fitness',`
 fitReadFirst Read before writing
 fitBaselines Preserve exercise baselines
@@ -44,6 +50,7 @@ fitDates Local calendar dates
 fitSignEvents Sign-in event accuracy
 fitDrafts Per-program drafts`,{safety:true});
   group('tracker',`
+invitePages Separate invitation pages
 today Today overview
 oneSettings Shared settings
 centerLabels Center button and pill labels
@@ -54,6 +61,7 @@ dayMotion Day transition
 singleFood One food at a time
 scanFlow Guided nutrition label scan
 homeTargets Nutrition targets on Today
+signalAdvice Personal trend suggestions
 signals Weekly nutrition and training signals
 syncCenter Sync center
 fastLaunch Quick launch controls
@@ -77,9 +85,11 @@ foodIdeas Food suggestions
 checkinEvidence Check-in evidence
 guidedPhotos Guided check-in
 comparePhotos Compare photos
+reminderRecovery Bounded reminder retries
 smartReminders Smart reminders
 ctAdaptive Adaptive Tracker refresh`);
   group('fitness',`
+programPreview New program preview
 focusMode Focus mode
 clearExercise Clear exercise with undo
 quietWorkout Hide progression hints

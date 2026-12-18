@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="guard.js"></script><script src="features.js"></script>
+<script src="guard.js"></script><script src="features.js"></script><script src="core.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1d3a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>FitCo. Tracker</title>
+<title>The Fit Company</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -674,16 +674,37 @@ async function driveUpload(op) {
     if (current && current[op.slot+'Pending']===op.blobKey) throw new Error('Photo missing on this phone. Retake or choose a replacement.');
     return 'superseded';
   }
+  if(!FitcoFlags.on('photoReceipts'))throw Error('Drive uploads paused. Your photo stays here.');
+  if(!/^[a-zA-Z0-9_.:-]+$/.test(op.blobKey))throw Error('Invalid photo key.');
   // Idempotent: a retry first looks for a file this exact upload already created.
-  const found = await gfetch(DRIVE + '?q=' + encodeURIComponent(`appProperties has { key='ctKey' and value='${op.blobKey}' } and trashed=false`) + '&fields=files(id,webViewLink)', {}, 12000);
+  const found = await gfetch(DRIVE + '?q=' + encodeURIComponent(`appProperties has { key='ctKey' and value='${op.blobKey}' } and trashed=false`) + '&fields=nextPageToken,incompleteSearch,files(id,webViewLink)', {}, 12000);
+  if(found.nextPageToken||found.incompleteSearch||found.files?.length>1)throw Error('Multiple or uncertain Drive matches. Check Drive before retrying.');
   let file = found.files && found.files[0];
+  async function receipt(){
+    const r=await gfetch(DRIVE+'/'+encodeURIComponent(op.driveId)+'?fields=id,webViewLink,trashed,appProperties',{},12000);
+    if(r.id!==op.driveId||r.trashed||r.appProperties?.ctKey!==op.blobKey)throw Error('Cannot verify this Drive photo. Upload paused.');
+    return r;
+  }
+  if(!file&&op.driveId){
+    try{file=await receipt()}catch(e){if(e.status!==404)throw e}
+  }
   if (!file) {
     const folder = await driveFolder();
+    if(!op.driveId){
+      const ids=await gfetch(DRIVE+'/generateIds?count=1&space=drive&type=files',{},12000);
+      if(!/^[\w-]+$/.test(ids.ids?.[0]||''))throw Error('Drive could not reserve a photo ID.');
+      op.driveId=ids.ids[0];
+    }
+    // The queue owns this ID before any bytes can leave this phone.
+    persist();
+    if(!loadJSON(LS_Q)?.some(x=>x.opId===op.opId&&x.driveId===op.driveId))throw Error('Save the photo locally before upload.');
     const bin = atob(dataUrl.split(',')[1]); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const boundary = 'ct' + Date.now();
-    const metaJson = JSON.stringify({ name: `${op.date}_${op.slot}.jpg`, parents: [folder], mimeType: 'image/jpeg', appProperties: { ctKey: op.blobKey } });
+    const metaJson = JSON.stringify({ id:op.driveId, name: `${op.date}_${op.slot}.jpg`, parents: [folder], mimeType: 'image/jpeg', appProperties: { ctKey: op.blobKey } });
     const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metaJson}\r\n--${boundary}\r\nContent-Type: image/jpeg\r\n\r\n`, bytes, `\r\n--${boundary}--`]);
-    file = await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body }, 45000);
+    try{file = await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body }, 45000);
+      if(file.id!==op.driveId)throw Error('Unexpected Drive photo ID.');
+    }catch(e){if(e.status!==409)throw e;file=await receipt()}
   }
   const rec = Object.assign({ date: op.date }, T('PhotoCheckins')[op.date] || {});
   if (rec[op.slot+'Pending']!==op.blobKey) {
@@ -819,6 +840,7 @@ async function trackerSyncPass(reason) {
     await TrackerSetupFlow.verify(FA.token(), SHEET_ID());
     await flush(); await pull(light); if(TrackerSetupFlow.module('nutrition')) materializeAll(); await flush();
     if (signedIn() && !QUEUE.length && !META.lastError) TrackerSetupFlow.synced();
+    if(signedIn()&&!META.lastError)FoodKit.wake();
   }
   catch (e) { META.lastError = e.message; if (e.kind==='guard' && reason!=='open' && reason!=='tick') showBanner(e.message,null); }
   finally { softRender(); }
@@ -1362,7 +1384,7 @@ function photoPick(takeTxt, chooseTxt, attrs, cls) {
 }
 function aiRead(...args){return FoodKit.track(()=>realAiRead(...args))}
 async function realAiRead(kind, fileOrUrl, hint) {
-  if (!FitcoFlags.on('photoRead') || FitcoFlags.aiMode() === 'manual') { const e = new Error('Photo reading is off.'); e.notSetUp = true; throw e; }
+  if (!FitcoFlags.on('scanBudget') || !FitcoFlags.on('photoRead') || FitcoFlags.aiMode() === 'manual') { const e = new Error('Photo reading is off.'); e.notSetUp = true; throw e; }
   if (!aiBase()) { const e = new Error('Photo reading isn\'t set up yet.'); e.notSetUp = true; throw e; }
   const image = typeof fileOrUrl === 'string' ? fileOrUrl : await resizeToDataUrl(fileOrUrl, 1280, 0.8, 1400000);
   const r = await withTimeout((signal) => fetch(aiBase() + '/read-photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token:FA.token(),kind, image, hint: String(hint || '').slice(0, 120) }), signal }), 120000);   // 1.6.1: the Worker gives up at ~80 s; this used to cut it off at 60
@@ -2220,7 +2242,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'Admin › Reminders: pick times and days for weigh-ins and photos. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||(!FitcoFlags.on('weight')&&!FitcoFlags.on('photos'))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);

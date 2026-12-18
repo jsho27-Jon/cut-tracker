@@ -170,13 +170,10 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     const advanced=FitcoFlags.on('logTools');
     host.innerHTML=`<form><input placeholder="Search this log" aria-label="Search log"><select aria-label="Type"><option value="">All events</option><option>activity</option><option>report</option><option>error</option></select><button>Search</button></form><div class="events"></div><button class="next">Load older events</button><p role="status"></p>`;
     const form=host.querySelector('form'),area=host.querySelector('.events'),next=host.querySelector('.next'),msg=host.querySelector('[role=status]');
-    form.hidden=!advanced;
-    async function load(cursor){
-      msg.textContent='Loading…';next.disabled=true;
-      try{
-        const data=await request('/admin/logs',{cursor,kind:form.querySelector('select').value,query:form.querySelector('input').value});
-        if(!cursor)area.replaceChildren();
-        for(const inv of data.invites){
+    const separate=FitcoFlags.on('invitePages');
+    function drawInvites(data,area,msg,seen=new Set()){
+        for(const inv of data.invites||[]){
+          if(seen.has(inv.code))continue;seen.add(inv.code);
           const d=document.createElement('details');
           d.innerHTML=`<summary>Invite · ${esc(inv.name)}</summary><p>${esc(inv.email)} · ${esc(inv.steps.join(' · ')||'Waiting')}</p><a href="${esc(inviteLink(inv.code))}" target="_blank" rel="noopener">Invitation</a>`;
           if(!inv.steps.includes('testReady')&&FitcoFlags.on('inviteTracking')){
@@ -185,6 +182,31 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
           }
           area.append(d)
         }
+    }
+    if(separate){
+      const box=document.createElement('details'),seen=new Set();
+      box.innerHTML='<summary>Invitations</summary><div></div><p role="status"></p><button>Load invitations</button>';
+      host.prepend(box);
+      const more=box.querySelector('button'),status=box.querySelector('p');
+      let cursor;
+      more.onclick=async()=>{
+        more.disabled=true;status.textContent='Loading…';
+        try{
+          const page=await request('/admin/invites',{cursor});
+          drawInvites(page,box.querySelector('div'),status,seen);
+          cursor=page.cursor;more.hidden=!cursor;more.textContent='Load more invitations';
+          status.textContent=seen.size+' shown';
+        }catch(e){status.textContent=e.message}finally{more.disabled=false}
+      };
+      box.ontoggle=()=>{if(box.open&&!seen.size&&!more.disabled&&!more.hidden)more.click()};
+    }
+    form.hidden=!advanced;
+    async function load(cursor){
+      msg.textContent='Loading…';next.disabled=true;
+      try{
+        const data=await request('/admin/logs',{cursor,separate,kind:form.querySelector('select').value,query:form.querySelector('input').value});
+        if(!cursor)area.replaceChildren();
+        if(!separate)drawInvites(data,area,msg);
         for(const x of data.logs){
           const d=document.createElement('details');
           d.innerHTML=`<summary>${x.resolved?'✓ ':''}${esc(x.kind)} · ${esc(x.msg)}</summary><p>${esc(x.email)} · ${esc(x.app)} ${esc(x.version)} · ${new Date(x.t).toLocaleString()}</p><p>${esc(x.detail)} ${esc(x.note)}</p>`;
@@ -214,18 +236,31 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
       if(!c.querySelector('[data-grant]:checked')&&!confirm('This invite enables no modules. Continue?'))return;
       if(!email||!c.querySelector('#fx-ie').checkValidity()){out.textContent='Enter a valid email address.';return}
       if (!name) { out.innerHTML = '<p>Enter their first name.</p>'; return; }
-      out.innerHTML = '<p>Making the link…</p>';
+      const submit=c.querySelector('#fx-go');
+      if(submit.disabled)return;
+      submit.disabled=true;
+      out.textContent='Checking existing access…';
       try {
-        const r = await fetch(worker() + '/admin/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token:token(), name,email,flags:Object.fromEntries([...c.querySelectorAll('[data-grant]')].map(x=>[x.dataset.grant,x.checked])),profile:Object.fromEntries([...c.querySelectorAll('[data-profile]')].map(x=>[x.dataset.profile,x.value.trim()])) }) });
-        const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
-        const link = inviteLink(j.code), text = `Hi ${name}! Here's your invite to FitCo.. Open this link on your phone and follow the steps: ${link}`;
+        const target=email.toLowerCase();
+        const flags=Object.fromEntries([...c.querySelectorAll('[data-grant]')].map(x=>[x.dataset.grant,x.checked]));
+        const profile=Object.fromEntries([...c.querySelectorAll('[data-profile]')].map(x=>[x.dataset.profile,x.value.trim()]));
+        const {revision,grants}=await request('/admin/access',{email:target});
+        if(!Number.isInteger(revision))throw Error('Update the Worker before inviting clients.');
+        const differences=Object.keys(flags).filter(k=>!!grants[k]!==flags[k]);
+        if(revision&&differences.length&&!confirm('Replace access for '+target+'? Changes include '+differences.map(k=>k+(flags[k]?' on':' off')).join(', ')+'.')){
+          out.textContent='Cancelled. No access changed.';return;
+        }
+        out.textContent='Making the link…';
+        const j=await request('/admin/invite',{name,email:target,flags,profile,revision});
+        const link = inviteLink(j.code), text = `Hi ${name}! Here's your invitation to The Fit Company. Open this link on your phone and follow the steps. ${link}`;
         out.innerHTML = `<p><b>Step 1, before they sign in:</b> add ${esc(email || 'their Gmail')} as a Test user in Google Cloud (Google blocks their sign-in until you do).</p>
           <a class="fx-b" href="${TEST_USERS_URL}" target="_blank" rel="noopener">Open Google Cloud test users</a>
           <p><b>Step 2:</b> send them the link.</p><button class="fx-b pri" type="button" id="fx-share">Send invite…</button><p class="fx-m" style="word-break:break-all">${esc(link)}</p>`;
         out.querySelector('#fx-share').addEventListener('click', async () => {
           try { if (navigator.share) await navigator.share({ title: 'The Fit Company', text, url: link }); else { await navigator.clipboard.writeText(text); out.querySelector('#fx-share').textContent = 'Copied. Paste it into a text or email.'; } } catch (e) {}
         });
-      } catch (e) { out.innerHTML = `<p>Couldn't make the link: ${esc(e.message)}. Sign in, then try again.</p>`; }
+      } catch (e) { out.textContent='Could not make the link. '+e.message; }
+      finally{submit.disabled=false}
     });
   }
   /* The person opens the link: welcome page with the steps. */

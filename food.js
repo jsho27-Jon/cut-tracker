@@ -289,12 +289,12 @@ window.FoodKit = (() => {
     const all = jobs(), rows = CT.listpendingfoodphotos();
     for (const j of Object.values(all)) if (j.local) rows.push(j);
     return rows.map(row => {
-      const job = all[row.id], state = active.has(row.id) ? 'Reading…' : job?.result ? 'Review' : job?.error ? 'Retry' : 'Waiting';
+      const job = all[row.id], state = active.has(row.id) ? 'Reading…' : job?.result ? 'Review' : job?.error ? 'Retry' : job?.stage==='queued'?'Queued on this phone':job?.stage==='sending'?'Interrupted':'Waiting';
       return { row, job, state };
     }).sort((a,b)=>String(b.row.createdAt).localeCompare(String(a.row.createdAt)));
   }
   const background = () => on('photoInbox') && on('backgroundReads');
-  const canRead = () => on('photoRead') && FitcoFlags.aiMode() === 'gemini' && aiBase();
+  const canRead = () => on('scanBudget') && on('photoRead') && FitcoFlags.aiMode() === 'gemini' && aiBase();
   function inboxLabel() {
     const rows = pending(), n = rows.filter(x=>x.state === 'Review').length;
     return 'Photo inbox · ' + (n ? n + ' ready' : rows.length);
@@ -303,10 +303,11 @@ window.FoodKit = (() => {
     const rows = pending();
     return rows.length ? rows.map(({row,job,state}) => '<div class="fk-job"><b>' + esc(photoTitle(row)) + '</b>' +
       '<span class="muted small">' + esc(shortDate(row.day)) + ' · ' + esc(state) + (row.local ? ' · On this phone' : '') + '</span>' +
+      (Number.isInteger(job?.result?.remaining)?'<p class="muted small">At the last read · up to '+job.result.remaining+' more scans that UTC day</p>':'') +
       (job?.error && !active.has(row.id) ? '<p class="muted small">' + esc(job.error) + '</p>' : '') +
       '<div class="row wrap mt" data-job="' + esc(row.id) + '">' +
       (job?.result && canRead() ? button('review','Review') : '') +
-      ((row.local||job?.image)&&!active.has(row.id)&&canRead()&&!job?.result?button('retry','Retry scan'):'') +
+      ((row.local||job?.image||job&&row.image)&&!active.has(row.id)&&canRead()&&!job?.result?button('retry','Retry scan'):'') +
       (row.local && !active.has(row.id) ? button('manual','Enter manually') : '') +
       (!row.local ? (!active.has(row.id)?button('open',isLabel(row)?'View label':'View meal'):'') : button('view','See label')) +
       (row.local && !active.has(row.id) ? button('discard','Delete') : '') +
@@ -318,7 +319,7 @@ window.FoodKit = (() => {
   }
   function inbox() {
     if (!on('photoInbox')) return;
-    openSheet('Photo inbox','<div id="fkJobs">' + inboxRows() + '</div><p class="muted small">Keep the app open during a scan. Nothing is logged until you save.</p>');
+    openSheet('Photo inbox','<div id="fkJobs">' + inboxRows() + '</div><p class="muted small">'+(on('resumeScans')?'Unsent scans resume when connected with this app open. Interrupted reads need a manual retry.':'Keep the app open during a scan.')+' Nothing is logged until you save.</p>');
   }
   function openLabelResult(x, name, brand, original, id, day) {
     const grams = num(x.servingGrams), ml = num(x.servingMl);
@@ -336,27 +337,69 @@ window.FoodKit = (() => {
     if (isLabel(p)) openLabelResult(j.result,j.name,j.brand,j.image || p.image,id,p.day);
     else openMealReview(id,j.result);
   }
-  async function start(job, file) {
+  function canResume(){
+    if(window.FITCO_QA||window.FITCO_QA_HOLD||!navigator.onLine||document.visibilityState!=='visible'||!on('resumeScans')||!on('nutrition')||!background()||!canRead()||!FA.token())return false;
+    const owner=FitcoGuard.owner();
+    return !!(owner?.email&&owner.email===FitcoFlags.me()?.email&&owner.id&&owner.id===SHEET_ID());
+  }
+  // Only queued jobs are safe to send. An interrupted request may already count.
+  let draining=false;
+  async function resume(){
+    if(draining||!canResume())return;
+    draining=true;
+    try{
+      const key=jobKey(),token=FA.token();
+      await TrackerSetupFlow.verify(token,SHEET_ID());
+      for(const id of Object.keys(jobs())){
+        if(!canResume()||key!==jobKey()||token!==FA.token())break;
+        const job=jobs()[id],row=T('FoodPhotos')[id];
+        if(!job||job.owner!==FitcoFlags.me()?.email||job.result||job.error||active.has(id))continue;
+        if(job.stage==='sending'){
+          setJob(id,{...job,stage:'review',error:'Scan interrupted. Check the photo before retrying. A previous attempt may count.'});continue;
+        }
+        if(job.stage!=='queued'||(!job.local&&(!row||row.status==='estimated')))continue;
+        const image=job.image||row?.image;
+        if(!image)continue;
+        await start(job,image,true);
+        if(jobs()[id]?.error)break;
+      }
+    }catch(e){if(!window.FITCO_QA)console.warn('Photo recovery paused. Check access and sync.')}
+    finally{draining=false}
+  }
+  function wake(){if(!window.FITCO_QA&&on('resumeScans'))setTimeout(resume,500)}
+  addEventListener('online',wake);addEventListener('pageshow',wake);
+  document.addEventListener('visibilitychange',wake);
+  async function start(job, file, resumed=false) {
     const {id} = job, key = jobKey();
-    if (active.has(id)) return;
+    if (active.has(id)||job.owner&&job.owner!==FitcoFlags.me()?.email) return;
     const label = isLabel(job);
     active.add(id);
     try {
+      const recover=on('resumeScans');
+      if(recover){
+        if(!on('nutrition')||!FitcoFlags.me()?.email||job.owner&&job.owner!==FitcoFlags.me().email)throw Error('Verify the account before scanning.');
+        job={...job,owner:FitcoFlags.me()?.email,stage:'queued',error:''};
+        setJob(id,job);
+        if(!navigator.onLine||!FA.token()||FitcoGuard.owner()?.id!==SHEET_ID()){
+          if(!resumed){closeAllSheets();inbox()}return;
+        }
+        job={...job,stage:'sending'};
+      }
       setJob(id,job);
-      if (label) {closeAllSheets();if(on('scanFlow'))inbox()}
-      if(!label||!on('scanFlow'))toast('Reading in the background. See Photo inbox.', 'ok');
+      if (label&&!resumed) {closeAllSheets();if(on('scanFlow'))inbox()}
+      if(!resumed&&(!label||!on('scanFlow')))toast('Reading in the background. See Photo inbox.', 'ok');
       const x = await aiRead(label?'label':'meal',file,label ? [job.name,job.brand].filter(Boolean).join(' · ') : MEAL_NAME[job.meal]);
       if (key !== jobKey() || !jobs()[id]) return;
       if (!job.local && (!T('FoodPhotos')[id] || T('FoodPhotos')[id].status === 'estimated')) { setJob(id,null);return; }
       if (label && !x.readable) throw new Error('Label unclear. Try a new photo in good light.');
       if (!label && !x.items?.length) throw new Error('No food identified. Retry or enter an estimate.');
-      setJob(id,{...job,result:x});
+      setJob(id,{...job,stage:'review',result:x});
       if (!window.FITCO_QA) toast('Estimate ready in Photo inbox', 'ok');
     } catch (error) {
       toastClear();
       if (key !== jobKey()) return;
       if (jobs()[id]) {
-        try { setJob(id,{...job,error:String(error.message || 'Read interrupted').slice(0,180)}); } catch (_) {}
+        try { setJob(id,{...job,stage:'review',error:String(error.message || 'Read interrupted').slice(0,180)}); } catch (_) {}
         if(!$('#fkJobs'))showBanner('Photo saved. Open Photo inbox to retry or enter it manually.',null);
       } else showBanner('Could not save a review on this phone. Free space and try again.',null);
     } finally { active.delete(id);refreshStatus(); }
@@ -395,7 +438,8 @@ window.FoodKit = (() => {
     const j = jobs()[id];
     if (cmd === 'open') { closeSheet(); openPhoto(id);return; }
     if (cmd === 'review') return review(id);
-    if(cmd==='retry'&&canRead()&&j?.image&&!active.has(id))return start({...j,error:''},j.image);
+    const image=j?.image||T('FoodPhotos')[id]?.image;
+    if(cmd==='retry'&&canRead()&&j&&image&&!active.has(id))return start({...j,error:''},image);
     if (!j?.local) return;
     if (cmd === 'view') return openViewer(j.image,'Nutrition label');
     if (cmd === 'discard' && await confirmBox('Delete this label?', 'This removes the saved photo from this phone.', 'Delete', true)) forget(id);
@@ -434,7 +478,7 @@ window.FoodKit = (() => {
     if (cmd === 'confirm' && on('plannedMeals')) plan(UI.day, entriesFor(UI.day).map(e=>e.id));
     if ((cmd === 'adjust' || cmd === 'repeat') && on('quickPortions')) repeat(el,cmd === 'adjust');
   });
-  return { tools, eaten, confirmed, planTag, withUndo, quick, evidence, copyPlan, ideas,
+  return { resume,wake,tools, eaten, confirmed, planTag, withUndo, quick, evidence, copyPlan, ideas,
     validMeal, scalePortion, labelPreview, labelWarnings, inbox, track, manualLabel, label, meal, finishLabel, forget, openLabelResult,
     reviewImage:id=>jobs()[id]?.image,working:id=>active.has(id), background, canRead };
 })();
