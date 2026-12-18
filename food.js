@@ -48,7 +48,7 @@ window.FoodKit = (() => {
   const tables = ['FoodEntries', 'Bookings', 'FoodPhotos'];
   const stamp = row => row && JSON.stringify(Object.keys(row).sort().map(k => [k, String(row[k] ?? '')]));
   function withUndo(fn) {
-    if (!on('foodUndo')) return fn();
+    if (on('foodConfirm') || !on('foodUndo')) return fn();
     const before = tables.map(t => ({ ...T(t) })), id = SHEET_ID();
     const result = fn(), changes = [];
     tables.forEach((t, i) => {

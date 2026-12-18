@@ -29,3 +29,11 @@ html[data-centered] :is(button,.btn,.badge,.chip,.pill,.icon-btn){text-align:cen
 #enter-label,#open-inbox{margin-top:12px}
 #view>.card>details>summary{list-style-position:inside;cursor:pointer;min-height:44px;line-height:44px;font-size:17px;font-weight:700}
 html[data-centered] .fk-pair [data-food=adjust]{text-align:center;justify-content:center}
+
+.meal-title{flex:1;min-width:0}.meal-title h3{margin:0}.meal-totals{font:600 14px/1.5 system-ui;color:var(--ink-soft);margin:3px 0 8px;font-variant-numeric:tabular-nums}
+.phase-now.phase-pill{display:inline-flex;border:1px solid var(--glass-border);border-radius:99px;background:var(--glass-strong);padding:5px 13px;align-items:center;color:var(--ink)}
+.food-confirm{position:fixed;inset:0;margin:auto;padding:22px;width:min(90vw,360px);max-height:90dvh;text-align:center;color:var(--ink);background:var(--sheet);border:1px solid var(--glass-border);border-radius:22px;overflow-wrap:anywhere}
+.food-confirm::backdrop{background:#0009}.food-confirm form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.food-confirm h2{margin:0}
+html[data-space] :is(.chips,.meal-actions,.scan-options,.checkin-btns,.row.wrap){gap:10px}
+html[data-space] :is(.card,.sheet-body)>.btn+.btn{margin-top:10px}
+html[data-accent] .btn:not(.soft,.danger,.ghost,[disabled]){background:var(--pick);color:#081829;box-shadow:none}

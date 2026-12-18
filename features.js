@@ -74,6 +74,17 @@ lowLight Low-light schedule
 gestures Gesture controls
 findSettings Settings search
 clientSummary Workout summary in Progress
+foodConfirm Confirm food removal
+mealMacros Meal totals
+overTargets Over-target highlights
+homePhase Eating phase on Today
+phasePill Food phase pill
+stableTabs Keep bottom tabs in view
+barcodeShortcut Barcode from Scan
+controlSpacing Button spacing
+accentPicker Accent colors
+calorieColors Calorie bar colors
+quietNext Softer next workout button
 foodUndo Food undo
 quickPortions Repeat portions
 portionScale Scale photo estimates
@@ -93,6 +104,7 @@ smartReminders Smart reminders
 ctAdaptive Adaptive Tracker refresh`);
   group('fitness',`
 programPreview New program preview
+liftGrid Exercise comparisons
 focusMode Focus mode
 clearExercise Clear exercise with undo
 quietWorkout Hide progression hints
@@ -182,7 +194,19 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "gestures": "Enables pull-down refresh on supported screens. Today also needs quiet sync. Food date swipes have their own switch.",
   "findSettings": "Adds a search box to App settings to filter the available controls.",
   "clientSummary": "Adds a summary of saved workouts to Progress when the person has workout access.",
-  "foodUndo": "Offers a brief undo after supported food log edits. Turning it off applies the changes without the undo prompt.",
+  "foodConfirm": "Asks before deleting food or replacing meals in a centered dialog. Hides the Undo pill. Turn off to use the earlier prompts and Food undo setting.",
+  "mealMacros": "Shows calories, protein, carbs and fat below each meal name for the selected day.",
+  "overTargets": "Tints Today totals red above the upper target. A protein minimum alone has no upper limit.",
+  "homePhase": "Shows the current eating phase and any scheduled maintenance day in Nutrition.",
+  "phasePill": "Displays the daily phase as a pill when Bold current phase is enabled.",
+  "stableTabs": "Fits the app to the visible phone screen as keyboards and screen sizes change. Bottom navigation must be enabled.",
+  "barcodeShortcut": "Adds barcode scanning and typed digits to the Scan menu without a Gemini read.",
+  "controlSpacing": "Adds space between adjacent buttons and pills in shared screens, food and workouts.",
+  "accentPicker": "Offers seven accent colors in App settings. Theme and night mode are separate.",
+  "calorieColors": "Changes the Today bar from green to yellow at 75%, orange at 90% and red above the calorie limit.",
+  "quietNext": "Uses a muted button for Show next workout on Today.",
+  "liftGrid": "Lines up Target, Last and personal record on each exercise. Tap Target for guidance when available.",
+  "foodUndo": "Offers the earlier Undo pill only when Confirm food removal is off.",
   "quickPortions": "Offers recently used portions so a food can be repeated or adjusted with fewer taps.",
   "portionScale": "Lets the user resize a photo estimate and recalculates nutrients for the new portion.",
   "backgroundReads": "Lets the user continue in the open app while a food photo is read. Requires Photo inbox.",

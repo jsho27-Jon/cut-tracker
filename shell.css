@@ -67,3 +67,24 @@ html[data-centered] button.action:after{display:none}
 #hello.single b{position:absolute;top:calc(50% + var(--mark)/2 + 8px);inset-inline:20px;line-height:1.25;font-size:clamp(20px,5.8vw,26px);letter-spacing:-.03em;overflow-wrap:anywhere;animation:none;max-height:26dvh;overflow:auto}
 #hello[role=button]{cursor:pointer}
 #launchRetry{position:absolute;bottom:5%;font-size:16px;color:#fff;padding:12px}
+
+html[data-stable]{overflow:hidden;overscroll-behavior:none}
+html[data-stable] body{position:fixed;inset:var(--offset,0) 0 auto;height:var(--screen,100dvh)}
+html[data-stable] main{min-width:0;overflow:hidden}
+html[data-stable] nav{position:relative;z-index:3;flex-shrink:0}
+html[data-stable] nav button{min-width:0}
+html[data-accent] button.primary{background:var(--pick)}
+html[data-space] .pair,html[data-space] .targets{gap:12px}
+html[data-space] nav{gap:4px}
+html[data-space] button.action{margin-block:11px}
+html[data-space] .pair .action{margin-block:6px}
+.phase-tags{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.phase-tags span{padding:4px 11px;border:1px solid var(--line);border-radius:24px;background:var(--tint);font-size:13px;font-weight:650}
+.targets .over{background:color-mix(in srgb,#db4e58 18%,var(--bg));box-shadow:inset 0 0 0 1px #d14a5655}
+.targets .over small{color:#ffa2a6}
+[data-theme=light] .targets .over small{color:#90202a}
+.calorie-meter{appearance:none;display:block;height:9px;border:0;border-radius:9px;overflow:hidden;background:var(--line);margin:14px 0;accent-color:var(--fill)}
+.calorie-meter::-webkit-progress-bar{background:transparent}
+.calorie-meter::-webkit-progress-value{background-color:var(--fill);border-radius:9px}
+.calorie-meter::-moz-progress-bar{background-color:var(--fill)}
+@media(prefers-reduced-motion:no-preference){.calorie-meter::-webkit-progress-value{transition:background-color .35s,width .35s}}

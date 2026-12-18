@@ -19,13 +19,47 @@ const head=(label,title)=>`<div class="eyebrow">${esc(label)}</div><h1>${esc(tit
 function modal(html){$('#content').innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
 $('#close').onclick=()=>dialog.close();
 const warn=e=>modal('<h2>Check your connection</h2><p>'+esc(e.message||e.code||e)+'</p>');
+const accents={orange:['Original orange','#ffa052','#984810'],olive:['Brand olive','#c4ce69','#566410'],blue:['Ocean blue','#72baff','#135798'],emerald:['Emerald','#53d6a2','#00684c'],purple:['Purple','#c7a0ff','#6935a0'],teal:['Teal','#50d4d1','#006662'],crimson:['Crimson','#ff8399','#a12143']};
+function applyStyle(root){
+ const pick=on('accentPicker')&&accents[ls.getItem('fitco-accent')];
+ root.toggleAttribute('data-space',on('controlSpacing'));
+ root.toggleAttribute('data-accent',!!pick);
+ if(pick){
+   root.style.setProperty('--pick',pick[1]);
+   root.style.setProperty('--accent',pick[root.dataset.theme==='light'?2:1]);
+ }else for(const key of ['--accent','--pick'])root.style.removeProperty(key);
+}
+function fitTabs(){
+ const root=document.documentElement,v=window.visualViewport;
+ const enabled=on('stableTabs');
+ root.toggleAttribute('data-stable',enabled);
+ if(!enabled||!v||v.scale!==1){root.style.removeProperty('--screen');root.style.removeProperty('--offset');return}
+ root.style.setProperty('--screen',Math.floor(v.height)+'px');
+ root.style.setProperty('--offset',Math.round(v.offsetTop)+'px');
+}
+for(const type of ['resize','scroll'])window.visualViewport?.addEventListener(type,fitTabs);
+window.addEventListener('pageshow',fitTabs);
+document.addEventListener('focusout',()=>setTimeout(fitTabs,220));
+function calorieColor(percent){
+ const stops=[[0,[73,192,122]],[68,[73,192,122]],[75,[244,207,74]],[86,[244,207,74]],[90,[249,147,65]],[100,[249,147,65]]];
+ if(percent>100)return '#e46067';
+ for(let i=1;i<stops.length;i++){
+   const [x,a]=stops[i-1],[y,b]=stops[i];
+   if(percent<=y)return 'rgb('+a.map((v,n)=>Math.round(v+(b[n]-v)*Math.max(0,percent-x)/(y-x))).join(',')+')';
+ }
+}
+function phaseSummary(day){
+ if(!on('homePhase')||!day?.phaseName||!read('ct_meta_v1')?.lastSync)return '';
+ return '<div class="phase-tags"><span>'+esc(day.phaseName)+'</span>'+(day.targets.maintenanceDay?'<span>Maintenance day</span>':'')+'</div>';
+}
 function theme(){
  const t=ls.getItem('fitco-theme'),h=new Date().getHours(),night=on('lowLight')&&read('fitco-early')&&(h>=21||h<6);
  const root=document.documentElement;root.toggleAttribute('data-centered',on('centerLabels'));
  root.dataset.theme=!night&&(t==='light'||t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
  root.toggleAttribute('data-amoled',!!night||t==='amoled');
+ applyStyle(root);fitTabs();
  for(const el of Object.values(frames)){
-   const r=el.contentDocument.documentElement;r.dataset.theme=root.dataset.theme;
+   const r=el.contentDocument.documentElement;r.dataset.theme=root.dataset.theme;applyStyle(r);
    if(root.hasAttribute('data-amoled'))r.dataset.amoled='1';else delete r.dataset.amoled;
  }
 }
@@ -179,7 +213,9 @@ function targets(day){
  const t=day.targets;
  return '<div class="targets">'+[['Calories','kcal',t.kcal,t.kcalHigh],['Protein','protein',t.proteinMin,t.proteinMax],['Carbs','carbs',t.carbs],['Fat','fat',t.fat]].map(([title,key,n,max])=>{
    const goal=n==null?'—':Math.round(n)+(max!=null&&max>n?'–'+Math.round(max):'');
-   return '<div><small>'+title+'</small><strong>'+Math.round(day.totals[key]||0)+' / '+goal+(key==='kcal'?' kcal':' g')+'</strong></div>';
+   const limit=max!=null&&max>=n?max:key==='protein'?null:n;
+   const over=on('overTargets')&&limit!=null&&limit>=0&&Math.round(day.totals[key]||0)>Math.round(limit);
+   return '<div'+(over?' class="over"':'')+'><small>'+title+(over?' ↑':'')+'</small><strong>'+Math.round(day.totals[key]||0)+' / '+goal+(key==='kcal'?' kcal':' g')+'</strong></div>';
  }).join('')+'</div>';
 }
 function schedule(){
@@ -203,7 +239,7 @@ function trainingCard(train){
  const line=done?'✓ Completed today · '+last.count+' sets':rest?'Next workout · '+next:train?.done?train.done+' sets entered':'Open your program to see the next set.';
  return '<section class="box" id="training"><div class="eyebrow">Training</div><h2>'+esc(title)+'</h2><p>'+esc(line)+'</p>'+
    (last?'<small>Last done · '+esc(last.name)+' · '+esc(done?'Today':last.date)+'</small>':'')+
-   '<div class="pair">'+act(done?'nextWorkout':'workout',done||rest?'Show next workout':'Open workout',true)+act('history','History')+'</div></section>';
+   '<div class="pair">'+act(done?'nextWorkout':'workout',done||rest?'Show next workout':'Open workout',!(on('quietNext')&&(done||rest)))+act('history','History')+'</div></section>';
 }
 function today(){
  const ct=permits('tracker'),fit=permits('fitness'),day=bridge('tracker')?.snapshot().day,train=bridge('fitness')?.snapshot();
@@ -214,8 +250,9 @@ function today(){
  }
  if(ct&&on('nutrition')){
    const k=day?.totals?.kcal||0,p=day?.totals?.protein||0,left=day?.remaining?.kcal;
-   const target=left==null||!read('ct_meta_v1')?.lastSync?0:k+left;
-   h+=`<section class="box hero"><div class="eyebrow">Nutrition</div><b>${Math.round(k)}</b> kcal logged ${target>0?`<progress max="${+target}" value="${Math.max(0,k)}"></progress>`:''}<small>${Math.round(p)} g protein ${target>0?' · '+Math.round(Math.abs(left))+' kcal '+(left<0?'over':'left'):''}</small>${targets(day)}${act('food','Log food')}</section>`;
+   const target=left==null||!read('ct_meta_v1')?.lastSync?0:Math.max(k+left,day?.targets?.kcalHigh||0);
+   const remaining=target-k;
+   h+=`<section class="box hero"><div class="eyebrow">Nutrition</div>${phaseSummary(day)}<b>${Math.round(k)}</b> kcal logged ${target>0?`<progress aria-label="Calories logged" ${on('calorieColors')?`class="calorie-meter" style="--fill:${calorieColor(k/target*100)}"`:''} max="${+target}" value="${Math.max(0,k)}"></progress>`:''}<small>${Math.round(p)} g protein ${target>0?' · '+Math.round(Math.abs(remaining))+' kcal '+(remaining<0?'over':'left'):''}</small>${targets(day)}${act('food','Log food')}</section>`;
  }
  if(fit&&(F.me().email==='jsho27@gmail.com'||train?.known||pending()[1]))h+=trainingCard(train);
  if(ct&&(on('weight')||on('photos'))){
@@ -301,11 +338,13 @@ const greetings=['Early morning','Good morning','Good afternoon','Good evening',
 function prefs(){
  const toggle=(k,l)=>`<label class="rule">${l}<input type="checkbox" data-pref="${k}" ${read(k)?'checked':''}></label>`;
  modal((on('oneSettings')?'<h2>App settings</h2><p>Applies across the app on this device.</p>':'<h2>Appearance</h2>')+'<label class="rule">Theme<select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">System</option><option value="amoled">AMOLED</option></select></label>'+
+ (on('accentPicker')?'<label class="rule">Accent color<select id="accent">'+Object.entries(accents).map(([k,[name]])=>'<option value="'+k+'">'+name+'</option>').join('')+'</select></label>':'')+
  (on('lowLight')?toggle('fitco-early','Black background · 9 PM to 6 AM'):'')+(on('fastLaunch')?toggle('fitco-greet-splash','Show welcome on launch')+'<label class="rule">Start on<select id="first">'+keys.map(k=>'<option value="'+k+'">'+routes[k][0]+'</option>').join('')+'</select></label>':''));
  if(on('oneSettings')){
    $('#content').insertAdjacentHTML('beforeend','<label class="rule">First name<input id="first-name" maxlength="30" value="'+esc(ls.getItem('fitco-name'))+'"></label><details><summary>Welcome messages</summary>'+['3–7 am','7 am–noon','Noon–5 pm','5–10 pm','10 pm–3 am'].map((l,i)=>'<label class="rule">'+l+'<input data-welcome="'+i+'" maxlength="40" value="'+esc(read('fitco-greet')?.[i]||greetings[i])+'"></label>').join('')+'</details>'+
      (permits('tracker')?act('ctAdmin','Nutrition, progress and reminders'):'')+(permits('fitness')?act('fitAdmin','Program, training days and timer'):''));
  }
+ if($('#accent'))$('#accent').value=ls.getItem('fitco-accent')||'orange';
  $('#theme').value=ls.getItem('fitco-theme')||'dark';
  if($('#first'))$('#first').value=keys.includes(read('fitco-start'))?read('fitco-start'):keys[0];
 }
@@ -313,6 +352,7 @@ dialog.onchange=e=>{
  const t=e.target;if(t.dataset.pref)save(t.dataset.pref,t.checked);
  if(t.id==='first-name')ls.setItem('fitco-name',t.value.trim().split(/\s+/)[0]||'');
  if(t.dataset.welcome!=null){const g=read('fitco-greet')||greetings.slice();g[+t.dataset.welcome]=t.value.trim()||greetings[+t.dataset.welcome];save('fitco-greet',g)}
+ if(t.id==='accent')ls.setItem('fitco-accent',t.value);
  if(t.id==='theme')ls.setItem('fitco-theme',t.value);if(t.id==='first')save('fitco-start',t.value);theme();
 };
 async function go(k){

@@ -329,7 +329,7 @@ html[data-embedded].fc-polish .icon-btn{min-width:44px;min-height:44px}
 <main id="view"></main>
 <div class="qbar glass hidden" id="qbar">
   <button class="btn" data-act="quickLog">LOG FOOD</button>
-  <button class="btn soft scanb" data-flag="photoRead" data-act="scanLabel" aria-label="Scan a nutrition label"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg></button>
+  <button class="btn soft scanb" data-flag="photoRead" data-act="scanLabel" aria-label="Scan food"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg></button>
 </div>
 <div id="toast" class="toast glass hidden"></div>
 <div id="banner" class="banner hidden"><div class="msg"></div><button data-act="bannerRetry">Retry</button><button data-act="bannerClose" aria-label="Dismiss">✕</button></div>
@@ -1034,7 +1034,7 @@ const CT = {
     const list = entriesFor(day); const tg = targetsFor(day); const tot = totals(FoodKit.eaten(list));
     const meals = {}; const photos = {};
     for (const [k] of MEALS) { meals[k] = list.filter((e) => e.meal === k); photos[k] = photosFor(day, k); }
-    return { day, targets: tg, meals, photos, totals: tot,
+    return { day, phaseName:PHASE_NAME[tg.phase]||tg.phase, targets: tg, meals, photos, totals: tot,
       remaining: { kcal: tg.kcal != null ? tg.kcal - tot.kcal : null, proteinToFloor: tg.proteinMin != null ? tg.proteinMin - tot.protein : null,
         carbs: tg.carbs != null ? tg.carbs - tot.carbs : null, fat: tg.fat != null ? tg.fat - tot.fat : null } };
   },
@@ -1334,18 +1334,22 @@ let SCANNER = null;
 async function startScanner(video, onCode) {
   stopScanner();
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-  video.srcObject = stream; video.setAttribute('playsinline', ''); await video.play();
+  if(!video.isConnected){stream.getTracks().forEach(t=>t.stop());return}
+  video.srcObject=stream;video.setAttribute('playsinline','');
   const state = { stream, stopped: false, zx: null }; SCANNER = state;
+  try{await video.play()}catch(e){if(SCANNER===state)stopScanner();throw e}
+  if(state.stopped)return;
   let native = false;
   if ('BarcodeDetector' in window) { try { const fm = await BarcodeDetector.getSupportedFormats(); native = fm.includes('ean_13') || fm.includes('upc_a'); } catch (e) {} }
   if (native) {
     try {
       const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
-      const tick = async () => { if (state.stopped) return; try { const r = await det.detect(video); if (r && r[0]) { onCode(r[0].rawValue); return; } } catch (e) {} setTimeout(tick, 180); };
+      const tick = async () => { if (state.stopped) return; try { const r = await det.detect(video); if (!state.stopped && r && r[0]) { onCode(r[0].rawValue); return; } } catch (e) {} setTimeout(tick, 180); };
       tick(); return;
     } catch (e) { /* fall through to ZXing */ }
   }
   await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+  if(state.stopped)return;
   const reader = new ZXing.BrowserMultiFormatReader(); state.zx = reader;
   reader.decodeFromVideoElementContinuously(video, (res) => { if (res && !state.stopped) onCode(res.getText()); });
 }
@@ -1561,7 +1565,7 @@ function viewFood() {
     <button class="icon-btn" data-act="dayNext" aria-label="Next day">›</button></div>
     <div id="reloadDay" class="reload-day hidden"><span class="muted">Still checking for updates…</span> <button data-act="reloadDay">Reload this day</button></div>
   <section class="card glass">
-    ${FitcoFlags.on('phaseLabel')?'<div class="phase-now">Phase <strong>'+esc(PHASE_NAME[tg.phase]||tg.phase)+'</strong></div>':''}
+    ${FitcoFlags.on('phaseLabel')?'<div class="phase-now '+(FitcoFlags.on('phasePill')?'phase-pill':'')+'">Phase <strong>'+esc(PHASE_NAME[tg.phase]||tg.phase)+'</strong></div>':''}
     <div class="row"><span class="badge ${tg.maintenanceDay ? 'warn' : 'olive'}">${tg.maintenanceDay ? `Maintenance day: ${fmt(tg.kcal)} kcal${tg.phaseKcal != null && tg.kcal > tg.phaseKcal ? ` (+${fmt(tg.kcal - tg.phaseKcal)}, all as carbs)` : ''}. No making up.` : FitcoFlags.on('phaseLabel')?(isTrainingDay(UI.day)?'':'Rest day'):PHASE_NAME[tg.phase] || tg.phase}</span>${isTrainingDay(UI.day) ? '<span class="badge blue">Training day</span>' : ''}</div>
     <div class="kcal-big mt"><span class="n">${fmt(tot.kcal)}</span><span class="muted">of ${kcalText} kcal · ${remK == null ? '' : remK >= 0 ? `${fmt(remK)} left` : `${fmt(-remK)} over`}</span></div>
     <div class="bar ${tg.kcal && tot.kcal > (tg.kcalHigh || tg.kcal) * 1.02 ? 'over' : ''}" style="height:14px"><i style="width:${tg.kcal ? Math.min(100, (tot.kcal / (tg.kcalHigh || tg.kcal)) * 100) : 0}%"></i></div>
@@ -1572,7 +1576,7 @@ function viewFood() {
   </section>
   `; h+=FoodKit.tools(d); for (const [k, name] of MEALS) {
     const list = d.meals[k], photos = d.photos[k], mt = totals(FoodKit.eaten(list));
-    h += `<section class="card glass meal"><div class="meal-head relative"><h3>${name}</h3><span class="muted">${fmt(mt.kcal)} kcal · P ${fmt(mt.protein)}</span>
+    h += `<section class="card glass meal"><div class="meal-head relative"><div class="meal-title"><h3>${name}</h3>${FitcoFlags.on('mealMacros')?`<div class="meal-totals">${fmt(mt.kcal)} kcal · ${fmt(mt.protein)}g P · ${fmt(mt.carbs)}g C · ${fmt(mt.fat)}g F</div>`:''}</div>${FitcoFlags.on('mealMacros')?'':`<span class="muted">${fmt(mt.kcal)} kcal · P ${fmt(mt.protein)}</span>`}
       <button class="icon-btn" data-act="mealMenu" data-meal="${k}" aria-label="${name} menu">•••</button>
       ${UI.openMenu === k ? `<div class="menu-pop glass"><button data-flag="copyChoices" data-food="copy" data-meal="${k}">Copy to…</button><button data-act="clearMeal" data-meal="${k}">Clear meal</button></div>` : ''}</div>`;
     for (const e of list) h += `<div class="entry" data-act="editEntry" data-id="${esc(e.id)}"><div class="nm"><b>${esc(e.name)}</b><span class="muted small">${brandOf(e) ? esc(brandOf(e)) + ' · ' : ''}${esc(amountText(e))}${bool(e.canned) ? ' · drained' : ''}${FoodKit.planTag(e)}${e.photoId ? ' · from photo' : ''}</span></div><div class="kc">${fmt(e.kcal)}<small>P ${fmt(e.protein)} · C ${fmt(e.carbs)} · F ${fmt(e.fat)}</small></div></div>`;
@@ -1868,6 +1872,15 @@ function openSheet(title, body, onMount) {
 function closeSheet() { const w = SHEETSTACK.pop(); if (w) w.remove(); if (!SHEETSTACK.some((s) => s.querySelector('video'))) stopScanner(); if (UI.pendingRender && !SHEETSTACK.length) softRender(); }
 function closeAllSheets() { while (SHEETSTACK.length) closeSheet(); }
 function confirmBox(title, msg, okLabel, danger) {
+  if(FitcoFlags.on('foodConfirm') && ['Delete entry?','Delete custom food?','Clear meal?','Replace tomorrow?','Replace these foods?','Unbook?','Swap booked food?','Delete this label?'].includes(title)){
+    return new Promise(resolve=>{
+      const box=document.createElement('dialog');
+      box.className='food-confirm';box.setAttribute('aria-labelledby','food-confirm-title');
+      box.innerHTML=`<h2 id="food-confirm-title">Are You Sure?</h2><p>${esc(msg)}</p><form method="dialog"><button autofocus class="btn soft" value="cancel">Cancel</button><button class="btn danger" value="yes">${esc(okLabel)}</button></form>`;
+      box.onclose=()=>{box.remove();resolve(box.returnValue==='yes')};
+      document.body.append(box);box.showModal();
+    });
+  }
   return new Promise((resolve) => {
     const w = openSheet(title, `<p>${esc(msg)}</p><div class="row mt"><button class="btn soft big" data-x="no">Cancel</button><button class="btn big ${danger ? 'danger' : ''}" data-x="yes">${esc(okLabel)}</button></div>`);
     w.addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (!b) return; closeSheet(); resolve(b.dataset.x === 'yes'); });
@@ -2269,14 +2282,17 @@ function pickMeal() {
   w.addEventListener('click', (e) => { const b = e.target.closest('[data-meal-pick]'); if (!b) return; closeSheet(); openAdd(b.dataset.mealPick); });
 }
 function openLabelScan() {
+  const barcode=FitcoFlags.on('barcodeShortcut');
   const clean=FitcoFlags.on('scanFlow'), read=FoodKit.canRead();
-  const w = openSheet('Nutrition label', `${read?`<p class="muted">${clean?'Photograph just the Nutrition Facts panel. Gemini fills in the values for you to check before saving.':'Take a clear photo of the label.'}</p>
+  const w = openSheet(barcode?'Scan food':'Nutrition label', `${read?`<p class="muted">${clean?'Photograph just the Nutrition Facts panel. Gemini fills in the values for you to check before saving.':'Take a clear photo of the label.'}</p>
     <div class="scan-options">${photoPick('Take photo','Choose photo','data-lb-file','btn big')}</div>`:''}
+    ${barcode?'<button class="btn big soft mt" id="label-barcode">Scan barcode</button>':''}
     <details class="mt" ${!clean?'open':''}><summary>Food details (optional)</summary>
     <label class="f">Food name</label><input class="in" id="lbName" placeholder="Greek yogurt">
     <label class="f">Brand</label><input class="in" id="lbBrand"></details>
     <button class="btn big soft mt" id="enter-label">Enter manually</button>
     ${FitcoFlags.on('photoInbox')?'<button class="btn big soft mt" id="open-inbox">Photo inbox</button>':''}`);
+  if(barcode)$('#label-barcode',w).onclick=()=>{closeSheet();openScanner('breakfast')};
   $('#enter-label',w).onclick=()=>{const f={name:$('#lbName',w).value,brand:$('#lbBrand',w).value};closeSheet();openCustom(null,f)};
   if($('#open-inbox',w))$('#open-inbox',w).onclick=()=>{closeSheet();FoodKit.inbox()};
   w.addEventListener('change', (ev) => { const el = ev.target.closest('[data-lb-file]'); const f = el && el.files && el.files[0]; if (!f) return; tapAuth(); const nm = $('#lbName', w).value, br = $('#lbBrand', w).value; readLabel(f, nm, br); });
@@ -2341,7 +2357,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'Admin › Reminders: pick times and days for weigh-ins and photos. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||(!FitcoFlags.on('weight')&&!FitcoFlags.on('photos'))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -2428,7 +2444,7 @@ const ACT = {
   pickFood: (el, ev) => { if (ev.target.closest('[data-act=fav]')) return; const f = STASH[el.dataset.id] || T('Foods')[el.dataset.id]; if (f) openAmount(f, { day: UI.day, meal: sheetMeal(el) }); },
   fav: (el, ev) => { ev.stopPropagation(); tapAuth(); try { const r = CT.togglefavorite(el.dataset.id); el.textContent = r.favorite ? '★' : '☆'; toast(r.message, 'ok'); syncNow('fav'); } catch (e) { showBanner(e.message, null); } },
   retrySearch: (el) => { const i = $('#q', el.closest('.sheet')); i.dispatchEvent(new Event('input')); },
-  scan: (el) => openScanner(sheetMeal(el)), typeBarcode: (el) => openTypeBarcode(sheetMeal(el)),
+  scan: (el) => openScanner(sheetMeal(el)), typeBarcode: (el) => {const meal=sheetMeal(el);if(el.closest('.sheet-wrap')?.querySelector('video'))closeSheet();openTypeBarcode(meal)},
   newCustom: () => openCustom(null), editCustom: (el) => openCustom(T('Foods')[el.dataset.id]),
   openPhoto: (el) => openPhoto(el.dataset.id),
   closeSheet: () => closeSheet(),
