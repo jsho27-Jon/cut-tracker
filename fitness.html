@@ -5,14 +5,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Fit Company</title>
-<meta name="theme-color" content="#0b1d3a">
+<meta name="application-name" content="The Fit Company">
+<meta name="apple-mobile-web-app-title" content="The Fit Company">
+<meta name="theme-color" content="#06233c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fit Co">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png?v=8a1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=8a1">
 <script>/* Theme: shared by both FitCo apps on this phone (same site). Dark is the default. */
 (function(){var t='dark';try{t=localStorage.getItem('fitco-theme')||'dark'}catch(e){}
 var m=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(t==='light'?'light':'dark');
@@ -141,7 +142,7 @@ html[data-prefs] :is(label:has(#ap-theme),.grid4:has(#g-name),details:has([data-
 #splash.out{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#splash .sp-icon{display:none}#splash .sp-logo,#splash p,#splash .sp-glow{animation:none;opacity:1}}
 </style>
-<div id="splash" aria-hidden="true"><div class="sp-glow"></div><img class="sp-icon" src="icon-512.png" alt=""><img class="sp-logo" src="logo.png" alt=""><div class="sp-text"><p class="sp-greet" id="sp-greet"></p><p class="sp-brand">The Fit <b>Company</b> <small>by JBS</small></p></div></div>
+<div id="splash" aria-hidden="true"><div class="sp-glow"></div><img class="sp-icon" src="icon-512.png?v=8a1" alt=""><img class="sp-logo" src="logo.png" alt=""><div class="sp-text"><p class="sp-greet" id="sp-greet"></p><p class="sp-brand">The Fit <b>Company</b> <small>by JBS</small></p></div></div>
 <script>(function(){var g=document.getElementById('sp-greet');if(g)g.textContent=(function(){var h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4,g=['Early morning','Good morning','Good afternoon','Good evening','Late night'],n='';try{var c=JSON.parse(localStorage.getItem('fitco-greet')||'null');if(c&&c[i])g[i]=c[i];n=(localStorage.getItem('fitco-name')||'').trim()}catch(e){}return g[i]+(n?', '+n:'')})();setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},3000)})()</script>
 <div class="wrap">
 
@@ -170,7 +171,7 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
 .vt{font-size:30px;margin:2px 0 14px}.vt[hidden]{display:none}
 </style>
 <header class="top">
-  <button class="menu" id="menu" type="button" aria-label="Menu (The Fit Company logo)" aria-expanded="false" aria-controls="drawer"><img src="logo.png" alt=""></button>
+  <button class="menu" id="menu" type="button" aria-label="Menu (The Fit Company logo)" aria-expanded="false" aria-controls="drawer"><img src="icon-192.png?v=8a1" alt=""></button>
   <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">FitCo. Fitness</span></span></a>
   <div class="pills"><button id="sync" class="pill" type="button">Loading…</button><span id="gs" class="pill" hidden></span></div>
   <nav class="drawer" id="drawer" aria-label="Sections" hidden>
@@ -1420,7 +1421,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -2489,8 +2490,8 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
   A('Run checks','1.6.1','The app behind the checks is hidden while they run',({assert})=>assert(document.documentElement.classList.contains('fc-qa-running')&&getComputedStyle($('#v-admin')).visibility==='hidden','app visible behind checks'));
   A('Help','1.6.1','Help card for everyone; Invite and log for admins only',async({assert})=>{asUser('beta@example.com');showTab('admin');renderAdmin();await wait();assert(shown($('#fx-help'))&&shown($('#fx-leave')),'no Help card');assert(!shown($('#fx-invite')),'user sees Invite');
     asUser('jsho27@gmail.com');assert(shown($('#fx-invite'))&&shown($('#fx-log')),'admin can’t see Invite');asUser(null);showTab('workout')});
-  A('Help','1.6.1','Tour has 3 screens and What’s new has notes',({assert})=>{FitcoExtras.tour(true);assert(document.querySelectorAll('#fx .fx-dots i').length===3,'tour');FitcoExtras.close();FitcoExtras.whatsNew(true);assert(/2\.1\.0/.test($('#fx h2').textContent),'notes');FitcoExtras.close()});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.1.0'));
+  A('Help','1.6.1','Tour has 3 screens and What’s new has notes',({assert})=>{FitcoExtras.tour(true);assert(document.querySelectorAll('#fx .fx-dots i').length===3,'tour');FitcoExtras.close();FitcoExtras.whatsNew(true);assert(/2\.1\.1/.test($('#fx h2').textContent),'notes');FitcoExtras.close()});
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.1.1'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));

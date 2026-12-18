@@ -8,7 +8,7 @@ window.FITCO_FEATURES = (() => {
     }
   }
   group('tracker', `
-combined Combined FitCo app
+combined Combined app
 nutrition Nutrition module
 weight Weight and waist module
 photos Progress photo module
@@ -32,6 +32,7 @@ ctRecover Connection recovery
 ctPush Reminder delivery checks
 workerControls Worker processing
 flagTools Advanced flag controls
+flagHelp Feature explanations
 safeLeave Verified account removal
 isolatedChecks Isolated test runner
 safeUpdates Verified offline updates
@@ -54,7 +55,8 @@ invitePages Separate invitation pages
 today Today overview
 oneSettings Shared settings
 centerLabels Center button and pill labels
-slowWelcome Slower logo welcome
+smoothLaunch Single-screen welcome
+slowWelcome Longer greeting
 quietSync Pull to sync with quiet status
 phaseLabel Bold current phase
 dayMotion Day transition
@@ -108,3 +110,108 @@ workoutUndo Quick undo
 fitAdaptive Adaptive workout refresh`);
   return list;
 })();
+
+// Shared by the admin list and the original six switches in flags.js.
+window.FITCO_FLAG_HELP = Object.freeze({
+  "photoRead": "Allows Gemini to read meal and label photos with Nutrition. Manual entry stays available. The photo reader must also be set to Gemini.",
+  "smartTargets": "Suggests target changes at check-in. The user reviews suggestions before changing targets.",
+  "reminders": "Enables phone reminders for weigh-ins and progress photos. Turning it off stops those reminders and can remove the phone subscription.",
+  "swipeDays": "Lets the user move between food log dates with a horizontal swipe. Date buttons still work when off.",
+  "restTimer": "Offers a rest countdown between sets. The lifter chooses whether to start it in workout settings.",
+  "specialization": "Shows program controls for adding extra sets to selected muscles. Hiding these controls does not undo saved program changes.",
+  "combined": "Adds permitted workout tools to the Tracker address. Turning this off leaves the separate workout address available to people with workout access.",
+  "nutrition": "Opens food logging, meals and nutrition targets. Turning it off hides food tools and blocks new Gemini reads.",
+  "weight": "Gives access to weight and waist tracking in Progress. Turning it off leaves saved measurements in place.",
+  "photos": "Gives access to progress photos in Progress. Food photos use the Nutrition settings instead.",
+  "workouts": "Gives access to training, programs and workout history. The Tracker address also needs Combined app enabled.",
+  "pauseEnhancements": "Temporarily hides optional features such as Today, gestures and the welcome. Module access and data protections stay in place.",
+  "compactMacros": "Shows a shorter calorie and macro summary in the food log. Turn off for the full display.",
+  "resumeScans": "Resumes unsent food scans when online with the app open and signed in. Needs background reading and Photo inbox. Interrupted reads still need a manual retry.",
+  "plannedMeals": "Counts planned foods toward totals only after confirmation. Turning it off includes unconfirmed bookings in the totals.",
+  "accessEdits": "Lets this admin change permissions and create invitations. Turning it off blocks those actions. Revision checks still protect saved settings.",
+  "scanBudget": "Allows photo reads within the server limits. Turning it off pauses scans for this account. Neither setting removes the daily cap.",
+  "sheetRecovery": "Allows protected creation and recovery of a new Google Sheet. Turning it off blocks creation.",
+  "photoReceipts": "Verifies Drive uploads before confirming a progress photo. Turning it off pauses new uploads and keeps pending photos on the device.",
+  "accountGuard": "Checks the signed-in account against the linked Sheet. Turning it off pauses uploads and new Sheet creation.",
+  "singleEditor": "Allows only one editing window across the two apps on supported browsers. Turning it off risks conflicting changes.",
+  "ctAccount": "Verifies the account before Tracker uploads. Turning it off pauses Tracker uploads.",
+  "ctSetup": "Walks the user through linking or creating a Tracker Sheet. Turning it off uses the earlier setup screen.",
+  "ctSafeSave": "Groups related Tracker changes so a failed save can be rolled back. Turning it off uses separate writes that may only partly succeed.",
+  "ctRecover": "Shows a Retry action when Tracker sync pauses. Waiting changes stay on the phone.",
+  "ctPush": "Adds Check delivery for enabled phone notifications. Turning it off hides delivery diagnostics. Scheduled reminders continue.",
+  "workerControls": "Allows server processing of food photos and phone reminders. Turning it off pauses both for this person.",
+  "flagTools": "Adds search, last refresh status and a reset option in People & features. Turning it off leaves the individual controls available.",
+  "flagHelp": "Shows searchable explanations under settings in People & features for this admin. Reopen the list after changing this. Safety warnings stay visible.",
+  "safeLeave": "Offers a separate action to remove local app data after confirmation. Turning it off hides that action. Sign out remains available.",
+  "isolatedChecks": "Allows admins to run built-in tests with temporary data. Turning it off blocks the test launcher.",
+  "safeUpdates": "Shows Apply and Later for downloaded updates. Apply waits for edits and pending sync. Closing all windows can still activate an update.",
+  "releaseChecks": "Shows admins the app version, offline installation and editor status in Sync.",
+  "inviteTracking": "Records onboarding steps and enables invitation management so admins can see where someone stopped during setup.",
+  "clientProfiles": "Lets an admin suggest starting targets and a workout program on an invitation. Existing personal settings are preserved.",
+  "logTools": "Adds filtering and issue resolution to the activity log. Turning it off keeps the basic log.",
+  "approveProgram": "Lets the user save a reviewed program as a new copy. Requires New program preview. Turning it off leaves the preview read-only.",
+  "fitReadFirst": "Requires a read of remote workout data before writing. Turning it off pauses all workout sync.",
+  "fitBaselines": "Protects starting exercise targets during workout sync. Turning it off pauses all workout sync.",
+  "fitQueue": "Keeps unsent workout changes in a separate local queue. Turning it off pauses all workout sync.",
+  "fitSetup": "Allows workout setup and reconnection to a Sheet. Turning it off pauses setup.",
+  "fitAtomic": "Saves related workout changes together. Turning it off blocks local workout saves and pauses all workout sync.",
+  "fitDates": "Uses the phone’s calendar date for workout history. Turning it off pauses all workout sync and changes date parsing.",
+  "fitSignEvents": "Records successful sign-ins from the workout module in the activity log. Turning it off does not prevent signing in.",
+  "fitDrafts": "Saves set edits immediately to the current program draft. Turning it off waits briefly after typing before saving.",
+  "invitePages": "Loads invitations in separate pages so admins can browse older invites. Turning it off uses the initial list.",
+  "today": "Opens a daily overview of enabled modules in the combined app. Turning it off removes Today from navigation.",
+  "oneSettings": "Groups shared preferences and module shortcuts in App settings. Turning it off brings back separate settings controls.",
+  "centerLabels": "Centers text inside supported buttons and pills across the app.",
+  "smoothLaunch": "Keeps one 8A logo on navy through the greeting. Turning it off restores the earlier two-logo welcome. Requires Show welcome on launch for the greeting.",
+  "slowWelcome": "Holds the greeting at full brightness for three seconds in the single-screen welcome. Turning it off shortens the hold to 1.6 seconds. Tap to skip either.",
+  "quietSync": "Hides the permanent Sync button when idle and shows status when needed. Pull down to refresh with gestures enabled, or use More.",
+  "phaseLabel": "Shows the active phase in bold on the food log for the selected date.",
+  "dayMotion": "Animates changes between food log dates. Turning it off uses an immediate change with a date message.",
+  "singleFood": "Shows one suggestion at a time in What can I eat. Turning it off shows several together. Needs Food suggestions.",
+  "scanFlow": "Guides the user through scanning a label and reviewing the result. Turning it off uses the earlier scan screen.",
+  "homeTargets": "Shows calorie, protein, carbohydrate and fat targets on Today after the first Nutrition sync.",
+  "signalAdvice": "Adds a suggested next step to Signals when enough comparable data exists. No diet or program changes are made automatically.",
+  "signals": "Compares weekly food intake and repeated lifts on Today and in Progress. Needs Nutrition, Workouts and at least three comparable weeks.",
+  "syncCenter": "Shows pending counts, errors and last sync for each module in Sync. Turning it off keeps the basic connection screen.",
+  "fastLaunch": "Lets the user choose a starting tab and show a personal greeting. Turning it off opens the first available tab without a greeting.",
+  "polish": "Applies shared touch and keyboard focus styles to embedded food and workout screens.",
+  "thumbNav": "Shows the bottom tab bar. When hidden, use the app name at the top to change sections.",
+  "keepPlace": "Restores the last scroll position when returning to a workout or Tracker section. Turning it off starts at the top.",
+  "lowLight": "Offers a black background from 9 PM to 6 AM when the user enables it in settings.",
+  "gestures": "Enables pull-down refresh on supported screens. Today also needs quiet sync. Food date swipes have their own switch.",
+  "findSettings": "Adds a search box to App settings to filter the available controls.",
+  "clientSummary": "Adds a summary of saved workouts to Progress when the person has workout access.",
+  "foodUndo": "Offers a brief undo after supported food log edits. Turning it off applies the changes without the undo prompt.",
+  "quickPortions": "Offers recently used portions so a food can be repeated or adjusted with fewer taps.",
+  "portionScale": "Lets the user resize a photo estimate and recalculates nutrients for the new portion.",
+  "backgroundReads": "Lets the user continue in the open app while a food photo is read. Requires Photo inbox.",
+  "photoInbox": "Keeps food scans available for review or retry in the app. Turning it off also disables background reading.",
+  "aiRouting": "Lets the server choose among configured Gemini models for food scans. Turning it off uses the standard route. Read limits still apply.",
+  "labelReview": "Shows a zoomable nutrition label and flags values worth checking before saving.",
+  "labelLog": "Offers a single action to save the scanned food and add it to the log.",
+  "copyChoices": "Lets the user choose the destination date and how to handle existing foods when copying a meal.",
+  "foodIdeas": "Adds What can I eat to suggest foods that fit the remaining nutrition targets.",
+  "checkinEvidence": "Checks two weeks of confirmed food logs and weigh-ins before suggesting new targets. Explains when more data is needed.",
+  "guidedPhotos": "Counts a photo check-in as complete only after front, side and back are captured. Turning it off counts any one view.",
+  "comparePhotos": "Adds a side-by-side comparison of saved progress photos. Needs access to progress photos.",
+  "reminderRecovery": "Lets the server retry eligible reminder failures a limited number of times. Turning it off disables that recovery step.",
+  "smartReminders": "Adds quiet hours, a one-hour snooze and a dismissible Today reminder for changes waiting to sync.",
+  "ctAdaptive": "Reduces routine Tracker refreshes when data is recent and nothing is waiting to upload.",
+  "programPreview": "Shows the proposed exercises and schedule before creating a program. Saving a reviewed copy has its own permission.",
+  "focusMode": "Lets the lifter show one exercise at a time with controls to move between exercises.",
+  "clearExercise": "Replaces Refill all with Clear all and Undo for one exercise’s unsaved weights, reps and checks. Saved sessions, notes and targets stay intact.",
+  "quietWorkout": "Hides routine progression hints below the exercise controls. Target calculations continue.",
+  "lastDone": "Shows the latest completed session on Today and a completion summary after saving today’s workout.",
+  "trainingDay": "Uses the training weekdays in program setup to show the scheduled routine or Rest day. It does not advance the rotation.",
+  "tapSet": "Adds set checkmarks and quick adjustments. Turning it off uses typed reps to trigger the rest timer.",
+  "finishReview": "Shows skipped sets and unusual entries before saving a session. Turning it off goes straight to the usual save action.",
+  "restPlus": "Remembers a running rest timer, shows the next set and offers Keep awake on supported devices.",
+  "fillEmpty": "Adds Fill empty weights for one exercise without replacing weights already entered.",
+  "targetGuide": "Adds an explanation of how the suggested exercise target was calculated.",
+  "waveEditor": "Lets the user enter separate working weights for each wave of a compatible exercise.",
+  "daySwap": "Lets the lifter substitute an exercise for this workout without rewriting the normal program.",
+  "recordTypes": "Separates best weight, reps, estimated max and session volume in workout history. Uses main sets only.",
+  "plateauGuide": "Looks for stalled progress across comparable build sessions and excludes easy weeks. It explains the result without changing targets.",
+  "workoutUndo": "Offers Undo save for 12 seconds after saving a workout. Confirmation restores prior targets and workout order while keeping notes.",
+  "fitAdaptive": "Avoids reloading workout data on return when the last refresh was less than five minutes ago. Pending uploads still take priority."
+});

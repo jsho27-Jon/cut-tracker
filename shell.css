@@ -6,7 +6,7 @@
 body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 header,nav,.pair,#home,.rule{display:flex;align-items:center;gap:8px}
 header,nav{justify-content:space-between;flex:none;background:var(--bg);padding:calc(5px + env(safe-area-inset-top)) 14px 6px;border-bottom:1px solid var(--line)}
-header img{width:33px;height:33px;border-radius:50%}
+header img{width:33px;height:33px;border-radius:20%}
 #home{font-size:24px;letter-spacing:-1px;background:none;padding:0;border:0}
 #home strong span{color:var(--good)}.ar{color:var(--sub);font-size:16px}
 #status{font-size:13px;color:var(--good);font-weight:600;padding:6px 13px}
@@ -54,9 +54,16 @@ html[data-centered] button.action:after{display:none}
 .targets{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
 .targets div{background:var(--bg);padding:8px 11px;border-radius:12px}.targets strong{font-size:14px}
 #hello{padding:24px;text-align:center}#hello .monogram{display:none}
-#hello .brand-logo{width:min(48vw,215px);height:auto}#hello.slow .monogram{display:block;position:absolute;width:min(48vw,215px);border-radius:20%;animation:mono-fade 1.95s both}
+#hello .brand-logo{width:min(48vw,215px);height:auto}#hello.slow .monogram{display:block;position:absolute;width:min(48vw,215px);height:auto;border-radius:20%;animation:mono-fade 1.95s both}
 #hello.slow .brand-logo,#hello.slow b{animation:welcome-in 1s 1.48s both}
 #hello.slow{animation:welcome-out .48s 3.82s both}
 @keyframes mono-fade{0%,58%{opacity:1}100%{opacity:0}}
 @keyframes welcome-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes welcome-out{to{opacity:0}}
+
+/* Keep the mark fixed as the greeting arrives. Match the installed launch background. */
+#hello.single{background:#06233c;color:#fff;animation:none;--mark:min(42vw,26dvh,172px)}
+#hello.single .monogram{display:block;position:absolute;width:var(--mark);height:var(--mark);border-radius:0;animation:none}
+#hello.single b{position:absolute;top:calc(50% + var(--mark)/2 + 8px);inset-inline:20px;line-height:1.25;font-size:clamp(20px,5.8vw,26px);letter-spacing:-.03em;overflow-wrap:anywhere;animation:none;max-height:26dvh;overflow:auto}
+#hello[role=button]{cursor:pointer}
+#launchRetry{position:absolute;bottom:5%;font-size:16px;color:#fff;padding:12px}

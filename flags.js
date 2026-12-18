@@ -26,6 +26,7 @@
     const old = FEATURES.find(x => x.key === f.key);
     if (old) Object.assign(old,f); else FEATURES.push(f);
   }
+  for(const f of FEATURES)f.description=window.FITCO_FLAG_HELP?.[f.key]||'';
   const K_ME = 'fitco-me', K_FL = 'fitco-flags', K_SH = 'fitco-coach-shared';
   const K_PROFILE = 'fitco-start-profile', K_STATUS = 'fitco-flags-status', K_OWNER = 'fitco-flags-owner';
   const worker = () => ((window.CT_CONFIG && window.CT_CONFIG.PUSH_URL) || 'https://fitco-push.jsho27.workers.dev').replace(/\/$/, '');
@@ -39,7 +40,7 @@
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(['approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
+  const canPause = new Set(['approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','smoothLaunch','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
     'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
     'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','smartReminders','fastLaunch',
     'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting']);
@@ -172,32 +173,33 @@
     try { const token = await getToken(); users = (await post('/admin/users', { token })).users || []; }
     catch (e) { host.innerHTML = `<p class="sm">Couldn't load people: ${esc(e.message)}. Sign in, then try again.</p>`; return; }
     if (!users.length) { host.innerHTML = '<p class="sm">Nobody has signed in yet.</p>'; return; }
-    const tools=on('flagTools');
+    const tools=on('flagTools'), explain=on('flagHelp');
     const filter=tools?'<label>Find a person or feature<input type="search" data-fc-filter placeholder="Name, email or feature"></label>':'';
     const clock=status();
     const checked=clock.at ? new Date(clock.at).toLocaleString() : 'Not checked';
     const supported=u=>!!u.admin||ADMINS.includes(u.email);
-    const row=(u,f)=>{
+    const row=(u,f,i)=>{
       const v=u.flags[f.key],pref=baseValue(f,supported(u));
-      const why = blockedBy[f.key] ? ' · Needs '+(feature(blockedBy[f.key])?.label||blockedBy[f.key]) : '';
-      const hint = f.description || f.desc || '';
-      const detail=[hint, f.key==='pauseEnhancements' ? 'Temporarily hides optional tools. Data protection and module access stay active.' : ''].filter(Boolean).join(' ');
-      return `<div class="fl" data-match="${esc(f.key)}"><div>${esc(f.label)}<small>${esc(detail+why)}</small></div>
-        <select data-fc-email="${esc(u.email)}" data-fc-key="${esc(f.key)}" aria-label="${esc(f.label)} for ${esc(u.name||u.email)}"><option value=""${typeof v!=='boolean'?' selected':''}>Default ${pref?'on':'off'}</option><option value="1"${v===true?' selected':''}>On</option><option value="0"${v===false?' selected':''}>Off</option></select></div>`;
+      const id='flag-help-'+host.id+'-'+i+'-'+f.key;
+      const why=blockedBy[f.key]?' Requires '+feature(blockedBy[f.key]).label+'.':'';
+      const detail=(explain||f.safety||f.core||['pauseEnhancements','reminders'].includes(f.key))?f.description:'';
+      return `<div class="fl" data-match="${esc(f.key)}"><strong>${esc(f.label)}</strong><small id="${esc(id)}">${esc(detail+why)}</small>
+        <select aria-describedby="${esc(id)}" data-fc-email="${esc(u.email)}" data-fc-key="${esc(f.key)}" aria-label="${esc(f.label)} for ${esc(u.name||u.email)}"><option value=""${typeof v!=='boolean'?' selected':''}>Default ${pref?'on':'off'}</option><option value="1"${v===true?' selected':''}>On</option><option value="0"${v===false?' selected':''}>Off</option></select></div>`;
     };
-    const legacyAI = u=>`<div class="fl"><div>Food photos read by<small>Manual entry is always available. Scans use the shared Gemini reader.</small></div><select data-fc-email="${esc(u.email)}" data-fc-key="aiMode" aria-label="Photo reader for ${esc(u.name||u.email)}">${AI_MODES.map(([v,l])=>`<option value="${v}"${readerMode(u.flags.aiMode)===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
+    const legacyAI = (u,i)=>`<div class="fl"><strong>Food photos read by</strong><small id="reader-help-${i}">Gemini uses shared reads for food photos. Manual only skips Gemini. Manual entry works in either mode.</small><select aria-describedby="reader-help-${i}" data-fc-email="${esc(u.email)}" data-fc-key="aiMode" aria-label="Photo reader for ${esc(u.name||u.email)}">${AI_MODES.map(([v,l])=>`<option value="${v}"${readerMode(u.flags.aiMode)===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
     const groups=['Access','Nutrition','Workouts','Progress','Shared tools','Reliability'];
     const category = f => {
       if (MODULES.includes(f.key) || f.key==='pauseEnhancements') return 'Access';
-      if (/^(fit[A-Z]|ct[A-Z]|workerControls|aiRouting|safeLeave|flagTools|logTools|account|sync|guard|safe|qa|offline|integrity)/.test(f.key)) return 'Reliability';
-      if (/^(oneSettings|centerLabels|slowWelcome|quietSync|signals|clientProfiles|inviteTracking|smartReminders|reminders)/.test(f.key)) return 'Shared tools';
-      if (/^(smartTargets|checkinEvidence|guidedPhotos|comparePhotos)/.test(f.key)) return 'Progress';
+      if (/^(fit[A-Z]|ct[A-Z]|workerControls|aiRouting|safeLeave|flagTools|flagHelp|logTools|account|sync|guard|safe|qa|offline|integrity|accessEdits|scanBudget|sheetRecovery|photoReceipts|singleEditor|isolatedChecks|releaseChecks|reminderRecovery)/.test(f.key)) return 'Reliability';
+      if (/^(oneSettings|centerLabels|today|fastLaunch|lowLight|gestures|polish|thumbNav|keepPlace|findSettings|invitePages|smoothLaunch|slowWelcome|quietSync|signals|clientProfiles|inviteTracking|smartReminders|reminders)/.test(f.key)) return 'Shared tools';
+      if (/^(smartTargets|clientSummary|signalAdvice|checkinEvidence|guidedPhotos|comparePhotos)/.test(f.key)) return 'Progress';
       if (f.app==='fitness') return 'Workouts';
       if (f.app==='tracker') return 'Nutrition';
       return 'Shared tools';
     };
-    host.innerHTML=`<style>.fc-ppl .fl{display:grid;grid-template-columns:minmax(0,1fr) 114px;gap:8px;line-height:1.35}
-      .fc-ppl .fl small{display:block;opacity:.8}.fc-ppl select{width:100%;min-height:44px}
+    host.innerHTML=`<style>.fc-ppl .fl{display:grid;grid-template-columns:minmax(0,1fr) 114px;gap:3px 8px;line-height:1.35;padding:10px 0;border-bottom:1px solid #8293a52e}
+      .fc-ppl .fl strong{font-size:14px;text-align:left}.fc-ppl .fl select{grid-column:2;grid-row:1}.fc-ppl .fl small:empty{display:none}
+      .fc-ppl .fl small{display:block;grid-column:1/-1;text-align:left;font-size:14px;line-height:1.42;opacity:.88}.fc-ppl select{width:100%;min-height:44px}
       .fc-ppl .who{overflow-wrap:anywhere}.fc-ppl .group summary{font-weight:650;padding:12px 0}
       .fc-ppl [hidden]{display:none!important}.fc-ppl [data-fc-filter]{width:100%;padding:12px;color:inherit;background:transparent;border:1px solid #8494a6;border-radius:12px;font-size:16px}
       .fc-ppl .fc-msg:not(:empty){padding:10px;border:1px solid currentColor;border-radius:12px}
@@ -210,7 +212,7 @@
            ${link?`<p><a href="${esc(u.sheet)}" target="_blank" rel="noopener">Open client Sheet</a></p>`:''}
            <p class="sm fc-msg" aria-live="polite"></p>
            ${groups.map((title,idx)=>{
-             const rows=FEATURES.filter(f=>category(f)===title).map(f=>row(u,f)).join('')+(idx===1?legacyAI(u):'');
+             const rows=FEATURES.filter(f=>category(f)===title).map(f=>row(u,f,i)).join('')+(idx===1?legacyAI(u,i):'');
              return rows?`<details class="group" ${!tools||!idx?'open':''}><summary>${title}</summary>${rows}</details>`:'';
            }).join('')}
            ${tools?'<button class="fx-b" data-reset-features>Reset new feature overrides</button>':''}</details>`;

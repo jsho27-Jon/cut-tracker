@@ -29,10 +29,62 @@ function theme(){
    if(root.hasAttribute('data-amoled'))r.dataset.amoled='1';else delete r.dataset.amoled;
  }
 }
+// Start with one neutral mark. Wait for a verified account before showing a name.
+const hello=$('#hello'),root=document.documentElement;
+function reveal(){
+ root.classList.remove('boot');
+ hello.hidden=true;
+ hello.onclick=hello.onkeydown=null;
+ hello.removeAttribute('role');hello.removeAttribute('tabindex');hello.removeAttribute('aria-label');
+ $('#launchRetry').hidden=true;
+}
+function launch(firstPage){
+ const greet=on('fastLaunch')&&read('fitco-greet-splash');
+ const single=on('smoothLaunch'),long=on('slowWelcome');
+ const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!greet){
+   // Never hold a warm launch for an animation when the user turned it off.
+   firstPage.finally(reveal);
+   return;
+ }
+ const h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4;
+ const line=$('#hello b');
+ line.textContent=(read('fitco-greet')?.[i]||['Early morning','Good morning','Good afternoon','Good evening','Late night'][i])+', '+(ls.getItem('fitco-name')||F.me().name||'there');
+ hello.hidden=false;
+ $('#launchRetry').hidden=true;
+ hello.className=(single?'single ':'')+(long&&motion?'slow':'');
+ hello.setAttribute('role','button');hello.tabIndex=0;
+ hello.setAttribute('aria-label',line.textContent+'. Skip welcome');
+ hello.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();hello.click()}};
+ if(!single){
+   root.classList.remove('boot');
+   if(!hello.querySelector('.brand-logo'))line.insertAdjacentHTML('beforebegin','<img class="brand-logo" src="logo.png" alt="">');
+   hello.onclick=reveal;
+   setTimeout(reveal,long&&motion?4300:2000);
+   return;
+ }
+ hello.querySelector('.brand-logo')?.remove();
+ let skip;
+ const skipped=new Promise(resolve=>{skip=resolve});
+ hello.onclick=e=>{if(!e.target.closest('a'))skip(true)};
+ const fade=(el,from,to,ms)=>motion&&el.animate?
+   el.animate([{opacity:from},{opacity:to}],{duration:ms,easing:'ease-in-out',fill:'both'}).finished:Promise.resolve();
+ // Begin the hold after the text is fully visible. Loading runs in parallel.
+ const hold=fade(line,0,1,360).then(()=>new Promise(resolve=>setTimeout(()=>resolve(false),long?3000:1600)));
+ Promise.all([firstPage,Promise.race([hold,skipped])]).then(async([,tapped])=>{
+   if(hello.hidden)return;
+   root.classList.remove('boot');
+   if(!tapped)await fade(hello,1,0,360);
+ }).catch(()=>{}).finally(()=>{
+   reveal();
+   for(const el of [hello,line])el.getAnimations?.().forEach(a=>a.cancel());
+ });
+}
 function startScreen(message=''){
+ reveal();
  ready=false;dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
  panes.hidden=nav.hidden=true;page.hidden=false;
- page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" src="icon-192.png" alt=""><br><br>${head(fallback?'The Fit Company · Training':'The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per browser profile. Keep the same account for both apps.</small>`;
+ page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" style="border-radius:20%" src="icon-192.png?v=8a1" alt=""><br><br>${head(fallback?'The Fit Company · Training':'The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per browser profile. Keep the same account for both apps.</small>`;
 }
 async function welcome(){
  const code=read('fitco-invite');if(!code||!navigator.onLine)return;
@@ -46,7 +98,8 @@ async function welcome(){
  }catch{}
 }
 function lockScreen(){
- page.innerHTML=head('FitCo.','Already open')+'<p>Close the other FitCo window, including Fitness, then try again. Only one window can edit at a time.</p>'+act('reload','Try again');status.hidden=true;
+ reveal();
+ page.innerHTML=head('The Fit Company','Already open')+'<p>Close the other FitCo window, including Fitness, then try again. Only one window can edit at a time.</p>'+act('reload','Try again');status.hidden=true;
 }
 async function verify(t){
  const email=await G.identity(t),o=G.owner();
@@ -112,17 +165,9 @@ function showHome(initial){
  nav.hidden=!on('thumbNav');
  let first=keys[0];
  if(initial&&on('fastLaunch')&&keys.includes(read('fitco-start')))first=read('fitco-start');
- if(initial&&on('fastLaunch')&&read('fitco-greet-splash')){
-   const h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4;
-   $('#hello b').textContent=(read('fitco-greet')?.[i]||['Early morning','Good morning','Good afternoon','Good evening','Late night'][i])+', '+(ls.getItem('fitco-name')||F.me().name||'there');$('#hello').hidden=false;
-   const slow=on('slowWelcome')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-   $('#hello').classList.toggle('slow',slow);
-   $('#hello').onclick=()=>$('#hello').hidden=true;
-   setTimeout(()=>$('#hello').hidden=true,slow?4300:2000);
- }
  if(initial&&location.hash.startsWith('#photo=')&&keys.includes('food'))first='food';
  if(initial&&location.hash.includes('remind='))first=location.hash.split('=')[1];
- go(first);updatePill();offer();
+ const loaded=go(first);if(initial)launch(loaded);updatePill();offer();
 }
 function signals(full=false){
  if(!on('signals')||!on('nutrition')||!permits('fitness')||!permits('tracker')||!bridge('tracker')||!bridge('fitness'))return '';

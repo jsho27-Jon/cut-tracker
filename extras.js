@@ -164,7 +164,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   window.addEventListener('appinstalled',()=>trackStep('installed'));
   async function install(){
     if(installEvt){const e=installEvt;installEvt=null;await e.prompt();return}
-    open('<h2>Install FitCo.</h2><p>In Chrome, open the browser menu and look for Install app or Add to Home screen. In Safari on iPhone, use Share, then Add to Home Screen. If already installed, open the existing icon.</p>');
+    open('<h2>Install The Fit Company</h2><p>In Chrome, open the browser menu and look for Install app or Add to Home screen. In Safari on iPhone, use Share, then Add to Home Screen. If already installed, open the existing icon.</p>');
   }
   async function renderLogs(host){
     const advanced=FitcoFlags.on('logTools');
@@ -224,7 +224,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
   const inviteLink = (code, app) => (APPS[app || 'tracker'].url) + '?invite=' + encodeURIComponent(code);
   function inviteForm() {
-    const c = open(`<h2>Invite someone</h2><p class="fx-m">They get a personal link that walks them through installing FitCo., signing in and setting up. The link works for 30 days.</p>
+    const c = open(`<h2>Invite someone</h2><p class="fx-m">They get a personal link that walks them through installing The Fit Company, signing in and setting up. The link works for 30 days.</p>
       <label for="fx-in">First name</label><input id="fx-in" maxlength="40" autocomplete="off">
       <label for="fx-ie">Their Gmail (the Google account they'll sign in with)</label><input id="fx-ie" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
       <button class="fx-b pri" type="button" id="fx-go">Make invite link</button><div id="fx-out" aria-live="polite"></div>`);

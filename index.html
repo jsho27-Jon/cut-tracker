@@ -1,17 +1,30 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en" class="boot"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#081829">
+<meta name="theme-color" content="#06233c">
 <title>The Fit Company</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png"><link rel="stylesheet" href="shell.css">
-<script src="guard.js"></script><script src="version.js"></script><script src="config.js"></script>
-<script src="features.js"></script><script src="core.js"></script><script src="flags.js"></script><script src="auth.js"></script><script src="extras.js"></script>
+<meta name="application-name" content="The Fit Company">
+<meta name="apple-mobile-web-app-title" content="The Fit Company">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=8a1">
+<link rel="icon" href="icon-192.png?v=8a1"><link rel="stylesheet" href="shell.css">
+<style>html.boot{background:#06233c}.boot body>:not(#hello){visibility:hidden}</style>
+<link rel="preload" as="image" href="icon-512.png?v=8a1">
 </head><body>
-<header><button id="home" aria-label="Open The Fit Company menu"><img src="logo.png" alt=""><strong>The Fit Company</strong><span class="ar">⌄</span></button><button id="status" aria-live="polite">Sync</button></header>
+<div id="hello" class="single">
+  <img class="monogram" width="512" height="512" src="icon-512.png?v=8a1" alt="The Fit Company" fetchpriority="high">
+  <b aria-live="polite"></b>
+  <a id="launchRetry" hidden href="">Taking longer than usual. Reload</a>
+</div>
+<script>
+ setTimeout(function(){
+   if(document.documentElement.classList.contains('boot'))document.getElementById('launchRetry').hidden=false;
+ },10000);
+</script>
+<header><button id="home" aria-label="Open The Fit Company menu"><img src="icon-192.png?v=8a1" alt=""><strong>The Fit Company</strong><span class="ar">⌄</span></button><button id="status" aria-live="polite">Sync</button></header>
 <div id="update" hidden></div>
 <main><section id="page"></section><div id="panes" hidden></div></main>
 <nav aria-label="App" hidden></nav>
 <dialog id="dialog"><button id="close" aria-label="Close">×</button><div id="content"></div></dialog>
-<div id="hello" hidden><img class="monogram" src="icon-512.png" alt=""><img class="brand-logo" src="logo.png" alt=""><b></b></div>
+<script src="guard.js"></script><script src="version.js"></script><script src="config.js"></script>
+<script src="features.js"></script><script src="core.js"></script><script src="flags.js"></script><script src="auth.js"></script><script src="extras.js"></script>
 <script src="signals.js"></script><script src="shell.js"></script></body></html>
