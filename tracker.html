@@ -1555,6 +1555,7 @@ function macroBar(label, val, target, unit, opts = {}) {
   return `<div class="macro"><div class="lbl"><b>${label}</b><span>${right}${opts.note ? ` · <span class="muted">${opts.note}</span>` : ''}</span></div><div class="bar ${over ? 'over' : ''}"><i style="width:${pct}%"></i>${floor}</div></div>`;
 }
 function viewFood() {
+  const matchBadges=['phaseLabel','phasePill','phaseBadge'].every(k=>FitcoFlags.on(k));
   const d = CT.getday(UI.day); const tg = d.targets, tot = d.totals;
   const kcalText = tg.kcalHigh ? `${fmt(tg.kcal)}–${fmt(tg.kcalHigh)}` : fmt(tg.kcal);
   const remK = d.remaining.kcal; const pFloor = d.remaining.proteinToFloor;
@@ -1565,8 +1566,8 @@ function viewFood() {
     <button class="icon-btn" data-act="dayNext" aria-label="Next day">›</button></div>
     <div id="reloadDay" class="reload-day hidden"><span class="muted">Still checking for updates…</span> <button data-act="reloadDay">Reload this day</button></div>
   <section class="card glass">
-    ${FitcoFlags.on('phaseLabel')?'<div class="phase-now '+(FitcoFlags.on('phasePill')?'phase-pill':'')+'">Phase <strong>'+esc(PHASE_NAME[tg.phase]||tg.phase)+'</strong></div>':''}
-    <div class="row"><span class="badge ${tg.maintenanceDay ? 'warn' : 'olive'}">${tg.maintenanceDay ? `Maintenance day: ${fmt(tg.kcal)} kcal${tg.phaseKcal != null && tg.kcal > tg.phaseKcal ? ` (+${fmt(tg.kcal - tg.phaseKcal)}, all as carbs)` : ''}. No making up.` : FitcoFlags.on('phaseLabel')?(isTrainingDay(UI.day)?'':'Rest day'):PHASE_NAME[tg.phase] || tg.phase}</span>${isTrainingDay(UI.day) ? '<span class="badge blue">Training day</span>' : ''}</div>
+    ${!matchBadges&&FitcoFlags.on('phaseLabel')?'<div class="phase-now '+(FitcoFlags.on('phasePill')?'phase-pill':'')+'">Phase <strong>'+esc(PHASE_NAME[tg.phase]||tg.phase)+'</strong></div>':''}
+    <div class="row wrap">${matchBadges?`<span class="phase-now phase-pill badge ${isTrainingDay(UI.day)?'blue':'olive'}">Phase <strong>${esc(PHASE_NAME[tg.phase]||tg.phase)}</strong></span>`:''}<span class="badge ${tg.maintenanceDay ? 'warn' : 'olive'}">${tg.maintenanceDay ? `Maintenance day: ${fmt(tg.kcal)} kcal${tg.phaseKcal != null && tg.kcal > tg.phaseKcal ? ` (+${fmt(tg.kcal - tg.phaseKcal)}, all as carbs)` : ''}. No making up.` : FitcoFlags.on('phaseLabel')?(isTrainingDay(UI.day)?'':'Rest day'):PHASE_NAME[tg.phase] || tg.phase}</span>${isTrainingDay(UI.day) ? '<span class="badge blue">Training day</span>' : ''}</div>
     <div class="kcal-big mt"><span class="n">${fmt(tot.kcal)}</span><span class="muted">of ${kcalText} kcal · ${remK == null ? '' : remK >= 0 ? `${fmt(remK)} left` : `${fmt(-remK)} over`}</span></div>
     <div class="bar ${tg.kcal && tot.kcal > (tg.kcalHigh || tg.kcal) * 1.02 ? 'over' : ''}" style="height:14px"><i style="width:${tg.kcal ? Math.min(100, (tot.kcal / (tg.kcalHigh || tg.kcal)) * 100) : 0}%"></i></div>
     ${macroBar('Protein', tot.protein, tg.proteinMax || tg.proteinMin, 'g', { floor: tg.proteinMin, targetText: tg.proteinMin && tg.proteinMax && tg.proteinMin !== tg.proteinMax ? `${tg.proteinMin}–${tg.proteinMax}` : null, overTol: 1.15, note: pFloor > 0 ? `${fmt(pFloor)} g to floor` : 'floor met ✓' })}
@@ -2357,7 +2358,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'Admin › Reminders: pick times and days for weigh-ins and photos. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||(!FitcoFlags.on('weight')&&!FitcoFlags.on('photos'))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -2523,7 +2524,25 @@ function dateTick() {
 }
 function checkForUpdate(manual){if(manual)parent.FitcoShell?.updates(true)}
 function registerSW(){}
+// Read only. Never call getday here because it materializes bookings.
+function personalLog(){
+ const food=FitcoFlags.on('nutrition'),weight=FitcoFlags.on('weight');
+ if(!food&&!weight)return {};
+ const entries=food?FoodKit.eaten(Object.values(T('FoodEntries'))).map(e=>({
+  date:e.day,meal:MEAL_NAME[e.meal]||e.meal,name:[e.brand,e.name].filter(Boolean).join(' '),grams:num(e.grams),
+  kcal:num(e.kcal),protein:num(e.protein),carbs:num(e.carbs),fat:num(e.fat)
+ })):[];
+ const body=weight?Object.values(T('Daily')).map(e=>({date:e.date,weight:num(e.weight),waist:num(e.waist),bodyFat:num(e.bodyFat)})):[];
+ const targets={};
+ for(const date of new Set([...entries,...body].map(e=>e.date))){
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
+   const ph=phaseOn(date),t=food?targetsFor(date):{};
+   targets[date]={...t,phase:date<ph.startDate?'Earlier':PHASE_NAME[ph.phase]||ph.phase,phaseStart:ph.startDate};
+ }
+ return {entries,body,targets,start:currentPhase().startDate,goal:weight?[SN('goal_low'),SN('goal_high')]:[]};
+}
 window.TrackerBridge={
+ reportData:personalLog,
  logged:()=>FitcoFlags.on('nutrition')?FoodKit.eaten(Object.values(T('FoodEntries'))):[],
  trainingDays,
  setTrainingDays(days){

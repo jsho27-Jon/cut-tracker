@@ -75,6 +75,24 @@ gestures Gesture controls
 findSettings Settings search
 clientSummary Workout summary in Progress
 foodConfirm Confirm food removal
+phaseBadge Match phase and day badges
+progressTabs Progress sections
+personalReports Personal reports
+csvReports CSV download
+pdfReports PDF download
+foodGraphs Food charts
+bodyGraphs Measurement charts
+goalTrend Weight goal trend
+trainingGraphs Workout charts
+pairedGraphs Food and training comparisons
+weeklyReview Seven-day scorecard
+coverageNotes Data coverage
+comparePeriods Previous period
+milestones Personal milestones
+todayLayout Customize Today
+healthPanel Unified diagnostics
+tidyMenu Simplify navigation
+featurePresets Feature presets
 mealMacros Meal totals
 overTargets Over-target highlights
 homePhase Eating phase on Today
@@ -104,6 +122,8 @@ smartReminders Smart reminders
 ctAdaptive Adaptive Tracker refresh`);
   group('fitness',`
 programPreview New program preview
+liftHistory Exercise history on cards
+prCheers Record celebrations
 liftGrid Exercise comparisons
 focusMode Focus mode
 clearExercise Clear exercise with undo
@@ -195,6 +215,26 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "findSettings": "Adds a search box to App settings to filter the available controls.",
   "clientSummary": "Adds a summary of saved workouts to Progress when the person has workout access.",
   "foodConfirm": "Asks before deleting food or replacing meals in a centered dialog. Hides the Undo pill. Turn off to use the earlier prompts and Food undo setting.",
+  "phaseBadge": "Uses the same size, padding and color treatment for phase and day on Food. Requires the Food phase pill.",
+  "progressTabs": "Adds Trends and Reports to Progress for permitted modules. Turning it off restores the previous navigation.",
+  "personalReports": "Lets the current user preview personal reports using data on this device. Disabling this hides both export formats.",
+  "csvReports": "Downloads the selected report as spreadsheet rows. Requires Personal reports.",
+  "pdfReports": "Creates a branded, printable personal report on this device. Requires Personal reports.",
+  "foodGraphs": "Shows intake against targets, macro split, meal breakdown and a logging calendar in Trends.",
+  "bodyGraphs": "Shows weight, seven-day averages, waist and weight change by phase where available.",
+  "goalTrend": "Estimates when the recent trend might reach the goal range. Requires Measurement charts and enough weigh-ins.",
+  "trainingGraphs": "Shows exercise performance, volume, sets by muscle, records and a training calendar.",
+  "pairedGraphs": "Compares a repeated exercise with food and weight across weeks and compares training days with other days. Requires nutrition and workouts.",
+  "weeklyReview": "Summarizes logging and training over seven days ending on the selected date.",
+  "coverageNotes": "Shows how many days were logged and flags limited records. Missing measurements never count as zero.",
+  "comparePeriods": "Adds changes versus the preceding equal number of days. Missing totals do not create a percentage.",
+  "milestones": "Shows dated firsts, workout milestones and weight goals reached using available history.",
+  "todayLayout": "Lets this user reorder, collapse and hide Today cards on this device and restore the defaults.",
+  "healthPanel": "Adds connection, queue, notification and storage information to Sync. Technical details are for admins.",
+  "tidyMenu": "Groups overlapping shortcuts in More while keeping original actions available.",
+  "featurePresets": "Lets an admin preview and apply optional food or workout settings for one person. Module access and safety switches stay unchanged. Undo is available in the open list.",
+  "liftHistory": "Opens earlier saved performances from a workout card without leaving the session.",
+  "prCheers": "Shows a brief acknowledgment of a new personal record after a successful workout save.",
   "mealMacros": "Shows calories, protein, carbs and fat below each meal name for the selected day.",
   "overTargets": "Tints Today totals red above the upper target. A protein minimum alone has no upper limit.",
   "homePhase": "Shows the current eating phase and any scheduled maintenance day in Nutrition.",
