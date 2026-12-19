@@ -83,8 +83,19 @@ window.FitcoPolish = (() => {
       (document.head || document.documentElement).appendChild(st);
     } else if (st) st.remove();
   }
+  /* 2.3.4 pressEffect: buttons shrink slightly while pressed; skipped for reduced motion. */
+  function press() {
+    let st = document.getElementById('fc-press');
+    if (on('pressEffect')) {
+      if (st) return;
+      st = document.createElement('style'); st.id = 'fc-press';
+      st.textContent = '@media (prefers-reduced-motion:no-preference){:is(button,[role=button],a.btn,.btn,.action):not(:disabled){transition:transform .12s ease,filter .12s ease}' +
+        ':is(button,[role=button],a.btn,.btn,.action):not(:disabled):active{transform:scale(.96);filter:brightness(.94)}}';
+      (document.head || document.documentElement).appendChild(st);
+    } else if (st) st.remove();
+  }
   function apply() {
-    taps();
+    taps(); press();
     if (on('alphaLists')) { sortAll(); observer.observe(document.documentElement, { childList: true, subtree: true }); }
     else observer.disconnect();
   }

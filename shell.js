@@ -786,29 +786,52 @@ async function init(){
  }catch(e){startScreen(e.message||'Check your connection.')}
 }
 window.addEventListener('fitco-flags',accessChanged);
-/* 2.3.3 closeConfirm. A web app can't stop a swipe away from Recent apps, but it can catch Back.
-   A spare history entry absorbs the first Back press and asks. Press Back again (or Close) to leave;
-   Stay puts the spare entry back. Open dialogs close first. Photo viewers inside the engines keep
-   their own history entries, so Back still closes a photo before this asks. */
-let backGuard=false,leaving=false,guardTimer=0;
-function armBack(){if(!on('closeConfirm')||backGuard||leaving)return;try{history.pushState({fcBack:1},'');backGuard=true}catch(_){}}
+/* 2.3.4 Back button (closeConfirm, backToToday). Replaces the 2.3.3 version, whose Stay and Close did the
+   same thing and whose prompt closed itself after 4 seconds.
+   How it works: phones only honor extra history entries added during a real tap, so each tap tops the
+   app up to two spare entries. Each Back press uses one:
+   - a shell dialog is open: close it;
+   - on Food, Workout, Progress or More: go to Today (backToToday);
+   - on Today: ask "Close The Fit Company?" and wait (no timer). Stay keeps the app open. Close shuts the
+     app with window.close(); if the phone refuses, the spare entries are dropped and a note says
+     "Press Back once more to close", so the next Back is the phone's own and closes the app.
+   A swipe away from Recent apps can't be caught by any web app. Photo viewers inside the engines keep
+   their own history entries, so Back still closes a photo first. */
+let spare=0,leaving=false;
+const homeRoute=()=>keys.includes('today')?'today':keys[0];
+const backOn=()=>on('closeConfirm')||on('backToToday');
+function topUp(){if(!backOn()||leaving)return;try{while(spare<2){history.pushState({fcBack:spare+1},'');spare++}}catch(_){}}
+function closeApp(){
+ leaving=true;dialog.close();
+ try{window.close()}catch(_){}
+ // Phones refuse window.close() once a page has extra history entries. Then drop the app's spare entries
+ // so the very next Back press is the phone's own, which closes the installed app (or leaves the tab).
+ setTimeout(()=>{if(document.visibilityState==='hidden')return;
+  const n=spare;spare=0;if(n)history.go(-n);
+  let note=$('#fc-close-note');if(!note){note=document.createElement('div');note.id='fc-close-note';note.setAttribute('role','status');document.body.append(note)}
+  note.textContent='Press Back once more to close.';note.hidden=false;
+  const undo=()=>{note.hidden=true;leaving=false;removeEventListener('pointerdown',undo,true)};
+  addEventListener('pointerdown',undo,true);                 // any tap means they stayed: Back asks again next time
+ },400);
+}
 function closePrompt(){
  const n=pending().reduce((a,b)=>a+b,0);
- modal('<h2>Close The Fit Company?</h2><p>'+(n?esc(n+' change'+(n>1?'s are':' is')+' still waiting to upload. They stay on this phone and upload next time you open the app online.'):'Everything is saved.')+'</p><p>Press Back again to close.</p><div class="close-acts">'+
+ modal('<h2>Close The Fit Company?</h2><p>'+(n?esc(n+' change'+(n>1?'s are':' is')+' still waiting to upload. They stay on this phone and upload next time you open the app online.'):'Everything is saved.')+'</p><div class="close-acts">'+
   '<button class="action primary" type="button" id="stay-open">Stay</button><button class="action" type="button" id="leave-now">Close</button></div>');
- $('#stay-open').onclick=()=>{clearTimeout(guardTimer);dialog.close();armBack()};
- $('#leave-now').onclick=()=>{leaving=true;dialog.close();history.back();setTimeout(()=>{try{window.close()}catch(_){}},250)};
- clearTimeout(guardTimer);guardTimer=setTimeout(()=>{if(!leaving){if(dialog.open&&$('#stay-open'))dialog.close();addEventListener('pointerdown',armBack,{once:true,capture:true})}},4000);
+ $('#stay-open').onclick=()=>{dialog.close();topUp()};
+ $('#leave-now').onclick=closeApp;
 }
-window.addEventListener('popstate',e=>{
- if(!on('closeConfirm')||leaving||!backGuard)return;
- backGuard=false;
- if(dialog.open&&!$('#stay-open')){dialog.close();armBack();return}
- closePrompt();
+window.addEventListener('popstate',()=>{
+ if(!backOn()||leaving||spare<1)return;
+ spare--;
+ if(dialog.open&&!$('#leave-now')){dialog.close();return}
+ if(dialog.open)return;                              // Back while the close question is showing: keep asking
+ if(on('backToToday')&&ready&&route&&route!==homeRoute()){go(homeRoute());return}
+ if(on('closeConfirm'))closePrompt();else closeApp();
 });
 window.addEventListener('beforeunload',e=>{if(on('closeConfirm')&&!leaving&&pending().some(Boolean)){e.preventDefault();e.returnValue=''}});
-addEventListener('pointerdown',armBack,{once:true,capture:true});   // browsers only keep the entry after a real tap
-addEventListener('fitco-flags',()=>{if(on('closeConfirm'))armBack()});
+addEventListener('pointerdown',e=>setTimeout(topUp),{capture:true});   // after any close-note tap clears leaving   // keeps two spare entries; each needs a real tap
+addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')topUp()},{capture:true});
 window.addEventListener('storage',e=>{if(e.key==='fitco-theme')theme();if(['fitco-me','fitco-flags','fitco-owner-v2'].includes(e.key))accessChanged()});
 setInterval(()=>{updatePill();if(ready&&route==='today'&&!page.contains(document.activeElement)&&!dialog.open){const top=page.scrollTop;today();page.scrollTop=top}},10000);
 setInterval(()=>{theme();if(ready&&A.token()&&navigator.onLine&&!document.hidden)F.refresh(A.token(),{app,sheet:link()})},300000);

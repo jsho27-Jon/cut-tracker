@@ -123,3 +123,7 @@ nav .support-count{position:absolute;top:0;right:1px}
 
 /* 2.3.3 close check */
 .close-acts{display:flex;gap:10px;margin-top:12px}.close-acts button.action{flex:1;justify-content:center;text-align:center}.close-acts button.action:after{display:none}
+
+/* 2.3.4 close note */
+#fc-close-note{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:90vw;text-align:center}
+#fc-close-note[hidden]{display:none}

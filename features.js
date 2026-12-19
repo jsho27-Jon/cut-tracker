@@ -157,19 +157,21 @@ recordTypes Record categories
 plateauGuide Plateau insights
 workoutUndo Quick undo
 fitAdaptive Adaptive workout refresh`);
-  // 2.3.3: the rest timer becomes an admin choice, off unless switched on for a person.
-  group('fitness','restTimer Rest timer',{def:false});
-  // 2.3.3: one-tap set completion splits into two admin switches, both off by default.
+  // 2.3.4: these three are available to everyone (admin can still hide one from a person); each
+  // person turns them on in Workout preferences, where they start off.
+  group('fitness','restTimer Rest timer');
   group('fitness',`
 setChecks Set check marks
-setCounter Weight and reps counter`,{def:false});
+setCounter Weight and reps counter`);
   // 2.3.3 build 2: the save review only appears when something needs a look.
   group('fitness','quietReview Skip the review when everything is done');
   group('tracker',`
 peopleV2 Person pages in People & features
 alphaLists A to Z lists
 smoothTaps Smooth taps
-closeConfirm Confirm before closing`);
+closeConfirm Confirm before closing
+backToToday Back returns to Today
+pressEffect Button press effect`);
   return list;
 })();
 
@@ -179,14 +181,16 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "smartTargets": "Suggests target changes at check-in. The user reviews suggestions before changing targets.",
   "reminders": "Allows users to choose weigh-in, photo, missed workout and upcoming phase alerts for their enabled modules. Off stops all phone reminders.",
   "swipeDays": "Lets the user move between food log dates with a horizontal swipe. Date buttons still work when off.",
-  "restTimer": "Offers a rest countdown between sets and shows Workout preferences (timer on or off, rest lengths) in App settings. Off by default.",
-  "setChecks": "Adds a check mark at the end of each set. One tap fills in the weight and reps, starts the rest timer and moves to the next set. Off by default; without it, typing the reps starts the timer. Needs One-tap set completion.",
+  "restTimer": "Makes the rest timer available. Each person turns it on, and picks rest lengths, in Workout preferences; it starts off. Turn this off to hide the option from this person.",
+  "backToToday": "Back on Food, Workout, Progress or More goes to Today first. On Today, Back asks before closing when Confirm before closing is on.",
+  "pressEffect": "Buttons shrink slightly while pressed so taps feel responsive. Skipped when the phone asks for reduced motion.",
+  "setChecks": "Makes set check marks available. Each person turns them on in Workout preferences; they start off. One tap fills in the weight and reps, starts the rest timer and moves to the next set. Without them, typing the reps starts the timer. Needs One-tap set completion.",
   "quietReview": "When every set is entered and nothing looks unusual, Save finishes the workout straight away. The review still appears for skipped sets, missing reps, invalid entries or weights far from the target. Needs Review before advancing.",
-  "setCounter": "Shows − and + buttons for weight and reps under the set being edited. Off by default. Needs One-tap set completion.",
+  "setCounter": "Makes the − and + buttons for weight and reps available. Each person turns them on in Workout preferences; they start off. Needs One-tap set completion.",
   "peopleV2": "Admin only. Lists people as summary cards and opens one person at a time on a page with tabs and on/off switches. Off returns to the single long list.",
   "alphaLists": "Shows word lists A to Z: pick lists in settings, the More menu and its sections. Lists of numbers, times, days and workouts keep their order.",
   "smoothTaps": "Removes the grey or blue rectangle phones draw when a button is tapped. Keyboard focus outlines stay.",
-  "closeConfirm": "Asks before the Back button leaves the app. Press Back again or tap Close to leave. Also warns if a closing browser tab still has changes waiting to upload.",
+  "closeConfirm": "On Today, Back asks \"Close The Fit Company?\" with Stay and Close. Close shuts the app; Stay keeps it open. Also warns if a closing browser tab still has changes waiting to upload.",
   "specialization": "Shows program controls for adding extra sets to selected muscles. Hiding these controls does not undo saved program changes.",
   "combined": "Adds permitted workout tools to the Tracker address. Turning this off leaves the separate workout address available to people with workout access.",
   "nutrition": "Opens food logging, meals and nutrition targets. Turning it off hides food tools and blocks new Gemini reads.",

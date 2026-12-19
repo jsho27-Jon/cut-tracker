@@ -44,7 +44,7 @@
     'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
     'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','pushRepair','smartReminders','fastLaunch',
     'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting',
-    'setChecks','setCounter','quietReview','peopleV2','alphaLists','smoothTaps','closeConfirm']);
+    'setChecks','setCounter','quietReview','peopleV2','alphaLists','smoothTaps','closeConfirm','backToToday','pressEffect']);
   const overrides = () => {
     const owner = get(K_OWNER);
     if (owner && owner !== me()?.email && !window.FITCO_SANDBOX) return {};
