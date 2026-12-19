@@ -15,6 +15,7 @@ window.FitWiki=(()=>{
    'Open More → Account → Install on this device. On a shared device, check the account before adding an entry.'
   ],[tracker&&['ctSetup','Tracker setup'],fit&&['fitSetup','Workout setup'],['install','Installation help']]);
   add('Start here','Change appearance and motion',[
+   'System follows your device appearance. Your previous manual theme stays selected. Try Nebula Flight or Windblown Meadow in Background when available.',
    'Open App settings to choose a theme and accent. Appearance choices apply on this device. Available controls depend on your access.',
    'If moving backgrounds are enabled, choose a scene and try Subtle or Immersive. Choose Off for a still background. Your device’s reduced motion setting takes priority.'
   ],[['prefs','App settings']]);
@@ -89,7 +90,10 @@ window.FitWiki=(()=>{
    'Close any open dialog and dismiss the keyboard. Tap the app name to reopen navigation. Check your access and ask your coach about bottom navigation if the tabs stay hidden.',
    'Finish active edits and sync. Close all copies of the app, reopen online and check the version in More. Keep local storage intact.'
   ],[['updates','Check for updates'],['sync','Check sync']]);
+  if(fit&&on('customWizard'))add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
+  if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Coach tools → Support inbox. Review the report and mark it In progress or Resolved. Check Invites and activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
   add('What’s new','Release history',[
+   '2.3.1 • System appearance, roomier macro bars, custom programs, two new motion scenes and an admin support inbox.',
    '2.3.0 • Glass styling, background scenes, shorter phase badges, workout dates, timed rest day guides, two more reminder types and searchable help. Available options follow your feature settings.',
    '2.2.0 • Progress charts, personal exports, exercise history and customizable Today cards.',
    '2.1.3 • Meal macros, calorie colors, nutrition targets, barcode shortcut and accent options.',

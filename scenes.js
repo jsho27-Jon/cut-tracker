@@ -1,7 +1,8 @@
 /* One decorative layer shared by the shell. Only animate the visible, active scene. */
 window.FitScenes = (() => {
   'use strict';
-  const colors = {midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
+  const videos={pacific:'bg0.mp4',orbit:'bg1.mp4',nebula:'bg2.mp4',meadow:'bg3.mp4'};
+  const colors = {nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let active;
@@ -21,14 +22,27 @@ window.FitScenes = (() => {
       ctx.fillRect(x-r,y-r,2*r,2*r);
     }
     glow(290+28*sin(p),32,215,color(.43),color(0));
-    if (scene === 'orbit') {
+    if(scene==='meadow'){
+      glow(270,45,69,'#ffc96aaa','#ffc96a00');
+      for(let j=0;j<360;j++){
+        const x=j*151.7%width,y=188-56*sin(j*6.9)**2,wind=9*sin(x*.025+p)+5*sin(2*p+j);
+        ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+wind*.3,y-25,x+wind+9,y-33-j%39);
+        ctx.strokeStyle=color(.12+j%7*.06);ctx.stroke();
+      }
+      return;
+    }
+    if (scene === 'orbit'||scene==='nebula') {
       glow(134+51*sin(p),98,125,'#4728ad99','#702ba100');
       for (let n=1;n<=152;n++) {
         ctx.fillStyle=color(.5+.41*sin(p+n));
         const size=n%8 ? 1 : 1.9;
         ctx.fillRect((n*59.29)%width+4*cos(p+n%3),((n*n)*17.37)%160+4*sin(p),size,size);
       }
-      if (!lower) {
+      if(scene==='nebula'){
+        glow(225,84,94,'#fa897ebb','#c1279800');
+        ctx.beginPath();ctx.arc(225,84,27,0,2*PI);ctx.fillStyle='#090516';ctx.fill();
+        ctx.beginPath();ctx.ellipse(225,84,89,8,-.26,0,2*PI);ctx.lineWidth=3;ctx.strokeStyle='#ffa989';ctx.stroke();
+      }else if (!lower) {
         glow(310,125,58,'#71cfff','#1a65dd00');
         const planet=ctx.createRadialGradient(326,147,18,310,125,43);
         planet.addColorStop(0,'#050e26');
@@ -104,7 +118,7 @@ window.FitScenes = (() => {
       const id=++generation;
       stop();
       if(document.hidden || !animated){video?.pause();return}
-      if((scene==='pacific'||scene==='orbit') && !navigator.connection?.saveData) {
+      if(Object.hasOwn(videos,scene) && !navigator.connection?.saveData) {
         try {
           if(!video){
             video=document.createElement('video');
@@ -116,7 +130,7 @@ window.FitScenes = (() => {
               playing=true;stop();video.style.opacity=subtle?'.65':'1';
             };
             host.append(video);
-            video.src=scene==='pacific'?'bg0.mp4':'bg1.mp4';
+            video.src=videos[scene];
           }
           video.playbackRate=subtle?.55:1;
           video.play()?.catch(()=>{if(generation===id)fallback()});

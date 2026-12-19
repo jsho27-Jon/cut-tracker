@@ -55,3 +55,19 @@ html[data-glass] nav [aria-current]{background:color-mix(in srgb,var(--text) 13%
 }
 @keyframes grow{from{transform:scaleX(.1)}}
 @keyframes tide{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+
+[data-scene=nebula] .bubble i{background:linear-gradient(#ffbb98,#bc549a 38%,#512258)}
+[data-scene=meadow] .bubble i{background:linear-gradient(#ead182,#73964b 38%,#325130)}
+[data-macro-space] .targets:has(.macroBar){display:grid;grid-template-columns:max-content minmax(30px,1fr) max-content;gap:4px 12px;margin:14px 0}
+[data-macro-space] .targets:has(.macroBar)>div{display:grid;grid-template-columns:subgrid;grid-column:1/-1;gap:inherit;padding:7px 5px}
+[data-macro-space] .targets:has(.macroBar) strong{grid-column:3;text-align:right;font-variant-numeric:tabular-nums}
+[data-macro-space] .targets:has(.macroBar) small{min-width:0;font-size:13px}
+[data-macro-space] .macroBar{height:7px}
+@media(max-width:365px){
+ [data-macro-space] .targets:has(.macroBar){grid-template-columns:1fr auto;row-gap:7px}
+ [data-macro-space] .targets:has(.macroBar) strong{grid-column:2}
+ [data-macro-space] .macroBar{grid-row:2;grid-column:1/-1}
+}
+@supports not (grid-template-columns:subgrid){
+ [data-macro-space] .targets:has(.macroBar)>div{display:flex}
+}

@@ -103,3 +103,20 @@ html[data-space] .pair .action{margin-block:6px}
 #health dd{margin:2px 0 0;font-weight:600;font-size:15px}
 #health dd + dt{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 #health p{margin-top:10px}
+/* Admin support */
+.support-count{display:inline-grid;place-items:center;vertical-align:middle;font:700 12px/1 system-ui;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:#bd2635;color:white;border:1px solid #ffffff50;margin-inline-start:7px;pointer-events:none}
+nav [data-go=more]{position:relative}
+nav .support-count{position:absolute;top:0;right:1px}
+#support-inbox{clear:both}
+#support-inbox .support-top,#support-inbox label{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#support-inbox .support-pref:not(:empty){background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;margin:14px 0}
+#support-inbox .support-pref label{justify-content:flex-start;font-weight:650}
+#support-inbox input[type=checkbox]{width:21px;height:21px;min-height:0;flex-shrink:0;accent-color:var(--accent)}
+#support-inbox summary{cursor:pointer;padding-block:10px}
+#support-inbox .support-list>details{padding:5px 13px 12px;margin-block:12px;border:1px solid var(--line)}
+#support-inbox summary span{font-size:13px;font-weight:700;color:var(--accent);margin-right:8px}
+#support-inbox [data-state=resolved] summary span{color:var(--good)}
+#support-inbox small{display:block;font-size:14px;color:var(--sub);margin-top:5px;font-weight:400}
+#support-inbox small:empty{display:none}
+#support-inbox p{white-space:pre-wrap;overflow-wrap:anywhere}
+#support-inbox [data-go=logs]{display:block;margin-top:8px}

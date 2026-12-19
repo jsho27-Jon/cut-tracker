@@ -166,6 +166,85 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     if(installEvt){const e=installEvt;installEvt=null;await e.prompt();return}
     open('<h2>Install The Fit Company</h2><p>In Chrome, open the browser menu and look for Install app or Add to Home screen. In Safari on iPhone, use Share, then Add to Home Screen. If already installed, open the existing icon.</p>');
   }
+  const supportCount=()=>request('/admin/support',{countOnly:true});
+  function renderSupport(host,current,update){
+    const labels={open:'Open',progress:'In progress',resolved:'Resolved'};
+    host.innerHTML=`<div class="support-top"><strong role="status"></strong><button type="button">Refresh</button></div>
+      <div class="support-pref"></div><div class="support-list"></div>
+      <button hidden class="support-next" type="button">Older reports</button>
+      <p><small>Reports from this update stay here for 30 days. For earlier reports, see <button type="button" data-go="logs">Invites and activity log</button></small></p>`;
+    const find=s=>host.querySelector(s),msg=find('[role=status]'),list=find('.support-list'),prefs=find('.support-pref');
+    const refresh=find('.support-top button'),next=find('.support-next'),records=new Map();
+    let unresolved=0,cursor;
+    const showCount=()=>{msg.textContent=unresolved+' unresolved';update(unresolved)};
+    function lock(busy){
+      for(const b of host.querySelectorAll('button,select,input'))b.disabled=busy;
+    }
+    function connected(){
+      if(!current())return false;
+      if(!token()||!navigator.onLine){msg.textContent='Sign in online to view reports.';return false}
+      return true;
+    }
+    async function save(path,params,success,undo,error){
+      if(!connected()){undo();return}
+      lock(true);error.textContent='Saving…';
+      try{
+        await request('/admin/support/'+path,params);
+        if(current()){success();error.textContent='Saved'}
+      }catch{
+        if(current()){undo();error.textContent='Save unconfirmed. Refresh before retrying.'}
+      }finally{if(current())lock(false)}
+    }
+    function preference(data){
+      if(!FitcoFlags.on('supportAlerts'))return;
+      prefs.innerHTML=`<label><input type="checkbox"> Push alerts for this account</label>
+        <small>${data.subscribed?'New reports trigger an alert on registered phones.':'Turn on phone notifications in the main app’s reminder settings to receive alerts.'}</small>
+        <small role="status"></small>`;
+      const box=prefs.querySelector('input');
+      box.checked=!!data.alerts;
+      box.onchange=()=>{
+        const alerts=box.checked;
+        save('alerts',{alerts},()=>{},()=>box.checked=!alerts,prefs.querySelector('[role=status]'));
+      };
+    }
+    function draw(r){
+      if(records.has(r.id))return;
+      records.set(r.id,r);
+      const row=document.createElement('details');
+      row.innerHTML=`<summary><span></span><strong>${esc((r.note||r.msg||'Report').slice(0,100))}</strong>
+         <small>${esc(r.email)} · ${new Date(r.t).toLocaleString()}</small></summary>
+         <p>${esc(r.note||r.msg)}</p>
+         <label>Status <select>${Object.entries(labels).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></label>
+         <small role="status"></small>
+         <details><summary>Diagnostics</summary><small>${esc(r.app)} · ${esc(r.version)}</small><p>${esc(r.ua)}</p><p>${esc(r.detail||'No recent errors recorded.')}</p></details>`;
+      const select=row.querySelector('select');
+      const display=()=>{select.value=r.status;row.dataset.state=r.status;row.querySelector('summary span').textContent=labels[r.status]};
+      display();
+      select.onchange=()=>{
+        const status=select.value;
+        save('status',{id:r.id,status},()=>{
+          unresolved=Math.max(0,unresolved+Number(r.status==='resolved')-Number(status==='resolved'));
+          r.status=status;display();showCount();
+        },display,row.querySelector('[role=status]'));
+      };
+      list.append(row);
+    }
+    async function load(older=false){
+      if(!connected())return;
+      lock(true);msg.textContent='Checking reports…';
+      try{
+        const data=await request('/admin/support',older?{cursor}:{});
+        if(!current())return;
+        if(!older){list.replaceChildren();records.clear();preference(data)}
+        for(const report of data.reports)draw(report);
+        cursor=data.cursor;next.hidden=!cursor;
+        unresolved=data.unresolved;showCount();
+        if(!records.size&&!cursor)msg.textContent='No reports yet';
+      }catch{if(current())msg.textContent='Couldn’t check reports. Refresh to retry.'}
+      finally{if(current())lock(false)}
+    }
+    refresh.onclick=()=>load();next.onclick=()=>load(true);load();
+  }
   async function renderLogs(host){
     const advanced=FitcoFlags.on('logTools');
     host.innerHTML=`<form><input placeholder="Search this log" aria-label="Search log"><select aria-label="Type"><option value="">All events</option><option>activity</option><option>report</option><option>error</option></select><button>Search</button></form><div class="events"></div><button class="next">Load older events</button><p role="status"></p>`;
@@ -274,5 +353,5 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     try { const prev = lsGet('fitco-ver-' + C.app, ''); if (prev !== C.version) { lsSet('fitco-ver-' + C.app, C.version); if (prev) setTimeout(() => activity(`Updated ${prev} → ${C.version}`), 4000); } } catch (e) {}
 
   }
-  window.FitcoExtras={init,error,activity,report,help,tour,whatsNew,leave,inviteForm,setupDone,renderLogs,close,open,inviteLink,install,step:trackStep,trackStep};
+  window.FitcoExtras={init,error,activity,report,help,tour,whatsNew,leave,inviteForm,setupDone,renderLogs,supportCount,renderSupport,close,open,inviteLink,install,step:trackStep,trackStep};
 })();

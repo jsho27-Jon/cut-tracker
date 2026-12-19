@@ -18,24 +18,27 @@ const act=(key,title,primary=false)=>`<button class="action ${primary?'primary':
 const head=(label,title)=>`<div class="eyebrow">${esc(label)}</div><h1>${esc(title)}</h1>`;
 function modal(html){$('#content').innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
 $('#close').onclick=()=>dialog.close();
+dialog.addEventListener('close',()=>{if(!dialog.open)$('#support-inbox')?.remove()});
 const warn=e=>modal('<h2>Check your connection</h2><p>'+esc(e.message||e.code||e)+'</p>');
 const accents={orange:['Original orange','#ffa052','#984810'],olive:['Brand olive','#c4ce69','#566410'],blue:['Ocean blue','#72baff','#135798'],emerald:['Emerald','#53d6a2','#00684c'],purple:['Purple','#c7a0ff','#6935a0'],teal:['Teal','#50d4d1','#006662'],crimson:['Crimson','#ff8399','#a12143']};
 const sceneNames={pacific:'Moonlit Pacific',orbit:'Orbital Drift',lagoon:'Lagoon',glacier:'Glacier',midnight:'Midnight Ocean',classic:'Classic'};
+const availableScenes=()=>on('extraScenes')?{...sceneNames,nebula:'Nebula Flight',meadow:'Windblown Meadow'}:sceneNames;
 const motionNames={off:'Off',subtle:'Subtle',immersive:'Immersive'};
 const prefKey=k=>'tfc-view-'+F.me()?.email+'-'+k;
 const choice=(k,opts,def)=>Object.hasOwn(opts,ls.getItem(prefKey(k)))?ls.getItem(prefKey(k)):def;
 function look(){
- const scene=ready&&on('scenePicker')?choice('scene',sceneNames,'pacific'):'classic';
+ const scene=ready&&on('scenePicker')?choice('scene',availableScenes(),'pacific'):'classic';
  const motion=ready&&on('sceneMotion')?choice('motion',motionNames,F.isAdmin()?'immersive':'subtle'):'off';
  return {scene,motion};
 }
 function visualPrefs(){
  const {scene,motion}=look();
  const select=(k,name,opts,v)=>'<label class="rule">'+name+'<select data-look="'+k+'">'+Object.entries(opts).map(([id,label])=>'<option value="'+id+'" '+(id===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>';
- return (on('scenePicker')?select('scene','Background',sceneNames,scene):'')+(on('sceneMotion')?select('motion','Motion',motionNames,motion):'')+(on('liquidGauge')?select('meter','Calorie display',{water:'Liquid gauge',bar:'Bar'},choice('meter',{water:1,bar:1},'water')):'');
+ return (on('scenePicker')?select('scene','Background',availableScenes(),scene):'')+(on('sceneMotion')?select('motion','Motion',motionNames,motion):'')+(on('liquidGauge')?select('meter','Calorie display',{water:'Liquid gauge',bar:'Bar'},choice('meter',{water:1,bar:1},'water')):'');
 }
 function applyStyle(root){
  const {scene,motion}=look();
+ root.toggleAttribute('data-macro-space',on('macroSpacing'));
  root.dataset.scene=scene;root.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'off':motion;
  root.toggleAttribute('data-glass',ready&&on('glassUI'));
  if(root===document.documentElement)FitScenes.show($('#scenery'),scene,root.dataset.motion);
@@ -71,8 +74,10 @@ function phaseSummary(day){
  if(!on('homePhase')||!day?.phaseName||!read('ct_meta_v1')?.lastSync)return '';
  return '<div class="phase-tags"><span>'+esc(day.phaseName)+'</span>'+(day.targets.maintenanceDay?'<span>Maintenance day</span>':'')+'</div>';
 }
+const selectedTheme=()=>ls.getItem('fitco-theme')||(on('systemTheme')?'auto':'dark');
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(selectedTheme()==='auto')theme()});
 function theme(){
- const t=ls.getItem('fitco-theme'),h=new Date().getHours(),night=on('lowLight')&&read('fitco-early')&&(h>=21||h<6);
+ const t=selectedTheme(),h=new Date().getHours(),night=on('lowLight')&&read('fitco-early')&&(h>=21||h<6);
  const root=document.documentElement;root.toggleAttribute('data-centered',on('centerLabels'));
  root.dataset.theme=!night&&(t==='light'||t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
  root.toggleAttribute('data-amoled',!!night||t==='amoled');
@@ -135,7 +140,7 @@ function launch(firstPage){
 }
 function startScreen(message=''){
  reveal();
- ready=false;theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
+ ready=false;setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
  $('#progressSwitch').hidden=true;panes.hidden=nav.hidden=true;page.hidden=false;
  page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" style="border-radius:20%" src="icon-192.png?v=8a1" alt=""><br><br>${head(fallback?'The Fit Company · Training':'The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per browser profile. Keep the same account for both apps.</small>`;
 }
@@ -208,11 +213,13 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,...['combined','nutrition','workouts','photos','weight','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
  if(signature()!==grants){
+   if($('#support-inbox')){dialog.close();$('#content').replaceChildren()}
+   if(!supportAllowed())setSupportCount(0);
    for(const k of Object.keys(frames))if(!permits(k)){frames[k].remove();delete frames[k]}
    showHome(false);
  }
@@ -243,10 +250,15 @@ function showHome(initial){
  keys=[combined()&&on('today')&&(ct||fit)&&'today',ct&&on('nutrition')&&'food',fit&&'workout',progressModes().length&&'cut',fit&&(!ct||fallback)&&'history','more'].filter(Boolean);
  nav.innerHTML=keys.map(k=>`<button data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${routes[k][1]}"/></svg>${routes[k][0]}</button>`).join('');
  nav.hidden=!on('thumbNav');
+ paintSupport();refreshSupport(true);
  let first=keys[0];
  if(initial&&on('fastLaunch')&&keys.includes(read('fitco-start')))first=read('fitco-start');
  if(initial&&location.hash.startsWith('#photo=')&&keys.includes('food'))first='food';
  if(initial&&/^#remind=(weigh|photo|phase|workout)$/.test(location.hash))first=location.hash.split('=')[1];
+ if(initial&&new URLSearchParams(location.search).get('support')==='1'){
+   history.replaceState(null,'',location.pathname+location.hash);
+   if(supportAllowed()){first='more';queueMicrotask(supportInbox)}
+ }
  const loaded=go(first);if(initial)launch(loaded);updatePill();offer();
 }
 function signals(full=false){
@@ -399,13 +411,50 @@ function today(){
  page.innerHTML=h+todayCards(cards);
 }
 
+// Keep only the count in memory. Reports never enter browser storage.
+let supportCount=0,supportRevision=0,supportLast=0;
+function supportAllowed(){
+ const email=F.me()?.email;
+ return ready&&F.isAdmin()&&!on('pauseEnhancements')&&on('supportInbox')&&G.owner()?.email===email&&read('fitco-flags-owner')===email;
+}
+function paintSupport(){
+ for(const host of [nav.querySelector('[data-go=more]'),page.querySelector('[data-go=support]'),page.querySelector('[data-go=support]')?.closest('details')?.querySelector('summary')]){
+   if(!host)continue;
+   host.querySelector('.support-count')?.remove();
+   if(!supportAllowed()||!supportCount)continue;
+   const badge=document.createElement('span');
+   badge.className='support-count';badge.textContent=supportCount>99?'99+':String(supportCount);
+   badge.setAttribute('aria-label',supportCount+' unresolved reports');host.append(badge);
+ }
+}
+function setSupportCount(n){
+ supportRevision++;supportLast=Date.now();supportCount=Math.max(0,Number(n)||0);paintSupport();
+}
+async function refreshSupport(force=false){
+ if(!supportAllowed()||!navigator.onLine||!A.token()||document.hidden||!force&&Date.now()-supportLast<300000)return;
+ const revision=++supportRevision,who=F.me().email;
+ supportLast=Date.now();
+ try{
+   const result=await X.supportCount();
+   if(revision===supportRevision&&supportAllowed()&&who===F.me().email)setSupportCount(result.unresolved);
+ }catch{/* Keep the previous count until the inbox can reconnect. */}
+}
+function supportInbox(){
+ if(!supportAllowed())return;
+ modal('<h2>Support inbox</h2><div id="support-inbox"></div>');
+ const host=$('#support-inbox'),who=F.me().email;
+ const current=()=>dialog.open&&host.isConnected&&supportAllowed()&&F.me().email===who;
+ X.renderSupport(host,current,setSupportCount);
+}
+document.addEventListener('visibilitychange',()=>refreshSupport());
+window.addEventListener('online',()=>refreshSupport(true));
 function more(){
  const ct=permits('tracker'),fit=permits('fitness');
  let groups=[
  ['Account',[['sync',on('healthPanel')?'Sync, sign-in and diagnostics':'Sync and sign-in'],canArrange()&&['layout','Customize Today'],['refresh','Refresh access'],['prefs',on('oneSettings')?'App settings':'Theme, launch and navigation'],['install','Install on this device'],['updates','Check for updates']]],
  ct&&['Tracker',[['ctAdmin','Tracker settings · targets, reminders and data'],['ctSetup','Set up or reconnect Tracker'],['ctHelp','Food and progress help'],['ctTour','Tracker tour'],['ctNew','What’s new in Tracker']]],
  fit&&['Training',[['program','Program and exercise library'],['history','Workout history'],['fitAdmin','Workout settings · programs, rest and data'],['fitSetup','Set up or reconnect workouts'],['fitHelp','Workout help'],['fitTour','Workout tour'],['fitNew','What’s new in Fitness']]],
- F.isAdmin()&&['Coach tools',[['people','People & features'],['invite','Invite a client'],['logs','Invites and activity log'],ct&&['ctChecks','Run Tracker checks'],fit&&['fitChecks','Run Fitness checks']]],
+ F.isAdmin()&&['Coach tools',[['people','People & features'],['invite','Invite a client'],supportAllowed()&&['support','Support inbox'],['logs','Invites and activity log'],ct&&['ctChecks','Run Tracker checks'],fit&&['fitChecks','Run Fitness checks']]],
  ['Support',[['report','Report a problem'],['logout','Sign out'],on('safeLeave')&&['leave','Leave FitCo.']]]
  ];
  page.innerHTML=head('The Fit Company · '+APP_VERSION,'More')+'<p>'+esc(F.me().email)+'</p>'+(!ct&&!fit?'<p>Ask your coach to enable your modules, then refresh access.</p>':'')+
@@ -414,6 +463,7 @@ function more(){
  (on('oneSettings')?'<section class="box shortcuts">'+act('prefs','App settings')+act('retry','Sync now')+'</section>':'')+
  groups.filter(Boolean).map(([title,items])=>on('oneSettings')?
   '<section class="folder"><details><summary>'+title+'</summary>'+items.filter(i=>i&&i[0]!=='prefs').map(item=>act(...item)).join('')+'</details></section>':'<section class="box"><h2>'+title+'</h2>'+items.filter(Boolean).map(item=>act(...item)).join('')+'</section>').join('');
+ paintSupport();refreshSupport();
  // Keep alternate routes discoverable in search, but avoid two visible settings paths.
  const redundant=key=>on('tidyMenu')&&((on('helpWiki')&&['ctTour','fitTour','ctHelp','fitHelp','ctNew','fitNew'].includes(key))||(on('oneSettings')&&['ctAdmin','fitAdmin'].includes(key))||key==='refresh'||(key==='updates'&&on('healthPanel'))||(key==='history'&&keys.includes('history')&&on('thumbNav')));
  for(const b of page.querySelectorAll('button[data-go]'))if(redundant(b.dataset.go))b.hidden=true;
@@ -533,7 +583,7 @@ function prefs(){
      (permits('tracker')?act('ctAdmin','Nutrition, progress and reminders'):'')+(permits('fitness')?act('fitAdmin','Program, training days and timer'):''));
  }
  if($('#accent'))$('#accent').value=ls.getItem('fitco-accent')||'orange';
- $('#theme').value=ls.getItem('fitco-theme')||'dark';
+ $('#theme').value=selectedTheme();
  if($('#first'))$('#first').value=keys.includes(read('fitco-start'))?read('fitco-start'):keys[0];
 }
 dialog.onchange=e=>{
@@ -557,6 +607,7 @@ async function go(k){
  if(!ready)return;
  if(k==='logout'){if(confirm('Sign out of both apps on this device? Pending work stays here.')){await A.signOut();F.signedOut();startScreen()}return}
  if(k==='phase'){if(!permits('tracker')||!on('nutrition'))return go('more');await go('ctAdmin');if(route==='ctAdmin')bridge('tracker')?.reviewPhase?.();return}
+ if(k==='support')return supportInbox();
  if(k==='wiki'&&!on('helpWiki'))k='more';
  if(k==='nextWorkout'){await go('workout');if(route==='workout')bridge('fitness')?.next();return}
  if(k==='sync')return syncCenter();
@@ -716,7 +767,7 @@ function offer(){
 async function register(){
  if(!navigator.serviceWorker)return;
  navigator.serviceWorker.oncontrollerchange=()=>{if(applying)location.reload()};
- navigator.serviceWorker.onmessage=e=>{if(e.data?.remind)go(e.data.remind)};
+ navigator.serviceWorker.onmessage=e=>{if(e.data?.remind)go(e.data.remind);if(e.data?.support&&supportAllowed()){refreshSupport(true);if(!dialog.open&&!busy())supportInbox()}};
  try{reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});offer();
  reg.onupdatefound=()=>{const w=reg.installing;if(w)w.onstatechange=()=>setTimeout(offer,50)};
  }catch(e){$('#update').hidden=false;$('#update').textContent='Offline setup incomplete. Reopen online to retry.'}

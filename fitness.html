@@ -14,8 +14,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png?v=8a1">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=8a1">
-<script>/* Theme: shared by both FitCo apps on this phone (same site). Dark is the default. */
-(function(){var t='dark';try{t=localStorage.getItem('fitco-theme')||'dark'}catch(e){}
+<script>/* Theme: shared by both FitCo apps on this phone (same site). Follow system unless overridden. */
+(function(){var t='dark';try{t=localStorage.getItem('fitco-theme')||(window.FitcoFlags?.on('systemTheme')===false?'dark':'auto')}catch(e){}
 var m=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(t==='light'?'light':'dark');
 document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElement.dataset.amoled='1';var mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=t==='amoled'?'#000000':m==='light'?'#e9eef5':'#0b1d3a'})();</script>
 <script src="version.js"></script>
@@ -80,6 +80,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #savebar .in>div:first-child{flex:1 1 108px}
 #savebar #rest{order:-1;flex-basis:100%;min-width:0;justify-content:flex-end}
 #rest-next{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.custom-builder{margin:16px 0;display:grid;gap:12px;scroll-margin-top:64px;overflow-wrap:anywhere}
+.custom-builder[hidden],#pg-days-f[hidden],label[hidden]:has(#pg-name),#su-go[hidden],#pg-create[hidden],#pg-preview[hidden]{display:none!important}
+.custom-builder :is(h3,p){margin:0}.custom-builder .msg:empty{display:none}
+.build-row{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px;min-width:0}
+.build-reps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.build-reps input{min-width:0;width:100%}
 #savebar button[hidden],#post-session[hidden]{display:none!important}
 #post-session{display:flex;gap:8px;align-items:center;justify-content:space-between;max-width:760px;margin:auto}
 #work-end{height:96px}
@@ -441,7 +447,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
   <div class="panel">
     <h2>App settings</h2>
     <div class="grid4">
-      <label class="fld">Appearance<select id="ap-theme"><option value="dark">Dark (default)</option><option value="amoled">AMOLED (true black)</option><option value="light">Light</option><option value="auto">Match my phone</option></select></label>
+      <label class="fld">Appearance<select id="ap-theme"><option value="dark">Dark</option><option value="amoled">AMOLED (true black)</option><option value="light">Light</option><option value="auto">Match my phone</option></select></label>
       <label class="fld" data-flag="restTimer">Rest timer<select id="rt-on"><option value="1">On</option><option value="0">Off</option></select></label>
       <label class="fld" data-flag="restTimer">Rest, heavy lifts (≤8 reps)<select id="rt-comp"><option value="120">2:00</option><option value="150">2:30</option><option value="180">3:00</option><option value="240">4:00</option></select></label>
       <label class="fld" data-flag="restTimer">Rest, other lifts<select id="rt-iso"><option value="60">1:00</option><option value="75">1:15</option><option value="90">1:30</option><option value="120">2:00</option></select></label>
@@ -938,10 +944,96 @@ function deleteProgram(id){
   try{commitWork({...workoutData(),'cpb-draft':draft},['prog','tg','progs','notes','log','sum'])}catch(e){restoreWorkout(before);throw e}
   return m.name;
 }
-function createProgram(tpl,name,dayLabels,staging=false){
+/* Guided setup is transient. Only the reviewed plan enters the existing program store. */
+function customBuilder(scope){
+  const setup=scope==='su',pick=$('#'+scope+'-tpl'),submit=$(setup?'#su-go':'#pg-create');
+  const enabled=fitOn('customWizard'),option=pick.querySelector('option[value="custom"]');
+  if(enabled&&!option)pick.add(new Option('Custom — Build my own','custom'));
+  if(!enabled&&option)option.remove();
+  const active=enabled&&pick.value==='custom';
+  let host=$('#'+scope+'-builder');
+  if(!setup)$('#pg-name').parentElement.hidden=active;
+  if(!active){if(host)host.hidden=true;if(setup)submit.hidden=false;return}
+  if(!setup)$('#pg-preview').hidden=true;
+  if(host){host.hidden=false;submit.hidden=!host.reviewed();return}
+  host=document.createElement('section');host.id=scope+'-builder';host.className='custom-builder';
+  pick.closest('.grid4').after(host);
+  const owner=FitcoFlags.me()?.email,origin=PROGS.active;
+  const exercise=()=>({name:'',muscle:'',sets:'3',lo:'8',hi:'12'});
+  const day=()=>({name:'',ex:[exercise()]});
+  const days=[day()];let step=0,title=setup?'':$('#pg-name').value.slice(0,40);
+  const button=(a,t,primary=false)=>`<button class="btn${primary?' pri':''}" type="button" data-build="${a}">${t}</button>`;
+  const field=(label,key,val,placeholder='')=>`<label class="fld">${label}<input required maxlength="${key==='title'?40:60}" data-build-field="${key}" value="${esc(val)}" placeholder="${placeholder}"></label>`;
+  const number=(label,key,val,min,max)=>`<label class="fld">${label}<input type="number" inputmode="numeric" required min="${min}" max="${max}" data-build-field="${key}" value="${esc(val)}"></label>`;
+  function read(){
+    const input=k=>host.querySelector('[data-build-field="'+k+'"]').value.trim();
+    if(!step){title=input('title');days.forEach((d,i)=>d.name=input('day'+i))}
+    else if(step<=days.length)days[step-1].ex.forEach((e,i)=>Object.keys(e).forEach(k=>e[k]=input(k+i)));
+  }
+  function draw(){
+    const preview=step>days.length;
+    let s=`<small>Custom program · Step ${step+1} of ${days.length+2}</small>`;
+    if(!step){
+      s+='<h3>Name your rotation</h3>'+field('Program name','title',title,'My training plan')+
+        '<p class="mute">List routines in workout order. Choose calendar weekdays separately in Training days.</p>'+
+        days.map((d,i)=>field('Day '+(i+1),'day'+i,d.name,'e.g. Upper A')).join('')+
+        '<div class="acts">'+(days.length<7?button('day','+ Add day'):'')+(days.length>1?button('less','Remove last day'):'')+'</div>';
+    }else if(!preview){
+      const d=days[step-1];
+      s+='<h3>Day '+step+' · '+esc(d.name)+'</h3><p class="mute">Choose 3–10 sets and a rep range. You can fine-tune weight steps and drops later.</p>'+
+        d.ex.map((e,i)=>`<div class="build-row">${field('Exercise '+(i+1),'name'+i,e.name,'Exercise name')}
+        <label class="fld">Main muscle<select required data-build-field="muscle${i}"><option value="">Choose muscle</option>${GROUPS.map(g=>'<option'+(e.muscle===g?' selected':'')+'>'+esc(g)+'</option>').join('')}</select></label>
+        <div class="build-reps">${number('Sets','sets'+i,e.sets,3,10)}${number('Low reps','lo'+i,e.lo,1,100)}${number('High reps','hi'+i,e.hi,1,100)}</div>
+        ${d.ex.length>1?button('remove'+i,'Remove exercise '+(i+1)):''}</div>`).join('')+button('add','+ Add exercise');
+    }else{
+      s+='<h3>Review · '+esc(title)+'</h3>'+days.map((d,i)=>'<div class="build-row"><b>'+(i+1)+' · '+esc(d.name)+'</b>'+d.ex.map(e=>'<div>'+esc(e.name)+' · '+esc(e.muscle)+' · '+Number(e.sets)+' × '+Number(e.lo)+'–'+Number(e.hi)+'</div>').join('')+'</div>').join('')+
+        '<p class="mute">Five weeks with an easy fifth week. '+(setup?'An existing workout Sheet loads its saved program instead.':'Your current program stays active until you switch.')+'</p>';
+    }
+    host.innerHTML=s+'<div role="status" class="msg"></div><div class="acts">'+(step?button('back','Back'):'')+(preview?'':button('next',step===days.length?'Review program':'Next day',true))+'</div>';
+    submit.hidden=!preview;
+    if(!setup)submit.textContent='Create program';
+  }
+  host.onclick=ev=>{
+    const action=ev.target.closest('[data-build]')?.dataset.build;if(!action)return;
+    ev.stopPropagation();read();
+    const d=days[step-1];
+    if(action==='day')days.push(day());
+    else if(action==='less'){if((days.at(-1).name||days.at(-1).ex.some(e=>e.name))&&!confirm('Remove the last day and its exercises?'))return;days.pop()}
+    else if(action==='add')d.ex.push(exercise());
+    else if(action.startsWith('remove'))d.ex.splice(Number(action.slice(6)),1);
+    else if(action==='back')step--;
+    else{
+      const invalid=[...host.querySelectorAll('[data-build-field]')].find(x=>!x.value.trim()||!x.validity.valid);
+      const reversed=d?.ex.findIndex(e=>+e.lo>+e.hi)??-1;
+      if(invalid||reversed>=0){
+        host.querySelector('.msg').textContent=invalid?'Complete each field using whole numbers within range.':'Low reps must be less than or equal to high reps.';
+        (invalid||host.querySelector('[data-build-field="hi'+reversed+'"]')).focus();return;
+      }
+      step++;
+    }
+    draw();
+    const focus=action==='day'?'day'+(days.length-1):action==='add'?'name'+(d.ex.length-1):'';
+    if(focus)host.querySelector('[data-build-field="'+focus+'"]').focus();
+    else host.scrollIntoView({block:'start'});
+  };
+  host.reviewed=()=>step>days.length;
+  host.plan=()=>{
+    if(!host.reviewed()||!fitOn('customWizard')||pick.value!=='custom'||owner!==FitcoFlags.me()?.email||origin!==PROGS.active)throw Error('Settings changed. Reopen custom setup.');
+    return {title,days:clone(days)};
+  };
+  draw();
+}
+function startPlan(o,staging=false){
+  return o.custom?createProgram('blank',o.custom.title,o.custom.days.map(d=>d.name),staging,o.custom.days):createProgram(o.tpl,TEMPLATES[o.tpl].name,null,staging);
+}
+function createProgram(tpl,name,dayLabels,staging=false,custom=null){
   const id='p'+Date.now().toString(36),T0=TEMPLATES[tpl];let days,weeks=5,deload=5,set=normSettings({vp:{on:false}});
   if(T0){days=T0.days.map(d=>({...clone(d),ex:d.ex.map(e=>({...clone(e),id:id+'_'+e.id}))}));weeks=T0.weeks;deload=T0.deload;const g=GOALS[T0.goal];set.goal={name:T0.goal,min:g[0],max:g[1]}}
   else{days=dayLabels.map((l,i)=>({key:'d'+(i+1),label:l.slice(0,6),name:l,mins:60,ex:[]}))}
+  if(custom)days.forEach((d,i)=>{
+    d.label='Day '+(i+1);
+    d.ex=custom[i].ex.map((e,j)=>({id:id+'_d'+i+'e'+j,name:e.name,mg:e.muscle,m:[e.muscle],ind:[],sets:+e.sets,lo:+e.lo,hi:+e.hi,inc:5,drops:0,alts:[]}));
+  });
   PROGS.list[id]={id,name:name||(T0?T0.name:'New program'),template:T0?tpl:'blank',created:ymd(Date.now()),weeks,deload,state:defState(),PG:days,settings:set};
   if(!staging)try{commitWork({'tfc-programs':PROGS},['prog','progs'])}catch(e){delete PROGS.list[id];throw e}
   return id;
@@ -1016,7 +1108,7 @@ function tickRest(){const el=$('#rest');rememberRest();if(!rest){el.hidden=true;
   if(left<=0&&!rest.done){rest.done=true;el.classList.add('done');try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}setTimeout(()=>{if(rest&&rest.done){rest=null;tickRest()}},8000)}
   $('#rest-t').textContent=rest.done?'Go':mmss(left)}
 function setTheme(t){try{localStorage.setItem('fitco-theme',t)}catch(e){}applyTheme()}
-function applyTheme(){let t='dark';try{t=localStorage.getItem('fitco-theme')||'dark'}catch(e){}
+function applyTheme(){let t='dark';try{t=localStorage.getItem('fitco-theme')||(window.FitcoFlags?.on('systemTheme')===false?'dark':'auto')}catch(e){}
   const m=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(t==='light'?'light':'dark');
   if(t==='amoled')document.documentElement.dataset.amoled='1';else delete document.documentElement.dataset.amoled;
   document.documentElement.dataset.theme=m;const mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=m==='light'?'#e9eef5':'#0b1d3a';if(chartData)paint()}
@@ -1452,7 +1544,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -1494,7 +1586,7 @@ function greetGet(){let c=null;try{c=JSON.parse(localStorage.getItem('fitco-gree
 function greetSet(i,v){const g=greetGet();g[i]=String(v||'').trim()||GREET_DEF[i];try{localStorage.setItem('fitco-greet',JSON.stringify(g))}catch(e){}}
 function nameGet(){try{return localStorage.getItem('fitco-name')||''}catch(e){return ''}}
 function nameSet(v){try{localStorage.setItem('fitco-name',String(v||'').trim().split(/\s+/)[0]||'')}catch(e){}}
-function renderAdminApp(){$('#g-name').value=nameGet();document.querySelectorAll('[data-greet]').forEach(x=>x.value=greetGet()[+x.dataset.greet]);let t='dark';try{t=localStorage.getItem('fitco-theme')||'dark'}catch(e){}$('#ap-theme').value=t;$('#rt-on').value=String(+restCfg.on?1:0);$('#rt-comp').value=String(restCfg.comp);$('#rt-iso').value=String(restCfg.iso)}
+function renderAdminApp(){$('#g-name').value=nameGet();document.querySelectorAll('[data-greet]').forEach(x=>x.value=greetGet()[+x.dataset.greet]);let t='dark';try{t=localStorage.getItem('fitco-theme')||(window.FitcoFlags?.on('systemTheme')===false?'dark':'auto')}catch(e){}$('#ap-theme').value=t;$('#rt-on').value=String(+restCfg.on?1:0);$('#rt-comp').value=String(restCfg.comp);$('#rt-iso').value=String(restCfg.iso)}
 function renderAdmin(){renderAdminProgs();renderAdminBlock();renderAdminProg();renderAdminSpec();renderAdminEx();renderAdminTg();renderAdminApp();renderAdminSync();scheduleOptions();
   if(window.FITCO_EMBED&&fitOpt('oneSettings'))for(const panel of document.querySelectorAll('#v-admin > .panel')){
     const title=panel.querySelector(':scope > h2');if(!title)continue;
@@ -1517,7 +1609,7 @@ function renderAdminProgs(){
   $('#pg-list').innerHTML=progList().map(m=>{const b=allBundles().find(x=>x.meta.id===m.id),st=b.state,n=mySessionsFor(m.id).length;
     return `<div class="pgrow"><div class="n"><b>${esc(m.name)}</b><small>${m.id===PROGS.active?'Active · ':''}${b.PG.length} days · Block ${st.block}, cycle ${st.cycle}, week ${st.week} of ${m.weeks||5} · ${n} session${n===1?'':'s'} logged</small></div>
     ${m.id===PROGS.active?'<span class="pill ok">Active</span>':`<button class="btn" data-pgsw="${esc(m.id)}">Switch</button>`}<button class="ib" data-pgren="${esc(m.id)}" aria-label="Rename ${esc(m.name)}">✎</button>${m.id===PROGS.active?'':`<button class="ib" data-pgdel="${esc(m.id)}" aria-label="Delete ${esc(m.name)}">🗑</button>`}</div>`}).join('');
-  const tp=$('#pg-tpl').value;$('#pg-days-f').hidden=tp!=='blank';$('#pg-name').placeholder=TEMPLATES[tp]?TEMPLATES[tp].name:'My program';
+  const tp=$('#pg-tpl').value;$('#pg-days-f').hidden=tp!=='blank';$('#pg-name').placeholder=TEMPLATES[tp]?TEMPLATES[tp].name:'My program';customBuilder('pg');
 }
 const mySessionsFor=id=>sessions.filter(s=>pidOf(s)===id);
 function renderAll(){renderProgBar();renderHowTo();renderHero();renderList();renderProgram();if(tab==='history')renderDash();if(tab==='admin')renderAdmin()}
@@ -1772,12 +1864,14 @@ function openTfcSetup(auto){
   if(linked){$('#su-mode').value='paste';$('#su-url').value=linked}
   const pf=FitcoFlags.profile?.()||{};
   if(pf.program&&TEMPLATES[pf.program])$('#su-tpl').value=pf.program;
+  customBuilder('su');
   if(!$('#su-name').value)$('#su-name').value=(FitcoFlags.me()?.name||'').split(' ')[0];
 }
 function applyTfcSetupFromForm(){
   const o={name:$('#su-name').value.trim(),mode:$('#su-mode').value,url:$('#su-url').value.trim(),tpl:$('#su-tpl').value};
   const bad=!o.name?'Enter a first name.':o.mode==='paste'&&!sheetId(o.url)?'That doesn’t look like a Google Sheets link.':'';
   if(bad){$('#su-msg').textContent=bad;return}
+  if(o.tpl==='custom')try{o.custom=$('#su-builder').plan()}catch(e){$('#su-msg').textContent=e.message;return}
   $('#su-msg').textContent='Setting up…';$('#su-go').disabled=true;
   const go=()=>applyTfcSetup(o).then(m=>{closeModal();renderAll();say(m,'ok');FitcoExtras.setupDone({shared:FitcoFlags.sharedWithCoach(sheetId(syncCfg.url)),synced:!queue.length})}).catch(e=>{if(!$('#su-go'))return warn('Could not finish: '+(e.message||e.code),'retry');$('#su-go').disabled=false;$('#su-msg').textContent='Couldn’t finish: '+(e.message||e.code||e)+'. Check you’re signed in with this person’s Google account.'});
   if(!signedIn())signIn().then(go).catch(e=>{$('#su-go').disabled=false;$('#su-msg').textContent=authMsg(e)});else go();
@@ -1789,6 +1883,7 @@ async function applyTfcSetup(o){
   try{return await performWorkoutSetup(o)}finally{parent.FitcoShell.enrolling=false}
 }
 async function performWorkoutSetup(o){
+  if(o.tpl==='custom'&&(!o.custom||!fitOn('customWizard')))throw Error('Custom setup is paused.');
   if(!fitOn('fitSetup'))throw Error('Setup is paused.');
   let url=o.url;
   if(!window.FITCO_QA){
@@ -1804,7 +1899,7 @@ async function performWorkoutSetup(o){
   }
   if(window.FITCO_QA){
     nameSet(o.name);localStorage.setItem('fitco-sheet-url',url);await putSync({...syncCfg,url});
-    switchProgram(createProgram(o.tpl,TEMPLATES[o.tpl].name));return sharingMessage(await FitcoFlags.shareWithCoach(FA.token(),sheetId(url)));
+    switchProgram(startPlan(o));return sharingMessage(await FitcoFlags.shareWithCoach(FA.token(),sheetId(url)));
   }
   const sid=sheetId(url);await FitcoGuard.check(FA.token(),sid);
   url='https://docs.google.com/spreadsheets/d/'+sid+'/edit';
@@ -1819,7 +1914,7 @@ async function performWorkoutSetup(o){
     settingUp=true;
     try{
       PROGS=DEF_PROGS();
-      const id=createProgram(o.tpl,TEMPLATES[o.tpl].name,null,true),nx=PROGS.list[id];
+      const id=startPlan(o,true),nx=PROGS.list[id];
       PG=nx.PG;state=nx.state;settings=nx.settings;settings.vp.perEx=1;
       delete nx.PG;delete nx.state;delete nx.settings;
       PROGS={active:id,list:{[id]:nx}};view=0;
@@ -1976,6 +2071,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='prog-sel'){const id=t.value,nm=(PROGS.list[id]||{}).name;if(switchProgram(id)){renderAll();if(tab==='admin')renderAdmin();say(`Switched to ${nm}. Other programs are untouched.`,'ok')}return}
+  if(t.id==='su-tpl'){customBuilder('su');return}
   if(t.id==='pg-tpl'){renderAdminProgs();return}
   if(t.id==='a-day'){const n={...state,dayIdx:+t.value};putState(n).then(()=>{view=n.dayIdx;renderAll();renderAdminBlock();$('#a-msg1').textContent='Next workout set to '+PG[n.dayIdx].label+' · '+PG[n.dayIdx].name+'.'}).catch(()=>{$('#a-msg1').textContent='Couldn’t save. Try again.'});return}
   if(t.id==='g-name'){nameSet(t.value);t.value=nameGet();$('#ap-msg').textContent='Name saved for both apps.';return}
@@ -2029,6 +2125,16 @@ document.addEventListener('click',async ev=>{
     openModal(`Delete ${m.name}?`,`<p>This deletes the whole program: its days, exercises, targets and settings${n?`, and its ${n} logged session${n>1?'s':''}`:''}, on this phone and in your Google Sheet.</p><p><b>This can’t be undone.</b> ${esc(meta().name)} and your other programs aren’t touched.</p>`,[{id:'cancel',label:'Keep it',cls:'ghost'},{id:'dodelete',label:n?`Delete program and ${n} session${n>1?'s':''}`:'Delete program',cls:'warn'}],{type:'delete',id:m.id});return}
   if(b.dataset.pgren){const m=PROGS.list[b.dataset.pgren];if(!m)return;openModal('Rename program',`<label class="fld">Name<input id="m-pgname" value="${esc(m.name)}" maxlength="40"></label>`,[{id:'cancel',label:'Cancel',cls:'ghost'},{id:'dorename',label:'Save',cls:'pri'}],{type:'rename',id:m.id});return}
   if(['pg-create','pg-preview'].includes(b.id)){const tp=$('#pg-tpl').value,name=($('#pg-name').value||'').trim();
+    if(tp==='custom'){
+      try{
+        if(loading||saving||settingUp)throw Error('Wait for sync and try again.');
+        const host=$('#pg-builder'),custom=host.plan();writable();
+        const id=startPlan({custom});
+        host.remove();$('#pg-tpl').value='pp';$('#pg-name').value='';renderAdminProgs();
+        $('#pg-msg').innerHTML='Created '+esc(custom.title)+'. '+esc(meta().name)+' is still active. <button class="btn" data-pgsw="'+esc(id)+'">Switch to it now</button>';
+      }catch(e){$('#pg-msg').textContent=e.message||'Could not create program.'}
+      return;
+    }
     let days=[];if(tp==='blank'){days=($('#pg-days').value||'').split(',').map(x=>x.trim()).filter(Boolean);if(!days.length){$('#pg-msg').textContent='List at least one day, e.g. Mon, Wed, Fri.';return}if(days.length>7){$('#pg-msg').textContent='Seven days at most.';return}}
     if(b.id==='pg-preview'||FitcoFlags.on('approveProgram')&&FitcoFlags.on('programPreview')){
       if(!FitcoFlags.on('programPreview'))return;
@@ -2567,8 +2673,8 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
   A('Run checks','1.6.1','The app behind the checks is hidden while they run',({assert})=>assert(document.documentElement.classList.contains('fc-qa-running')&&getComputedStyle($('#v-admin')).visibility==='hidden','app visible behind checks'));
   A('Help','1.6.1','Help card for everyone; Invite and log for admins only',async({assert})=>{asUser('beta@example.com');showTab('admin');renderAdmin();await wait();assert(shown($('#fx-help'))&&shown($('#fx-leave')),'no Help card');assert(!shown($('#fx-invite')),'user sees Invite');
     asUser('jsho27@gmail.com');assert(shown($('#fx-invite'))&&shown($('#fx-log')),'admin can’t see Invite');asUser(null);showTab('workout')});
-  A('Help','1.6.1','Tour has 3 screens and What’s new has notes',({assert})=>{FitcoExtras.tour(true);assert(document.querySelectorAll('#fx .fx-dots i').length===3,'tour');FitcoExtras.close();FitcoExtras.whatsNew(true);assert(/2\.3\.0/.test($('#fx h2').textContent),'notes');FitcoExtras.close()});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.3.0'));
+  A('Help','1.6.1','Tour has 3 screens and What’s new has notes',({assert})=>{FitcoExtras.tour(true);assert(document.querySelectorAll('#fx .fx-dots i').length===3,'tour');FitcoExtras.close();FitcoExtras.whatsNew(true);assert(/2\.3\.1/.test($('#fx h2').textContent),'notes');FitcoExtras.close()});
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.3.1'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));
