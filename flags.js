@@ -43,14 +43,15 @@
   const canPause = new Set(["extraScenes","customWizard","systemTheme","macroSpacing","glassUI", "scenePicker", "sceneMotion", "liquidGauge", "macroBars", "shortPhase", "helpWiki", "workoutDates", "recoveryGuide",'phaseBadge','progressTabs','personalReports','csvReports','pdfReports','foodGraphs','bodyGraphs','goalTrend','trainingGraphs','pairedGraphs','weeklyReview','coverageNotes','comparePeriods','milestones','todayLayout','healthPanel','tidyMenu','liftHistory','prCheers','featurePresets','foodConfirm','mealMacros','overTargets','homePhase','phasePill','stableTabs','barcodeShortcut','controlSpacing','accentPicker','calorieColors','quietNext','liftGrid','approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','smoothLaunch','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
     'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
     'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','pushRepair','smartReminders','fastLaunch',
-    'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting']);
+    'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting',
+    'setChecks','setCounter','quietReview','peopleV2','alphaLists','smoothTaps','closeConfirm']);
   const overrides = () => {
     const owner = get(K_OWNER);
     if (owner && owner !== me()?.email && !window.FITCO_SANDBOX) return {};
     return get(K_FL) || {};
   };
   const blockedBy = {labelReview:'photoRead',labelLog:'photoRead',backgroundReads:'photoRead',
-    restPlus:'restTimer',pushRepair:'reminders',smartReminders:'reminders',checkinEvidence:'smartTargets'};
+    restPlus:'restTimer',setChecks:'tapSet',setCounter:'tapSet',quietReview:'finishReview',pushRepair:'reminders',smartReminders:'reminders',checkinEvidence:'smartTargets'};
   function on(key) {
     const f = feature(key);
     if (!f) return false;
@@ -98,7 +99,7 @@
     const invite = get('fitco-invite') || undefined;
     const current = () => n === epoch && (window.FITCO_SANDBOX || window.FITCO_QA_HOLD || !window.FitcoAuth?.token || token === window.FitcoAuth.token());
     try {
-      const j = await post('/me',{token,app:opt.app,sheet:opt.sheet,invite});
+      const j = await post('/me',{token,app:opt.app,sheet:opt.sheet,invite,version:self.APP_VERSION||''});
       if (!current()) return me();
       const email = String(j.email||'').trim().toLowerCase();
       if (!email || !j.flags || typeof j.flags !== 'object') throw Error('Incomplete account response');
@@ -224,6 +225,76 @@
       if (f.app==='tracker') return 'Nutrition';
       return 'Shared tools';
     };
+    const v2=on('peopleV2');
+    if(v2){
+      /* 2.3.3 Person pages: summary cards, one person at a time, tabs, on/off switches.
+         Same saves, revisions, presets and reset as the long list; only the layout differs. */
+      const TABS=[['Access','Access'],['Nutrition','Food'],['Workouts','Workout'],['Progress','Progress'],['Shared tools','Look & tools'],['Reliability','Admin & safety']];
+      const az=(a,b)=>on('alphaLists')?a.label.localeCompare(b.label,undefined,{sensitivity:'base'}):0;
+      const mods=u=>[['nutrition','Food'],['weight','Weight'],['photos','Photos'],['workouts','Workouts'],['combined','Combined app']].filter(([k])=>activeModule(u,k)).map(([,l])=>l);
+      const ver=u=>['tracker','fitness'].map(a=>u.versions?.[a]?(a==='tracker'?'Tracker ':'Fitness ')+u.versions[a]:'').filter(Boolean).join(' · ')||'Version not reported yet';
+      const seen=u=>['tracker','fitness'].map(a=>u.apps?.[a]?(a==='tracker'?'Tracker ':'Fitness ')+when(u.apps[a]):'').filter(Boolean).join(' · ')||(u.last?'Last seen '+when(u.last):'Invited, not signed in yet');
+      const card=(u,i,open)=>{
+        const link=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u.sheet||'');
+        return `<div class="pp-card"><div class="pp-top"><span class="nm">${esc(u.name||u.email)}</span>${supported(u)?'<span class="pp-badge">Admin</span>':''}<span class="pp-badge pp-rep" data-reports="${esc(u.email)}" hidden></span></div>
+          <div class="sm">${esc(u.email)}</div>
+          <div class="pp-chips">${mods(u).map(m=>`<span>${esc(m)}</span>`).join('')||'<span>No modules yet</span>'}</div>
+          <div class="sm">${esc(seen(u))}</div><div class="sm">${esc(ver(u))}</div>
+          ${open?(link?`<a class="pp-link" href="${esc(u.sheet)}" target="_blank" rel="noopener">Open their Sheet</a>`:'<div class="sm">No Sheet linked yet</div>'):`<button type="button" class="pp-open" data-open="${i}" aria-label="Open ${esc(u.name||u.email)}">Open settings ›</button>`}</div>`;
+      };
+      const row2=(u,f,i)=>{
+        const v=u.flags[f.key],def=baseValue(f,supported(u)),eff=typeof v==='boolean'?v:def;
+        const id='flag-help-'+host.id+'-'+i+'-'+f.key, why=blockedBy[f.key]?' Needs '+feature(blockedBy[f.key]).label+'.':'';
+        return `<div class="fl2" data-match="${esc(f.key+' '+f.label)}"><div class="fl2-t"><strong>${esc(f.label)}</strong><small id="${esc(id)}">${esc((f.description||'')+why)}</small>
+          <button type="button" class="pp-reset" data-fc-reset="${esc(f.key)}" ${typeof v==='boolean'?'':'hidden'}>Changed from default (${def?'on':'off'}) · Reset</button></div>
+          <button type="button" role="switch" class="pp-sw" aria-checked="${eff}" aria-describedby="${esc(id)}" data-fc-email="${esc(u.email)}" data-fc-key="${esc(f.key)}" data-def="${def?1:0}" aria-label="${esc(f.label)} for ${esc(u.name||u.email)}"><span></span></button></div>`;
+      };
+      host.innerHTML=`<style>
+        .fc-ppl .pp-card{padding:14px;border:1px solid #8293a555;border-radius:16px;margin:10px 0;background:#8293a514}
+        .fc-ppl .pp-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fc-ppl .nm{font-size:17px}
+        .fc-ppl .pp-badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#8293a533}.fc-ppl .pp-rep{background:#c0392b;color:#fff}
+        .fc-ppl .pp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.fc-ppl .pp-chips span{font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid #8293a577}
+        .fc-ppl .pp-open,.fc-ppl .pp-back{width:100%;min-height:46px;margin-top:10px;border-radius:12px;border:1px solid #8293a577;background:#8293a51c;color:inherit;font:600 15px system-ui}
+        .fc-ppl .pp-back{width:auto;padding:0 16px;margin:0 0 6px}.fc-ppl .pp-link{display:inline-block;margin-top:8px;font-weight:600}
+        .fc-ppl [role=tablist]{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:8px 0;scrollbar-width:none}
+        .fc-ppl [role=tab]{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #8293a577;background:transparent;color:inherit;font:600 14px system-ui}
+        .fc-ppl [role=tab][aria-selected=true]{background:var(--accent,#ffa052);border-color:transparent;color:#111}
+        .fc-ppl .fl2{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-bottom:1px solid #8293a52e}
+        .fc-ppl .fl2-t{min-width:0}.fc-ppl .fl2 strong{display:block;font-size:15px}.fc-ppl .fl2 small{display:block;font-size:13px;line-height:1.4;opacity:.8;margin-top:2px}
+        .fc-ppl .pp-reset{margin-top:6px;padding:4px 0;border:0;background:none;color:inherit;font:600 13px system-ui;text-decoration:underline;opacity:.9}
+        .fc-ppl .pp-sw{flex:0 0 54px;width:54px;height:32px;border-radius:999px;border:0;background:#8293a566;position:relative;margin-top:2px;transition:background .18s}
+        .fc-ppl .pp-sw span{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px #0005}
+        .fc-ppl .pp-sw[aria-checked=true]{background:#2e9e5b}.fc-ppl .pp-sw[aria-checked=true] span{transform:translateX(22px)}
+        .fc-ppl .pp-sw:disabled{opacity:.5}
+        .fc-ppl .fl{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:3px 8px;padding:12px 0;border-bottom:1px solid #8293a52e}.fc-ppl .fl small{grid-column:1/-1;font-size:13px;opacity:.8}
+        .fc-ppl select{width:100%;min-height:44px;font-size:14px;border-radius:10px;background:transparent;color:inherit;border:1px solid #8293a577}.fc-ppl select option{color:#000}
+        .fc-ppl input[type=search]{width:100%;padding:12px;color:inherit;background:transparent;border:1px solid #8494a6;border-radius:12px;font-size:16px;margin:6px 0}
+        .fc-ppl [hidden]{display:none!important}.fc-ppl .fc-msg:not(:empty){padding:10px;border:1px solid currentColor;border-radius:12px}
+        .fc-ppl .fc-presets{margin:12px 0;padding:10px;border:1px solid #8293a555;border-radius:14px}.fc-ppl .fc-presets summary{padding:8px 0;font-weight:650}
+        .fc-ppl [data-preset-choices]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}
+        .fc-ppl .fc-presets button{font:600 14px/1.3 system-ui;color:inherit;min-height:44px;border:1px solid #8293a577;border-radius:12px;background:#8293a51c;padding:8px}
+        </style>
+        <div class="pp-list">${tools?`<p class="sm">This phone last refreshed ${esc(checked)}. ${esc(clock.error)}</p>`:''}
+          ${users.length>3?'<input type="search" data-pp-find placeholder="Find a person" aria-label="Find a person">':''}
+          ${users.map((u,i)=>(u.flags||={},`<div data-card="${i}" data-name="${esc((u.name+' '+u.email).toLowerCase())}">${card(u,i,false)}</div>`)).join('')}</div>
+        ${users.map((u,i)=>{
+          const tabs=TABS.map(([cat,label],t)=>{
+            const rows=FEATURES.filter(f=>category(f)===cat).sort(az).map(f=>row2(u,f,i)).join('')+(cat==='Nutrition'?legacyAI(u,i):'');
+            return rows?{t,label,rows}:null}).filter(Boolean);
+          return `<section class="pp-person" data-person="${i}" hidden>
+            <button type="button" class="pp-back" data-back>‹ All people</button>${card(u,i,true)}
+            <p class="sm fc-msg" aria-live="polite"></p>
+            ${presetPanel(u)}
+            <input type="search" data-pp-setting placeholder="Find a setting for ${esc(u.name||'this person')}" aria-label="Find a setting">
+            <div role="tablist" aria-label="Setting groups">${tabs.map((x,j)=>`<button type="button" role="tab" id="pp-tab-${i}-${x.t}" aria-controls="pp-panel-${i}-${x.t}" aria-selected="${!j}" tabindex="${j?-1:0}" data-tab="${x.t}">${esc(x.label)}</button>`).join('')}</div>
+            ${tabs.map((x,j)=>`<div class="group" role="tabpanel" id="pp-panel-${i}-${x.t}" aria-labelledby="pp-tab-${i}-${x.t}" data-panel="${x.t}" ${j?'hidden':''}>${x.rows}</div>`).join('')}
+            <p class="sm">Each switch saves straight away. A switch shows what this person gets now; Reset goes back to the default.</p>
+            ${tools?'<button class="fx-b" data-reset-features>Reset new feature overrides</button>':''}</section>`;
+        }).join('')}`;
+      // Open report counts per person (first page of the support inbox).
+      if(on('supportInbox'))(async()=>{try{const j=await post('/admin/support',{token:await getToken()});const n={};for(const r of j.reports||[])if((r.status||'open')!=='resolved')n[r.email]=(n[r.email]||0)+1;
+        host.querySelectorAll('[data-reports]').forEach(b=>{const c=n[b.dataset.reports];if(c){b.hidden=false;b.textContent=c+' open report'+(c>1?'s':'')}})}catch(_){}})();
+    } else
     host.innerHTML=`<style>.fc-ppl .fl{display:grid;grid-template-columns:minmax(0,1fr) 114px;gap:3px 8px;line-height:1.35;padding:10px 0;border-bottom:1px solid #8293a52e}
       .fc-ppl .fl strong{font-size:14px;text-align:left}.fc-ppl .fl select{grid-column:2;grid-row:1}.fc-ppl .fl small:empty{display:none}
       .fc-ppl .fl small{display:block;grid-column:1/-1;text-align:left;font-size:14px;line-height:1.42;opacity:.88}.fc-ppl select{width:100%;min-height:44px}
@@ -336,9 +407,15 @@
         }
       };
     }
+    function paintSwitch(b,u){
+      const k=b.dataset.fcKey,v=u.flags[k],def=b.dataset.def==='1';
+      b.setAttribute('aria-checked',String(typeof v==='boolean'?v:def));
+      const reset=b.closest('.fl2')?.querySelector('[data-fc-reset]');if(reset)reset.hidden=typeof v!=='boolean';
+    }
     function syncControls(controls,u){
       for(const s of controls){
         s.disabled=false;
+        if(s.getAttribute('role')==='switch'){paintSwitch(s,u);continue}
         if(s.tagName!=='SELECT')continue;
         const k=s.dataset.fcKey,v=u.flags[k];
         s.value=k==='aiMode'?readerMode(v):typeof v==='boolean'?(v?'1':'0'):'';
@@ -367,6 +444,34 @@
       }
     }
     host.onchange=e=>{if(e.target.matches('select[data-fc-key]'))update(e.target,false);};
+    if(v2){
+      const list=host.querySelector('.pp-list');
+      const show=i=>{list.hidden=i!=null;host.querySelectorAll('.pp-person').forEach(p=>p.hidden=String(i)!==p.dataset.person);(host.closest('dialog')||document.scrollingElement).scrollTop=0;};
+      host.addEventListener('click',e=>{
+        const o=e.target.closest('[data-open]');if(o)return show(+o.dataset.open);
+        if(e.target.closest('[data-back]'))return show(null);
+        const t=e.target.closest('[role=tab]');
+        if(t){const p=t.closest('.pp-person');p.querySelectorAll('[role=tab]').forEach(x=>{const sel=x===t;x.setAttribute('aria-selected',String(sel));x.tabIndex=sel?0:-1});
+          p.querySelectorAll('[data-panel]').forEach(x=>x.hidden=x.dataset.panel!==t.dataset.tab);return}
+        const sw=e.target.closest('.pp-sw');
+        if(sw&&!sw.disabled){const now=sw.getAttribute('aria-checked')==='true',next=!now,def=sw.dataset.def==='1';sw.value=next===def?'':next?'1':'0';return update(sw,false)}
+        const r=e.target.closest('[data-fc-reset]');
+        if(r){const s2=r.closest('.fl2').querySelector('.pp-sw');s2.value='';return update(s2,false)}
+      });
+      host.addEventListener('keydown',e=>{const t=e.target.closest('[role=tab]');if(!t||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+        const all=[...t.parentElement.children],n=all[(all.indexOf(t)+(e.key==='ArrowRight'?1:-1)+all.length)%all.length];n.focus();n.click()});
+      host.addEventListener('input',e=>{
+        if(e.target.matches('[data-pp-find]')){const q=e.target.value.trim().toLowerCase();list.querySelectorAll('[data-card]').forEach(c=>c.hidden=!!q&&!c.dataset.name.includes(q));}
+        if(e.target.matches('[data-pp-setting]')){
+          const p=e.target.closest('.pp-person'),q=e.target.value.trim().toLowerCase(),bar=p.querySelector('[role=tablist]');
+          bar.hidden=!!q;
+          p.querySelectorAll('[data-panel]').forEach(panel=>{
+            panel.querySelectorAll('.fl2,.fl').forEach(r=>r.hidden=!!q&&!(r.textContent+' '+(r.dataset.match||'')).toLowerCase().includes(q));
+            panel.hidden=q?!panel.querySelector('.fl2:not([hidden]),.fl:not([hidden])'):panel.dataset.panel!==bar.querySelector('[aria-selected=true]').dataset.tab;
+          });
+        }
+      });
+    }
     host.onclick=e=>{
       const b=e.target.closest('[data-reset-features],[data-preset],[data-preset-undo]');
       if(!b||b.disabled)return;

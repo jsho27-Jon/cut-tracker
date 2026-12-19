@@ -118,7 +118,7 @@ body:has(#v-workout.completed:not([hidden])) #savebar:has(#post-session[hidden])
 #finished-today{margin:12px 0;padding:18px}#finished-today h2{margin-top:6px}
 #finished-today .eyebrow{color:var(--lime)}#view-next{width:100%;margin-top:12px}
 html[data-centered] :is(button,.pill,.btn,.tag,.ib){text-align:center;justify-content:center;align-items:center}
-html[data-prefs] :is(label:has(#ap-theme),.grid4:has(#g-name),details:has([data-greet]),.old-prefs){display:none!important}
+html[data-prefs] :is(label:has(#ap-theme),.grid4:has(#g-name),details:has([data-greet]):not(:has(#rt-on)),.old-prefs){display:none!important}   /* 2.3.3: never hide the wrapped Workout preferences group that holds the rest timer */
 </style><style>
 .day-buttons{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .day-buttons .btn{flex:1 0 46px;min-height:44px;padding:6px}
@@ -1160,7 +1160,7 @@ function renderHero(){
 }
 function rowHTML(e,k,i){
   const v=(dd()[e.id]||{})[k+i]||{},tw=k==='m'?targetW(e,i):null;
-  const tap=FitcoFlags.on('tapSet');
+  const tap=checksOn();
   const lo=repLo(e),hi=repHi(e);
   const ph=k==='m'?(tw!=null?fmt(tw):(e.bw?'0':'lb')):'lb';let rp=k==='m'?`${lo}–${hi}`:'reps';
   let lab=k==='m'?`Set ${i+1}<small>${lo}–${hi} reps</small>`:`Drop ${i+1}<small>25% lighter than ${i?'drop '+i:'last set'}</small>`;
@@ -1175,7 +1175,7 @@ function rowHTML(e,k,i){
 }
 function renderList(){
   const PR=prTimeline(mySessions()).best;
-  $('#list').classList.toggle('fx-check',FitcoFlags.on('tapSet'));
+  $('#list').classList.toggle('fx-check',checksOn());
   $('#list').innerHTML=dayExercises().map((e,n)=>{
     const t=state.targets[e.id],tw=targetW(e,0),last=state.last[e.id],pr=PR[e.id],sp=specAdd(e);
     const lo=repLo(e),hi=repHi(e),wl=isWave(e)?`${WAVE_NAMES[waveSlot(e)]} day · `:'';
@@ -1185,7 +1185,7 @@ function renderList(){
     return `<article class="ex" data-fx-index="${n}"><div class="ex-h"><div class="num">${String(n+1).padStart(2,'0')}</div><div><h3>${esc(e.name)}</h3><div class="mg">${esc(e.mg)}${sp?` · <span class="spec">★ Specialization +${sp} set${sp>1?'s':''}</span>`:''}</div></div></div>
     ${fitOpt('liftGrid')?`<div class="tline lift-grid">${fitOpt('targetGuide')?`<button class="fx-guide" data-guide="${n}">Target${tgt}</button>`:`<span>Target${tgt}</span>`}<span>Last<b>${last?esc(last):'–'}</b></span><span>PR<b>${pr?fmt(pr.w)+' × '+pr.r:'–'}</b></span></div>`:`<div class="tline">${FitcoFlags.on('targetGuide')?`<button class="fx-guide" data-guide="${n}">Target ${tgt}</button>`:`<span>Target ${tgt}</span>`}<span>Last <b>${last?esc(last):'–'}</b></span>${pr?`<span>PR <b style="color:var(--lime)">${fmt(pr.w)} × ${pr.r}</b></span>`:''}</div>`}
     <div class="colh"><span></span><span>Weight · lb</span><span>Reps</span><span></span></div>
-    ${FitcoFlags.on('tapSet')&&!fitOpt('quietWorkout')?`<p class="fx-hint">Check a set to accept the numbers and start rest. Edit any value first.</p>`:''}
+    ${checksOn()&&!fitOpt('quietWorkout')?`<p class="fx-hint">Check a set to accept the numbers and start rest. Edit any value first.</p>`:''}
     <div class="rows">${rows}</div><div class="fx-actions">
     ${FitcoFlags.on('fillEmpty')?`<button class="btn" data-empty="${n}">Fill empty weights</button>`:''}
     ${fitOpt('clearExercise')?`<button class="btn ghost" data-clear-ex="${n}">Clear all</button>`:`<button class="btn ghost" data-fill="${esc(e.id)}">${FitcoFlags.on('fillEmpty')?'Refill all':'Fill weights'}</button>`}
@@ -1544,7 +1544,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -1592,9 +1592,13 @@ function renderAdmin(){renderAdminProgs();renderAdminBlock();renderAdminProg();r
     const title=panel.querySelector(':scope > h2');if(!title)continue;
     if(panel.querySelector('#fx-invite')||panel.querySelector('#fx-leave')){panel.hidden=true;continue}
     const group=document.createElement('details'),summary=document.createElement('summary');
-    if(title.textContent==='App settings')summary.textContent='Workout preferences';else summary.append(...title.childNodes);
+    const prefs=title.textContent==='App settings';
+    if(prefs)summary.textContent='Workout preferences';else summary.append(...title.childNodes);
     title.remove();group.append(summary,...panel.childNodes);panel.append(group);
+    if(prefs)panel.dataset.prefsPanel='1';
   }
+  /* 2.3.3: Workout preferences only holds the rest timer now, so it shows exactly when the timer is switched on for this person. */
+  const pp=document.querySelector('#v-admin > .panel[data-prefs-panel]');if(pp)pp.hidden=!fitOpt('restTimer');
 }
 let HOWTO0=null;
 function renderProgBar(){const sel=$('#prog-sel');if(!sel)return;   /* switching lives in Admin › Programs */sel.innerHTML=progList().map(m=>`<option value="${esc(m.id)}"${m.id===PROGS.active?' selected':''}>${esc(m.name)}</option>`).join('')}
@@ -2042,8 +2046,8 @@ document.addEventListener('input',ev=>{
   if(t.dataset.ex){
     const x=dd()[t.dataset.ex]||(dd()[t.dataset.ex]={}),key=t.dataset.k+t.dataset.i;
     const hadR=parseInt((x[key]||{}).r,10)>0;x[key]={...(x[key]||{}),[t.dataset.f]:t.value.trim()};
-    if(FitcoFlags.on('tapSet')){x[key].checked=false;t.closest('.row')?.querySelector('[data-done]')?.setAttribute('aria-pressed','false')}
-    if(!FitcoFlags.on('tapSet')&&t.dataset.f==='r'&&!hadR&&parseInt(x[key].r,10)>0){const ex=dayExercises().find(z=>z.id===t.dataset.ex);if(ex)startRest(ex,t.dataset.k,+t.dataset.i)}
+    if(checksOn()){x[key].checked=false;t.closest('.row')?.querySelector('[data-done]')?.setAttribute('aria-pressed','false')}
+    if(!checksOn()&&t.dataset.f==='r'&&!hadR&&parseInt(x[key].r,10)>0){const ex=dayExercises().find(z=>z.id===t.dataset.ex);if(ex)startRest(ex,t.dataset.k,+t.dataset.i)}
     if(t.dataset.f==='w'){if(t.dataset.k==='d')x[key].auto=0;   /* he typed this drop: keep it */
       const ex=dayExercises().find(z=>z.id===t.dataset.ex);if(ex)recalcDrops(ex)}
     const dot=document.querySelector(`[data-dot="${t.dataset.ex}-${key}"]`);if(dot)dot.classList.toggle('on',parseInt(x[key].r,10)>0);
@@ -2204,6 +2208,9 @@ document.addEventListener('click',async ev=>{
    program remains authoritative for next-session progression and history. */
 let focusDay='',focusAt=-1,awakeLock=null,restStamp='',awakeRequested=false;
 const fitOpt=k=>FitcoFlags.on(k);
+/* 2.3.3: check marks and the −/+ counter are separate admin switches under One-tap set completion. */
+function checksOn(){return FitcoFlags.on('tapSet')&&FitcoFlags.on('setChecks')}
+function counterOn(){return FitcoFlags.on('tapSet')&&FitcoFlags.on('setCounter')}
 function dayExercises(){
   const swaps=dd()._fxSwap||{};
   return PG[view].ex.map(e=>{
@@ -2221,7 +2228,7 @@ function rowProgress(e){
   for(const [k,total] of [['m',setsFor(e)],['d',e.drops]]){
     for(let i=0;i<total;i++){
       const v=x[k+i];
-      if(fitOpt('tapSet')?v?.checked:+v?.r>0)n++;
+      if(checksOn()?v?.checked:+v?.r>0)n++;
     }
   }
   return n;
@@ -2244,7 +2251,7 @@ function showWorkTools(){
     (focus?`<select id="fx-ex-select" aria-label="Go to exercise">${items.map((e,i)=>`<option value="${i}" ${i===focusAt?'selected':''}>${i+1}. ${esc(e.name)} (${rowProgress(e)}/${setsFor(e)+e.drops})</option>`).join('')}</select>`:'');
   document.querySelectorAll('#list article').forEach((a,i)=>{a.hidden=focus&&focusAt!==i});
   const card=[...document.querySelectorAll('#list article')].find(a=>!a.hidden);
-  if(fitOpt('tapSet'))stepsFor(card?.querySelector('[data-done][aria-pressed=false]')?.closest('.row'));
+  if(counterOn())stepsFor(card?.querySelector(checksOn()?'[data-done][aria-pressed=false]':'.row input')?.closest('.row'));
 }
 function resetRestRow(){
   rest=null;tickRest();
@@ -2287,7 +2294,7 @@ window.addEventListener('pagehide',stopAwake);
 window.addEventListener('fitco-flags',()=>{if(!fitOpt('restPlus')||!fitOpt('restTimer'))stopAwake()});
 function stepsFor(row){
   $('#list .fx-steps')?.remove();
-  if(!row||!fitOpt('tapSet'))return;
+  if(!row||!counterOn())return;
   row.insertAdjacentHTML('afterend',`<div class="fx-steps">${[['w','lb'],['r','reps']].map(([k,u])=>`<div class="fx-pair"><button type="button" data-step="${k}" data-delta="-1" aria-label="Decrease ${u}">−</button><span>${u}</span><button type="button" data-step="${k}" data-delta="1" aria-label="Increase ${u}">+</button></div>`).join('')}</div>`);
 }
 document.addEventListener('focusin',event=>{
@@ -2397,6 +2404,8 @@ function reviewFinish(){
     return `<div class="fx-review"><strong>${esc(e.name)} · ${logs.length}/${total}</strong>
       <small>${logs.map(s=>(s.k==='d'?'Drop ':'')+fmt(s.w)+' × '+s.r).join(' · ')||'Skipped'}</small></div>`;
   }).join('');
+  /* 2.3.3 quietReview: nothing skipped, missing, invalid or unusual means there is nothing to review. */
+  if(FitcoFlags.on('quietReview')&&sets.length&&!skipped&&!errs.length&&!invalid.length&&!missing.length&&!odd.length){save();return}
   const line=(a,l)=>a.length?`<p>${l} · ${esc([...new Set(a)].join(', '))}</p>`:'';
   const signature=JSON.stringify([dkey(d),state.dayIdx,sets,dd()]);
   openModal('Review workout',`<p>${esc(d.name)} · ${sets.length} entered · ${skipped} remaining</p>
@@ -2538,8 +2547,8 @@ document.addEventListener('click',ev=>{
     ls.set('tfc-ui-focus',!ls.get('tfc-ui-focus'));focusAt=-1;showWorkTools();
   }else if(b.id==='fx-awake')toggleAwake();
   else if(b.id==='rest-less'&&rest){rest.end-=15000;tickRest()}
-  else if(b.dataset.done&&fitOpt('tapSet'))commitSet(b);
-  else if(b.dataset.step&&fitOpt('tapSet'))bumpSet(b);
+  else if(b.dataset.done&&checksOn())commitSet(b);
+  else if(b.dataset.step&&counterOn())bumpSet(b);
   else if(b.dataset.guide!=null)showGuide(+b.dataset.guide);
   else if(b.dataset.liftHistory!=null)showLiftHistory(+b.dataset.liftHistory);
   else if(b.dataset.todaySwap!=null)daySwap(+b.dataset.todaySwap);
@@ -2650,8 +2659,8 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
   /* ---- 1.6.0 ---- */
   A('Feature flags','1.6.0','Rest timer off removes every rest timer field and its help text',async({assert})=>{asUser('beta@example.com');localStorage.setItem('fitco-flags',JSON.stringify({restTimer:false}));FitcoFlags.apply();showTab('admin');renderAdmin();await wait();
     try{const vis=[...document.querySelectorAll('[data-flag=restTimer]')].filter(shown);assert(!vis.length,vis.length+' rest pieces showing');assert(!shown($('#rt-comp'))&&!shown($('#rt-iso')),'rest time fields showing')}finally{localStorage.removeItem('fitco-flags');asUser(null)}});
-  A('Fields','1.6.0','App settings fields line up and fill their space',async({assert})=>{showTab('admin');renderAdmin();await wait();const fs=[...document.querySelectorAll('#ap-theme,#rt-on,#rt-comp,#rt-iso')].filter(shown).map(x=>x.getBoundingClientRect());
-    assert(fs.length>=2,'fields missing');assert(fs.every(r=>r.width>=130),'a field is too narrow');const rows={};fs.forEach(r=>{const k=Math.round(r.top/20);(rows[k]=rows[k]||[]).push(r.bottom)});assert(Object.values(rows).every(b=>Math.max(...b)-Math.min(...b)<2),'bottoms not even')});
+  A('Fields','1.6.0','App settings fields line up and fill their space',async({assert})=>{const keepFl=localStorage.getItem('fitco-flags');localStorage.setItem('fitco-flags',JSON.stringify({...JSON.parse(keepFl||'{}'),restTimer:true}));FitcoFlags.apply();try{showTab('admin');renderAdmin();await wait();const fs=[...document.querySelectorAll('#ap-theme,#rt-on,#rt-comp,#rt-iso')].filter(shown).map(x=>x.getBoundingClientRect());
+    assert(fs.length>=2,'fields missing');assert(fs.every(r=>r.width>=130),'a field is too narrow');const rows={};fs.forEach(r=>{const k=Math.round(r.top/20);(rows[k]=rows[k]||[]).push(r.bottom)});assert(Object.values(rows).every(b=>Math.max(...b)-Math.min(...b)<2),'bottoms not even')}finally{if(keepFl==null)localStorage.removeItem('fitco-flags');else localStorage.setItem('fitco-flags',keepFl);FitcoFlags.apply()}});
   A('Sets','1.6.0','Sets field is editable for progression exercises; progression adds on top',({assert,eq})=>{const keep=clone(settings),d=PG[0],e=d.ex.find(x=>!is531(x));assert(e,'no exercise');const s0=e.sets;
     try{settings={...settings,vp:{...settings.vp,on:true,perEx:1,muscles:[(e.m||[])[0]],step:1,every:1,blockStep:0}};e.sets=4;eq(setsFor(e,1,1),4+specAdd(e,1));eq(setsFor(e,3,1),6+specAdd(e,3));
       edit=null;aDay=0;renderAdminEx();const f=document.querySelector('#a-ex [data-p=sets]:not([disabled])');assert(f,'Sets field locked')}finally{settings=keep;e.sets=s0;edit=null}});
@@ -2673,8 +2682,39 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
   A('Run checks','1.6.1','The app behind the checks is hidden while they run',({assert})=>assert(document.documentElement.classList.contains('fc-qa-running')&&getComputedStyle($('#v-admin')).visibility==='hidden','app visible behind checks'));
   A('Help','1.6.1','Help card for everyone; Invite and log for admins only',async({assert})=>{asUser('beta@example.com');showTab('admin');renderAdmin();await wait();assert(shown($('#fx-help'))&&shown($('#fx-leave')),'no Help card');assert(!shown($('#fx-invite')),'user sees Invite');
     asUser('jsho27@gmail.com');assert(shown($('#fx-invite'))&&shown($('#fx-log')),'admin can’t see Invite');asUser(null);showTab('workout')});
-  A('Help','1.6.1','Tour has 3 screens and What’s new has notes',({assert})=>{FitcoExtras.tour(true);assert(document.querySelectorAll('#fx .fx-dots i').length===3,'tour');FitcoExtras.close();FitcoExtras.whatsNew(true);assert(/2\.3\.1/.test($('#fx h2').textContent),'notes');FitcoExtras.close()});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.3.1'));
+  A('Help','1.6.1','Tour has 3 screens and What’s new has notes',({assert})=>{FitcoExtras.tour(true);assert(document.querySelectorAll('#fx .fx-dots i').length===3,'tour');FitcoExtras.close();FitcoExtras.whatsNew(true);assert($('#fx h2').textContent.includes(self.TFC_VERSION)&&document.querySelectorAll('#fx li').length>0,'notes');FitcoExtras.close()});
+  /* ---- 2.3.3 ---- */
+  const withFlags=async(fl,fn)=>{const keep=localStorage.getItem('fitco-flags');localStorage.setItem('fitco-flags',JSON.stringify({...JSON.parse(keep||'{}'),...fl}));FitcoFlags.apply();try{return await fn()}finally{if(keep==null)localStorage.removeItem('fitco-flags');else localStorage.setItem('fitco-flags',keep);FitcoFlags.apply();renderAll()}};
+  const noFlags=async fn=>{const keep=localStorage.getItem('fitco-flags');localStorage.removeItem('fitco-flags');FitcoFlags.apply();try{return await fn()}finally{if(keep!=null)localStorage.setItem('fitco-flags',keep);FitcoFlags.apply();renderAll()}};
+  A('Rest timer','2.3.3','Rest timer is off by default for clients and admins',async({assert})=>noFlags(()=>{asUser('beta@example.com');assert(!FitcoFlags.on('restTimer'),'client default on');asUser('jsho27@gmail.com');assert(!FitcoFlags.on('restTimer'),'admin default on');asUser(null)}));
+  A('Rest timer','2.3.3','Switched on, the timer fields show and typing reps starts the countdown',async({assert})=>withFlags({restTimer:true},async()=>{showTab('admin');renderAdmin();await wait();
+    assert(shown($('#rt-on'))&&shown($('#rt-comp'))&&shown($('#rt-iso')),'timer fields hidden');showTab('workout');renderAll();rest=null;const keep=restCfg;restCfg={...restCfg,on:1};
+    try{const e=dayExercises().find(x=>!is531(x));if(e){startRest(e,'m',0);assert(rest,'countdown did not start')}}finally{restCfg=keep;rest=null;clearInterval(restIv);tickRest()}}));
+  A('Rest timer','2.3.3','Switched off, no countdown starts',async({assert})=>withFlags({restTimer:false},()=>{rest=null;const e=dayExercises().find(x=>!is531(x));if(e)startRest(e,'m',0);assert(!rest,'countdown started')}));
+  A('Set tools','2.3.3','Check marks and the counter are off by default',async({assert})=>noFlags(async()=>{showTab('workout');renderAll();await wait();assert(!document.querySelector('#list [data-done]'),'check marks showing');
+    const inp=document.querySelector('#list .row input');if(inp){inp.focus();inp.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));await wait();assert(!document.querySelector('#list .fx-steps'),'counter showing')}}));
+  A('Set tools','2.3.3','Check marks on, counter off: check marks show without the counter',async({assert})=>withFlags({tapSet:true,setChecks:true,setCounter:false},async()=>{showTab('workout');renderAll();await wait();
+    assert(document.querySelector('#list [data-done]'),'no check marks');const inp=document.querySelector('#list .row input');inp.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));await wait();assert(!document.querySelector('#list .fx-steps'),'counter showing')}));
+  A('Set tools','2.3.3','Counter on, check marks off: −/+ shows under the set being edited',async({assert})=>withFlags({tapSet:true,setChecks:false,setCounter:true},async()=>{showTab('workout');renderAll();await wait();
+    assert(!document.querySelector('#list [data-done]'),'check marks showing');const inp=document.querySelector('#list .row input');inp.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));await wait();
+    const st=document.querySelector('#list .fx-steps');assert(st&&st.previousElementSibling===inp.closest('.row'),'counter not under the set')}));
+  A('Set tools','2.3.3','Both need One-tap set completion',async({assert})=>withFlags({tapSet:false,setChecks:true,setCounter:true},()=>{assert(!checksOn()&&!counterOn(),'still on without the master switch')}));
+  A('Save review','2.3.3','All sets done and nothing unusual: Save finishes without the review',async({assert})=>{const c0=collect,s0=save,d0=dd;let saved=0;
+    try{const ex=dayExercises();collect=()=>({errs:[],sets:ex.flatMap(e=>Array.from({length:setsFor(e)+e.drops},(_,i)=>({ex:e.id,k:i<setsFor(e)?'m':'d',i,w:targetW(e,i)??(e.bw?0:100),r:8})))});dd=()=>({});save=()=>{saved++};
+      closeModal();reviewFinish();await wait();assert(saved===1,'did not save');assert($('#ovl').hidden,'review still opened')}
+    finally{collect=c0;save=s0;dd=d0;closeModal()}});
+  A('Save review','2.3.3','A skipped set still shows the review; switch off shows it every time',async({assert})=>{const c0=collect,s0=save,d0=dd;let saved=0;
+    try{const ex=dayExercises();const all=ex.flatMap(e=>Array.from({length:setsFor(e)+e.drops},(_,i)=>({ex:e.id,k:i<setsFor(e)?'m':'d',i,w:targetW(e,i)??(e.bw?0:100),r:8})));dd=()=>({});save=()=>{saved++};
+      collect=()=>({errs:[],sets:all.slice(1)});reviewFinish();await wait();assert(!saved&&!$('#ovl').hidden&&$('#m-title').textContent==='Review workout','no review for a skipped set');closeModal();
+      collect=()=>({errs:[],sets:all});await withFlags({quietReview:false},async()=>{reviewFinish();await wait();assert(!saved&&!$('#ovl').hidden&&$('#m-title').textContent==='Review workout','switch off skipped the review')})}
+    finally{collect=c0;save=s0;dd=d0;closeModal()}});
+  A('Lists','2.3.3','A to Z: word lists sorted, numbers and days kept, choice unchanged',({eq,assert})=>{const mk=h=>{const x=document.createElement('select');x.innerHTML=h;return x};
+    const a=mk('<option value="">Default</option><option value="z">Zebra</option><option value="b" selected>banana</option><option value="a">Apple</option>');FitcoPolish.sortSelect(a);eq([...a.options].map(o=>o.textContent).join(','),'Default,Apple,banana,Zebra');eq(a.value,'b');
+    const n=mk('<option>2:00</option><option>1:00</option><option>3:00</option>');FitcoPolish.sortSelect(n);eq(n.options[0].textContent,'2:00');
+    const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
+    const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
+  A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.3.3'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));

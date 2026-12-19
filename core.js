@@ -43,3 +43,52 @@ window.FitcoCore = (()=>{
   }
   return Object.freeze({createSheet,digest});
 })();
+
+/* 2.3.3 · Shared polish for the shell and both engines (each switch is a feature flag):
+   smoothTaps  removes the rectangle phones draw on a tapped button; keyboard focus outlines stay.
+   alphaLists  shows word lists A to Z. A list is skipped when any option has a digit (times, weights,
+               dates, days, numbered workouts) or names weekdays or months, so ordered lists keep their order.
+               Placeholder options (empty value, Default, Choose, Select, None) stay on top. Values and the
+               current choice never change; only the order on screen. Add data-noaz to opt a list out. */
+window.FitcoPolish = (() => {
+  const on = k => !!(window.FitcoFlags && window.FitcoFlags.on(k));
+  const DAYS = /\b(mon|tue|wed|thu|fri|sat|sun)(day)?\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b(today|tomorrow|yesterday)\b/i;
+  const TOP = /^(default|choose|select|none|pick)\b/i;
+  const text = o => (o.textContent || '').trim();
+  function sortable(sel) {
+    if (sel.dataset.noaz != null || sel.multiple || sel.querySelector('optgroup')) return false;
+    const opts = [...sel.options];
+    return opts.length >= 3 && !opts.some(o => /\d/.test(text(o)) || DAYS.test(text(o)));
+  }
+  function sortSelect(sel) {
+    if (!sortable(sel)) return false;
+    const opts = [...sel.options], keep = sel.value;
+    const top = opts.filter(o => o.value === '' || TOP.test(text(o)));
+    const rest = opts.filter(o => !top.includes(o)).sort((a, b) => text(a).localeCompare(text(b), undefined, { sensitivity: 'base' }));
+    const order = [...top, ...rest];
+    if (order.every((o, i) => o === opts[i])) return false;
+    sel.append(...order); sel.value = keep;
+    return true;
+  }
+  function sortAll(root) { if (on('alphaLists')) (root || document).querySelectorAll('select').forEach(sortSelect); }
+  let queued = false;
+  const observer = new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; sortAll(); }); });
+  function taps() {
+    let st = document.getElementById('fc-smooth-taps');
+    if (on('smoothTaps')) {
+      if (st) return;
+      st = document.createElement('style'); st.id = 'fc-smooth-taps';
+      st.textContent = '*,*::before,*::after{-webkit-tap-highlight-color:transparent!important}' +
+        ':is(button,a,summary,label,select,[role=button],[role=switch],[role=tab]):focus:not(:focus-visible){outline:none!important}';
+      (document.head || document.documentElement).appendChild(st);
+    } else if (st) st.remove();
+  }
+  function apply() {
+    taps();
+    if (on('alphaLists')) { sortAll(); observer.observe(document.documentElement, { childList: true, subtree: true }); }
+    else observer.disconnect();
+  }
+  const start = () => { apply(); addEventListener('fitco-flags', apply); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start);
+  return Object.freeze({ apply, sortSelect, sortable, sortAll });
+})();

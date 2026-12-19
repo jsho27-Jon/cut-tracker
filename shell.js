@@ -457,6 +457,8 @@ function more(){
  F.isAdmin()&&['Coach tools',[['people','People & features'],['invite','Invite a client'],supportAllowed()&&['support','Support inbox'],['logs','Invites and activity log'],ct&&['ctChecks','Run Tracker checks'],fit&&['fitChecks','Run Fitness checks']]],
  ['Support',[['report','Report a problem'],['logout','Sign out'],on('safeLeave')&&['leave','Leave FitCo.']]]
  ];
+ // 2.3.3 alphaLists: sections and the items inside them read A to Z.
+ if(on('alphaLists'))groups=groups.filter(Boolean).map(([t,items])=>[t,items.filter(Boolean).sort((a,b)=>a[1].localeCompare(b[1],undefined,{sensitivity:'base'}))]).sort((a,b)=>a[0].localeCompare(b[0]));
  page.innerHTML=head('The Fit Company · '+APP_VERSION,'More')+'<p>'+esc(F.me().email)+'</p>'+(!ct&&!fit?'<p>Ask your coach to enable your modules, then refresh access.</p>':'')+
  (!combined()&&on('workouts')&&!fallback?'<a href="../tfc-app/">Open Fitness</a>':fallback?'<a href="../cut-tracker/">Open Tracker</a>':'')+
  (on('helpWiki')?act('wiki','Help Center'):'')+(onlyWorkoutAlerts()?act('workoutAlerts','Reminder settings'):'')+(on('findSettings')?'<input type="search" style="width:100%" placeholder="Find settings or tools" aria-label="Find settings" id="search">':'')+
@@ -784,6 +786,29 @@ async function init(){
  }catch(e){startScreen(e.message||'Check your connection.')}
 }
 window.addEventListener('fitco-flags',accessChanged);
+/* 2.3.3 closeConfirm. A web app can't stop a swipe away from Recent apps, but it can catch Back.
+   A spare history entry absorbs the first Back press and asks. Press Back again (or Close) to leave;
+   Stay puts the spare entry back. Open dialogs close first. Photo viewers inside the engines keep
+   their own history entries, so Back still closes a photo before this asks. */
+let backGuard=false,leaving=false,guardTimer=0;
+function armBack(){if(!on('closeConfirm')||backGuard||leaving)return;try{history.pushState({fcBack:1},'');backGuard=true}catch(_){}}
+function closePrompt(){
+ const n=pending().reduce((a,b)=>a+b,0);
+ modal('<h2>Close The Fit Company?</h2><p>'+(n?esc(n+' change'+(n>1?'s are':' is')+' still waiting to upload. They stay on this phone and upload next time you open the app online.'):'Everything is saved.')+'</p><p>Press Back again to close.</p><div class="close-acts">'+
+  '<button class="action primary" type="button" id="stay-open">Stay</button><button class="action" type="button" id="leave-now">Close</button></div>');
+ $('#stay-open').onclick=()=>{clearTimeout(guardTimer);dialog.close();armBack()};
+ $('#leave-now').onclick=()=>{leaving=true;dialog.close();history.back();setTimeout(()=>{try{window.close()}catch(_){}},250)};
+ clearTimeout(guardTimer);guardTimer=setTimeout(()=>{if(!leaving){if(dialog.open&&$('#stay-open'))dialog.close();addEventListener('pointerdown',armBack,{once:true,capture:true})}},4000);
+}
+window.addEventListener('popstate',e=>{
+ if(!on('closeConfirm')||leaving||!backGuard)return;
+ backGuard=false;
+ if(dialog.open&&!$('#stay-open')){dialog.close();armBack();return}
+ closePrompt();
+});
+window.addEventListener('beforeunload',e=>{if(on('closeConfirm')&&!leaving&&pending().some(Boolean)){e.preventDefault();e.returnValue=''}});
+addEventListener('pointerdown',armBack,{once:true,capture:true});   // browsers only keep the entry after a real tap
+addEventListener('fitco-flags',()=>{if(on('closeConfirm'))armBack()});
 window.addEventListener('storage',e=>{if(e.key==='fitco-theme')theme();if(['fitco-me','fitco-flags','fitco-owner-v2'].includes(e.key))accessChanged()});
 setInterval(()=>{updatePill();if(ready&&route==='today'&&!page.contains(document.activeElement)&&!dialog.open){const top=page.scrollTop;today();page.scrollTop=top}},10000);
 setInterval(()=>{theme();if(ready&&A.token()&&navigator.onLine&&!document.hidden)F.refresh(A.token(),{app,sheet:link()})},300000);

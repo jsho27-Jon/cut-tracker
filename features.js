@@ -157,6 +157,19 @@ recordTypes Record categories
 plateauGuide Plateau insights
 workoutUndo Quick undo
 fitAdaptive Adaptive workout refresh`);
+  // 2.3.3: the rest timer becomes an admin choice, off unless switched on for a person.
+  group('fitness','restTimer Rest timer',{def:false});
+  // 2.3.3: one-tap set completion splits into two admin switches, both off by default.
+  group('fitness',`
+setChecks Set check marks
+setCounter Weight and reps counter`,{def:false});
+  // 2.3.3 build 2: the save review only appears when something needs a look.
+  group('fitness','quietReview Skip the review when everything is done');
+  group('tracker',`
+peopleV2 Person pages in People & features
+alphaLists A to Z lists
+smoothTaps Smooth taps
+closeConfirm Confirm before closing`);
   return list;
 })();
 
@@ -166,7 +179,14 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "smartTargets": "Suggests target changes at check-in. The user reviews suggestions before changing targets.",
   "reminders": "Allows users to choose weigh-in, photo, missed workout and upcoming phase alerts for their enabled modules. Off stops all phone reminders.",
   "swipeDays": "Lets the user move between food log dates with a horizontal swipe. Date buttons still work when off.",
-  "restTimer": "Offers a rest countdown between sets. The lifter chooses whether to start it in workout settings.",
+  "restTimer": "Offers a rest countdown between sets and shows Workout preferences (timer on or off, rest lengths) in App settings. Off by default.",
+  "setChecks": "Adds a check mark at the end of each set. One tap fills in the weight and reps, starts the rest timer and moves to the next set. Off by default; without it, typing the reps starts the timer. Needs One-tap set completion.",
+  "quietReview": "When every set is entered and nothing looks unusual, Save finishes the workout straight away. The review still appears for skipped sets, missing reps, invalid entries or weights far from the target. Needs Review before advancing.",
+  "setCounter": "Shows − and + buttons for weight and reps under the set being edited. Off by default. Needs One-tap set completion.",
+  "peopleV2": "Admin only. Lists people as summary cards and opens one person at a time on a page with tabs and on/off switches. Off returns to the single long list.",
+  "alphaLists": "Shows word lists A to Z: pick lists in settings, the More menu and its sections. Lists of numbers, times, days and workouts keep their order.",
+  "smoothTaps": "Removes the grey or blue rectangle phones draw when a button is tapped. Keyboard focus outlines stay.",
+  "closeConfirm": "Asks before the Back button leaves the app. Press Back again or tap Close to leave. Also warns if a closing browser tab still has changes waiting to upload.",
   "specialization": "Shows program controls for adding extra sets to selected muscles. Hiding these controls does not undo saved program changes.",
   "combined": "Adds permitted workout tools to the Tracker address. Turning this off leaves the separate workout address available to people with workout access.",
   "nutrition": "Opens food logging, meals and nutrition targets. Turning it off hides food tools and blocks new Gemini reads.",
@@ -300,7 +320,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "quietWorkout": "Hides routine progression hints below the exercise controls. Target calculations continue.",
   "lastDone": "Shows the latest completed session on Today and a completion summary after saving today’s workout.",
   "trainingDay": "Uses the training weekdays in program setup to show the scheduled routine or Rest day. It does not advance the rotation.",
-  "tapSet": "Adds set checkmarks and quick adjustments. Turning it off uses typed reps to trigger the rest timer.",
+  "tapSet": "Master switch for one-tap set tools. The check marks and the weight and reps counter each have their own switch as well. Turning it off uses typed reps to trigger the rest timer.",
   "finishReview": "Shows skipped sets and unusual entries before saving a session. Turning it off goes straight to the usual save action.",
   "restPlus": "Remembers a running rest timer, shows the next set and offers Keep awake on supported devices.",
   "fillEmpty": "Adds Fill empty weights for one exercise without replacing weights already entered.",

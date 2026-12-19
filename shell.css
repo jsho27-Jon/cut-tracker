@@ -120,3 +120,6 @@ nav .support-count{position:absolute;top:0;right:1px}
 #support-inbox small:empty{display:none}
 #support-inbox p{white-space:pre-wrap;overflow-wrap:anywhere}
 #support-inbox [data-go=logs]{display:block;margin-top:8px}
+
+/* 2.3.3 close check */
+.close-acts{display:flex;gap:10px;margin-top:12px}.close-acts button.action{flex:1;justify-content:center;text-align:center}.close-acts button.action:after{display:none}
