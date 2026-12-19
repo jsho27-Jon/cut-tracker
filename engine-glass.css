@@ -1,0 +1,123 @@
+/* Shared embedded Food, Check-ins, Workout, History and settings surfaces.
+   The parent owns the scene. An iframe cannot blur pixels in its parent. */
+html[data-embedded][data-glass] {
+  --eg-face: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font: var(--eg-face);
+  --cond: var(--eg-face);
+  --eg-scrim: rgba(4,14,29,.52);
+  --eg-base: rgba(11,29,51,.72);
+  --eg-lip: rgba(255,255,255,.22);
+  --eg-light: rgba(255,255,255,.10);
+  --eg-edge: rgba(214,235,255,.23);
+  --eg-tray: rgba(11,25,45,.89);
+  --eg-solid: #101e31;
+  --eg-control: rgba(228,243,255,.075);
+  --eg-glint: inset 0 1px 1px var(--eg-lip), inset 0 -1px 1px rgba(255,255,255,.07);
+  --eg-shadow: var(--eg-glint), 0 5px 15px rgba(0,9,28,.13);
+  --eg-surface: linear-gradient(144deg,var(--eg-light),transparent 43%,rgba(255,255,255,.032)),var(--eg-base);
+  --mute: #c4d1e0;
+  --ink-soft: #c4d1e0;
+  background: transparent;
+}
+html[data-embedded][data-glass][data-theme=light] {
+  --eg-scrim: rgba(234,244,255,.67);
+  --eg-base: rgba(255,255,255,.75);
+  --eg-light: rgba(255,255,255,.64);
+  --eg-lip: white;
+  --eg-edge: rgba(255,255,255,.85);
+  --eg-tray: rgba(248,252,255,.94);
+  --eg-solid: #f7fbff;
+  --eg-control: rgba(30,77,130,.06);
+  --eg-shadow: var(--eg-glint),0 5px 14px rgba(22,54,88,.08);
+  --ink-soft: #41556a;
+  --mute: #41556a;
+  --lime: #495e18;
+}
+html[data-embedded][data-glass][data-amoled] {
+  --eg-base: #0b0b0b;
+  --eg-light: transparent;
+  --eg-lip: rgba(255,255,255,.11);
+  --eg-edge: rgba(255,255,255,.16);
+  --eg-tray: #0a0a0a;
+  --eg-solid: #111;
+  --eg-scrim: black;
+}
+html[data-embedded][data-glass] body {
+  background:var(--eg-scrim);
+  font-family:var(--eg-face);
+  font-variant-numeric:tabular-nums;
+}
+html[data-embedded][data-glass] body::before {display:none}
+html[data-embedded][data-glass] :is(h1,h2,h3,.meal-title h3,.qbar .btn,.kcal-big .n) {
+  font-family:var(--eg-face);
+  letter-spacing:-.035em;
+  overflow-wrap:anywhere;
+}
+html[data-embedded][data-glass] :is(.card h2,.meal-title h3,.sheet-head h3,.panel h2,.day h3) {
+  font-size:20px;
+  font-weight:680;
+  line-height:1.18;
+}
+html[data-embedded][data-glass] .kcal-big {flex-wrap:wrap;gap:3px 9px}
+html[data-embedded][data-glass] .kcal-big .n {font-size:clamp(33px,10vw,43px);font-weight:720}
+html[data-embedded][data-glass] :is(.card.glass,.hero,.ex,.day,.panel,.empty,.kpi,.cue,.datebar,.tabs) {
+  background:var(--eg-surface);
+  box-shadow:var(--eg-shadow);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+html[data-embedded][data-glass] :is(.card.glass:not(.fatal),.hero,.ex,.day,.panel,.empty,.kpi,.cue:not(.alert),.datebar,.tabs) {
+  border-color:var(--eg-edge);
+}
+html[data-embedded][data-glass] :is(.card.glass,.hero,.ex,.day,.panel,.empty) {border-radius:25px}
+html[data-embedded][data-glass] :is(.kpi,.cue,.aex,.hist) {border-radius:17px}
+html[data-embedded=fitness][data-glass] :is(.hero,.ex,.day,.panel,.empty,.kpi,.cue,.modal)::before,
+html[data-embedded=fitness][data-glass] :is(.hero,.ex,.day,.panel,.empty,.kpi,.cue,.modal)::after {display:none}
+html[data-embedded][data-glass] :is(.aex,.hist,.lift-grid>div,.hero-grid>div) {
+  background:var(--eg-control);
+  box-shadow:var(--eg-glint);
+}
+html[data-embedded][data-glass] :is(.qbar,.bar-save,.fk-compact,.sheet,.drawer,.menu-pop,#ovl .modal,dialog.food-confirm) {
+  background:var(--eg-tray);
+  border-color:var(--eg-edge);
+  box-shadow:var(--eg-shadow);
+  -webkit-backdrop-filter:blur(18px) saturate(135%);
+  backdrop-filter:blur(18px) saturate(135%);
+}
+html[data-embedded][data-glass] .qbar {border-radius:32px}
+html[data-embedded][data-glass] :is(.chips button,.btn,.icon-btn,.ib,.badge,.save) {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  box-shadow:var(--eg-glint);
+}
+html[data-embedded][data-glass] :is(.icon-btn,.btn.soft,.btn.ghost,.chips button:not([aria-pressed=true])) {
+  background:var(--eg-control);
+  border-color:var(--eg-edge);
+}
+html[data-embedded=tracker][data-glass] .btn:not(.soft,.danger,.ghost,.meal-actions .btn,[disabled]),
+html[data-embedded=fitness][data-glass] :is(.btn.pri,.save):enabled {
+  color:#081829;
+  background:linear-gradient(180deg,#ffffff4a,transparent 62%),var(--pick,#ffa052);
+  box-shadow:inset 0 1px 1px #ffffffa6,0 3px 10px #0012281a;
+}
+html[data-embedded][data-glass] :is(button,input,select,textarea,summary):focus-visible {
+  outline:3px solid var(--accent,var(--blue));
+  outline-offset:2px;
+}
+html[data-embedded][data-glass][data-motion=off] :is(.tabs button,.bar>i,.pr-cheer,.meal,.card,.hero,.plate) {
+  transition:none;
+  animation:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-embedded][data-glass]:is([data-motion=subtle],[data-motion=immersive]) :is(.btn,.icon-btn,.ib,.save) {
+    transition:scale .16s cubic-bezier(.22,.75,.32,1),box-shadow .16s;
+  }
+  html[data-embedded][data-glass]:is([data-motion=subtle],[data-motion=immersive]) :is(.btn,.icon-btn,.ib,.save):enabled:active {
+    scale:.975;
+  }
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  html[data-embedded][data-glass] body {--eg-tray:var(--eg-solid);--eg-base:var(--eg-solid);background:var(--eg-solid)}
+}
+
+html[data-embedded=fitness] #savebar{z-index:8}

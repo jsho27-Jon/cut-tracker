@@ -7,38 +7,45 @@ const files={
   "cards.js": "ba8b35447a277ee5cb78196a2cdc3dd8f9d32f6704a308957c37437bb4008c5f",
   "config.js": "b5f0b51f53d2c355ecb3694847c07b3a3b6b81cdc12b135d0fea10cff47dd54a",
   "core.js": "6fdb9ff194a17831759f9587d81d4a839ea229958af32e899c589a59ec42989a",
+  "engine-glass.css": "934d0dbdeff1350ce6aaa523aa9363c6b62d377bc3ea843f953ca87058de5832",
   "extras.js": "db6758fc01bed0453608d1bb5560cd2f74d6f17990a5c3d5d331ba83bfd8bd9f",
-  "features.js": "8d4913ff40644470db3e69ea4333ca7561869af2d4b60f28af97c217bbe3f3ab",
+  "features.js": "7b4019e96b9e32ed97d9b4fe5e1ee5ba49e2874fc2ae7be0fe9f065a2841e203",
   "fitness-config.js": "df576a0bd08f6ef910f422a0136dda25552f13cd1e901a0285c927de05f029a1",
-  "fitness.html": "319630cee82bea82fe219c9d9471e847303b30a206361e5124d0dc68f6b41442",
-  "flags.js": "c7131986fe5afd95ade66cf503ab703d25cf0a90f435df5334f6ef6521b3ea56",
+  "fitness.html": "37c0da104c8afded57d8a1b3569454d3158a8128917d0fa396ad66adaab06bdd",
+  "flags.js": "09195f9b6ef4eb0e042cd6350f50dc3aa14178c4326725f7e482df299852dea4",
   "food.css": "75be114aeddba29f9f02f3fbd3339a0757111e8530c4cc50900871830c76c3b3",
   "food.js": "6d683ad05f78b8d19b5a7b85602bebe7302edd67e107cb417b61ff63fb63d2fd",
-  "guard.js": "a7b56cb93c30ad2547852f5398789b50e15127bcdb9a4bf400b1f93081d55228",
+  "glass.css": "14a857e6903c6d37d8eb9f4399673e1a4b8d00509731169dd9231e78672913bd",
+  "guard.js": "904fd81fd946339f16da324a19b03b2b5f934157977228d91152e557b8d57194",
   "icon-192.png": "3a36170a4ec2afff1ae0a2671f0e2f13b7cfa3d55b05e62ae4b0a12db81bfd2f",
   "icon-512.png": "2c41db8097e5157b06089bd5e6a61af95edec388184ab8dbd6852c2e6e01e6fe",
   "icon-maskable-512.png": "284b3e0aeb20ad980f0fe552b1a173e455ae10ed94382ebf2958bf1a08e324ca",
-  "index.html": "b4d2ec377141f984f215f404f2646d031ce1c2a1b6336fb3a21ff140eb469790",
+  "index.html": "adfc17b1e37f08e1cb9af4b7906b96554516fb9417ebbcd9ab4d77eaedfffa7e",
   "logo.png": "ac2f5ec82eaae0d215bda6bd35724caf9f171f881e493c437d428cf9b28686a5",
   "manifest.webmanifest": "c295cec53901df270d45513d9d1f8299ced204df7a420dbe1f8b0f2cf35c8051",
   "planner.js": "ddd4064be345e2263b7f71189aaddee2939cf8c90832ed9e374c251cb7f187d3",
   "ptr.js": "ce01b52d4cff3813513c3c216a5fbc2beb8b2a1c326e03042edb7bb8ece3b620",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "9b81305313282f0fb3a304b5d50a35dc80ee322546c9c60add2660b7c463271f",
+  "qa-tests.js": "b546c78263aebc057ac0f12716b64231642dec8eb60c8b7b627199629226a2f8",
   "qa.js": "ec9f05c6b830924f6bc02b30662eedf7691a08b5809a5645ca93215bd39ad912",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.css": "cb5f12e1ef6155e8c6ed42e70bc3637476cda0d2c2c556e29e80d499650f9ae2",
   "reports.js": "66192650d8352b8cd3466e84abde3b594bf6e075f6b893cd5f63cac18e393489",
+  "scenes.js": "8ae0c913c4729293775fc74059eea2ee87efea8dbca3c6f4c4323c134846808d",
   "shell.css": "ab978caa7ee2a06da8f44bdde90c592e9b325da1e88b64bdf1d0398902f13ddf",
-  "shell.js": "f59b25518017b54137c618beb39096575097c93d4b05a80ce0a612b963850c9f",
+  "shell.js": "b2d873a5a939ab79f7d6b36cbba0d15d5302f7f677d7db932c4a22b821235485",
   "signals.js": "ee608fa40521ea672a7bd9f54427a735e519abe77254638f4f0e2585c4de2d43",
-  "tracker-checkins.js": "390ab595eaae903e134cf5dcb81b33abeabcff76781a0e9da9c25a1612eea193",
+  "tracker-checkins.js": "e157f44efe951d39a9161956a8e724792c9d5cfc1e5d88d6069fe1f8c38211a4",
   "tracker-setup.js": "ba9c8ca9a38dc6244414c0b34a982a06a2e8a6679edd7084b4b7dbce2185d973",
   "tracker-store.js": "b359fc277287e586bc3d1bb34025fd999a2f3429d2271cf912a814d3c36bcb4f",
-  "tracker.html": "7eb6330a965816273fad9b41577060ba9a2a7f6b93c8518386f67d2575558f0c",
-  "version.js": "eb7f28e38e9264313f5b8ab323a877ceab3b9cd206e8271b8a679f05c92a979e"
+  "tracker.html": "26fb58ac33dde8c990d58a4a8bbff7184ed1da550c6b3f3d99e0bfdb20bb7434",
+  "version.js": "0bc931a51a0281aa373a0850940c14dcd4f54e796ff571e2248a29d69393891e",
+  "wiki.css": "d7a335e5989d152be16d84e4c7b9a7c2fa45e91b0e61c6ba3ab9a4a01c8bd70d",
+  "wiki.js": "fc365e8a8f6713c35125c69e412bbcb4d16304b42cc8bd0938cf0a87d08f384e",
+  "workout-dates.css": "20bf8dc2eca29b0e70ffbcf500187a88715fbd1da044dae92c71651cbf1faf55",
+  "workout-dates.js": "2e6786e25581bff4bb10fe5b02102a3cf43b842ba9167099241afadc62fd8e66"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-5042d12225ea';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-950e1aae2878';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(cacheName);
  await Promise.all(Object.entries(files).map(async ([path,want])=>{
@@ -79,7 +86,7 @@ self.addEventListener('notificationclick', (event) => {
   const url = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const w of wins) if (w.frameType==="top-level" && w.url.startsWith(self.registration.scope)) { await w.focus(); try { const remind=new URL(url).hash.split('=')[1];if(['weigh','photo'].includes(remind))w.postMessage({remind}); } catch (e) {} return; }
+    for (const w of wins) if (w.frameType==="top-level" && w.url.startsWith(self.registration.scope)) { await w.focus(); try { const remind=new URL(url).hash.split('=')[1];if(['weigh','photo','phase','workout'].includes(remind))w.postMessage({remind}); } catch (e) {} return; }
     await self.clients.openWindow(url);
   })());
 });

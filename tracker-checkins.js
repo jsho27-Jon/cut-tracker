@@ -37,7 +37,7 @@ window.Checkins=(()=>{
     if(!window.FITCO_EMBED)return;
     for(const h of $$('section h2',v)){
       const s=h.closest('section'),name=h.textContent.trim();
-      if((!on('nutrition')&&/^(Bookings|Custom foods|Targets|Plan settings|Pending photos|Photo reader)/.test(name))||(!on('nutrition')&&!on('weight')&&/^(Phase|Plan settings)/.test(name))||(!on('weight')&&!on('photos')&&name==='Reminders'))s.remove();
+      if((!on('nutrition')&&/^(Bookings|Custom foods|Targets|Plan settings|Pending photos|Photo reader)/.test(name))||(!on('nutrition')&&!on('weight')&&/^(Phase|Plan settings)/.test(name))||(!on('weight')&&!on('photos')&&!on('nutrition')&&!on('workouts')&&name==='Reminders'))s.remove();
     }
     const card=$('[data-card=photos]',v);
     if(card&&on('photos')&&FitcoFlags.on('comparePhotos')){

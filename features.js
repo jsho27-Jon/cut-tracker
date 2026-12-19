@@ -75,6 +75,15 @@ gestures Gesture controls
 findSettings Settings search
 clientSummary Workout summary in Progress
 foodConfirm Confirm food removal
+glassUI Liquid Glass
+scenePicker Scene backgrounds
+sceneMotion Background motion
+liquidGauge Liquid calorie gauge
+macroBars Macro progress bars
+shortPhase Short phase badge
+helpWiki Help Center
+workoutDates Workout date browsing
+recoveryGuide Rest day recovery
 phaseBadge Match phase and day badges
 progressTabs Progress sections
 personalReports Personal reports
@@ -148,7 +157,7 @@ fitAdaptive Adaptive workout refresh`);
 window.FITCO_FLAG_HELP = Object.freeze({
   "photoRead": "Allows Gemini to read meal and label photos with Nutrition. Manual entry stays available. The photo reader must also be set to Gemini.",
   "smartTargets": "Suggests target changes at check-in. The user reviews suggestions before changing targets.",
-  "reminders": "Enables phone reminders for weigh-ins and progress photos. Turning it off stops those reminders and can remove the phone subscription.",
+  "reminders": "Allows users to choose weigh-in, photo, missed workout and upcoming phase alerts for their enabled modules. Off stops all phone reminders.",
   "swipeDays": "Lets the user move between food log dates with a horizontal swipe. Date buttons still work when off.",
   "restTimer": "Offers a rest countdown between sets. The lifter chooses whether to start it in workout settings.",
   "specialization": "Shows program controls for adding extra sets to selected muscles. Hiding these controls does not undo saved program changes.",
@@ -215,6 +224,15 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "findSettings": "Adds a search box to App settings to filter the available controls.",
   "clientSummary": "Adds a summary of saved workouts to Progress when the person has workout access.",
   "foodConfirm": "Asks before deleting food or replacing meals in a centered dialog. Hides the Undo pill. Turn off to use the earlier prompts and Food undo setting.",
+  "glassUI": "Rounds cards, adds translucent surfaces and floats the navigation bar across the app. Classic styling returns when disabled.",
+  "scenePicker": "Lets this person select an ocean, space, stylized waves or Classic background on this device.",
+  "sceneMotion": "Allows Subtle or Immersive animation. Off stops decorative motion. Device reduced motion takes priority.",
+  "liquidGauge": "Offers a water gauge instead of the calorie bar when a calorie target is available.",
+  "macroBars": "Displays daily protein, carbs and fat against their targets with individual bars.",
+  "shortPhase": "Shows the eating phase name without the word Phase beside the day type in Food.",
+  "helpWiki": "Adds the searchable illustrated Wiki in More, with troubleshooting, tours and admin-only controls.",
+  "workoutDates": "Adds date arrows, a date picker and day swiping on Workout. Dates outside today are read-only.",
+  "recoveryGuide": "Offers timed five-minute stretching and ten-minute beginner yoga on rest days with Workout date browsing.",
   "phaseBadge": "Uses the same size, padding and color treatment for phase and day on Food. Requires the Food phase pill.",
   "progressTabs": "Adds Trends and Reports to Progress for permitted modules. Turning it off restores the previous navigation.",
   "personalReports": "Lets the current user preview personal reports using data on this device. Disabling this hides both export formats.",

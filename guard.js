@@ -22,7 +22,8 @@
         };
         window.FITCO_SANDBOX=true;window.FITCO_QA=true;
       } catch(e) { window.stop(); throw e; }
-    }else if(parent!==window && parent.FitcoShell?.permits(module)){
+    }else if(parent!==window && (parent.FitcoShell?.permits(module)||
+      (module==='tracker'&&location.search==='?reminders=1'&&parent.FitcoShell?.permitsReminderFrame?.(window)))){
       window.FITCO_EMBED=module;
       document.documentElement.dataset.embedded=module;
     }else{

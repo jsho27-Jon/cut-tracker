@@ -311,7 +311,8 @@ html[data-embedded].fc-polish button:focus-visible{outline:3px solid #ffa052;out
 html[data-embedded].fc-polish .card{border-radius:19px}
 html[data-embedded].fc-polish .icon-btn{min-width:44px;min-height:44px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-</style></head>
+</style><link rel="stylesheet" href="engine-glass.css">
+</head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-glow"></div><img class="sp-icon" src="icon-512.png?v=8a1" alt=""><img class="sp-logo" src="logo.png" alt=""><div class="sp-text"><p class="sp-greet" id="sp-greet"></p><p class="sp-brand">The Fit <b>Company</b> <small>by JBS</small></p></div></div>
 <script>(function(){var g=document.getElementById('sp-greet');if(g)g.textContent=(function(){var h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4,g=['Early morning','Good morning','Good afternoon','Good evening','Late night'],n='';try{var c=JSON.parse(localStorage.getItem('fitco-greet')||'null');if(c&&c[i])g[i]=c[i];n=(localStorage.getItem('fitco-name')||'').trim()}catch(e){}return g[i]+(n?', '+n:'')})();setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},3000)})()</script>
@@ -419,7 +420,10 @@ const DEFAULTS = {
   rem_weigh_on: '1', rem_weigh_time: '07:00', rem_weigh_days: '0,1,2,3,4,5,6', rem_photo_on: '1', rem_photo_time: '08:00', rem_skip_done: '1'
 };
 const LS_DB = 'ct_db_v1', LS_Q = 'ct_queue_v1', LS_META = 'ct_meta_v1', LS_DRAFT = 'ct_drafts_v1';
-TrackerStore.restore();
+const reminderOnly=!!window.FITCO_EMBED&&new URLSearchParams(location.search).get('reminders')==='1';
+const reminderOwner=FitcoFlags.me()?.email;
+const localReminderKey='fitco-workout-reminders-'+reminderOwner;
+if(!reminderOnly)TrackerStore.restore();
 let DB = loadJSON(LS_DB) || { tables: {} };
 for (const t of Object.keys(SCHEMA)) DB.tables[t] = DB.tables[t] || {};
 let QUEUE = loadJSON(LS_Q) || [];
@@ -432,7 +436,7 @@ QUEUE.forEach(op=>{
 });
 let META = loadJSON(LS_META) || { lastSync: null, synced: {}, consented: false, lastError: null };
 let DRAFTS = loadJSON(LS_DRAFT) || {};
-function loadJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function loadJSON(k) { if(reminderOnly&&[LS_DB,LS_Q,LS_META,LS_DRAFT].includes(k))return null; try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function writeLS(k, v) {
   try { localStorage.setItem(k, JSON.stringify(v)); return true; }
   catch (e) {
@@ -441,7 +445,7 @@ function writeLS(k, v) {
     catch (e2) { showBanner('This phone is out of storage for the tracker. Export your data from Admin, then free up space.', null); throw e2; }
   }
 }
-function persist() { TrackerStore.save(); }
+function persist() { if(!reminderOnly)TrackerStore.save(); }
 function T(tab) { return DB.tables[tab]; }
 function keyOf(tab, rec) { const k = rec[SCHEMA[tab].key]; return DATE_KEYED.has(tab) ? normDate(k) : String(k); }
 function pruneLocalImages() {
@@ -823,6 +827,7 @@ async function pull(light) {
   } finally { SYNC.pulling = false; renderPill(); }
 }
 async function syncNow(reason) {
+  if(reminderOnly)return false;
   if (window.FITCO_QA || window.FITCO_QA_HOLD || !navigator.onLine || TrackerStore.locked()) return false;
   if(window.FITCO_EMBED&&!parent.FitcoShell.permits('tracker'))return false;
   if(!window.FITCO_QA&&reason!=='setup'&&FitcoFlags.me()?.email!=='jsho27@gmail.com'&&!loadJSON(LS_SHEET_URL)&&!META.lastSync&&!QUEUE.length)return false;
@@ -842,7 +847,10 @@ async function trackerSyncPass(reason) {
     await TrackerSetupFlow.verify(FA.token(), SHEET_ID());
     await flush(); await pull(light); if(TrackerSetupFlow.module('nutrition')) materializeAll(); await flush();
     if (signedIn() && !QUEUE.length && !META.lastError) TrackerSetupFlow.synced();
-    if(signedIn()&&!META.lastError)FoodKit.wake();
+    if(signedIn()&&!META.lastError){
+      FoodKit.wake();
+      if(pushState()==='on'&&lastReminderSettings!==JSON.stringify(remSettings()))refreshReminders();
+    }
   }
   catch (e) { META.lastError = e.message; if (e.kind==='guard' && reason!=='open' && reason!=='tick') showBanner(e.message,null); }
   finally { softRender(); }
@@ -1518,6 +1526,14 @@ function inputBusy() { const a = document.activeElement; return a && $('#view').
 function softRender() { if (inputBusy() || (window.FitcoCards && FitcoCards.isEditing('ct-progress') && UI.tab === 'cut')) { UI.pendingRender = true; renderPill(); return; } render(); }
 const adminOpen=new Set();
 function render() {
+  if(reminderOnly){
+    UI.tab='reminders';
+    const view=$('#view');
+    $('#qbar').classList.add('hidden');
+    view.innerHTML=reminderOwner&&FitcoFlags.me()?.email===reminderOwner&&FitcoFlags.on('workouts')&&FitcoFlags.on('reminders')?remindersAdminHtml():'Reminders are unavailable.';
+    Checkins.decorate(view);
+    return;
+  }
   document.documentElement.toggleAttribute('data-centered',FitcoFlags.on('centerLabels'));
   if(!TrackerSetupFlow.module('nutrition')&&UI.tab==='food')UI.tab='cut';
   if(window.FITCO_EMBED&&UI.tab==='cut'&&!FitcoFlags.on('photos')&&!FitcoFlags.on('weight'))UI.tab='food';
@@ -1566,8 +1582,8 @@ function viewFood() {
     <button class="icon-btn" data-act="dayNext" aria-label="Next day">›</button></div>
     <div id="reloadDay" class="reload-day hidden"><span class="muted">Still checking for updates…</span> <button data-act="reloadDay">Reload this day</button></div>
   <section class="card glass">
-    ${!matchBadges&&FitcoFlags.on('phaseLabel')?'<div class="phase-now '+(FitcoFlags.on('phasePill')?'phase-pill':'')+'">Phase <strong>'+esc(PHASE_NAME[tg.phase]||tg.phase)+'</strong></div>':''}
-    <div class="row wrap">${matchBadges?`<span class="phase-now phase-pill badge ${isTrainingDay(UI.day)?'blue':'olive'}">Phase <strong>${esc(PHASE_NAME[tg.phase]||tg.phase)}</strong></span>`:''}<span class="badge ${tg.maintenanceDay ? 'warn' : 'olive'}">${tg.maintenanceDay ? `Maintenance day: ${fmt(tg.kcal)} kcal${tg.phaseKcal != null && tg.kcal > tg.phaseKcal ? ` (+${fmt(tg.kcal - tg.phaseKcal)}, all as carbs)` : ''}. No making up.` : FitcoFlags.on('phaseLabel')?(isTrainingDay(UI.day)?'':'Rest day'):PHASE_NAME[tg.phase] || tg.phase}</span>${isTrainingDay(UI.day) ? '<span class="badge blue">Training day</span>' : ''}</div>
+    ${!matchBadges&&FitcoFlags.on('phaseLabel')?'<div class="phase-now '+(FitcoFlags.on('phasePill')?'phase-pill':'')+'">'+(FitcoFlags.on('shortPhase')?'':'Phase ')+'<strong>'+esc(PHASE_NAME[tg.phase]||tg.phase)+'</strong></div>':''}
+    <div class="row wrap">${matchBadges?`<span class="phase-now phase-pill badge ${isTrainingDay(UI.day)?'blue':'olive'}">${FitcoFlags.on('shortPhase')?'':'Phase '}<strong>${esc(PHASE_NAME[tg.phase]||tg.phase)}</strong></span>`:''}<span class="badge ${tg.maintenanceDay ? 'warn' : 'olive'}">${tg.maintenanceDay ? `Maintenance day: ${fmt(tg.kcal)} kcal${tg.phaseKcal != null && tg.kcal > tg.phaseKcal ? ` (+${fmt(tg.kcal - tg.phaseKcal)}, all as carbs)` : ''}. No making up.` : FitcoFlags.on('phaseLabel')?(isTrainingDay(UI.day)?'':'Rest day'):PHASE_NAME[tg.phase] || tg.phase}</span>${isTrainingDay(UI.day) ? '<span class="badge blue">Training day</span>' : ''}</div>
     <div class="kcal-big mt"><span class="n">${fmt(tot.kcal)}</span><span class="muted">of ${kcalText} kcal · ${remK == null ? '' : remK >= 0 ? `${fmt(remK)} left` : `${fmt(-remK)} over`}</span></div>
     <div class="bar ${tg.kcal && tot.kcal > (tg.kcalHigh || tg.kcal) * 1.02 ? 'over' : ''}" style="height:14px"><i style="width:${tg.kcal ? Math.min(100, (tot.kcal / (tg.kcalHigh || tg.kcal)) * 100) : 0}%"></i></div>
     ${macroBar('Protein', tot.protein, tg.proteinMax || tg.proteinMin, 'g', { floor: tg.proteinMin, targetText: tg.proteinMin && tg.proteinMax && tg.proteinMin !== tg.proteinMax ? `${tg.proteinMin}–${tg.proteinMax}` : null, overTol: 1.15, note: pFloor > 0 ? `${fmt(pFloor)} g to floor` : 'floor met ✓' })}
@@ -1832,11 +1848,13 @@ function tgFromKcal() {
   c.value = carbs; $('#tg_break').innerHTML = macroBreakdown(p, carbs, f, num($('#tg_kcal').dataset.saved)) + (carbs === 0 && kcal < 4 * p + 9 * f ? ' <span style="color:var(--warn)">– that\'s fewer calories than protein and fat alone; lower fat or raise calories.</span>' : '');
 }
 function targetsForm(phase) {
+  const next=upcomingPhases().find(d=>phaseOn(d).phase===phase);
   const t = settingsTargets(phase); const v = (x) => (x == null ? '' : x);
   const auto = macroKcal(t.proteinMin, t.carbs, t.fat);
   return `<div class="grid2"><div><label class="f" id="tg_kcal_l">Calories (type a number and carbs adjust)</label><input class="in" inputmode="numeric" id="tg_kcal" data-saved="${v(t.kcal)}" value="${auto != null ? auto : v(t.kcal)}"></div><div><label class="f">Calories high (range, optional)</label><input class="in" inputmode="numeric" id="tg_kcalHigh" value="${v(t.kcalHigh)}"></div></div>
   <div class="grid2"><div><label class="f">Protein floor (g)</label><input class="in" inputmode="numeric" id="tg_proteinMin" value="${v(t.proteinMin)}"></div><div><label class="f">Protein top (g)</label><input class="in" inputmode="numeric" id="tg_proteinMax" value="${v(t.proteinMax)}"></div></div>
   <div class="grid2"><div><label class="f">Carbs (g)</label><input class="in" inputmode="numeric" id="tg_carbs" value="${v(t.carbs)}"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="numeric" id="tg_fat" value="${v(t.fat)}"></div></div>
+  ${next&&FitcoFlags.on('reminders')?`<label class="toggle-row glass"><input type="checkbox" id="tgFuture" data-date="${esc(next)}"> Also update the saved targets for ${esc(PHASE_NAME[phase])} starting ${longDate(next)}</label>`:''}
   <p class="muted small" id="tg_break">${macroBreakdown(t.proteinMin, t.carbs, t.fat, t.kcal)}</p>
   <div class="grid2"><div><label class="f">Fiber target (g/day, every phase)</label><input class="in" inputmode="numeric" id="fiberT" value="${esc(S('fiber_g'))}"></div></div>
   <p class="muted small">Fiber doesn't change the calorie target; it gets its own bar on the Food tab.</p>
@@ -2066,9 +2084,22 @@ function openSwapBooking(id) {
 /* ---------- 1.5.0: reminders (in the app now; live push once the push Worker is set up) ---------- */
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const hm = (s) => { const m = String(s || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+function remValue(k){return reminderOnly?(loadJSON(localReminderKey)||{})[k]||'':S(k)}
+function upcomingPhases(){
+  if(reminderOnly||!FitcoFlags.on('nutrition'))return [];
+  const dates=[...new Set(phaseRows().filter(p=>!p.virtual&&p.startDate>todayStr()&&/^\d{4}-\d{2}-\d{2}$/.test(p.startDate)).map(p=>p.startDate))];
+  return dates.filter(d=>phaseOn(d).phase!==phaseOn(addDays(d,-1)).phase);
+}
 function remSettings() {
-  return { ...Checkins.prefs(),weigh: { on: TrackerSetupFlow.module('weight')&&bool(S('rem_weigh_on')), time: S('rem_weigh_time') || '07:00', days: S('rem_weigh_days').split(',').map((x) => Number(x.trim())).filter((n) => n >= 0 && n <= 6) },
-    photo: { on: TrackerSetupFlow.module('photos')&&bool(S('rem_photo_on')), time: S('rem_photo_time') || '08:00', anchor: S('photo_anchor_date'), every: SN('photo_every_days') || 14 },
+  const training=FitcoFlags.on('workouts');
+  const schedule=training&&window.FITCO_EMBED?parent.FitcoShell?.schedule?.():null;
+  const days=training?(Array.isArray(schedule)?schedule:reminderOnly?[]:trainingDays()):[];
+  const dates=upcomingPhases();
+  return { ...Checkins.prefs(),
+    workout:{on:training&&bool(remValue('rem_workout_on')),time:remValue('rem_workout_time')||'08:00',days,start:remValue('rem_workout_start')||todayStr()},
+    phase:{on:!reminderOnly&&FitcoFlags.on('nutrition')&&bool(remValue('rem_phase_on')),time:remValue('rem_phase_time')||'18:00',dates},
+    weigh: { on: !reminderOnly&&TrackerSetupFlow.module('weight')&&bool(S('rem_weigh_on')), time: S('rem_weigh_time') || '07:00', days: S('rem_weigh_days').split(',').filter(x=>x.trim()).map((x) => Number(x.trim())).filter((n) => n >= 0 && n <= 6) },
+    photo: { on: !reminderOnly&&TrackerSetupFlow.module('photos')&&bool(S('rem_photo_on')), time: S('rem_photo_time') || '08:00', anchor: S('photo_anchor_date'), every: SN('photo_every_days') || 14 },
     skipIfDone: bool(S('rem_skip_done')) };
 }
 function isPhotoDay(d) { const r = remSettings().photo; if (!r.anchor) return false; const n = daysBetween(r.anchor, d); return ((n % r.every) + r.every) % r.every === 0; }
@@ -2097,7 +2128,13 @@ function remindersAdminHtml() {
     : ps === 'blocked' ? `<p class="muted small">Notifications are blocked for this app. Allow them in Chrome › Site settings › Notifications, then come back.</p>`
     : ps === 'on' ? `<div class="row wrap mt"><span class="badge" id="push-health">${esc(pushStatus)}</span>${pushRecovery()?'<button class="btn soft sm" data-act="pushRepair">Reconnect</button>':''}<button class="btn soft sm" data-act="pushTest">Send a test</button><button class="btn soft sm" data-act="pushOff">Turn off</button></div>`
     : `<button class="btn big mt" data-act="pushOn">Turn on phone notifications</button>`;
+  const extra=(k,title,detail)=>`<div class="mt" data-reminder="${k}">
+    <button type="button" class="toggle-row glass" data-act="remToggle" aria-pressed="${r[k].on}" data-k="rem_${k}_on" style="width:100%;color:inherit;font:inherit;text-align:left">
+      <span class="check ${r[k].on?'on':''}" aria-hidden="true">${r[k].on?'✓':''}</span><span><b>${title}</b><span class="muted small" style="display:block">${esc(detail)}</span></span>
+    </button><label class="f">Time</label>${timePick('rem_'+k+'_time',r[k].time)}</div>`;
   return `<section class="card glass"><h2>Reminders</h2>
+    <p class="muted small">Choose each reminder and time. Phone alerts use your local time. Sync changes and completed sessions before the next alert.</p>
+    ${reminderOnly?'<p class="muted small">Workout reminders are saved on this device.</p>':''}
     <div data-flag="weight"><label class="toggle-row glass" data-act="remToggle" data-k="rem_weigh_on"><span class="check ${r.weigh.on ? 'on' : ''}">${r.weigh.on ? '✓' : ''}</span><span><b>Weigh-in reminder</b></span></label>
     <label class="f">Time</label>${timePick('rem_weigh_time', r.weigh.time)}
     <label class="f">Days</label><div class="daychips">${DOW.map((n, i) => `<button class="chip ${r.weigh.days.includes(i) ? 'on' : ''}" data-act="remDay" data-dow="${i}">${n}</button>`).join('')}</div>
@@ -2105,7 +2142,10 @@ function remindersAdminHtml() {
     <label class="f">Time</label>${timePick('rem_photo_time', r.photo.time)}
     <div class="grid2"><div><label class="f">How often</label><select class="in" data-remset="photo_every_days">${[7, 14, 21, 28].map((n) => `<option value="${n}" ${n === r.photo.every ? 'selected' : ''}>Every ${n === 7 ? 'week' : n / 7 + ' weeks'}</option>`).join('')}</select></div></div>
     <div class="grid2"><div><label class="f">Starting from</label><input class="in" type="date" data-remset="photo_anchor_date" value="${esc(r.photo.anchor)}"></div></div>
-    </div><label class="toggle-row glass" data-act="remToggle" data-k="rem_skip_done"><span class="check ${r.skipIfDone ? 'on' : ''}">${r.skipIfDone ? '✓' : ''}</span><span><b>Skip if already done</b><span class="muted small" style="display:block">No reminder if you've already weighed in or added a photo that day.</span></span></label>
+    </div>
+    ${FitcoFlags.on('workouts')?extra('workout','Missed workout',r.workout.days.length?'The morning after a scheduled day with no saved workout. Training days · '+r.workout.days.map(n=>DOW[n]).join(', '):'Choose training days in your program first.'):''}
+    ${!reminderOnly&&FitcoFlags.on('nutrition')?extra('phase','Upcoming phase','The day before a phase change, review tomorrow’s calories. '+(r.phase.dates.length?'Next change · '+shortDate(r.phase.dates[0]):'Schedule a future start in Phase.')):''}
+    <label ${reminderOnly||(!FitcoFlags.on('weight')&&!FitcoFlags.on('photos'))?'style="display:none!important"':''} class="toggle-row glass" data-act="remToggle" data-k="rem_skip_done" ><span class="check ${r.skipIfDone ? 'on' : ''}">${r.skipIfDone ? '✓' : ''}</span><span><b>Skip if already done</b><span class="muted small" style="display:block">No reminder if you've already weighed in or added a photo that day.</span></span></label>
     ${pushLine}</section>`;
 }
 /* Our own time picker (hour, minute, AM/PM). Android's clock pop-up cut off its "Set" button on some phones. */
@@ -2170,7 +2210,7 @@ function pushLabel(text){
 function pushRecovery(){return FitcoFlags.on('pushRepair')&&FitcoFlags.on('reminders')&&FitcoFlags.on('workerControls')}
 function pushAllowed(){
  if(!FA.token())throw Error('Sign in again to check reminders.');
- if(!FitcoFlags.on('reminders')||!FitcoFlags.on('workerControls')||!(FitcoFlags.on('photos')||FitcoFlags.on('weight')))throw Error('Reminders are paused.');
+ if(!FitcoFlags.on('reminders')||!FitcoFlags.on('workerControls')||!['weight','photos','workouts','nutrition'].some(k=>FitcoFlags.on(k)))throw Error('Reminders are paused.');
 }
 function expiredPush(status){return status===404||status===410}
 async function newPushSubscription(){
@@ -2178,9 +2218,20 @@ async function newPushSubscription(){
  const reg=await navigator.serviceWorker.ready;
  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(publicKey)});
 }
+let lastReminderSettings='';
 async function registerPush(sub){
  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Chicago';
- await pushFetch('/subscribe',{sub:sub.toJSON(),settings:remSettings(),tz,done:{weigh:weighDone(todayStr())?todayStr():'',photo:photosDone(todayStr())?todayStr():''}});
+ const settings=remSettings(),today=todayStr(),done={weigh:FitcoFlags.on('weight')&&weighDone(today)?today:'',photo:FitcoFlags.on('photos')&&photosDone(today)?today:''};
+ if(settings.workout?.on&&window.FITCO_EMBED){
+   const completed=parent.FitcoShell?.workoutDays?.();
+   if(Array.isArray(completed)){
+     done.workoutDays=[...new Set(completed.filter(d=>d>=addDays(today,-2)&&d<=today))].sort();
+     done.workout=done.workoutDays.at(-1)||'';
+   }
+ }
+ if(typeof reminderOnly!=='undefined'&&reminderOnly&&FitcoFlags.me()?.email!==reminderOwner)throw Error('Check your account before changing reminders.');
+ await pushFetch('/subscribe',{sub:sub.toJSON(),settings,tz,done});
+ lastReminderSettings=JSON.stringify(settings);
 }
 async function replacePush(old){
  pushAllowed();
@@ -2227,7 +2278,7 @@ function pushSync(){
  });
 }
 function checkPushOnReturn(){
- if(pushRecovery()&&ownSheet()&&navigator.onLine&&FA.token()&&pushState()==='on'&&!localStorage.getItem('ct_push_repair'))
+ if(pushRecovery()&&(ownSheet()||reminderOnly)&&navigator.onLine&&FA.token()&&pushState()==='on'&&!localStorage.getItem('ct_push_repair'))
    pushSync().catch(()=>{});
 }
 function testPush(){
@@ -2276,7 +2327,24 @@ async function disablePush() {
   const sub = await pushSub(); if (sub) { await pushFetch('/unsubscribe', { endpoint: sub.endpoint });if(!await sub.unsubscribe())throw Error('Check your phone notification settings and retry.'); }
   localStorage.removeItem('ct_push_repair');pushLabel('Delivery unverified');localStorage.removeItem('ct_push'); return { status: 'ok', message: 'Phone notifications off' };
 }
-function saveRem(obj) { CT.updatesettings(obj); render(); setTimeout(() => syncNow('settings'), 30); pushSync().catch((e) => showBanner('Saved, but the reminder server didn\'t get the change: ' + e.message, () => pushSync())); }
+function refreshReminders(){
+ if(!FitcoFlags.on('reminders')||!FitcoFlags.on('workerControls')||pushState()!=='on')return;
+ return pushSync().catch(e=>showBanner('The reminder server did not receive your update. '+e.message,refreshReminders));
+}
+function saveRem(obj) {
+ if(!FitcoFlags.on('reminders'))return;
+ if(obj.rem_workout_on==='1')obj.rem_workout_start=todayStr();
+ try{
+   if(reminderOnly){
+     if(!reminderOwner||FitcoFlags.me()?.email!==reminderOwner||!FitcoFlags.on('workouts'))return;
+     localStorage.setItem(localReminderKey,JSON.stringify({...loadJSON(localReminderKey),...obj}));
+   }else{
+     TrackerStore.batch(()=>CT.updatesettings(obj));
+     setTimeout(()=>syncNow('settings'),30);
+   }
+ }catch(e){showBanner('Could not save your reminder. '+e.message,null);return}
+ render();refreshReminders();
+}
 function pickMeal() {
   const h = new Date().getHours(); const guess = h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h < 17 ? 'snack' : h < 21 ? 'supper' : 'bedtime';
   const w = openSheet('Log food to…', `<div class="grid2">${MEALS.map(([k, n]) => `<button class="btn ${k === guess ? '' : 'soft'}" data-meal-pick="${k}">${n}</button>`).join('')}</div>`);
@@ -2339,7 +2407,7 @@ function openSetup(auto,inviteName='') {
 /* 1.6.1: reminders are on by default; the phone needs one tap on Allow, so setup ends by asking for it. */
 function offerReminders() {
   if (!FitcoFlags.on('reminders') || pushState() === 'on' || pushState() === 'unsupported' || !CFG.PUSH_URL) return;
-  setTimeout(() => openSheet('Turn on reminders', `<p>Your weigh-in reminder (7 AM) and progress photo reminder are switched on. Tap Allow so your phone can show them. You can change times and days in Admin › Reminders.</p>
+  setTimeout(() => openSheet('Turn on reminders', `<p>Allow this phone to display reminders. Choose your times and turn individual types on or off in Reminders.</p>
     <button class="btn big" data-act="remOn">Allow reminders</button><button class="btn soft big mt" data-act="closeSheet">Not now</button><p class="muted small" id="remMsg"></p>`), 600);
 }
 async function applySetup(o) { return TrackerSetupFlow.apply(o); }
@@ -2357,9 +2425,9 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
     ['Progress photos', 'Every two weeks, take front, side and back photos on Progress. Same mirror, same light. They stay private to you and your coach.']],
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
-    ['How do reminders work?', 'Admin › Reminders: pick times and days for weigh-ins and photos. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
-window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||(!FitcoFlags.on('weight')&&!FitcoFlags.on('photos'))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
+    ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
+  whatsNew:{'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
   return `<section class="card glass user-only"><h2>Your data</h2><p class="muted small">Everything you log is saved in your own Google Sheet${signedIn() ? '' : ' once you sign in'}. Saves made without signal wait on this phone and upload when you're back online.</p>
@@ -2415,7 +2483,7 @@ const ACT = {
   goPhotos: () => { UI.tab = 'cut'; render(); const s = $('#photos'); if (s) s.scrollIntoView({ block: 'start' }); },
   scanLabel: () => openLabelScan(),
   remDismiss: (el) => { const d = remDismissed(); d[el.dataset.k] = todayStr(); writeLS('ct_rem_dismiss', d); render(); },
-  remToggle: (el) => { tapAuth(); saveRem({ [el.dataset.k]: bool(S(el.dataset.k)) ? '0' : '1' }); },
+  remToggle: (el) => { tapAuth(); saveRem({ [el.dataset.k]: bool(remValue(el.dataset.k)) ? '0' : '1' }); },
   remDay: (el) => { tapAuth(); const set = new Set(remSettings().weigh.days); const d = Number(el.dataset.dow); set.has(d) ? set.delete(d) : set.add(d); saveRem({ rem_weigh_days: [...set].sort().join(',') }); },
   pushOn: () => run('Turning on notifications…', () => pushOn()),
   pushOff: () => run('Turning off…', () => pushOff()),
@@ -2459,15 +2527,24 @@ const ACT = {
     run('Saving…', () => CT.upsertdaily(date, payload), () => { for (const k of ['w.weight', 'w.waist', 'w.bf', 'w.date']) delete DRAFTS[k]; writeLS(LS_DRAFT, DRAFTS); render(); pushDone('weigh', normDate(date)); }); },
   delWeigh: async (el) => { tapAuth(); if (await confirmBox('Delete weigh-in?', `Delete the weigh-in for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletedaily(el.dataset.date)); },
   delCheckin: async (el) => { tapAuth(); if (await confirmBox('Delete photo?', `Delete the ${el.dataset.slot} photo for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletecheckinphoto(el.dataset.date, el.dataset.slot)); },
-  restartPhase: async () => { tapAuth(); const p = currentPhase().phase, d = $('#phDate').value; if (await confirmBox('Restart this phase?', `Start ${PHASE_NAME[p]} over from ${longDate(d)}? Targets stay the same; history is kept.`, 'Restart', false)) run('Restarting…', () => CT.switchphase(p, d, true)); },
-  switchPhase: async () => { tapAuth(); const p = $('#phSel').value, d = $('#phDate').value; if (await confirmBox('Switch phase?', `Switch to ${PHASE_NAME[p]} from ${longDate(d)}? Targets change; history is kept.`, 'Switch', false)) run('Switching…', () => CT.switchphase(p, d)); },
+  restartPhase: async () => { tapAuth(); const p = currentPhase().phase, d = $('#phDate').value; if (await confirmBox('Restart this phase?', `Start ${PHASE_NAME[p]} over from ${longDate(d)}? Targets stay the same; history is kept.`, 'Restart', false)) run('Restarting…', () => CT.switchphase(p, d, true),refreshReminders); },
+  switchPhase: async () => { tapAuth(); const p = $('#phSel').value, d = $('#phDate').value; if (await confirmBox('Switch phase?', `Switch to ${PHASE_NAME[p]} from ${longDate(d)}? Targets change; history is kept.`, 'Switch', false)) run('Switching…', () => CT.switchphase(p, d),refreshReminders); },
   saveTargets: (el) => { tapAuth(); const g = (id) => { const v = $('#tg_' + id).value.trim(); return v === '' ? null : num(v); }; const t = { kcal: g('kcal'), kcalHigh: g('kcalHigh'), proteinMin: g('proteinMin'), proteinMax: g('proteinMax'), carbs: g('carbs'), fat: g('fat') };
     const auto = macroKcal(t.proteinMin, t.carbs, t.fat); if (auto != null) t.kcal = auto;
     if (t.proteinMin != null && t.proteinMin < 170 && el.dataset.phase === 'cut') { showBanner('The cut protein floor is 170 g – never lower.', null); return; }
     const fb = ($('#fiberT') || {}).value; if (fb != null && fb.trim() !== S('fiber_g')) { const n = num(fb); if (fb.trim() !== '' && !(n >= 0 && n <= 150)) { showBanner('Fiber target should be between 0 and 150 g.', null); return; } CT.updatesettings({ fiber_g: fb.trim() }); }
-    run('Saving…', () => CT.updatetargets(el.dataset.phase, t)); },
+    run('Saving…', () => {
+      const future=$('#tgFuture');
+      if(future?.checked){
+        const date=future.dataset.date,row=phaseOn(date);
+        if(date<=todayStr()||row.startDate!==date||row.phase!==el.dataset.phase)throw Error('Your phase changed. Reopen Targets and review it again.');
+        const values={...row};for(const [k,v] of Object.entries(t))values[k]=v??'';
+        putRec('Phases',values);
+      }
+      return CT.updatetargets(el.dataset.phase,t);
+    }); },
   saveSettings: () => { tapAuth(); const o = {}; for (const i of $$('[data-setting]')) if (i.value !== S(i.dataset.setting)) o[i.dataset.setting] = i.value; if (!Object.keys(o).length) { toast('No changes to save', 'ok'); return; } run('Saving…', () => CT.updatesettings(o)); },
-  tdToggle: (el) => { tapAuth(); const set = new Set(trainingDays()); const d = Number(el.dataset.dow); set.has(d) ? set.delete(d) : set.add(d); run('Saving…', () => CT.updatesettings({ training_days: [...set].join(',')||'none' })); },
+  tdToggle: (el) => { tapAuth(); const set = new Set(trainingDays()); const d = Number(el.dataset.dow); set.has(d) ? set.delete(d) : set.add(d); run('Saving…', () => CT.updatesettings({ training_days: [...set].join(',')||'none' }),refreshReminders); },
   mdRemove: (el) => { tapAuth(); run('Saving…', () => CT.updatesettings({ maintenance_days: maintenanceDays().filter((d) => d !== el.dataset.date).join(',') })); },
   mdAdd: () => { tapAuth(); const d = normDate($('#mdAdd').value); if (!d) { showBanner('Pick a date first.', null); return; } const set = new Set(maintenanceDays()); set.add(d); run('Saving…', () => CT.updatesettings({ maintenance_days: [...set].sort().join(',') })); },
   unbook: async (el) => { tapAuth(); const b = T('Bookings')[el.dataset.id]; if (b && await confirmBox('Unbook?', `Unbook ${b.name}? Future days are removed; past days stay logged.`, 'Unbook', true)) run('Unbooking…', () => CT.deletebooking(b.id)); },
@@ -2542,6 +2619,13 @@ function personalLog(){
  return {entries,body,targets,start:currentPhase().startDate,goal:weight?[SN('goal_low'),SN('goal_high')]:[]};
 }
 window.TrackerBridge={
+ refreshReminders,
+ reviewPhase(){
+   if(reminderOnly||!FitcoFlags.on('nutrition'))return;
+   UI.tab='admin';UI.tgPhase=phaseOn(addDays(todayStr(),1)).phase;
+   adminOpen.add('Targets');render();
+   $('#tgPhase')?.closest('section')?.scrollIntoView();
+ },
  reportData:personalLog,
  logged:()=>FitcoFlags.on('nutrition')?FoodKit.eaten(Object.values(T('FoodEntries'))):[],
  trainingDays,
@@ -2549,7 +2633,7 @@ window.TrackerBridge={
    if(!TrackerSetupFlow.module('nutrition')||!FitcoFlags.on('trainingDay')||TrackerStore.locked())throw Error('Training days are paused.');
    CT.updatesettings({training_days:days.length?days.join(','):'none'});
    if(UI.tab==='food')softRender();
-   syncNow('settings');
+   refreshReminders();syncNow('settings');
  },
  show(tab){
    if(tab!==UI.tab){UI.tab=tab;render()}
@@ -2562,13 +2646,13 @@ window.TrackerBridge={
  busy:()=>!!(SYNC.pending||FoodBusy()||SHEETSTACK.length||inputBusy()||TrackerSetupFlow.pending()),
  snapshot:()=>({day:FitcoFlags.on('nutrition')?CT.getday(todayStr()):null,error:META.lastError,pending:QUEUE.length,last:META.lastSync})
 };
-function onForeground() { checkPushOnReturn();dateTick(); checkForUpdate(false); syncNow('foreground'); }
+function onForeground() { checkPushOnReturn();if(reminderOnly)return;dateTick(); checkForUpdate(false); syncNow('foreground'); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onForeground(); });
 window.addEventListener('online', () => { checkPushOnReturn();renderPill(); syncNow('online'); });
 window.addEventListener('offline', renderPill);
-setInterval(dateTick, 30000);
-setInterval(TrackerStore.poll, 60000);
+if(!reminderOnly){setInterval(dateTick, 30000);setInterval(TrackerStore.poll, 60000);}
 (function boot() {
+  if(reminderOnly){ render();checkPushOnReturn();return; }
   if (Date.now() - Number(localStorage.getItem('ct_auto_reload') || 0) > 10 * 60 * 1000) localStorage.removeItem('ct_auto_reload');
   pruneLocalImages(); if (TrackerSetupFlow.module('nutrition')) materializeAll(); render(); registerSW();
   if (FA.lastError() && FA.lastError() !== 'expired') showBanner('Google sign-in did not finish (' + FA.lastError() + '). Your changes are safe on this phone.', () => signIn());

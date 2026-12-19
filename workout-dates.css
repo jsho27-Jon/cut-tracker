@@ -1,0 +1,16 @@
+#fit-date[hidden],#fit-preview[hidden],#v-workout.browsing,body:has(#v-workout.browsing) #savebar{display:none!important}
+#fit-date{display:flex;align-items:center;gap:8px;padding:6px;margin:12px 0;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+#fit-date .d{flex:1;text-align:center;font-weight:600;line-height:1.15;position:relative}
+#fit-date small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+#fit-date input[type=date]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#fit-date .d:has(input:focus-visible){outline:2px solid currentColor;border-radius:12px}
+#fit-date button{border:1px solid var(--line);color:var(--ink);background:var(--card);font:inherit;cursor:pointer}
+#fit-date .icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:24px;line-height:1;padding:0}
+#fit-date .daytoday{position:relative;z-index:2;display:inline-flex;align-items:center;margin-top:4px;min-height:32px;padding:0 12px;border-radius:999px;background:rgba(169,194,90,.18);font-size:13px;font-weight:600}
+#fit-preview{padding:18px;margin:12px 0}
+#fit-preview .fit-actions{display:flex;gap:10px;flex-wrap:wrap}
+#fit-preview .fit-actions button{flex:1 1 120px;white-space:normal;min-height:44px}
+#fit-preview [data-browse=train]{width:100%;margin-top:18px}
+#fit-preview [role=timer]{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+#recovery{padding-top:12px;border-top:1px solid var(--line)}
+#recovery small{display:block;margin-bottom:12px}
