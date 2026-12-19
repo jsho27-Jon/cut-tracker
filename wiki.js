@@ -14,7 +14,6 @@ window.FitWiki=(()=>{
    'Use your existing Sheet link when reconnecting. If this is your first setup, create one Sheet and use the same link for both food and training. Wait for the first sync before logging.',
    'Open More → Account → Install on this device. On a shared device, check the account before adding an entry.'
   ],[tracker&&['ctSetup','Tracker setup'],fit&&['fitSetup','Workout setup'],['install','Installation help']]);
-  if(fit&&on('restTimer'))add('Workout','Rest timer between sets',['Open More → App settings → Program, training days and timer. Expand Workout preferences. Turn Rest timer on and choose durations.','When logging a set, tap its checkmark (or enter reps if checkmarks are disabled). The countdown appears by Save & Advance. The timer skips drop-set transitions.'],[['fitAdmin','Workout preferences']]);
   add('Start here','Change appearance and motion',[
    'System follows your device appearance. Your previous manual theme stays selected. Try Nebula Flight or Windblown Meadow in Background when available.',
    'Open App settings to choose a theme and accent. Appearance choices apply on this device. Available controls depend on your access.',
@@ -94,7 +93,6 @@ window.FitWiki=(()=>{
   if(fit&&on('customWizard'))add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
   if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Coach tools → Support inbox. Review the report and mark it In progress or Resolved. Check Invites and activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
   add('What’s new','Release history',[
-   '2.3.2 • Rest timer and workout preferences restored in shared settings.',
    '2.3.1 • System appearance, roomier macro bars, custom programs, two new motion scenes and an admin support inbox.',
    '2.3.0 • Glass styling, background scenes, shorter phase badges, workout dates, timed rest day guides, two more reminder types and searchable help. Available options follow your feature settings.',
    '2.2.0 • Progress charts, personal exports, exercise history and customizable Today cards.',
