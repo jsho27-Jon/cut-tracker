@@ -709,6 +709,9 @@ function more(){
  // 2.3.3 alphaLists: sections and the items inside them read A to Z.
  const clean=simple();
  if(clean)groups=simpleMenu(groups,ct,fit);
+ const workoutAlerts=onlyWorkoutAlerts();
+ const nestedAlerts=on('notificationsMenu')&&on('oneSettings')&&((ct&&on('reminders'))||workoutAlerts);
+ if(nestedAlerts)groups.unshift(['Notifications',[[workoutAlerts?'workoutAlerts':'notifications','Reminder settings']]]);
  if(on('menuReturn')&&on('oneSettings')){
    let account=groups.find(g=>g&&['Account','Account settings'].includes(g[0]));
    if(!account){account=['Account settings',[['prefs','App settings']]];groups.splice(1,0,account)}
@@ -725,7 +728,7 @@ function more(){
  page.innerHTML=head('The Fit Company · '+APP_VERSION,'More')+'<p>'+esc(F.me().email)+'</p>'+(!ct&&!fit?'<p>Ask your coach to enable your modules, then refresh access.</p>':'')+
  (!combined()&&on('workouts')&&!fallback?'<a href="../tfc-app/">Open Fitness</a>':fallback?'<a href="../cut-tracker/">Open Tracker</a>':'')+
  (!on('settingsHub')&&canPhase()?'<section class="diet-link">'+act('diet','Phase & targets  ›')+'</section>':'')+
- (!clean&&on('helpWiki')?act('wiki','Help Center'):'')+(clean&&ct&&on('reminders')?act('notifications','Notifications'):'')+(onlyWorkoutAlerts()?act('workoutAlerts','Reminder settings'):'')+(on('findSettings')?'<input type="search" style="width:100%" placeholder="Find settings or tools" aria-label="Find settings" id="search">':'')+
+ (!clean&&on('helpWiki')?act('wiki','Help Center'):'')+(!nestedAlerts&&clean&&ct&&on('reminders')?act('notifications','Notifications'):'')+(!nestedAlerts&&workoutAlerts?act('workoutAlerts','Reminder settings'):'')+(on('findSettings')?'<input type="search" style="width:100%" placeholder="Find settings or tools" aria-label="Find settings" id="search">':'')+
  (on('oneSettings')&&!on('menuReturn')?'<section class="box shortcuts">'+act('prefs','App settings')+act('retry','Sync now')+'</section>':'')+
  groups.filter(Boolean).map(([title,items])=>on('oneSettings')?
   '<section class="folder"><details><summary>'+(on('sharedLayout')?menuIcon(title):'')+title+'</summary>'+items.filter(i=>i&&(on('menuReturn')||i[0]!=='prefs')).map(item=>act(...item)).join('')+'</details></section>':'<section class="box"><h2>'+title+'</h2>'+items.filter(Boolean).map(item=>act(...item)).join('')+'</section>').join('');
@@ -750,7 +753,7 @@ function more(){
  for(const b of page.querySelectorAll('button[data-go]'))if(redundant(b.dataset.go))b.hidden=true;
  if($('#search'))$('#search').oninput=e=>page.querySelectorAll('section').forEach(s=>{
    const q=e.target.value.trim().toLowerCase();
-   for(const b of s.querySelectorAll('button'))b.hidden=(!q&&redundant(b.dataset.go))||!((s.querySelector('h2,summary')?.textContent||'')+' '+b.textContent+(b.dataset.go==='trainingMenu'?' adaptive automatic assisted volume specialization sets feedback':b.dataset.go==='ctAdmin'?' tracker settings nutrition goals maintenance days':b.dataset.go==='diet'?' diet cut mini cut minicut maintenance lean bulk macros calories protein carbs fat':b.dataset.go==='fitAdmin'?' workout preferences schedule weekdays checks vibration counter rest':b.dataset.go==='prefs'?' background motion gauge accents appearance theme':'')+(b.dataset.go==='prefs'?' color theme appearance greetings launch name':'')).toLowerCase().includes(q);
+   for(const b of s.querySelectorAll('button'))b.hidden=(!q&&redundant(b.dataset.go))||!((s.querySelector('h2,summary')?.textContent||'')+' '+b.textContent+(b.dataset.go==='trainingMenu'?' adaptive automatic assisted volume specialization sets feedback':b.dataset.go==='ctAdmin'?' tracker settings nutrition goals maintenance days':b.dataset.go==='diet'?' diet cut mini cut minicut maintenance lean bulk macros calories protein carbs fat':b.dataset.go==='fitAdmin'?' workout preferences schedule weekdays checks vibration counter rest':b.dataset.go==='prefs'?' background motion gauge accents appearance theme':'')+(b.dataset.go==='prefs'?' color theme appearance greetings launch name':'')+(['notifications','workoutAlerts'].includes(b.dataset.go)?' push alerts reminder time':'')).toLowerCase().includes(q);
    s.hidden=!s.querySelector('button:not([hidden])');if(s.querySelector('details'))s.querySelector('details').open=!!q&&!s.hidden;
  });
 }

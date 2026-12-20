@@ -10,6 +10,7 @@ window.FITCO_FEATURES = (() => {
   group('fitness','progressionWizard Progression setup wizard');
   group('tracker','preferredLogin Preferred Google account');
   group('tracker','menuReturn Stable menu navigation');
+  group('tracker','notificationsMenu Group notifications in More');
   group('tracker','signalSpace Dedicated Signals');
   group('tracker','signalOutlook Signals next steps');
   group('tracker','workoutRotation Workout greeting choices');
@@ -298,6 +299,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "progressionWizard": "Adds Help me choose to Progression. Reviews a suggested training method before you save. Requires progression access.",
   "preferredLogin": "Use the verified account as a hint on sign-in. Google controls when authorization is required. Signing out clears the preference.",
   "menuReturn": "Nests App settings and Sync now inside More and keeps the menu behind connection panels. Back restores the previous menu without opening Progress.",
+  "notificationsMenu": "Puts Reminder settings inside a collapsed Notifications group in More. Existing reminder times, permissions and delivery stay the same. Turning it off restores the previous menu layout.",
   "signalSpace": "Separates Signals from Check-ins in Progress and opens it from the Today insight. Requires Signals and both relevant modules.",
   "signalOutlook": "Adds local forward-looking checks to Expanded Signals. Uses available logs and does not change targets.",
   "workoutRotation": "Choose which times use workout greetings on scheduled days and rotate custom messages. Other greetings stay intact.",
