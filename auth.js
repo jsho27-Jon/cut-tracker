@@ -27,7 +27,7 @@
   const listeners = new Set();
   const emit = () => listeners.forEach((f) => { try { f(); } catch (e) {} });
   const err = (code, msg) => { const e = new Error(msg || code); e.code = code; return e; };
-  let inflight = null, timer = null, gisClient = null, lastError = null;
+  let inflight = null, timer = null, lastError = null;
 
   /* Coming back from the sign-in page: #fitco_session=…&fitco_token=…&fitco_exp=… */
   (function readReturn() {
@@ -78,20 +78,40 @@
     timer = setTimeout(() => { if (document.visibilityState === 'visible') ensure().catch(() => {}); else schedule(); }, ms);
   }
   /** Broker: leaves the page and comes back signed in (no pop-up). GIS: must run inside a tap. */
-  function signIn() {
+  // This is a chooser hint, never proof of identity. The shell still verifies
+  // Google Drive identity and linked Sheet ownership after every sign-in.
+  function preferredEmail() {
+    if (broker() || !window.FitcoFlags?.on('preferredLogin') || !get(K_HINT) || get('fitco-invite')) return '';
+    const email = window.FitcoGuard?.owner()?.email;
+    return email && email === window.FitcoFlags.me()?.email && email === get('fitco-flags-owner') ? email : '';
+  }
+  function signIn({chooseAccount = false} = {}) {
     if(window.FITCO_EMBED)return parent.FitcoShell.authenticate();
     if (broker()) {
       location.assign(broker() + '/login?return=' + encodeURIComponent(location.href.split('#')[0]));
       return new Promise(() => {});
     }
+    const hint = chooseAccount ? '' : preferredEmail();
+    const saved = token();
+    if (hint && saved) return Promise.resolve(saved);
     return new Promise((resolve, reject) => {
-      if (!gisClient) { loadGis(); return reject(err('loading', 'Google sign-in is still loading – tap again in a moment')); }
-      gisClient.callback = (r) => {
-        if (r.error) return reject(err(r.error));
-        set(K_TOKEN, { t: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }); set(K_HINT, 1); emit(); resolve(r.access_token);
-      };
-      gisClient.error_callback = (e) => reject(err((e && e.type) || 'signin'));
-      gisClient.requestAccessToken({ prompt: get(K_HINT) ? '' : 'consent' });
+      if (!window.google?.accounts?.oauth2 || !C.clientId || window.FITCO_SANDBOX) {
+        loadGis();
+        return reject(err('loading', 'Google sign-in is still loading – tap again in a moment'));
+      }
+      // login_hint is an initialization parameter. Build a client for this tap
+      // so that hints cannot persist across sign-out or invitation changes.
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: C.clientId, scope: C.scopes,
+        ...(hint ? {login_hint: hint} : {}),
+        callback: (r) => {
+          if (r.error || !r.access_token) return reject(err(r.error || 'signin'));
+          set(K_TOKEN, { t: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 });
+          set(K_HINT, 1); emit(); resolve(r.access_token);
+        },
+        error_callback: (e) => reject(err((e && e.type) || 'signin'))
+      });
+      client.requestAccessToken({ prompt: chooseAccount ? 'select_account' : get(K_HINT) ? '' : 'consent' });
     });
   }
   async function signOut() {
@@ -105,11 +125,9 @@
 
   function loadGis() {
     if(window.FITCO_EMBED||window.FITCO_SANDBOX)return;
-    if (broker() || gisClient || !C.clientId) return;
-    const init = () => { if (window.google && google.accounts && google.accounts.oauth2 && !gisClient) gisClient = google.accounts.oauth2.initTokenClient({ client_id: C.clientId, scope: C.scopes, callback: () => {} }); };
-    if (window.google && google.accounts) return init();
+    if (broker() || !C.clientId || window.google?.accounts?.oauth2) return;
     if (document.querySelector('script[data-fitco-gis]')) return;
-    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.dataset.fitcoGis = '1'; s.onload = init;
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.dataset.fitcoGis = '1';
     document.head.appendChild(s);
   }
 
@@ -119,7 +137,7 @@
 
   window.FitcoAuth = {
     mode: broker() ? 'broker' : 'gis',
-    token, ensure, hasSession, signIn, signOut, invalidate, expiresAt,
+    token, ensure, hasSession, preferredEmail, signIn, signOut, invalidate, expiresAt,
     lastError: () => lastError,
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); }
   };

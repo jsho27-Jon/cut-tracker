@@ -9,6 +9,7 @@
   const st = document.createElement('style');
   st.textContent = `html{overscroll-behavior-y:none}
 #fc-ptr{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));z-index:200;width:48px;height:48px;margin-left:-24px;border-radius:50%;background:#0b1d3a;border:2px solid #a9c25a;color:#a9c25a;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.45);transform:translateY(-80px);opacity:0;transition:opacity .15s,transform .17s ease-out;pointer-events:none}
+html[data-quiet-touch] #fc-ptr{display:none!important}
 #fc-ptr svg{transition:transform .1s}
 #fc-ptr.go svg{animation:fcSpin .8s linear infinite}
 #fc-ptr-t{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));z-index:200;text-align:center;font:600 13px system-ui,sans-serif;color:#a9c25a;opacity:0;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.6)}

@@ -230,3 +230,11 @@ html[data-safe-controls] header #home {font-size:clamp(18px,5.8vw,24px);min-widt
 .sig .sig-lift{display:flex;justify-content:space-between;gap:12px;align-items:center}
 .sig-lift span{overflow-wrap:anywhere;text-transform:capitalize}
 .sig-lift b{font-variant-numeric:tabular-nums;white-space:nowrap}
+html[data-view=insights] #page {overflow-wrap:anywhere}
+html[data-view=insights] #page summary{padding:12px 0;cursor:pointer;font-weight:650}
+html[data-view=insights] .sig-outlook h2{color:var(--accent)}
+html[data-view=insights] .sig-outlook p{padding-block:8px}
+#signal-example[open]>.sig {border:0;padding:0}
+#progressSwitch:has([data-go=insights]) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#progressSwitch:has([data-go=insights]) button{min-height:42px;padding-inline:1px}
+@media(max-width:360px){#progressSwitch:has([data-go=insights]){grid-template-columns:repeat(2,minmax(0,1fr))}}

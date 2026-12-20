@@ -22,8 +22,16 @@ window.FitWiki=(()=>{
   if(tracker)add('Start here','Tracker tour and frequently asked questions',[
    'Replay the short walkthrough or open the full help for food, check-ins and setup.'
   ],[['ctTour','Tracker tour'],['ctHelp','Food and progress help']]);
+  if(fit&&on('progressionWizard')&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Choose a progression method',[
+   'Open More → My plan → Training program → Progression → Help me choose. Pick simple logging or feedback. Decide whether to schedule set increases or approve feedback adjustments.',
+   'Review the proposal. Save progression applies it to the active program. Cancel leaves the existing method alone.'
+  ]);
+  if(on('preferredLogin'))add('Troubleshooting','Repeated Google sign-in',[
+   'When the remembered account matches this installation, sign-in can suggest it. Google may still require confirmation. Use Choose Google account to select manually.',
+   'Reconnect with the original Google account. Do not clear storage or switch accounts while you have unsynced work.'
+  ]);
   if(fit&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Automatic progression and recovery',[
-   'Open More → App settings → Progression or use My plan → Training program when available. Check the active program before changing its method.',
+   'Open More → Account settings → App settings → Progression or use My plan → Training program when available. Check the active program before changing its method.',
    'Standard uses the existing lift rules. Scheduled volume uses the saved set increases. Assisted needs approval. Automatic uses completed work and your answers to prepare next targets. Scheduled increases stay saved and do not stack on automatic lifts.',
    'Report recovery, reps left on your last working set, pump and workload. At Finish check each proposed change. Override an adjustment before saving. Skipping feedback is not a signal to increase.',
    'Specialization prioritizes muscles in automatic mode. Easy weeks and specialty lifts retain their own rules. For bodyweight movements only a positive added load can progress automatically. No assisted-load conversion.',
@@ -71,7 +79,7 @@ window.FitWiki=(()=>{
   ],[['trends','Open Trends']],['chart-food','Calorie and protein charts with dashed target lines']);
   if(food&&fit&&on('signals'))add('Progress','Understand Signals',[
    'Today links to the weekly comparison when Check-ins is available. Progress → Trends → Compare lets you examine an individual lift over different dates.',
-   'Use three consecutive completed weeks with at least four food days each and a shared weighted lift. Preview repeats one week. It cannot generate advice.',
+   'Use three consecutive completed weeks with at least four food days each and a shared weighted lift. The private four-week example repeats two fictional weeks. Its examples never affect live advice.',
    on('signalDepth')&&'Expanded Signals compares working sets, retained recovery answers and matched lifts. Coverage reflects logged days and lift count. It cannot tell you what caused a change.'
   ]);
   if(progress&&fit&&on('trainingGraphs'))add('Progress','Compare strength and volume',[
@@ -88,7 +96,7 @@ window.FitWiki=(()=>{
    'If the issue persists, report the app version, exact message, time and last action. Leave out personal information, photos and Sheet links.'
   ],[['sync','Check sync'],['report','Report a problem']]);
   if(on('reminders')&&(food||fit||body||photos))add('Start here','Choose phone reminders',[
-   'In the main app, open More → App settings → Nutrition, progress and reminders. If you have workouts only, use More → Reminder settings. Allow notifications and send a test.',
+   'In the main app, open More → Account settings → App settings → Nutrition, progress and reminders. If you have workouts only, use More → Reminder settings. Allow notifications and send a test.',
    (body||photos)&&'Choose your weigh-in days or progress photo schedule and set the local time.',
    fit&&'Missed workout checks the previous scheduled day at 8 AM by default. Sync after training so your phone can report it.',
    food&&'Upcoming phase sends a notice at 6 PM by default on the day before a saved phase change. Open the notice to review the new calories. Save any changes yourself.',
@@ -105,6 +113,7 @@ window.FitWiki=(()=>{
   if(fit&&on('customWizard'))add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
   if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Coach tools → Support inbox. Review the report and mark it In progress or Resolved. Check Invites and activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
   add('What’s new','Release history',[
+   '2.5.2 • Look under More → Account settings for App settings and Sync now. Signals has its own page in Progress. Use Help me choose in Progression to review methods before saving.',
    '2.5.1 • Search starts at the top of More. Back moves one menu level. Return to Food to resume an edited quantity or custom food on this device. The separate demo is retired.',
    '2.5.0 • Grouped navigation and optional automatic progression. Search for Progression in App settings.',
    '2.4.2 • Open More → My plan → Phase & targets, or tap your phase on Today. Search App settings for your training plan, background, local black hours and calorie display. The rising graph plots food in entry order. Use Welcome messages to customize workout days. When a future phase is saved, weight trend ends the day before it begins.',

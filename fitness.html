@@ -500,6 +500,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
     <h2>Progression</h2>
     <div data-flag="adaptiveTraining">
       <label class="fld">Progression method<select id="p-method"><option value="standard">Standard</option><option value="feedback">Feedback-based</option></select></label>
+      <button type="button" class="btn ghost" id="guide-method" hidden>Help me choose</button>
       <div id="p-adaptive" hidden>
         <p class="mute" id="p-explain"></p>
         <button class="btn ghost" id="p-restore" hidden>Restore previous progression</button>
@@ -1664,7 +1665,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -1677,6 +1678,54 @@ function renderAdminSync(){
   const gv=$('#g-ver');if(gv)gv.textContent=`App version ${self.TFC_VERSION||'?'} · sign-in: ${FA.mode==='broker'?'FitCo sign-in server':'Google pop-up (1 hour)'}${FA.lastError()==='expired'?' · Google ended the last sign-in (weekly in Testing mode)':''}`;
   $('#g-msg').textContent=(queue.length?`${queue.length} change${queue.length>1?'s':''} saved on this phone, waiting to upload${signedIn()?'':' (sign in to upload)'}. `:'')+(syncCfg.lastAt?`Last upload ${new Date(syncCfg.lastAt).toLocaleString()}.`:'Nothing uploaded yet.')+(syncCfg.msg?' '+syncCfg.msg:'');
 }
+// Wizard choices are transient. Only the existing Save progression action writes settings.
+const canGuideProgression=()=>adaptiveAvailable()&&FitcoFlags.on('progressionWizard')&&workoutAccess()&&!FitcoFlags.on('essentialMode')&&!pausedAuto();
+function guideProgression(step='start',context={program:PROGS.active,owner:FitcoFlags.me()?.email}){
+  const method=$('#p-method');
+  if(!canGuideProgression()||tab!=='admin'||context.program!==PROGS.active||context.owner!==FitcoFlags.me()?.email){
+    closeModal();return;
+  }
+  const option=(id,label,detail)=>'<button type="button" data-wiz="'+id+'">'+label+'<small style="display:block;font-weight:400;margin-top:4px">'+detail+'</small></button>';
+  const intro='<p style="overflow-wrap:anywhere">'+esc(meta().name)+' · '+esc(method.selectedOptions[0].textContent)+' selected</p>';
+  const actions=[{id:'cancel',label:'Cancel'}];
+  let title,content;
+  if(step==='start'){
+    title='How do you want to train?';
+    content='<p>1 of 3 · Would you answer four questions about each eligible exercise?</p><div class="alts">'+
+      option('fixed','Keep logging simple','Use reps and weight, with an optional set schedule.')+
+      option('check','Use my feedback','Check recovery, reps left, pump and workload.')+'</div>';
+  }else if(step==='fixed'||step==='check'){
+    context.group=step;
+    title=step==='fixed'?'How should sets change?':'Who approves the next target?';
+    content='<p>2 of 3 · Choose what fits your routine.</p><div class="alts">'+(step==='fixed'?
+      option('standard','Keep my base sets','Build reps, then increase weight.')+
+      option('scheduled','Use a schedule','Add sets at regular intervals for selected muscles.'):
+      option('feedback','I want to approve each change','Review optional adjustments at Finish.')+
+      option('auto','Apply checked suggestions','Uncheck a change to hold the target.'))+'</div>';
+    actions.push({id:'guideBack',label:'Back'});
+  }else{
+    const v=readProg().vp,adaptive=['auto','feedback'].includes(step);
+    const eligible=PG.flatMap(d=>d.ex).filter(e=>!is531(e)&&!isTop(e)&&!isWave(e)&&(!e.bw||step==='auto')&&e.lo>=1&&e.lo<=e.hi&&e.hi<=15);
+    const advice={
+      standard:'Finish every main set at the top of its rep range at one weight to move up. This turns scheduled volume off. Specialization can still add sets.',
+      scheduled:'Turn on volume progression alongside normal load increases. Check Add sets, Every N build weeks and Each new block below. Pick primary muscles and review the preview before saving. Specialization can add extra sets too.',
+      feedback:'At Finish, approve each suggested change you want. Skipping keeps the usual load rules.',
+      auto:'At Finish, checked adjustments apply on save. Uncheck a lift or skip feedback to hold its target.'
+    };
+    if(!Object.hasOwn(advice,step))return;
+    context.pick=step;
+    title=method.querySelector('option[value="'+step+'"]').textContent;
+    content='<p>3 of 3 · Suggested method</p><p>'+advice[step]+'</p>';
+    if(adaptive)content+='<p>'+eligible.length+' possible lifts. Use one positive load across all working sets. Easy weeks keep their rules.</p><p>These lifts use specialization for priority and pause scheduled set increases.</p>';
+    if(step==='scheduled')content+='<p>Selected muscles: '+esc(v.muscles.join(', ')||'None yet')+'.</p>';
+    content+='<p>Tap Save progression after review to apply. Cancel keeps your settings.</p>';
+    actions.push({id:'guideBack',label:'Back'},{id:'guideReview',label:'Review settings',cls:'pri'});
+  }
+  context.step=step;
+  openModal(title,intro+content,actions,{guide:context});
+  const heading=$('#m-title');heading.tabIndex=-1;heading.focus({preventScroll:true});
+  heading.closest('.modal').scrollTop=0;
+}
 function renderAdminProg(src){
   const x=src||settings;
   $('#p-goal').value=GOALS[x.goal.name]?x.goal.name:'Custom';$('#p-min').value=x.goal.min;$('#p-max').value=x.goal.max;
@@ -1685,6 +1734,7 @@ function renderAdminProg(src){
   method.value=modern?(x.vp.adaptive?(x.vp.auto?'auto':'feedback'):x.vp.on?'scheduled':'standard'):(x.vp.adaptive&&!x.vp.auto?'feedback':'standard');
   $('#p-adaptive').hidden=!modern;$('#p-old').hidden=modern;
   $('#p-method').disabled=pausedAuto();
+  $('#guide-method').hidden=!canGuideProgression();
   if(!$('#paused-method'))$('#p-old').insertAdjacentHTML('afterend','<p id="paused-method">Automatic progression paused by admin. Adaptive lifts use base sets and hold load.</p>');
   $('#paused-method').hidden=!pausedAuto();
   $('#p-restore').hidden=!modern||!x.vp.previous;
@@ -2266,6 +2316,19 @@ document.addEventListener('click',async ev=>{
   if(th&&th.dataset.ls){const k=th.dataset.ls;lgSort={k,d:lgSort.k===k?-lgSort.d:(['ts','w','r','e'].includes(k)?-1:1)};renderDash();return}
   const tr=ev.target.closest('tr[data-pick]');if(tr){pick=tr.dataset.pick;renderDash();$('#chart').scrollIntoView({behavior:'smooth',block:'center'});return}
   const b=ev.target.closest('button');if(!b)return;
+  if(b.id==='guide-method')return guideProgression();
+  if(modal?.guide){
+    const g=modal.guide;
+    if(b.dataset.wiz)return guideProgression(b.dataset.wiz,g);
+    if(b.dataset.act==='guideBack')return guideProgression(g.step===g.group?'start':g.group,g);
+    if(b.dataset.act==='guideReview'){
+      closeModal();
+      if(!canGuideProgression()||tab!=='admin'||g.program!==PROGS.active||g.owner!==FitcoFlags.me()?.email)return;
+      const input=$('#p-method');
+      input.value=g.pick;input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.focus();input.scrollIntoView({block:'center'});return;
+    }
+  }
   if(b.id==='view-next'){viewedAfterSave=latestSession()?.id;showCompleted();return}
   if(b.dataset.fill){const e=dayExercises().find(x=>x.id===b.dataset.fill);if(e)fillWeights(e);return}
   if(b.id==='menu'){setDrawer($('#drawer').hidden);return}
@@ -3052,7 +3115,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.5.1'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.5.2'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));

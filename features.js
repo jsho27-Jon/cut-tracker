@@ -7,6 +7,13 @@ window.FITCO_FEATURES = (() => {
       list.push({app,key,label:words.join(' '),def:true,...opts});
     }
   }
+  group('fitness','progressionWizard Progression setup wizard');
+  group('tracker','preferredLogin Preferred Google account');
+  group('tracker','menuReturn Stable menu navigation');
+  group('tracker','signalSpace Dedicated Signals');
+  group('tracker','signalOutlook Signals next steps');
+  group('tracker','workoutRotation Workout greeting choices');
+  group('tracker','singleCalories One calorie total');
   group('tracker','signalDepth Expanded Signals',{def:false,adminDefault:true});
   group('tracker','signalLink Compact Today insight');
   group('tracker','signalPreview Personal Signals preview',{def:false,adminDefault:true});
@@ -288,6 +295,13 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "safeControls": "Lets long actions wrap and keeps buttons reachable in narrow screens and dialogs.",
   "sharedLayout": "Uses grouped settings-style rows, spacing and controls across More, admin, dialogs, food and workouts. Includes the training program shortcut in My plan. Module permissions stay unchanged.",
   "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
+  "progressionWizard": "Adds Help me choose to Progression. Reviews a suggested training method before you save. Requires progression access.",
+  "preferredLogin": "Use the verified account as a hint on sign-in. Google controls when authorization is required. Signing out clears the preference.",
+  "menuReturn": "Nests App settings and Sync now inside More and keeps the menu behind connection panels. Back restores the previous menu without opening Progress.",
+  "signalSpace": "Separates Signals from Check-ins in Progress and opens it from the Today insight. Requires Signals and both relevant modules.",
+  "signalOutlook": "Adds local forward-looking checks to Expanded Signals. Uses available logs and does not change targets.",
+  "workoutRotation": "Choose which times use workout greetings on scheduled days and rotate custom messages. Other greetings stay intact.",
+  "singleCalories": "Hides the duplicate Calories row when a gauge already shows the total and target. Other macros stay visible.",
   "signalDepth": "Private beta for deeper weekly comparisons. Uses logged nutrition, repeated weighted lifts, main sets and retained recovery answers. Requires Signals and both modules. No billing or automatic plan changes.",
   "signalLink": "Shows one short insight on Today and links to the full graphs in Progress when Check-ins is available. Does not remove exports or lift comparisons.",
   "signalPreview": "Only the primary admin can see this. Repeats the last seven days in three labeled preview columns until Signals has real comparisons. No records are written.",

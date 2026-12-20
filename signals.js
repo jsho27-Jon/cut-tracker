@@ -201,5 +201,75 @@ window.TrainingSignals=(()=>{
     (data.weekend?'<p>Daily calories · weekdays '+data.weekend.weekday+', weekends '+data.weekend.weekend+'.</p>':'')+
     '<small>Full history · weekly averages and strength relative to the first week (100).</small>');
  }
- return {series,html,advice,preview,insight,summary,deep};
+ // A live week and finished comparisons have distinct denominators. Never
+ // extrapolate a partially logged day or count a missing check-in as recovery.
+ function outlook(today,entries,sessions,data){
+   const now=Date.parse(today+'T00:00:00Z');
+   if(!Number.isFinite(now)||key(now)!==today||data?.preview)return '';
+   const elapsed=(new Date(now).getUTCDay()+6)%7;
+   const monday=now-elapsed*DAY,from=key(monday),last=key(monday-7*DAY);
+   const meals=entries.filter(f=>f.day>=from&&f.day<=today&&+f.kcal>0&&Number.isFinite(+f.kcal)&&f.protein!=null&&f.protein!==''&&Number.isFinite(+f.protein));
+   const days=new Set(meals.map(f=>f.day));
+   const needed=Math.max(0,4-days.size),available=7-elapsed-Number(days.has(today));
+   const valid=sessions.filter(s=>s.day>=last&&s.day<=today&&!s.easy);
+   const current=valid.filter(s=>s.day>=from);
+   const previous=valid.filter(s=>s.day<from&&s.day<=key(now-7*DAY));
+   const sets=list=>list.flatMap(s=>s.sets||[]).filter(x=>x.k==='m'&&+x.r>0);
+   const lifts=list=>new Map(sets(list).filter(x=>x.ex&&typeof x.name==='string'&&x.name.trim()&&!x.bw&&+x.w>0&&+x.r<=15)
+    .map(x=>[JSON.stringify([x.ex,x.name.trim().toLowerCase()]),x.name.trim()]));
+   const old=lifts(valid.filter(s=>s.day<from)),next=lifts(current);
+   const shared=[...next.keys()].filter(id=>old.has(id)).length;
+   const recent=valid.filter(s=>s.day>=key(now-6*DAY));
+   const flags=new Set(recent.filter(s=>s.feedback?.some(a=>Array.isArray(a)&&a.length===4&&a.every(Number.isInteger)&&(a[2]===2||a[3]===2))).map(s=>s.day));
+   const volume=sets(current).length,before=sets(previous).length;
+   const safe=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+   const checks=[];
+   if(flags.size>=2){
+     checks.push(['Before the next session',flags.size+' days in the last week included soreness or high workload. Check your recent decisions in Progression history before accepting another set increase.']);
+   }else if(before>=4&&volume-before>=3&&volume>=before*1.2){
+     checks.push(['Watch weekly volume',volume+' working sets so far versus '+before+' by the same weekday last week. Check for a schedule shift or an extra session before treating this as higher workload.']);
+   }else if(!data?.stale&&data?.changes?.length>1){
+     const lag=data.changes.find(x=>x.pct<=-3);
+     if(lag&&data.changes.some(x=>x.pct>=3))checks.push(['Check a split trend',lag.name+' fell '+Math.abs(lag.pct)+'% while another lift improved. Compare setup and rest intervals on its next scheduled day.']);
+   }
+   if(needed>available){
+     checks.push(['Before Sunday ends','This week needs '+needed+' more food day'+(needed===1?'':'s')+' to qualify. Check for missing entries from earlier days. Leave unknown meals blank.']);
+   }else if(needed){
+     checks.push(['By Sunday','Log '+needed+' more food day'+(needed===1?'':'s')+' to reach four this week.'+(needed===available?' Every remaining day counts.':'')]);
+   }else if(!shared&&old.size){
+     checks.push(['Next comparison','No weighted lift matches last week yet. Look for '+old.values().next().value+' in your normal rotation. Keep scheduled easy days.']);
+   }else if(shared){
+     checks.push(['On track for Monday','This week already has four or more food days and '+shared+' weighted lift'+(shared===1?'':'s')+' in common with last week. Finish your logs. Trends need a lift shared across three consecutive weeks.']);
+   }else{
+     checks.push(['Next training week','Log a weighted main set on the same exercise each build week. Easy sessions and bodyweight sets are excluded from strength comparisons.']);
+   }
+   if(checks.length<2&&data&&!data.stale)checks.push(['Next week',insight(data,sessions).next]);
+   return '<section class="sig sig-outlook"><h2>Looking ahead</h2><small>This week through today · '+days.size+' food days · '+volume+' working sets</small>'+
+    checks.map(([title,body])=>'<p><strong>'+title+'</strong><br>'+safe(body)+'</p>').join('')+'</section>';
+ }
+ // Day-seeded sample values stay stable through re-renders. The generator
+ // takes no user records and never touches a queue, storage or exports.
+ function example(today,suggest=true){
+   const now=Date.parse(today+'T00:00:00Z');
+   if(!Number.isFinite(now)||key(now)!==today)return '';
+   const end=now-((new Date(now).getUTCDay()+6)%7)*DAY;
+   let seed=Math.floor(now/DAY);
+   const pick=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed*n/4294967296)};
+   const a={kcal:1900+pick(200),protein:145+pick(15),sets:51+pick(7),weight:120+pick(15)};
+   const b={kcal:a.kcal-130-pick(100),protein:a.protein-10-pick(8),sets:a.sets+7+pick(6),weight:a.weight-5-pick(5)};
+   const entries=[],sessions=[];
+   [a,b,a,b].forEach((w,i)=>{
+     const start=end+(i-4)*7*DAY;
+     for(let day=0;day<7;day++)entries.push({day:key(start+day*DAY),kcal:w.kcal,protein:w.protein});
+     const sets=['Press','Row','Leg press'].map((name,j)=>({k:'m',name,ex:'sample'+j,w:w.weight*(j+1),r:8}));
+     sessions.push({day:key(start),sets});
+   });
+   const result=series(today,entries,sessions);
+   const lead='<p><b>Four-week example · fictional data</b></p><p>Two generated weeks repeat A → B → A → B. These are sample suggestions only. Nothing is saved.</p>'+
+     '<p><b>Example workload</b> · '+a.sets+' → '+b.sets+' → '+a.sets+' → '+b.sets+' working sets. Both B weeks show lower estimated strength alongside less logged food and more sets.</p>'+
+     (suggest?'<p><b>Example next check</b> · Compare rest intervals and recovery feedback before adding volume. Check for incomplete food logs before changing a calorie target.</p>':'')+
+     '<small>Repeated examples cannot establish a trend. The first strength estimate is indexed to 100.</small>';
+   return html(result,true,false,false,lead);
+ }
+ return {series,html,advice,preview,insight,summary,deep,outlook,example};
 })();
