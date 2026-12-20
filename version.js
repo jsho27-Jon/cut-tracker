@@ -1,1 +1,1 @@
-self.APP_VERSION=self.TFC_VERSION='2.3.5';
+self.APP_VERSION=self.TFC_VERSION='2.4.0';

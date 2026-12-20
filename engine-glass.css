@@ -121,3 +121,62 @@ html[data-embedded][data-glass][data-motion=off] :is(.tabs button,.bar>i,.pr-che
 }
 
 html[data-embedded=fitness] #savebar{z-index:8}
+
+/* Same measurements as glass.css. Leave compact set controls and photo tiles alone. */
+html[data-embedded][data-polish240] {
+  --ui-radius:24px;
+  --ui-inset:clamp(12px,4.2vw,18px);
+  --ui-gap:12px;
+  --ui-action:48px;
+  font-variant-numeric:tabular-nums;
+}
+html[data-embedded][data-polish240] :is(.card.glass,.panel,.hero,.ex,.day,.modal,dialog.food-confirm) {
+  border-radius:var(--ui-radius);
+}
+html[data-embedded][data-polish240] :is(.card.glass,.panel,.modal,dialog.food-confirm) {
+  padding:var(--ui-inset);
+}
+html[data-embedded][data-polish240] :is(.sheet-head h3,.meal-title h3,.panel h2,.card h2,.modal h2,.food-confirm h2) {
+  font-size:20px;
+  font-weight:680;
+  letter-spacing:-.03em;
+  line-height:1.24;
+  overflow-wrap:anywhere;
+  text-wrap:balance;
+}
+html[data-embedded][data-polish240] :is(.sheet,.modal,dialog.food-confirm) {scroll-padding-block:16px}
+html[data-embedded][data-polish240] .sheet {
+  border-start-start-radius:var(--ui-radius);
+  border-start-end-radius:var(--ui-radius);
+}
+html[data-embedded][data-polish240] :is(.meal-actions,.scan-options,.food-confirm,.m-act,.panel,.sheet-body) .btn:not(.sm,.big) {
+  min-height:var(--ui-action);
+  border-radius:var(--ui-radius);
+  font-weight:650;
+  line-height:1.25;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+html[data-embedded][data-polish240][data-space] :is(.m-act,.food-confirm form,.meal-actions) {gap:var(--ui-gap)}
+html[data-embedded=fitness][data-polish240] :is(div,p).empty {
+  text-wrap:pretty;
+  line-height:1.5;
+  font-size:15px;
+  border-radius:var(--ui-radius);
+  padding:20px var(--ui-inset);
+}
+html[data-embedded][data-polish240] :is(.modal,.food-confirm,.meal) p {line-height:1.5;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference) {
+  html[data-embedded][data-polish240]:is([data-motion=immersive],[data-motion=subtle]) :is(.food-confirm[open],.sheet,#ovl .modal) {
+    animation:open240 .16s ease-out;
+  }
+}
+@keyframes open240 {from{opacity:.68;translate:0 3px}to{opacity:1;translate:0 0}}
+html[data-embedded][data-polish240][data-motion=off] .sheet {animation:none}
+@media(prefers-reduced-motion:reduce) {
+  html[data-embedded][data-polish240] .sheet {animation:none}
+}
+
+html[data-essential] #v-admin > :not(:has(#rt-on)),
+html[data-essential] #v-admin .acts:has(#cards-reset),
+html[data-essential] #v-admin .admin-only{display:none!important}

@@ -7,6 +7,14 @@ window.FITCO_FEATURES = (() => {
       list.push({app,key,label:words.join(' '),def:true,...opts});
     }
   }
+  group('tracker','demoCharts Sample charts and Signals',{def:false,adminDefault:true});
+  group('tracker','essentialMode Essential mode',{def:false});
+  group('tracker',`dailyPlan Today’s plan
+simpleMore Streamlined More and settings
+quickMeals Fast meal logging
+clearSignals Plain-language Signals
+unifiedStyle Consistent controls and spacing`);
+  group('fitness','swiftSets Faster set entry');
   group('tracker',`
 supportInbox Support inbox
 supportAlerts Admin report notifications`,{def:false,adminDefault:true,safety:true});
@@ -261,6 +269,14 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "supportInbox": "Shows admins a support queue, open count and status controls. Reports remain in the activity log when off.",
   "supportAlerts": "Allows admins to receive new report alerts on subscribed phones. The primary admin starts opted in. Other admins can opt in from the inbox.",
   "systemTheme": "Uses the device theme until a theme is chosen. Off restores the dark default and preserves explicit choices.",
+  "demoCharts": "Admins only. Opens twelve weeks of fictional data in Progress for testing charts and Signals. No records are saved or exported.",
+  "essentialMode": "Off by default. Switch on for this person to simplify Today, Progress and settings. Hides advanced analysis and plan editing without changing module grants. Switch off for Advanced.",
+  "dailyPlan": "Lists today’s scheduled workout, first confirmed food log and scheduled check-ins for available modules. Tasks update from actual records. Requires Today.",
+  "simpleMore": "Organizes account, plan, notifications, help and settings in More. Turn off for the older folders. Essential mode always uses simplified navigation.",
+  "swiftSets": "Highlights the next set and speeds up entry in Workout. Keeps personal timer and set preferences. Optional vibration depends on device support.",
+  "quickMeals": "Surfaces meal repeats, saved combinations, recent items and quick macros in Food. Saved combinations stay on this device for this account and Sheet.",
+  "clearSignals": "Explains food and matched lift trends in plain language and opens supporting graphs on Today. Requires Signals. Advice still follows its own switch.",
+  "unifiedStyle": "Aligns spacing, touch controls and visual feedback across Today, food and workouts. Keeps the selected colors, background and motion preferences.",
   "fluidWater": "Gives the Today calorie bubble two water currents and smooth level changes. Requires the liquid gauge. Motion Off or reduced motion keeps it still.",
   "ekgScenes": "Adds Mint pulse, Monitor grid and Accent pulse backgrounds. Decorative only. Motion uses the existing device and app settings.",
   "extraScenes": "Adds Nebula Flight and Windblown Meadow to Background. Off temporarily falls back to Moonlit Pacific for these choices.",

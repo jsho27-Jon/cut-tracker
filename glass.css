@@ -89,3 +89,61 @@ html[data-glass] nav [aria-current]{background:color-mix(in srgb,var(--text) 13%
 }
 [data-motion=off] .bubble.fluid i{transition:none}
 @media(prefers-reduced-motion:reduce){.bubble.fluid i{transition:none}}
+
+/* The shell and both embedded documents use the same sizes. Theme, glass,
+   control spacing, centering and motion still follow their own switches. */
+html[data-polish240] {
+  --ui-radius:24px;
+  --ui-inset:clamp(12px,4.2vw,18px);
+  --ui-gap:12px;
+  --ui-action:48px;
+}
+html[data-polish240] :is(#page,#content) {font-variant-numeric:tabular-nums}
+html[data-polish240] :is(#page,#content) :is(.box,.sig,.folder>details) {
+  border-radius:var(--ui-radius);
+  overflow-wrap:anywhere;
+}
+html[data-polish240] #page :is(.box:not(.shortcuts),.sig) {
+  padding:var(--ui-inset);
+  margin-block:var(--ui-gap);
+}
+html[data-polish240] :is(#page,#content) h2 {
+  font-size:20px;
+  line-height:1.24;
+  letter-spacing:-.03em;
+  font-weight:680;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+}
+html[data-polish240] #content>h2:first-child {padding-block:9px;min-height:44px}
+html[data-polish240] :is(#page,#content) button.action {
+  min-height:var(--ui-action);
+  border-radius:var(--ui-radius);
+  font-weight:650;
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+html[data-polish240] .folder>details>summary {line-height:1.35;padding-block:11px;min-height:44px}
+html[data-polish240][data-space] #page :is(.pair,.shortcuts) {gap:var(--ui-gap)}
+html[data-polish240][data-space] #page :is(.pair,.shortcuts) button.action {margin-block:0}
+html[data-polish240][data-space] #page .pair {margin-top:var(--ui-gap)}
+html[data-polish240] #dialog {
+  border-start-start-radius:var(--ui-radius);
+  border-start-end-radius:var(--ui-radius);
+  padding-inline:var(--ui-inset);
+  scroll-padding-block:16px;
+}
+html[data-polish240] #content .rule {min-height:44px;font-size:15px;line-height:1.4}
+html[data-polish240] #content .rule :is(select,input) {max-width:100%;min-width:0}
+html[data-polish240] #content .rule :is(select,input:not([type=checkbox])) {font-size:16px;border-radius:14px}
+html[data-polish240] #status[aria-busy=true] {box-shadow:inset 0 -3px currentColor}
+@media(prefers-reduced-motion:no-preference) {
+  html[data-polish240]:is([data-motion=subtle],[data-motion=immersive]) :is(#dialog[open],#panes>iframe:not([hidden]),#page:not([hidden])) {
+    animation:surface240 .16s ease-out;
+  }
+  html[data-polish240]:is([data-motion=subtle],[data-motion=immersive]) #status[aria-busy=true] {
+    animation:sync240 1s ease-in-out infinite alternate;
+  }
+}
+@keyframes surface240 {from{opacity:.68;translate:0 3px}to{opacity:1;translate:0 0}}
+@keyframes sync240 {from{box-shadow:inset 0 -1px transparent}to{box-shadow:inset 0 -3px currentColor}}

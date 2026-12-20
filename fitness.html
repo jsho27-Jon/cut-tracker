@@ -280,6 +280,10 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
 .row .lab{font-weight:700;font-size:14px;line-height:1.15}
 .row .lab small{display:block;font-weight:500;color:var(--mute);font-size:12px}
 .row.drop .lab{color:var(--mute)}
+#list .row{scroll-margin-block:92px 150px}
+#list .row[aria-current=step]{border-radius:12px;background:color-mix(in srgb,var(--accent,var(--lime)) 11%,transparent)}
+#list .row[aria-current=step] .lab{box-shadow:inset 3px 0 var(--accent,var(--lime));padding-left:8px}
+#list .row .last-set{font-size:12px;color:var(--ink);overflow-wrap:anywhere;margin-top:3px;font-variant-numeric:tabular-nums}
 .row input{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--field);font:600 17px Barlow;text-align:center}
 .row input::placeholder{color:var(--mute);font-weight:500}
 .dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);justify-self:center}
@@ -450,6 +454,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
       <label class="fld">Appearance<select id="ap-theme"><option value="dark">Dark</option><option value="amoled">AMOLED (true black)</option><option value="light">Light</option><option value="auto">Match my phone</option></select></label>
       <label class="fld" data-flag="restTimer">Rest timer<select id="rt-on"><option value="0">Off</option><option value="1">On</option></select></label>
       <label class="fld" data-flag="setChecks">Set check marks<select id="pf-checks"><option value="0">Off</option><option value="1">On</option></select></label>
+      <label class="fld" data-flag="swiftSets">Vibrate on set entry<select id="pf-touch"><option value="0">Off</option><option value="1">On</option></select></label>
       <label class="fld" data-flag="setCounter">Weight and reps −/+ buttons<select id="pf-counter"><option value="0">Off</option><option value="1">On</option></select></label>
       <label class="fld" data-flag="restTimer">Rest, heavy lifts (≤8 reps)<select id="rt-comp"><option value="120">2:00</option><option value="150">2:30</option><option value="180">3:00</option><option value="240">4:00</option></select></label>
       <label class="fld" data-flag="restTimer">Rest, other lifts<select id="rt-iso"><option value="60">1:00</option><option value="75">1:15</option><option value="90">1:30</option><option value="120">2:00</option></select></label>
@@ -1167,7 +1172,19 @@ function renderHero(){
     :`This isn't your next day (${PG[state.dayIdx].label}). Saving logs it and moves Next to the day after this one.`;
   updateCount(tot);
 }
-function rowHTML(e,k,i){
+// Compare the identical slot in the latest saved session for this exercise.
+function lastLiftSlots(){
+  const slots=new Map();
+  if(!fitOpt('swiftSets')||!fitOpt('liftHistory')||!workoutAccess())return slots;
+  for(const s of mySessions())for(const x of s.sets||[]){
+    if(!Number.isFinite(+s.ts)||!Number.isFinite(+x.w)||!(+x.r>0))continue;
+    const old=slots.get(x.ex);
+    if(!old||old.ts<+s.ts)slots.set(x.ex,{ts:+s.ts,rows:{}});
+    if(slots.get(x.ex).ts===+s.ts)slots.get(x.ex).rows[x.k+x.i]=x;
+  }
+  return slots;
+}
+function rowHTML(e,k,i,last){
   const v=(dd()[e.id]||{})[k+i]||{},tw=k==='m'?targetW(e,i):null;
   const tap=checksOn();
   const lo=repLo(e),hi=repHi(e);
@@ -1177,6 +1194,7 @@ function rowHTML(e,k,i){
   if(k==='m'&&is531(e)){const w=wave(state.week)[i]||[0,0],plus=i===2&&!isEasy()?'+':'';rp=`${w[1]}${plus}`;lab=`Set ${i+1}<small>${Math.round(w[0]*100)}% × ${w[1]}${plus}</small>`}
   const al=`${esc(e.name)} ${k==='m'?'set':'drop'} ${i+1}`;
   if(tap)rp=String(suggestReps(e,k,i));
+  if(last)lab+='<small class="last-set">Last '+(last.bw&&!+last.w?'BW':fmt(+last.w))+' × '+Number(last.r)+'</small>';
   return `<div class="row${k==='d'?' drop':''}"><div class="lab">${lab}</div>
   <input inputmode="decimal" aria-label="${al} weight" data-ex="${e.id}" data-k="${k}" data-i="${i}" data-f="w" placeholder="${esc(ph)}" value="${esc(v.w??'')}">
   <input inputmode="numeric" aria-label="${al} reps" data-ex="${e.id}" data-k="${k}" data-i="${i}" data-f="r" placeholder="${rp}" value="${esc(v.r??'')}">
@@ -1184,12 +1202,14 @@ function rowHTML(e,k,i){
 }
 function renderList(){
   const PR=prTimeline(mySessions()).best;
+  const slots=lastLiftSlots();
   $('#list').classList.toggle('fx-check',checksOn());
   $('#list').innerHTML=dayExercises().map((e,n)=>{
     const t=state.targets[e.id],tw=targetW(e,0),last=state.last[e.id],pr=PR[e.id],sp=specAdd(e);
     const lo=repLo(e),hi=repHi(e),wl=isWave(e)?`${WAVE_NAMES[waveSlot(e)]} day · `:'';
     const tgt=is531(e)?(t&&t.tm?`<b>TM ${fmt(t.tm)} · ${[0,1,2].map(i=>fmt(targetW(e,i))).join(' / ')} lb</b>`:'<b>Training max not set yet</b>'):tw!=null?`<b>${wl}${isTop(e)?'top ':''}${fmt(tw)} lb × ${lo}–${hi}</b>`:`<b>${wl}Pick a weight × ${lo}–${hi}</b>`;
-    let rows='';for(let i=0;i<setsFor(e);i++)rows+=rowHTML(e,'m',i);for(let i=0;i<e.drops;i++)rows+=rowHTML(e,'d',i);
+    const previous=slots.get(e.id)?.rows;
+    let rows='';for(let i=0;i<setsFor(e);i++)rows+=rowHTML(e,'m',i,previous?.['m'+i]);for(let i=0;i<e.drops;i++)rows+=rowHTML(e,'d',i,previous?.['d'+i]);
     const note=isEasy()?(is531(e)?'Deload: the training max does not change.':'Easy week: no progression.'):(t&&t.note?t.note:is531(e)?'First time: log your three sets; the training max is worked out from your top set.':(e.bw?'Log added weight; 0 = bodyweight.':`First time: pick a weight you can do for about ${repHi(e)} reps with 1–2 left.`));
     return `<article class="ex" data-fx-index="${n}"><div class="ex-h"><div class="num">${String(n+1).padStart(2,'0')}</div><div><h3>${esc(e.name)}</h3><div class="mg">${esc(e.mg)}${sp?` · <span class="spec">★ Specialization +${sp} set${sp>1?'s':''}</span>`:''}</div></div></div>
     ${fitOpt('liftGrid')?`<div class="tline lift-grid">${fitOpt('targetGuide')?`<button class="fx-guide" data-guide="${n}">Target${tgt}</button>`:`<span>Target${tgt}</span>`}<span>Last<b>${last?esc(last):'–'}</b></span><span>PR<b>${pr?fmt(pr.w)+' × '+pr.r:'–'}</b></span></div>`:`<div class="tline">${FitcoFlags.on('targetGuide')?`<button class="fx-guide" data-guide="${n}">Target ${tgt}</button>`:`<span>Target ${tgt}</span>`}<span>Last <b>${last?esc(last):'–'}</b></span>${pr?`<span>PR <b style="color:var(--lime)">${fmt(pr.w)} × ${pr.r}</b></span>`:''}</div>`}
@@ -1263,6 +1283,7 @@ function collect(){
   return {sets:out,errs:[...new Set(errs)]};
 }
 function updateCount(tot){
+  markNextSet();
   const d=PG[view];tot=tot??d.ex.reduce((a,e)=>a+setsFor(e)+e.drops,0);
   let n=0;const ids=new Set(dayExercises().map(e=>e.id));Object.entries(dd()).forEach(([id,x])=>{if(ids.has(id))Object.values(x).forEach(v=>{if(parseInt(v.r,10)>0)n++})});
   $('#h-sets').textContent=`${n} / ${tot}`;
@@ -1553,7 +1574,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -1595,7 +1616,7 @@ function greetGet(){let c=null;try{c=JSON.parse(localStorage.getItem('fitco-gree
 function greetSet(i,v){const g=greetGet();g[i]=String(v||'').trim()||GREET_DEF[i];try{localStorage.setItem('fitco-greet',JSON.stringify(g))}catch(e){}}
 function nameGet(){try{return localStorage.getItem('fitco-name')||''}catch(e){return ''}}
 function nameSet(v){try{localStorage.setItem('fitco-name',String(v||'').trim().split(/\s+/)[0]||'')}catch(e){}}
-function renderAdminApp(){$('#g-name').value=nameGet();document.querySelectorAll('[data-greet]').forEach(x=>x.value=greetGet()[+x.dataset.greet]);let t='dark';try{t=localStorage.getItem('fitco-theme')||(window.FitcoFlags?.on('systemTheme')===false?'dark':'auto')}catch(e){}$('#ap-theme').value=t;$('#rt-on').value=String(+restCfg.on?1:0);$('#pf-checks').value=String(+setTools.checks?1:0);$('#pf-counter').value=String(+setTools.counter?1:0);$('#rt-comp').value=String(restCfg.comp);$('#rt-iso').value=String(restCfg.iso)}
+function renderAdminApp(){$('#g-name').value=nameGet();document.querySelectorAll('[data-greet]').forEach(x=>x.value=greetGet()[+x.dataset.greet]);let t='dark';try{t=localStorage.getItem('fitco-theme')||(window.FitcoFlags?.on('systemTheme')===false?'dark':'auto')}catch(e){}$('#ap-theme').value=t;$('#rt-on').value=String(+restCfg.on?1:0);$('#pf-touch').value=String(+setTools.touch?1:0);$('#pf-touch').disabled=!navigator.vibrate;$('#pf-checks').value=String(+setTools.checks?1:0);$('#pf-counter').value=String(+setTools.counter?1:0);$('#rt-comp').value=String(restCfg.comp);$('#rt-iso').value=String(restCfg.iso)}
 function renderAdmin(){renderAdminProgs();renderAdminBlock();renderAdminProg();renderAdminSpec();renderAdminEx();renderAdminTg();renderAdminApp();renderAdminSync();scheduleOptions();
   if(window.FITCO_EMBED&&fitOpt('oneSettings'))for(const panel of document.querySelectorAll('#v-admin > .panel')){
     const title=panel.querySelector(':scope > h2');if(!title)continue;
@@ -1607,7 +1628,7 @@ function renderAdmin(){renderAdminProgs();renderAdminBlock();renderAdminProg();r
     if(prefs)panel.dataset.prefsPanel='1';
   }
   /* 2.3.4: Workout preferences holds the person's rest timer, check marks and −/+ choices; it shows while any of them is available. */
-  const pp=document.querySelector('#v-admin > .panel[data-prefs-panel]');if(pp)pp.hidden=!['restTimer','setChecks','setCounter'].some(fitOpt);
+  const pp=document.querySelector('#v-admin > .panel[data-prefs-panel]');if(pp)pp.hidden=!['restTimer','setChecks','setCounter','swiftSets'].some(fitOpt);
 }
 let HOWTO0=null;
 function renderProgBar(){const sel=$('#prog-sel');if(!sel)return;   /* switching lives in Admin › Programs */sel.innerHTML=progList().map(m=>`<option value="${esc(m.id)}"${m.id===PROGS.active?' selected':''}>${esc(m.name)}</option>`).join('')}
@@ -2056,7 +2077,7 @@ document.addEventListener('input',ev=>{
     const x=dd()[t.dataset.ex]||(dd()[t.dataset.ex]={}),key=t.dataset.k+t.dataset.i;
     const hadR=parseInt((x[key]||{}).r,10)>0;x[key]={...(x[key]||{}),[t.dataset.f]:t.value.trim()};
     if(checksOn()){x[key].checked=false;t.closest('.row')?.querySelector('[data-done]')?.setAttribute('aria-pressed','false')}
-    if(!checksOn()&&t.dataset.f==='r'&&!hadR&&parseInt(x[key].r,10)>0){const ex=dayExercises().find(z=>z.id===t.dataset.ex);if(ex)startRest(ex,t.dataset.k,+t.dataset.i)}
+    if(!checksOn()&&t.dataset.f==='r'&&!hadR&&parseInt(x[key].r,10)>0){setFeedback();const ex=dayExercises().find(z=>z.id===t.dataset.ex);if(ex)startRest(ex,t.dataset.k,+t.dataset.i)}
     if(t.dataset.f==='w'){if(t.dataset.k==='d')x[key].auto=0;   /* he typed this drop: keep it */
       const ex=dayExercises().find(z=>z.id===t.dataset.ex);if(ex)recalcDrops(ex)}
     const dot=document.querySelector(`[data-dot="${t.dataset.ex}-${key}"]`);if(dot)dot.classList.toggle('on',parseInt(x[key].r,10)>0);
@@ -2090,7 +2111,13 @@ document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='g-name'){nameSet(t.value);t.value=nameGet();$('#ap-msg').textContent='Name saved for both apps.';return}
   if(t.dataset&&t.dataset.greet!=null){greetSet(+t.dataset.greet,t.value);t.value=greetGet()[+t.dataset.greet];$('#ap-msg').textContent='Greeting saved.';return}
   if(t.id==='ap-theme'){setTheme(t.value);$('#ap-msg').textContent='Appearance saved for both apps on this phone.';return}
-  if(t.id==='pf-checks'||t.id==='pf-counter'){setTools={checks:+$('#pf-checks').value,counter:+$('#pf-counter').value};ls.set('tfc-set-tools',setTools);renderAll();$('#ap-msg').textContent=t.id==='pf-checks'?'Set check marks saved.':'−/+ buttons saved.';return}
+  if(t.id==='pf-touch'&&fitOpt('swiftSets')&&navigator.vibrate){
+    const next={...setTools,touch:+t.value};
+    if(ls.set('tfc-set-tools',next)){setTools=next;$('#ap-msg').textContent='Set feedback saved.'}
+    else t.value=String(+setTools.touch?1:0);
+    return
+  }
+  if(t.id==='pf-checks'||t.id==='pf-counter'){setTools={...setTools,checks:+$('#pf-checks').value,counter:+$('#pf-counter').value};ls.set('tfc-set-tools',setTools);renderAll();$('#ap-msg').textContent=t.id==='pf-checks'?'Set check marks saved.':'−/+ buttons saved.';return}
   if(['rt-on','rt-comp','rt-iso'].includes(t.id)){restCfg={on:+$('#rt-on').value,comp:+$('#rt-comp').value,iso:+$('#rt-iso').value};ls.set('tfc-rest',restCfg);if(!+restCfg.on){rest=null;tickRest()}$('#ap-msg').textContent='Rest timer saved.';return}
   if(['sp-on','sp-m1','sp-m2','sp-add'].includes(t.id)){specPreview();$('#sp-msg').textContent='Unsaved changes';return}
   if(t.id==='g-file'&&t.files&&t.files[0]){readImport(t.files[0]);t.value='';return}
@@ -2099,6 +2126,9 @@ document.addEventListener('change',ev=>{const t=ev.target;
   if(['ex-musc','lg-musc','lg-ex','lg-from','lg-to'].includes(t.id)){if(t.id==='lg-musc')$('#lg-ex').value='';lgLimit=100;renderDash()}
 });
 document.addEventListener('keydown',ev=>{
+  if(ev.key==='Enter'&&!ev.isComposing&&ev.target.matches('#list .row input')&&fitOpt('swiftSets')){
+    ev.preventDefault();if(!ev.repeat)advanceField(ev.target);return
+  }
   if(ev.key==='Escape'&&!$('#ovl').hidden){closeModal();return}
   if(ev.key==='Escape'&&!$('#drawer').hidden){setDrawer(false);$('#menu').focus();return}
   if((ev.key==='Enter'||ev.key===' ')&&(ev.target.dataset.xs||ev.target.dataset.ls||ev.target.dataset.pick||ev.target.dataset.prpick)){ev.preventDefault();ev.target.click()}
@@ -2260,7 +2290,9 @@ function showWorkTools(){
     (fitOpt('restTimer')&&fitOpt('restPlus')&&navigator.wakeLock?`<button class="btn" id="fx-awake" aria-pressed="${!!awakeLock}">${awakeLock?'Screen awake':'Keep awake'}</button>`:'')+
     (focus?`<select id="fx-ex-select" aria-label="Go to exercise">${items.map((e,i)=>`<option value="${i}" ${i===focusAt?'selected':''}>${i+1}. ${esc(e.name)} (${rowProgress(e)}/${setsFor(e)+e.drops})</option>`).join('')}</select>`:'');
   document.querySelectorAll('#list article').forEach((a,i)=>{a.hidden=focus&&focusAt!==i});
+  markNextSet();
   const card=[...document.querySelectorAll('#list article')].find(a=>!a.hidden);
+  if(fitOpt('swiftSets'))for(const inp of document.querySelectorAll('#list .row input'))inp.enterKeyHint='next';
   if(counterOn())stepsFor(card?.querySelector(checksOn()?'[data-done][aria-pressed=false]':'.row input')?.closest('.row'));
 }
 function resetRestRow(){
@@ -2302,6 +2334,35 @@ async function toggleAwake(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAwake();else if(rest)tickRest()});
 window.addEventListener('pagehide',stopAwake);
 window.addEventListener('fitco-flags',()=>{if(!fitOpt('restPlus')||!fitOpt('restTimer'))stopAwake()});
+function setFeedback(){
+  if(+setTools.touch&&fitOpt('swiftSets')&&!window.FITCO_QA)try{navigator.vibrate?.(14)}catch(_){}
+}
+function missingField(row){
+  const w=row.querySelector('[data-f=w]'),r=row.querySelector('[data-f=r]');
+  if(!w||!r)return;
+  const weight=Number(w.value.trim()||w.placeholder);
+  if(!Number.isFinite(weight)||weight<0)return w;
+  if(!Number.isSafeInteger(+r.value)||+r.value<1)return r;
+  return row.querySelector('[data-done][aria-pressed=false]');
+}
+function markNextSet(){
+  $('#list [aria-current=step]')?.removeAttribute('aria-current');
+  if(!fitOpt('swiftSets'))return;
+  const rows=$('#list').querySelectorAll('article:not([hidden]) .row');
+  for(const row of rows)if(missingField(row)){row.setAttribute('aria-current','step');break}
+}
+function advanceField(t){
+  const row=t.closest('.row');
+  const field=t.dataset.f==='w'?row.querySelector('[data-f=r]'):missingField(row);
+  if(field){field.focus();field.select?.();return}
+  // Advance only on an explicit Next. Never mark a set or save on Enter.
+  const rows=[...document.querySelectorAll('#list article .row')],i=rows.indexOf(row);
+  const next=rows.slice(i+1).concat(rows.slice(0,i)).find(missingField);
+  if(!next){t.blur();return}
+  const card=next.closest('article');
+  if(card.hidden){focusAt=+card.dataset.fxIndex;showWorkTools()}
+  const target=missingField(next);target.focus();target.select?.();
+}
 function stepsFor(row){
   $('#list .fx-steps')?.remove();
   if(!row||!counterOn())return;
@@ -2337,7 +2398,7 @@ function commitSet(b){
   if(ls.set('cpb-draft',draft)===false){if(prior)x[key]=prior;else delete x[key];return}
   w.value=String(weight);r.value=String(reps);b.setAttribute('aria-pressed','true');
   if(k==='m'&&recalcDrops(e))ls.set('cpb-draft',draft);
-  updateCount();startRest(e,k,i);
+  updateCount();setFeedback();startRest(e,k,i);
   const focus=fitOpt('focusMode')&&ls.get('tfc-ui-focus');
   const next=b.closest('article').querySelector('[data-done][aria-pressed=false]');
   if(next){stepsFor(next.closest('.row'));next.scrollIntoView({block:'nearest'});return}
@@ -2735,7 +2796,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.3.5'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.4.0'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));

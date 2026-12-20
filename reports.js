@@ -53,7 +53,7 @@ function calendar(r,training){
  }
  return section(training?'Training calendar':'Calorie calendar',cells+'</div><p aria-live="polite" class="calendar-note">Tap a day for details.</p>',nice(start)+' – '+nice(r.b)+(r.n>91?' · last 91 days':'')+(training?' · ✓ workout logged':' · ✓ met target · amber outside target · blank background unlogged'));
 }
-function mount(host,{source,on,allowed,mode,today,waiting}){
+function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
  const d=A.dataset(source,today);
  const choices=A.types(d);
  const panels=[];
@@ -128,6 +128,7 @@ function mount(host,{source,on,allowed,mode,today,waiting}){
      html+=pick(r);
      const ex=A.exerciseRows(r,key),rep=ex.every(x=>x.bw&&!x.w);
      html+=plot('Top main set',rep?'reps':'lb',ex,x=>rep?x.r:x.w,null,'','Heaviest set each day. Bodyweight exercises use added weight or unweighted reps.');
+     if(demo&&!rep)html+=plot('Estimated one-rep max','lb',ex,x=>round(x.w*(1+x.r/30)),null,'','Estimated from the sample top set for each session.');
      const weekly=Array.from(group(r.sessions,x=>add(x.date,-((new Date(x.date+'T00:00:00Z').getUTCDay()+6)%7))),([date,v])=>({date,vol:sum(v.map(x=>x.volume))}));
      html+=plot('Weekly volume','lb × reps',weekly,x=>x.vol,null,'','Weeks start Monday. Includes drops and added weight. Boundary weeks may be partial.');
      html+=bars('Sets by muscle',Array.from(group(r.sets,x=>x.muscle),([k,v])=>[k,v.length]),'sets','Share of all saved sets including drops.');

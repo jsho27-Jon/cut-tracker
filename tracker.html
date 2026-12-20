@@ -114,6 +114,13 @@ main{padding:4px 14px 30px;max-width:640px;margin:0 auto}
 .entry .nm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .entry .kc{text-align:right;font-weight:600;white-space:nowrap}
 .entry .kc small{display:block;font-weight:500;color:var(--ink-soft);font-size:12px}
+.qm-row{display:flex;gap:8px;margin:10px 0}
+.qm-row label,.qm-row .btn{min-width:0;flex:1}
+.qm-row .btn{min-height:44px;white-space:normal}
+.qm-row .qm-add{display:grid;gap:4px;padding:10px;justify-items:center;overflow-wrap:anywhere}
+.qm-add span{font-size:13px;font-weight:400}
+.qm-row [data-qm-remove]{flex:0 0 44px;font-size:20px}
+.meal-shortcuts summary{cursor:pointer;font-weight:650;padding:12px 4px}
 .meal-actions{display:flex;gap:8px;margin-top:10px}
 .meal-actions .btn{flex:1;min-height:48px;font-size:15px;padding:0 10px}
 .photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
@@ -1544,6 +1551,7 @@ function render() {
   $('#qbar').classList.toggle('hidden', UI.tab !== 'food'); v.classList.toggle('withbar', UI.tab === 'food');
   if (UI.tab === 'food') v.innerHTML = fatalHtml() + remindersHtml() + viewFood();
   else if (UI.tab === 'cut') { v.innerHTML = fatalHtml() + title('Progress') + `<div class="checkin-btns"><button class="btn big" data-act="goWeighin">Weigh in</button><button class="btn big" data-act="takePhoto">Take photo</button></div>` + remindersHtml() + `<div id="cutCards">${viewCut()}</div>`; if(TrackerSetupFlow.module('photos'))hydrateCheckinThumbs(); }
+  else if(UI.tab==='notifications')v.innerHTML=fatalHtml()+title('Notifications')+remindersAdminHtml();
   else v.innerHTML = fatalHtml() + title('Admin') + viewAdmin();
   Checkins.decorate(v);
   if(UI.tab==='cut'&&window.FITCO_EMBED&&FitcoFlags.on('signals')){
@@ -1906,16 +1914,134 @@ function confirmBox(title, msg, okLabel, danger) {
   });
 }
 
+/* Meal shortcuts are snapshots. They never alter a source meal, photo or booking. */
+const MealShortcuts = (() => {
+  const enabled = () => FitcoFlags.on('quickMeals') && FitcoFlags.on('nutrition');
+  const scope = () => 'ct_food_meals_' + JSON.stringify([FitcoFlags.me()?.email || '', SHEET_ID()]);
+  const key = e => JSON.stringify([e.foodId || [e.name,+e.p100,+e.c100,+e.f100,num(e.fib100)], brandOf(e), +e.grams]);
+  const signature = rows => JSON.stringify(rows.map(key).sort());
+  const read = id => {
+    const rows = loadJSON(id);
+    return Array.isArray(rows) ? rows.filter(r => r && Array.isArray(r.items) && r.items.length) : [];
+  };
+  function snapshot(e) {
+    return {...snapshotFrom({...e,id:e.foodId}), grams:+e.grams, unit:e.unit};
+  }
+  // Count each combination once per date. Only confirmed entries can be repeated.
+  function choices(day,meal) {
+    const byDay=new Map(), start=addDays(day,-30);
+    for (const e of Object.values(T('FoodEntries'))) {
+      if(e.meal!==meal || e.day<start || e.day>=day || e.day>todayStr() || !FoodKit.confirmed(e))continue;
+      if(!byDay.has(e.day))byDay.set(e.day,[]);
+      byDay.get(e.day).push(e);
+    }
+    const counts=new Map(), prev=addDays(day,-1);
+    for(const date of [...byDay.keys()].sort().reverse()){
+      const items=byDay.get(date), hash=signature(items);
+      if(!counts.has(hash))counts.set(hash,{date,items,n:0});
+      counts.get(hash).n++;
+    }
+    const out=[], usual=[...counts.values()].sort((a,b)=>b.n-a.n)[0];
+    if(byDay.has(prev))out.push({name:day===todayStr()?'Repeat yesterday':'Repeat '+shortDate(prev),items:byDay.get(prev)});
+    if(usual?.n>=2 && usual.date!==prev)out.push({name:'My usual '+MEAL_NAME[meal].toLowerCase(),items:usual.items});
+    return out;
+  }
+  // Match duplicate portions one by one and preserve intentional multiples.
+  function missing(items,day,meal){
+    const existing=entriesFor(day,meal).map(key);
+    return items.filter(e=>{
+      const at=existing.indexOf(key(e));
+      if(at<0)return true;
+      existing.splice(at,1);return false;
+    });
+  }
+  function mount(w,meal){
+    if(!enabled())return;
+    const day=UI.day, id=scope(), area=$('.meal-shortcuts',w);
+    const valid=()=>enabled() && scope()===id && day===UI.day && w.isConnected;
+    const ensure=()=>{if(!valid())throw Error('Reopen this meal before logging.');};
+    function draw(){
+      const saved=read(id), suggestions=choices(day,meal), all=[...suggestions,...saved];
+      const current=entriesFor(day,meal).filter(FoodKit.confirmed);
+      const row=(r,i)=>{
+        const items=missing(r.items,day,meal);
+        return '<div class="qm-row"><button class="btn soft qm-add" data-qm="'+i+'" '+(items.length?'':'disabled')+'><b>'+esc(r.name)+'</b>'+
+          '<span>'+esc(items.length?items.map(e=>e.name).join(' · '):'Already in this meal')+'</span>'+
+          (items.length?'<small>Log '+fmt(totals(items.map(e=>recompute({...e}))).kcal)+' kcal</small>':'')+'</button>'+
+          (i>=suggestions.length?'<button class="btn soft sm" data-qm-remove="'+(i-suggestions.length)+'" aria-label="Remove '+esc(r.name)+'">×</button>':'')+'</div>';
+      };
+      area.innerHTML=suggestions.map(row).join('')+
+        (saved.length?'<details><summary>Saved meals · '+saved.length+'</summary>'+saved.map((r,i)=>row(r,i+suggestions.length)).join('')+'</details>':'')+
+        '<div class="qm-row"><button class="btn soft sm" data-qm-macros>Quick macros</button>'+
+        (current.length?'<button class="btn soft sm" data-qm-save>Save this meal</button>':'')+'</div>';
+      area.onclick=async ev=>{
+        const btn=ev.target.closest('button');if(!btn||!valid())return;
+        if(btn.hasAttribute('data-qm-macros'))return macros(day,meal,ensure);
+        if(btn.hasAttribute('data-qm-save')){
+          const s=openSheet('Save this meal','<p>'+esc(current.map(e=>e.name).join(' · '))+'</p><label>Meal name<input class="in" maxlength="45" id="qm-name"></label><p class="muted small">Saved on this device for this account. Only confirmed foods are included.</p><button class="btn big" id="qm-store">Save meal</button>');
+          const name=$('#qm-name',s);name.value=MEAL_NAME[meal];
+          $('#qm-store',s).onclick=()=>{
+            if(!valid()||!name.value.trim())return name.focus();
+            const record={id:uid('meal'),name:name.value.trim(),items:current.map(snapshot)};
+            writeLS(id,[record,...read(id)]);closeSheet();draw();$('details',area).open=true;
+          };
+          return;
+        }
+        if(btn.dataset.qmRemove!=null){
+          const r=saved[+btn.dataset.qmRemove];
+          if(await confirmBox('Remove saved meal?','Remove '+r.name+' from shortcuts on this device? Logged meals will stay.','Remove',true) && valid()){
+            writeLS(id,read(id).filter(x=>x.id!==r.id));draw();
+          }
+          return;
+        }
+        const r=all[+btn.dataset.qm];if(!r)return;
+        tapAuth();
+        run('Logging…',()=>FoodKit.withUndo(()=>{
+          ensure();
+          const add=missing(r.items,day,meal);
+          add.forEach(e=>copyEntry({...snapshot(e),meal},day));
+          return {message:add.length?'Added '+add.length+' to '+MEAL_NAME[meal]:'Already in this meal'};
+        }),closeAllSheets);
+      };
+    }
+    draw();
+  }
+  function macros(day,meal,ensure){
+    const s=openSheet('Quick macros · '+MEAL_NAME[meal],'<label>Name (optional)<input id="qm-label" class="in" maxlength="64" placeholder="Quick macros"></label>'+
+      '<div class="qm-row">'+['Protein','Carbs','Fat'].map(n=>'<label>'+n+' (g)<input class="in" inputmode="decimal" data-grams placeholder="0"></label>').join('')+'</div>'+
+      '<p class="muted small">Enter totals for one portion. Calories are calculated from your macros.</p><button class="btn big" id="qm-log" disabled>Log portion</button>');
+    const log=$('#qm-log',s),fields=$$('[data-grams]',s),clientRequestId=uid('macros');
+    function update(){
+      const vals=fields.map(f=>Number(f.value.trim().replace(',','.')));
+      const ok=fields.every(f=>/^([0-9]+([.,][0-9]+)?|[.,][0-9]+)?$/.test(f.value.trim())) &&
+        vals.every(n=>Number.isFinite(n)&&n>=0&&n<=1000)&&vals.some(n=>n>0);
+      log.disabled=!ok;log.textContent=ok?'Log '+fmt(kcalPer100(...vals))+' kcal':'Enter macros to log';
+      return ok?vals:null;
+    }
+    s.oninput=update;
+    log.onclick=()=>{
+      const values=update();if(!values)return;
+      const [p100,c100,f100]=values;
+      const food={name:$('#qm-label',s).value.trim()||'Quick macros',p100,c100,f100,servingLabel:'1 portion',servingGrams:100};
+      tapAuth();run('Logging…',()=>{ensure();return FoodKit.withUndo(()=>CT.addentry({clientRequestId,day,meal,food,grams:100,unit:'portion'}))},closeAllSheets);
+    };
+  }
+  return {enabled,mount};
+})();
+
 /* Add-food panel: quick foods, library-first search, OFF, barcode, custom, photo */
 function openAdd(meal) {
-  const body = `<input class="in" id="q" placeholder="Search your foods, then Open Food Facts" autocomplete="off" enterkeyhint="search">
+  const quick=MealShortcuts.enabled();
+  const body = `${quick?'<div class="meal-shortcuts"></div>':''}<input class="in" id="q" placeholder="Search your foods, then Open Food Facts" autocomplete="off" enterkeyhint="search">
     <div class="row wrap mt"><button class="btn soft sm" data-act="scan">📷 Scan barcode</button><button class="btn soft sm" data-act="typeBarcode">Type barcode</button><button class="btn soft sm" data-act="newCustom">+ Custom food</button>
     ${photoPick('📷 Meal photo', 'Choose photo', `data-act-change="mealPhoto" data-meal="${meal}"`, 'btn soft sm')}</div>
     <div id="results"></div>`;
   const w = openSheet(`Add to ${MEAL_NAME[meal]}`, body, (w) => { w.dataset.meal = meal; renderQuick(w); });
+  if(quick)MealShortcuts.mount(w,meal);
   const input = $('#q', w); let deb = null, seq = 0;
   input.addEventListener('input', () => {
     clearTimeout(deb); const qs = input.value.trim(); const my = ++seq;
+    if(quick) $('.meal-shortcuts',w).hidden=!!qs;
     if (!qs) { renderQuick(w); return; }
     const lib = CT.searchlibrary(qs);
     $('#results', w).innerHTML = resSection('Your foods', lib) + (qs.length >= 3 ? `<div class="res-sec">Open Food Facts</div><div id="offres" class="muted">Searching…</div>` : '');
@@ -1926,7 +2052,7 @@ function openAdd(meal) {
       catch (e) { if (my !== seq) return; const el = $('#offres', w); if (el) el.innerHTML = `${esc(e.message)} <button class="btn soft sm" data-act="retrySearch">Retry</button>`; }
     }, 550);
   });
-  setTimeout(() => input.focus(), 250);
+  if(!quick)setTimeout(() => input.focus(), 250);
 }
 let STASH = {}; function stash(list) { for (const f of list) STASH[f.id] = f; }
 function resList(list) { return list.map((f) => `<div class="res" data-act="pickFood" data-id="${esc(f.id)}"><div class="grow"><b>${esc(f.name)}</b><span class="muted small">${esc(f.brand || '')}${f.brand ? ' · ' : ''}${fmt(kcalPer100(f.p100, f.c100, f.f100, f.fib100))} kcal/100 g · P ${r1(f.p100)}${bool(f.custom) ? ' · custom' : ''}</span></div>${T('Foods')[f.id] ? `<button class="star" data-act="fav" data-id="${esc(f.id)}" aria-label="Favorite">${bool(f.favorite) ? '★' : '☆'}</button>` : ''}</div>`).join(''); }
@@ -2426,7 +2552,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -2619,6 +2745,12 @@ function personalLog(){
  return {entries,body,targets,start:currentPhase().startDate,goal:weight?[SN('goal_low'),SN('goal_high')]:[]};
 }
 window.TrackerBridge={
+ planStatus(){
+   const d=todayStr(),r=FitcoFlags.on('reminders')?remSettings():null;
+   return {food:FitcoFlags.on('nutrition')&&entriesFor(d).some(FoodKit.confirmed),
+     weigh:r?.weigh.on&&r.weigh.days.includes(dow(d))?weighDone(d):null,
+     photo:r?.photo.on&&r.photo.anchor&&d>=r.photo.anchor&&isPhotoDay(d)?photosDone(d):null};
+ },
  refreshReminders,
  reviewPhase(){
    if(reminderOnly||!FitcoFlags.on('nutrition'))return;
