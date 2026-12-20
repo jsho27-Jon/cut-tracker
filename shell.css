@@ -144,3 +144,7 @@ nav .support-count{position:absolute;top:0;right:1px}
 #sample-signals{margin-bottom:24px}
 @media(max-width:380px){#progressSwitch button{padding-inline:2px;font-size:12px}}
 #sample-signals{scroll-margin-top:100px}.demo-note .action{white-space:nowrap;flex-shrink:0}
+.phase-tags button{min-height:38px;padding:5px 13px;border-radius:22px;background:var(--tint);color:var(--accent);border:1px solid var(--line);font:700 14px system-ui}
+.pref-links{display:flex;gap:8px;flex-wrap:wrap}
+.pref-links .action{flex:1 1 122px}
+.diet-link .action{color:var(--accent);margin:0 0 8px}

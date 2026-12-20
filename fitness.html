@@ -607,6 +607,38 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
 .alts button{min-height:46px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-weight:600}
 .alts button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
 .m-act{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px}
+/* The later glass skin clips modal overflow. Keep the review actions outside its scroll area. */
+html[data-clear-finish] #ovl:has([data-act=fxpause]){
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  padding:10px 12px max(10px,env(safe-area-inset-bottom))
+}
+html[data-clear-finish] #ovl:has([data-act=fxpause]) .modal{
+  display:flex;flex-direction:column;min-width:0;max-height:100%;overflow:auto;
+  padding:14px;background:var(--eg-solid,var(--bg))
+}
+html[data-clear-finish] #ovl:has([data-act=fxpause]) #m-body{
+  min-height:48px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere
+}
+html[data-clear-finish] #m-act:has([data-act=fxpause]){
+  flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  border-top:1px solid var(--line);padding-top:10px;margin-top:6px
+}
+html[data-clear-finish] #m-act:has([data-act=fxpause]) button{
+  min-width:0;min-height:48px;padding:7px 6px;white-space:normal;overflow-wrap:anywhere;
+  font:650 15px/1.22 system-ui,sans-serif;text-align:center
+}
+html[data-clear-finish] #m-act [data-act=fxfinish]{grid-column:1/-1}
+html[data-clear-finish] #m-act:has([data-act=fxpause]) button:not(.pri),
+html[data-clear-finish] #post-session button{background:var(--eg-control,var(--field));color:var(--ink)}
+html[data-clear-finish] #savebar{background:var(--eg-solid,var(--bg));max-height:60vh;overflow:auto}
+html[data-clear-finish] #savebar .in>div:first-child{min-width:0;overflow-wrap:anywhere}
+html[data-clear-finish] #save{max-width:100%;white-space:normal;padding:10px 12px;font:700 15px/1.22 system-ui,sans-serif}
+@media (max-height:330px) and (min-width:430px){
+  html[data-clear-finish] #ovl:has([data-act=fxpause]) .modal{padding:8px 12px}
+  html[data-clear-finish] #m-act:has([data-act=fxfinish]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  html[data-clear-finish] #m-act [data-act=fxfinish]{grid-column:auto}
+  html[data-clear-finish] #savebar{max-height:85vh}
+}
 </style>
 <div class="bar-save" id="savebar">
   <div id="post-session" role="status" hidden></div>
@@ -1574,7 +1606,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -2483,6 +2515,9 @@ function reviewFinish(){
     ${line(errs,'Missing weights')}${line(invalid,'Check weight or reps')}${line(missing,'Weights without reps will be skipped')}${line(odd,'Review unusual weights')}
     <p>All sets with valid reps will be saved, including manually typed sets. Next workout · ${esc(PG[(view+1)%PG.length].name)}</p>
     ${rows}`,[{id:'cancel',label:'Return to workout'},{id:'fxpause',label:'Save for later'},...(!errs.length&&!invalid.length&&sets.length?[{id:'fxfinish',label:skipped||odd.length?'Finish anyway':'Finish workout',cls:'pri'}]:[])]);
+  if(fitOpt('clearFinish')){
+    $('#ovl .modal').scrollTop=0;$('#m-body').scrollTop=0;
+  }
   $('#m-act [data-act="fxpause"]').onclick=()=>{
     if(ls.set('cpb-draft',draft)!==false){closeModal();$('#s-msg').textContent='Draft on this phone. Your next workout is unchanged.'}
   };
@@ -2629,6 +2664,7 @@ document.addEventListener('click',ev=>{
 
 /* ---------- Start ---------- */
 function workoutStyle(){
+ document.documentElement.toggleAttribute('data-clear-finish',fitOpt('clearFinish'));
  document.documentElement.toggleAttribute('data-centered',fitOpt('centerLabels'));
  document.documentElement.toggleAttribute('data-prefs',fitOpt('oneSettings')&&!!window.FITCO_EMBED);
 }
@@ -2796,7 +2832,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.4.0'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.4.1'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));

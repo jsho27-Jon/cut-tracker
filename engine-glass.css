@@ -180,3 +180,6 @@ html[data-embedded][data-polish240][data-motion=off] .sheet {animation:none}
 html[data-essential] #v-admin > :not(:has(#rt-on)),
 html[data-essential] #v-admin .acts:has(#cards-reset),
 html[data-essential] #v-admin .admin-only{display:none!important}
+[data-wide-accent] :is(.datebar button,.phase-now,#fit-date .d,.card>h2,#finished-today .eyebrow,.panel>h2){color:var(--accent)}
+[data-wide-accent] :is(.datebar,#fit-date,.chips button[aria-pressed=true]){border-color:color-mix(in srgb,var(--accent) 42%,transparent)}
+[data-wide-accent] :is(input,select,progress){accent-color:var(--accent)}

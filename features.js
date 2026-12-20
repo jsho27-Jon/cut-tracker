@@ -14,6 +14,13 @@ simpleMore Streamlined More and settings
 quickMeals Fast meal logging
 clearSignals Plain-language Signals
 unifiedStyle Consistent controls and spacing`);
+  group('fitness','clearFinish Clear workout finish controls');
+  group('tracker',`phaseShortcut Phase and settings shortcuts
+newScenes Northern Lights, Rain on Glass and Glowing Embers
+wideAccent Extended accent palette
+tabTop Return tabs to top
+sceneGauge Match the calorie gauge to the background
+curatedScenes Hide Mint pulse and Lagoon`);
   group('fitness','swiftSets Faster set entry');
   group('tracker',`
 supportInbox Support inbox
@@ -260,7 +267,14 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "fastLaunch": "Lets the user choose a starting tab and show a personal greeting. Turning it off opens the first available tab without a greeting.",
   "polish": "Applies shared touch and keyboard focus styles to embedded food and workout screens.",
   "thumbNav": "Shows the bottom tab bar. When hidden, use the app name at the top to change sections.",
-  "keepPlace": "Restores the last scroll position when returning to a workout or Tracker section. Turning it off starts at the top.",
+  "phaseShortcut": "Adds Phase & targets to More and App settings. Tap the phase on Today to open it. Requires nutrition access and Advanced mode. Keeps existing phase rules.",
+  "newScenes": "Adds three animated backgrounds. Motion Off and system reduced motion show a still frame. Requires Scene backgrounds.",
+  "wideAccent": "Adds five accent colors and applies your selection to tabs, settings, date controls and highlights. Warning colors stay independent.",
+  "tabTop": "Starts each tab at the top without resetting the selected date or unsaved entries. Overrides Restore position.",
+  "clearFinish": "Keeps workout save and confirmation actions readable and reachable on small phone screens.",
+  "sceneGauge": "Matches the water colors to the selected scene. The fill still tracks calories and the bar display is unchanged.",
+  "curatedScenes": "Removes EKG Mint pulse and Lagoon from the background picker. Users with either saved see Moonlit Pacific until they choose another scene.",
+  "keepPlace": "When Return tabs to top is off, restores the last scroll position when returning to a workout or Tracker section. Turning it off starts at the top.",
   "lowLight": "Offers a black background from 9 PM to 6 AM when the user enables it in settings.",
   "gestures": "Enables pull-down refresh on supported screens. Today also needs quiet sync. Food date swipes have their own switch.",
   "findSettings": "Adds a search box to App settings to filter the available controls.",
@@ -278,7 +292,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "clearSignals": "Explains food and matched lift trends in plain language and opens supporting graphs on Today. Requires Signals. Advice still follows its own switch.",
   "unifiedStyle": "Aligns spacing, touch controls and visual feedback across Today, food and workouts. Keeps the selected colors, background and motion preferences.",
   "fluidWater": "Gives the Today calorie bubble two water currents and smooth level changes. Requires the liquid gauge. Motion Off or reduced motion keeps it still.",
-  "ekgScenes": "Adds Mint pulse, Monitor grid and Accent pulse backgrounds. Decorative only. Motion uses the existing device and app settings.",
+  "ekgScenes": "Adds Monitor grid and Accent pulse. Mint pulse is available only with the original background list. Decorative only. Motion uses the existing device and app settings.",
   "extraScenes": "Adds Nebula Flight and Windblown Meadow to Background. Off temporarily falls back to Moonlit Pacific for these choices.",
   "macroSpacing": "Aligns Today's macro values and increases space around the bars. Off restores compact rows.",
   "completedDayOnly": "With Completed workout summary enabled, shows only the saved workout on a completed day. Home opens a separate read-only preview. Turn off to restore the previous inline next workout.",
@@ -319,7 +333,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "stableTabs": "Fits the app to the visible phone screen as keyboards and screen sizes change. Bottom navigation must be enabled.",
   "barcodeShortcut": "Adds barcode scanning and typed digits to the Scan menu without a Gemini read.",
   "controlSpacing": "Adds space between adjacent buttons and pills in shared screens, food and workouts.",
-  "accentPicker": "Offers seven accent colors in App settings. Theme and night mode are separate.",
+  "accentPicker": "Offers personal accent colors in App settings. Theme and night mode are separate.",
   "calorieColors": "Changes the Today bar from green to yellow at 75%, orange at 90% and red above the calorie limit.",
   "quietNext": "Uses a muted button for Show next workout on Today.",
   "liftGrid": "Lines up Target, Last and personal record on each exercise. Tap Target for guidance when available.",

@@ -147,3 +147,27 @@ html[data-polish240] #status[aria-busy=true] {box-shadow:inset 0 -3px currentCol
 }
 @keyframes surface240 {from{opacity:.68;translate:0 3px}to{opacity:1;translate:0 0}}
 @keyframes sync240 {from{box-shadow:inset 0 -1px transparent}to{box-shadow:inset 0 -3px currentColor}}
+/* Match only the liquid surface. Keep warning colors independent of the scene. */
+[data-scene-gauge][data-scene=pacific]{--crest:#25a9c4;--depth:#07345f}
+[data-scene-gauge][data-scene=midnight]{--crest:#457cdb;--depth:#0f134e}
+[data-scene-gauge][data-scene=glacier]{--crest:#74cbda;--depth:#285270}
+[data-scene-gauge][data-scene=lagoon]{--crest:#17b49e;--depth:#03414b}
+[data-scene-gauge][data-scene=orbit]{--crest:#9469e3;--depth:#2a135e}
+[data-scene-gauge][data-scene=nebula]{--crest:#d163a3;--depth:#461357}
+[data-scene-gauge][data-scene=meadow]{--crest:#98af46;--depth:#204737}
+[data-scene-gauge][data-scene=ekgGrid]{--crest:#32b772;--depth:#033b2d}
+[data-scene-gauge]:is([data-scene=classic],[data-scene=ekgAccent]){--crest:var(--pick,#348ab2);--depth:#162643}
+[data-scene-gauge] .bubble i{background:linear-gradient(173deg,var(--crest,#209fae),var(--depth,#032c58))}
+[data-scene-gauge] .bubble svg:first-child path:first-child{fill:color-mix(in srgb,var(--crest,#209fae) 65%,transparent)}
+[data-scene-gauge] .bubble svg+svg path:first-child{fill:var(--crest,#209fae)}
+[data-scene-gauge] .bubble{color:white;text-shadow:0 1px 3px #000,0 0 7px #0009}
+[data-scene=aurora] #scenery{background:#101932}
+[data-scene=rain] #scenery{background:#20354a}
+[data-scene=embers] #scenery{background:#301018}
+:is([data-scene=rain],[data-scene=embers],[data-scene=aurora]) #scenery .scene-bottom{transform:none!important;mask-image:linear-gradient(transparent,black 27%)!important}
+[data-scene-gauge][data-scene=aurora]{--crest:#2fceb2;--depth:#4e287e}
+[data-scene-gauge][data-scene=rain]{--crest:#74b9ef;--depth:#223857}
+[data-scene-gauge][data-scene=embers]{--crest:#ed8536;--depth:#781828}
+[data-wide-accent] :is(.folder summary,.plan-top strong,.phase-tags span,.analytics .latest b,.box .eyebrow){color:var(--accent)}
+[data-wide-accent] :is(nav button[aria-current],#progressSwitch button[aria-pressed=true],.analytics .filters button[aria-pressed=true]){background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+[data-wide-accent] :is(input,select,progress){accent-color:var(--accent)}

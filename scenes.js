@@ -2,7 +2,7 @@
 window.FitScenes = (() => {
   'use strict';
   const videos={pacific:'bg0.mp4',orbit:'bg1.mp4',nebula:'bg2.mp4',meadow:'bg3.mp4'};
-  const colors = {ekg:1,ekgGrid:1,ekgAccent:1,nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
+  const colors = {rain:1,aurora:1,embers:1,ekg:1,ekgGrid:1,ekgAccent:1,nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let active;
@@ -26,6 +26,60 @@ function trace(ctx,style,phase,w,h,accent){
  }
  ctx.fillStyle=color;ctx.beginPath();ctx.arc(tip,y(tip),2.6,0,Math.PI*2);ctx.fill();ctx.restore()
 }
+  // Deterministic positions keep motion stable between frames and on reduced motion.
+  function weather(ctx,scene,t,lower){
+    const hash=n=>{const x=sin(n*127.1+43.7)*43758.545;return x-Math.floor(x)};
+    const rand=n=>hash(n+(lower?201:0));
+    const sky=ctx.createLinearGradient(0,0,0,192);
+    const colors=scene==='aurora'?['#020925','#172e54']:scene==='rain'?['#0a1525','#324962']:['#1d0b1c','#501910'];
+    sky.addColorStop(0,colors[0]);sky.addColorStop(1,colors[1]);ctx.fillStyle=sky;ctx.fillRect(0,0,384,192);
+    const light=(x,y,r,color)=>{
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,color);g.addColorStop(1,'transparent');
+      ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+    };
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    if(scene==='aurora'){
+      for(let i=0;i<88;i++){
+        ctx.fillStyle='rgba(199,223,255,'+(.4+.25*sin(t+i))+')';
+        ctx.fillRect(rand(i)*384,rand(i+90)*160,rand(i+12)*1.6,1);
+      }
+      for(let band=0;band<2;band++){
+        const hue=band?'121,79,247':'25,231,171';
+        for(let x=0;x<405;x+=2){
+          const y=100+28*sin(.018*x+t+band)+10*cos(.048*x-1.4*t)+10*sin(2*t+.035*x)+band*24;
+          const strength=.23+.12*cos(x*.12+.8*t)+.09*sin(.31*x+2*t);
+          const g=ctx.createLinearGradient(0,y-92,0,y+12);
+          g.addColorStop(0,'transparent');g.addColorStop(.83,'rgba('+hue+','+strength+')');g.addColorStop(1,'transparent');
+          ctx.fillStyle=g;ctx.fillRect(x,y-92,2,104);
+        }
+      }
+    }else if(scene==='rain'){
+      for(let i=0;i<18;i++)light(rand(i)*384+5*sin(t+i),rand(i+21)*175,10+rand(i+60)*37,i%3?'#2486cd55':'#ffb66c66');
+      for(let i=0;i<100;i++){
+        const r=1+rand(i)*3.6,x=rand(i+13)*384;
+        const rate=i%4===0?1.1:.04;
+        const y=((rand(i+20)*230+t*50*rate+5*sin(i+t*3)*rate)%230)-15;
+        if(i%4===0){
+          const trail=ctx.createLinearGradient(x,y-44,x,y);trail.addColorStop(0,'transparent');trail.addColorStop(1,'#b3ebff5c');
+          ctx.fillStyle=trail;ctx.fillRect(x-r/3,y-44,r*.66,44);
+        }
+        ctx.beginPath();ctx.ellipse(x,y,r,r*1.22,0,0,PI*2);ctx.strokeStyle='#bee4ff52';ctx.lineWidth=.6;ctx.stroke();
+        ctx.beginPath();ctx.arc(x,y,r*.8,.2*PI,.8*PI);ctx.strokeStyle='#ebfaffaa';ctx.stroke();
+        ctx.fillStyle='#ecf8ffbb';ctx.fillRect(x-r*.4,y-r*.52,1,1);
+      }
+    }else{
+      for(let i=0;i<5;i++)light(i*96,180+18*cos(t*2+i),98,'#ec4e1138');
+      for(let i=0;i<86;i++){
+        const y=210-((rand(i)*250+t*(16+rand(i+23)*45))%250);
+        const x=rand(i+21)*400+12*sin(2*t+i+y*.035);
+        const r=.45+rand(i+33)**3*1.9;
+        light(x,y,5*r,'#ff570968');
+        ctx.fillStyle=i%3?'#ff9937':'#ffdc8c';ctx.beginPath();ctx.ellipse(x,y,r*.5,r*1.1,sin(t+i),0,2*PI);ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   function paint(ctx, scene, phase, subtle, lower) {
     if (!ctx) return;
     const width = 384, height = 192;
@@ -34,6 +88,7 @@ function trace(ctx,style,phase,w,h,accent){
     ctx.setTransform(1.5,0,0,1.5,0,0);
     ctx.clearRect(0,0,width,height);
     ctx.globalAlpha = subtle ? .65 : 1;
+    if(['aurora','rain','embers'].includes(scene))return weather(ctx,scene,p,lower);
     if(scene.startsWith('ekg')){
       ctx.scale(1,.7);ctx.translate(0,lower?28:60);
       trace(ctx,scene,.18+phase/PI,width,140,active?.accent||'#ffa052');
