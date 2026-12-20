@@ -171,3 +171,22 @@ html[data-polish240] #status[aria-busy=true] {box-shadow:inset 0 -3px currentCol
 [data-wide-accent] :is(.folder summary,.plan-top strong,.phase-tags span,.analytics .latest b,.box .eyebrow){color:var(--accent)}
 [data-wide-accent] :is(nav button[aria-current],#progressSwitch button[aria-pressed=true],.analytics .filters button[aria-pressed=true]){background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 [data-wide-accent] :is(input,select,progress){accent-color:var(--accent)}
+
+[data-scene=sky] #scenery{background:linear-gradient(#2586d6,#7ec4e8 46%,#3776b2)}
+[data-scene=sky] #scenery .scene-bottom{transform:none!important;mask-image:linear-gradient(transparent,black 30%)!important}
+[data-scene=sky][data-theme=dark] #scenery:after{background:linear-gradient(90deg,#061c39cd,transparent 86%),linear-gradient(#0a29584d,#06172dc9 31%,#06172dca 67%,#0a29586b)}
+[data-scene-gauge][data-scene=sky]{--crest:#65c4ee;--depth:#143d8b}
+.waterline :is(.cal-summary,.cal-rise,.cal-ring){font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.waterline .cal-summary{flex:1;max-width:150px}
+.waterline .cal-summary strong{font-size:clamp(18px,5vw,23px)}
+.waterline :is(.cal-ring,.cal-rise){text-align:center;color:var(--accent);font-size:12px}
+.waterline :is(.cal-ring,.cal-rise)>div{color:var(--text)}
+.waterline :is(.cal-ring,.cal-rise) b{font-size:clamp(20px,6vw,26px);display:block;line-height:1.15}
+.waterline .cal-ring{flex:0 0 min(46%,122px);aspect-ratio:1;position:relative;display:grid;place-items:center}
+.waterline .cal-ring>div{width:76%}
+.waterline .cal-ring svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:8}
+.waterline .cal-rise{flex:0 0 49%;max-width:200px}
+.waterline .cal-rise svg{display:block;width:100%}
+.waterline .cal-rise small{display:block;color:var(--sub);font-size:12px;line-height:1.2}
+.waterline .cal-over,.waterline .cal-over strong{color:#ff9094}
+[data-theme=light] .waterline .cal-over,[data-theme=light] .waterline .cal-over strong{color:#a12536}

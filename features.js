@@ -7,6 +7,7 @@ window.FITCO_FEATURES = (() => {
       list.push({app,key,label:words.join(' '),def:true,...opts});
     }
   }
+  group('tracker','signalPreview Personal Signals preview',{def:false,adminDefault:true});
   group('tracker','demoCharts Sample charts and Signals',{def:false,adminDefault:true});
   group('tracker','essentialMode Essential mode',{def:false});
   group('tracker',`dailyPlan Today’s plan
@@ -14,6 +15,13 @@ simpleMore Streamlined More and settings
 quickMeals Fast meal logging
 clearSignals Plain-language Signals
 unifiedStyle Consistent controls and spacing`);
+  group('fitness','adaptiveTraining Feedback-based progression');
+  group('tracker',`settingsHub Grouped settings
+skyScene Daytime sky
+trainingWelcome Workout day greetings
+blackSchedule Black background hours
+moreGauges More calorie displays
+phaseTrend Phase-aware weight chart`);
   group('fitness','clearFinish Clear workout finish controls');
   group('tracker',`phaseShortcut Phase and settings shortcuts
 newScenes Northern Lights, Rain on Glass and Glowing Embers
@@ -270,12 +278,20 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "phaseShortcut": "Adds Phase & targets to More and App settings. Tap the phase on Today to open it. Requires nutrition access and Advanced mode. Keeps existing phase rules.",
   "newScenes": "Adds three animated backgrounds. Motion Off and system reduced motion show a still frame. Requires Scene backgrounds.",
   "wideAccent": "Adds five accent colors and applies your selection to tabs, settings, date controls and highlights. Warning colors stay independent.",
+  "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
+  "signalPreview": "Only the primary admin can see this. Repeats the last seven days in three labeled preview columns until Signals has real comparisons. No records are written.",
+  "phaseTrend": "Ends the weight graph at the planned phase boundary and distinguishes a projected goal date from a scheduled end.",
+  "settingsHub": "Groups searchable settings by plan, appearance and profile. Moves the phase shortcut into My plan without changing access.",
+  "skyScene": "Adds moving daytime clouds to Background and retires EKG Monitor grid. Motion Off keeps clouds still.",
+  "trainingWelcome": "Uses a separate greeting on scheduled workout days. Customize it in Welcome messages. Requires training days.",
+  "blackSchedule": "Lets you set local start and end times for scheduled black backgrounds. Legacy hours are 9 PM to 6 AM.",
+  "moreGauges": "Adds a cumulative food-entry chart and progress ring to the calorie display choices. Your saved calorie target stays the same.",
   "tabTop": "Starts each tab at the top without resetting the selected date or unsaved entries. Overrides Restore position.",
   "clearFinish": "Keeps workout save and confirmation actions readable and reachable on small phone screens.",
   "sceneGauge": "Matches the water colors to the selected scene. The fill still tracks calories and the bar display is unchanged.",
   "curatedScenes": "Removes EKG Mint pulse and Lagoon from the background picker. Users with either saved see Moonlit Pacific until they choose another scene.",
   "keepPlace": "When Return tabs to top is off, restores the last scroll position when returning to a workout or Tracker section. Turning it off starts at the top.",
-  "lowLight": "Offers a black background from 9 PM to 6 AM when the user enables it in settings.",
+  "lowLight": "Offers a scheduled black background on this device. The default is 9 PM to 6 AM local time.",
   "gestures": "Enables pull-down refresh on supported screens. Today also needs quiet sync. Food date swipes have their own switch.",
   "findSettings": "Adds a search box to App settings to filter the available controls.",
   "clientSummary": "Adds a summary of saved workouts to Progress when the person has workout access.",
@@ -292,7 +308,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "clearSignals": "Explains food and matched lift trends in plain language and opens supporting graphs on Today. Requires Signals. Advice still follows its own switch.",
   "unifiedStyle": "Aligns spacing, touch controls and visual feedback across Today, food and workouts. Keeps the selected colors, background and motion preferences.",
   "fluidWater": "Gives the Today calorie bubble two water currents and smooth level changes. Requires the liquid gauge. Motion Off or reduced motion keeps it still.",
-  "ekgScenes": "Adds Monitor grid and Accent pulse. Mint pulse is available only with the original background list. Decorative only. Motion uses the existing device and app settings.",
+  "ekgScenes": "Adds Accent pulse. Older EKG choices depend on the sky and curated background switches. Decorative only. Motion uses the existing device and app settings.",
   "extraScenes": "Adds Nebula Flight and Windblown Meadow to Background. Off temporarily falls back to Moonlit Pacific for these choices.",
   "macroSpacing": "Aligns Today's macro values and increases space around the bars. Off restores compact rows.",
   "completedDayOnly": "With Completed workout summary enabled, shows only the saved workout on a completed day. Home opens a separate read-only preview. Turn off to restore the previous inline next workout.",

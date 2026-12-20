@@ -148,3 +148,26 @@ nav .support-count{position:absolute;top:0;right:1px}
 .pref-links{display:flex;gap:8px;flex-wrap:wrap}
 .pref-links .action{flex:1 1 122px}
 .diet-link .action{color:var(--accent);margin:0 0 8px}
+/* Settings use one scrolling sheet and native controls. */
+#dialog:has(.settings-hub){background:var(--bg);padding:17px 15px max(22px,env(safe-area-inset-bottom));max-height:94dvh;overscroll-behavior:contain}
+#dialog:has(.settings-hub) #close{border-radius:50%;width:44px;background:var(--panel);position:sticky;top:0;z-index:2}
+#dialog:has(.settings-hub) h2{font-size:26px;letter-spacing:-.8px}
+.settings-hub input[type=search]{width:100%;background:var(--panel);padding:11px 14px}
+.settings-hub section{margin-top:22px}
+.settings-hub h3{display:flex;align-items:center;gap:8px;margin:0 5px 8px;font-size:16px}
+.settings-hub h3 svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;border-radius:8px;padding:4px}
+.settings-hub section>div{border-radius:19px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+#dialog #content .settings-hub section>div>:is(.action,.rule,details,.night-times){margin:0;min-height:52px;border:0;border-radius:0;padding:11px 14px;background:none;font-size:15px;box-shadow:none;font-weight:500;line-height:1.35}
+#dialog #content .settings-hub section>div>:not(:first-child){border-top:1px solid var(--line)}
+#dialog #content .settings-hub button.action{display:flex;align-items:center;text-align:left;justify-content:space-between;gap:12px;width:100%}
+.settings-hub button.action:after{content:"›";color:var(--sub);font:23px/1 system-ui}
+.settings-hub .rule{flex-wrap:nowrap;gap:8px}
+.settings-hub .rule :is(input:not([type=checkbox]),select){width:53%;min-width:0;background:var(--tint);padding:5px 8px;min-height:40px;border:0;font-size:16px;text-align:right;color:var(--text)}
+.settings-hub details summary{padding-block:5px;color:var(--text);font-size:15px}
+.settings-hub .rule input[type=checkbox]{appearance:none;width:48px;min-height:28px;height:28px;border:0;flex:none;border-radius:18px;padding:3px;background:#858e9e99}
+.settings-hub .rule input[type=checkbox]:before{display:block;content:"";width:22px;height:22px;border-radius:50%;background:white;box-shadow:0 1px 4px #0003}
+.settings-hub .rule input[type=checkbox]:checked{background:#278453}
+.settings-hub .rule input[type=checkbox]:checked:before{transform:translateX(20px)}
+.night-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
+.night-times small{grid-column:1/-1}
+.night-times input{display:block;width:100%;min-width:0;margin-top:5px;padding:6px;font-size:16px}

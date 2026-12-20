@@ -2,7 +2,7 @@
 window.FitScenes = (() => {
   'use strict';
   const videos={pacific:'bg0.mp4',orbit:'bg1.mp4',nebula:'bg2.mp4',meadow:'bg3.mp4'};
-  const colors = {rain:1,aurora:1,embers:1,ekg:1,ekgGrid:1,ekgAccent:1,nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
+  const colors = {sky:1,rain:1,aurora:1,embers:1,ekg:1,ekgGrid:1,ekgAccent:1,nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let active;
@@ -80,6 +80,56 @@ function trace(ctx,style,phase,w,h,accent){
     }
     ctx.restore();
   }
+  // Two repeating banks of lit cloud cover. Rasterize once, then only translate on each tick.
+  function clouds(seed){
+    const tile=document.createElement('canvas'),w=tile.width=512,h=tile.height=160;
+    const ctx=tile.getContext('2d');
+    if(!ctx)return tile;
+    const img=ctx.createImageData(w,h),density=new Float32Array(w*h);
+    let state=seed;
+    const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+    const ease=t=>t*t*(3-2*t);
+    for(let size=64;size>=2;size/=2){
+      const cols=w/size,rows=Math.ceil(h*1.5/size)+1,grid=Float32Array.from({length:cols*rows},random);
+      const amp=Math.pow(size/64,.6);
+      for(let y=0;y<h;y++){
+        const j=y*1.5/size,row=Math.floor(j)*cols,v=ease(j%1);
+        for(let x=0;x<w;x++){
+          const i=x/size,c=Math.floor(i),a=row+c,b=row+(c+1)%cols,u=ease(i%1);
+          const l=grid[a]*(1-v)+grid[a+cols]*v,r=grid[b]*(1-v)+grid[b+cols]*v;
+          density[y*w+x]+=(l+(r-l)*u-.5)*amp;
+        }
+      }
+    }
+    const clamp=v=>Math.max(0,Math.min(1,v));
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const p=y*w+x,d=density[p],light=density[Math.max(y-6,0)*w+(x+4)%w];
+      const shade=clamp(.23+.52*d+.9*(light-d));
+      const alpha=clamp((d+.055)*3.2)*clamp(y/16)*clamp((h-y)/22);
+      img.data[p*4]=255-115*shade;img.data[p*4+1]=255-77*shade;img.data[p*4+2]=255-40*shade;
+      img.data[p*4+3]=255*alpha;
+    }
+    ctx.putImageData(img,0,0);return tile;
+  }
+  function daytime(ctx,t,lower){
+    const banks=active.banks||(active.banks=[clouds(1357),clouds(91)]);
+    const blue=ctx.createLinearGradient(0,0,0,192);
+    blue.addColorStop(0,'#0863be');blue.addColorStop(.7,'#57afef');blue.addColorStop(1,'#b4e7ff');
+    ctx.fillStyle=blue;ctx.fillRect(0,0,384,192);
+    const alpha=ctx.globalAlpha;
+    for(let i=0;i<2;i++){
+      const width=i?512:384;
+      const offset=(t*(i?12:4)+i*48+(lower?127:0))%width;
+      ctx.globalAlpha=alpha*(i?.93:.45);
+      for(const x of [offset-width,offset])ctx.drawImage(banks[i],x,i?15:-14,width,i?175:132);
+    }
+    ctx.globalAlpha=alpha;
+    if(!lower){
+      const sun=ctx.createRadialGradient(257,45,0,257,45,85);
+      sun.addColorStop(0,'#fff');sun.addColorStop(.09,'#fffdeb');sun.addColorStop(.24,'#fffdd7aa');sun.addColorStop(1,'#fffbe100');
+      ctx.fillStyle=sun;ctx.fillRect(168,0,180,138);
+    }
+  }
   function paint(ctx, scene, phase, subtle, lower) {
     if (!ctx) return;
     const width = 384, height = 192;
@@ -88,6 +138,7 @@ function trace(ctx,style,phase,w,h,accent){
     ctx.setTransform(1.5,0,0,1.5,0,0);
     ctx.clearRect(0,0,width,height);
     ctx.globalAlpha = subtle ? .65 : 1;
+    if(scene==='sky')return daytime(ctx,p,lower);
     if(['aurora','rain','embers'].includes(scene))return weather(ctx,scene,p,lower);
     if(scene.startsWith('ekg')){
       ctx.scale(1,.7);ctx.translate(0,lower?28:60);

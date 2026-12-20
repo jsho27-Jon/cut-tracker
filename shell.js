@@ -29,6 +29,7 @@ const availableScenes=()=>{
  ...(on('extraScenes')?{nebula:'Nebula Flight',meadow:'Windblown Meadow'}:{}),
  ...(on('ekgScenes')?{ekg:'EKG · Mint pulse',ekgGrid:'EKG · Monitor grid',ekgAccent:'EKG · Accent pulse'}:{})};
  if(on('curatedScenes')){delete scenes.ekg;delete scenes.lagoon}
+ if(on('skyScene')){delete scenes.ekgGrid;scenes.sky='Daytime Sky'}
  return scenes;
 };
 const motionNames={off:'Off',subtle:'Subtle',immersive:'Immersive'};
@@ -39,10 +40,84 @@ function look(){
  const motion=ready&&on('sceneMotion')?choice('motion',motionNames,F.isAdmin()?'immersive':'subtle'):'off';
  return {scene,motion};
 }
+function blackHours(){
+ const pair=read('fitco-black-hours');
+ return on('blackSchedule')&&Array.isArray(pair)&&pair.length===2&&pair.every(v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v))?pair:['21:00','06:00'];
+}
+function isBlackTime(d){
+ const [start,end]=blackHours(),now=[d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
+ return start===end|| (start<end?now>=start&&now<end:now>=start||now<end);
+}
+function trainingWelcome(){
+ if(!on('trainingWelcome')||!on('trainingDay')||!permits('fitness'))return '';
+ let days=schedule();
+ if(!days&&permits('tracker')&&on('nutrition')&&read('ct_meta_v1')?.lastSync){
+   const raw=read('ct_db_v1')?.tables?.Settings?.training_days?.value;
+   if(raw!=null)days=String(raw).split(',').filter(x=>/^[0-6]$/.test(x.trim())).map(Number);
+ }
+ return days?.includes(new Date().getDay())?ls.getItem(prefKey('welcome'))||'Training day':'';
+}
+function meterChoices(){
+ return {water:'Liquid gauge',bar:'Bar',...(on('moreGauges')?{graph:'Rising graph',ring:'Progress ring'}:{})};
+}
+function meterKind(){return choice('meter',meterChoices(),'water')}
+function styleSettings(){
+ const host=$('#content'),night=host.querySelector('[data-pref="fitco-early"]');
+ if(night&&on('blackSchedule')){
+   const [a,b]=blackHours();
+   night.parentNode.firstChild.textContent='Scheduled black background';
+   night.parentNode.insertAdjacentHTML('afterend','<div class="night-times"><label>From<input type="time" id="blackFrom" value="'+a+'"></label><label>Until<input type="time" id="blackTo" value="'+b+'"></label><small>Local time. Matching times mean all day.</small></div>');
+   const row=host.querySelector('.night-times');
+   const paint=()=>{row.hidden=!night.checked};paint();night.addEventListener('change',paint);
+   row.onchange=()=>{const pair=[$('#blackFrom').value,$('#blackTo').value];if(pair.every(Boolean))save('fitco-black-hours',pair)};
+ }
+ const greet=host.querySelector('details:has([data-welcome])');
+ if(greet&&!greet.hidden&&on('trainingWelcome')&&permits('fitness')&&on('trainingDay')){
+   greet.insertAdjacentHTML('afterbegin','<label class="rule">Workout days<input id="trainingWelcome" maxlength="40" placeholder="Training day" value="'+esc(ls.getItem(prefKey('welcome'))||'')+'"></label>');
+   greet.prepend(greet.querySelector('summary'));
+   $('#trainingWelcome').onchange=e=>ls.setItem(prefKey('welcome'),e.target.value.trim());
+ }
+ if(!on('settingsHub')||!on('oneSettings'))return;
+ const panel=document.createElement('div');panel.className='settings-hub';
+ panel.innerHTML='<input type="search" id="prefSearch" aria-label="Search settings" placeholder="Search settings"><p hidden role="status">No matching settings.</p>';
+ function group(title,path,color,rows){
+   const els=rows.map(([sel,words])=>{
+     const el=host.querySelector(sel);if(!el)return;
+     const item=el.closest('label.rule')||el;
+     if(item.hidden&&!item.classList.contains('night-times'))return;
+     item.dataset.terms=(words||'')+' '+item.textContent;
+     return item;
+   }).filter(Boolean);
+   if(!els.length)return;
+   const section=document.createElement('section');
+   section.innerHTML='<h3><svg aria-hidden="true" viewBox="0 0 24 24" style="background:'+color+'"><path d="'+path+'"/></svg>'+title+'</h3><div></div>';
+   section.lastChild.append(...els);panel.append(section);
+ }
+ group('Your plan','M4 6h16v15H4z M8 3v5m8-5v5M4 11h16M8 15l3 3 5-5','#357850',[
+  ['[data-go=diet]','cut mini cut maintenance lean bulk calories macros'],['[data-go=progression]','sets reps load muscle feedback'],['[data-go=fitAdmin]','training days workouts exercises schedule vibration rest timer'],['[data-go=ctAdmin]','nutrition weight food data'],['[data-go=notifications]','reminders alerts push']]);
+ group('Appearance','M12 3a9 9 0 1 0 .1 18A9 9 0 0 0 12 3 M12 3v18M16 7v10M19 10v4','#4169b2',[
+  ['#theme'],['#accent'],['[data-look=scene]','scene sky cloud'],['[data-look=motion]'],['[data-look=meter]','gauge water chart'],['[data-pref="fitco-early"]','night schedule hours from until'],['.night-times','night schedule black background']]);
+ group('Profile and launch','M12 3a4 4 0 1 0 .1 8A4 4 0 0 0 12 3 M4 21a8 7 0 0 1 16 0','#86519d',[
+   ['#first-name'],['#first'],['[data-pref="fitco-greet-splash"]','greeting splash'],['details:has([data-welcome])','greetings']]);
+ host.replaceChildren(host.querySelector('h2'),panel);
+ $('#prefSearch').oninput=e=>{
+   const q=e.target.value.trim().toLowerCase();let found=false;
+   for(const section of panel.querySelectorAll('section')){
+     let count=0;
+     for(const el of section.lastChild.children){
+       const ok=!q||(section.firstChild.textContent+' '+el.dataset.terms).toLowerCase().includes(q);
+       el.hidden=!ok||el.classList.contains('night-times')&&!night.checked;
+       if(!el.hidden)count++;
+     }
+     section.hidden=!count;found=found||!!count;
+   }
+   panel.querySelector('p').hidden=found;
+ };
+}
 function visualPrefs(){
  const {scene,motion}=look();
  const select=(k,name,opts,v)=>'<label class="rule">'+name+'<select data-look="'+k+'">'+Object.entries(opts).map(([id,label])=>'<option value="'+id+'" '+(id===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>';
- return (on('scenePicker')?select('scene','Background',availableScenes(),scene):'')+(on('sceneMotion')?select('motion','Motion',motionNames,motion):'')+(on('liquidGauge')?select('meter','Calorie display',{water:'Liquid gauge',bar:'Bar'},choice('meter',{water:1,bar:1},'water')):'');
+ return (on('scenePicker')?select('scene','Background',availableScenes(),scene):'')+(on('sceneMotion')?select('motion','Motion',motionNames,motion):'')+(on('liquidGauge')?select('meter','Calorie display',meterChoices(),meterKind()):'');
 }
 const essential=()=>on('essentialMode');
 const simple=()=>essential()||on('simpleMore')&&on('oneSettings');
@@ -94,7 +169,7 @@ function phaseSummary(day){
 const selectedTheme=()=>ls.getItem('fitco-theme')||(on('systemTheme')?'auto':'dark');
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(selectedTheme()==='auto')theme()});
 function theme(){
- const t=selectedTheme(),h=new Date().getHours(),night=on('lowLight')&&read('fitco-early')&&(h>=21||h<6);
+ const t=selectedTheme(),night=on('lowLight')&&read('fitco-early')&&isBlackTime(new Date());
  const root=document.documentElement;root.toggleAttribute('data-centered',on('centerLabels'));
  root.dataset.theme=!night&&(t==='light'||t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
  root.toggleAttribute('data-amoled',!!night||t==='amoled');
@@ -124,7 +199,7 @@ function launch(firstPage){
  }
  const h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4;
  const line=$('#hello b');
- line.textContent=(read('fitco-greet')?.[i]||['Early morning','Good morning','Good afternoon','Good evening','Late night'][i])+', '+(ls.getItem('fitco-name')||F.me().name||'there');
+ line.textContent=(trainingWelcome()||read('fitco-greet')?.[i]||['Early morning','Good morning','Good afternoon','Good evening','Late night'][i])+', '+(ls.getItem('fitco-name')||F.me().name||'there');
  hello.hidden=false;
  $('#launchRetry').hidden=true;
  hello.className=(single?'single ':'')+(long&&motion?'slow':'');
@@ -270,7 +345,7 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','demoCharts','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','demoCharts','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
@@ -320,7 +395,12 @@ function showHome(initial){
 }
 function signals(full=false){
  if(essential()||!on('signals')||!on('nutrition')||!permits('fitness')||!permits('tracker')||!bridge('tracker')||!bridge('fitness'))return '';
- const result=TrainingSignals.series(date(),bridge('tracker').logged(),bridge('fitness').logged());
+ const food=bridge('tracker').logged(),sessions=bridge('fitness').logged();
+ const result=TrainingSignals.series(date(),food,sessions);
+ if(!result&&on('signalPreview')&&F.isAdmin()&&F.me()?.email===F.ADMINS[0]){
+   const sample=TrainingSignals.preview(date(),food,sessions);
+   if(sample)return sample;
+ }
  return TrainingSignals.html(result,full,on('signalAdvice'),on('clearSignals'));
 }
 function targets(day){
@@ -430,6 +510,41 @@ page.addEventListener('click',e=>{
  const opened=page.querySelector('[data-today-card="'+key+'"]');
  if(opened){opened.tabIndex=-1;opened.focus({preventScroll:true})}
 });
+// Draw from the unbounded daily total. A progress element's .value stops at max.
+function gauge242(kind,kcal,target){
+ const logged=Number.isFinite(+kcal)?Math.max(0,+kcal):0;
+ const max=Number.isFinite(+target)?Math.max(0,+target):0;
+ const fmt=v=>Math.round(v).toLocaleString();
+ const remaining=Math.round(max)-Math.round(logged);
+ const over=remaining<0&&max>0;
+ const summary='<div class="cal-summary'+(over?' cal-over':'')+'">'+(max?
+  '<strong>'+fmt(Math.abs(remaining))+' kcal</strong><br>'+(over?'over':'remaining')+'<br>of '+fmt(max)+' kcal':'No target')+'</div>';
+ const label='<b>'+fmt(logged)+'</b> kcal logged';
+ if(kind==='ring'){
+   const pct=max?Math.min(100,100*logged/max):0;
+   return '<div class="cal-ring'+(over?' cal-over':'')+'"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="49" stroke="currentColor" opacity=".18"/>'+
+     (pct?'<circle cx="55" cy="55" r="49" stroke="currentColor" pathLength="100" stroke-dasharray="'+pct+' 100" transform="rotate(-90 55 55)" stroke-linecap="round"/>':'')+
+     '</svg><div>'+label+'</div></div>'+summary;
+ }
+ // X is the sequence logged, not the time of consumption. Never fabricate a time series.
+ const day=date();
+ const entries=(bridge('tracker')?.logged?.()||[]).filter(e=>e.day===day&&Number.isFinite(+e.kcal)&&+e.kcal>0)
+   .sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+ const total=entries.reduce((n,e)=>n+Number(e.kcal),0);
+ const values=Math.round(total)===Math.round(logged)?entries.map(e=>Number(e.kcal)):[];
+ const scale=Math.max(total,max,logged,1);
+ const y=n=>(59-52*n/scale).toFixed(2);
+ let sum=0,path='M5 59';
+ values.forEach((v,i)=>{sum+=v;path+=' L'+(5+130*(i+1)/values.length).toFixed(2)+' '+y(sum)});
+ const chart=values.length?'<svg viewBox="0 0 140 67" role="img" aria-label="Cumulative calories in order logged, '+values.length+' entries. Dashed line is the target.">'+
+   '<path d="'+path+' V59 Z" opacity=".16" fill="currentColor"/>'+
+   '<path d="M5 '+y(max)+' H135" stroke="var(--text)" stroke-opacity=".65" stroke-dasharray="3 4"/>'+
+   '<path d="'+path+'" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>'+
+   '<circle cx="135" cy="'+y(sum)+'" r="4" fill="currentColor"/></svg><small>By entry · – – goal</small>':
+   '<small>'+(logged?'No entry detail':'Log food to start')+'</small>';
+ return '<div class="cal-rise'+(over?' cal-over':'')+'"><div>'+label+'</div>'+chart+'</div>'+summary;
+}
+
 function surface(){
  return ['#75e2ef80','#209fae'].map((color,n)=>'<svg aria-hidden="true" viewBox="0 0 200 18" preserveAspectRatio="none"><path fill="'+color+'" d="M0 9 q25 -9 50 0 t50 0 t50 0 t50 0 V25 H0Z"/><path fill="none" stroke="'+(n?'#b2ffffb5':'#8fffff60')+'" stroke-width=".9" d="M0 9 q25 -9 50 0 t50 0 t50 0 t50 0"/></svg>').join('')
 }
@@ -460,7 +575,7 @@ function today(){
  const cards={};
  const ct=permits('tracker'),fit=permits('fitness'),day=bridge('tracker')?.snapshot().day,train=bridge('fitness')?.snapshot();
  const name=ls.getItem('fitco-name')||F.me().name?.split(' ')[0]||'';
- let h=head(new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),name?'Hi, '+name:'Today');
+ let h=head(new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),trainingWelcome()?(trainingWelcome()+(name?', '+name:'')):(name?'Hi, '+name:'Today'));
  if((ct&&!read('ct_meta_v1')?.lastSync||fit&&!train?.known&&!train?.loading)&&F.me().email!=='jsho27@gmail.com'){
    h+='<section class="box"><h2>Get connected</h2><p>Use the same Sheet for food and training. Set up once or reconnect existing data.</p>'+(ct&&!read('ct_meta_v1')?.lastSync?act('ctSetup','Set up Tracker',true):'')+(fit&&!train?.known?act('fitSetup','Set up workouts'):'')+'</section>';
  }
@@ -471,15 +586,15 @@ function today(){
 
    cards.nutrition=`<section class="box hero"><div class="eyebrow">Nutrition</div>${phaseSummary(day)}<b>${Math.round(k)}</b> kcal logged ${target>0?`<progress aria-label="Calories logged" ${on('calorieColors')?`class="calorie-meter" style="--fill:${calorieColor(k/target*100)}"`:''} max="${+target}" value="${Math.max(0,k)}"></progress>`:''}<small>${Math.round(p)} g protein ${target>0?' · '+Math.round(Math.abs(remaining))+' kcal '+(remaining<0?'over':'left'):''}</small>${targets(day)}${act('food','Log food')}</section>`;
  }
- if(ct&&cards.nutrition&&on('liquidGauge')&&ls.getItem(prefKey('meter'))!=='bar'){
+ if(ct&&cards.nutrition&&on('liquidGauge')&&meterKind()!=='bar'){
    const box=document.createElement('div');box.innerHTML=cards.nutrition;
    const meter=box.querySelector('progress');
    if(meter){
-     const left=meter.max-meter.value,percent=meter.position*100;
+     const logged=+meter.getAttribute('value'),left=meter.max-logged,percent=meter.position*100;
      const gauge=document.createElement('div');gauge.className='waterline';
-     const fluid=on('fluidWater');
+     const fluid=on('fluidWater')&&meterKind()==='water';
      if(fluid)water={key:prefKey('meter')+new Date().toDateString(),percent};
-     gauge.innerHTML=`<div class="bubble${fluid?' fluid':''}" style="--level:${percent}%"><i>${fluid&&percent>0&&percent<100?surface():''}</i><b>${Math.round(meter.value).toLocaleString()}</b>kcal logged</div><div><strong>${Math.round(Math.abs(left))} kcal</strong><br>${left<0?'over':'remaining'}<br>of ${Math.round(meter.max).toLocaleString()} kcal</div>`;
+     gauge.innerHTML=meterKind()!=='water'?gauge242(meterKind(),logged,meter.max):`<div class="bubble${fluid?' fluid':''}" style="--level:${percent}%"><i>${fluid&&percent>0&&percent<100?surface():''}</i><b>${Math.round(logged).toLocaleString()}</b>kcal logged</div><div><strong>${Math.round(Math.abs(left))} kcal</strong><br>${left<0?'over':'remaining'}<br>of ${Math.round(meter.max).toLocaleString()} kcal</div>`;
      const old=box.querySelector('.hero>b');old.nextSibling.remove();old.replaceWith(gauge);
      meter.hidden=true;
      if(box.querySelector('.targets'))meter.nextElementSibling.hidden=true;
@@ -576,11 +691,16 @@ function more(){
  // 2.3.3 alphaLists: sections and the items inside them read A to Z.
  const clean=simple();
  if(clean)groups=simpleMenu(groups,ct,fit);
+ if(on('settingsHub')&&canPhase()){
+   let plan=groups.find(g=>g&&g[0]==='My plan');
+   if(!plan){plan=['My plan',[]];groups.unshift(plan)}
+   plan[1].push(['diet','Phase & targets']);
+ }
  if(clean&&on('alphaLists'))for(const [,items] of groups)items.sort((a,b)=>(a?.[1]||'').localeCompare(b?.[1]||''));
  if(!clean&&on('alphaLists'))groups=groups.filter(Boolean).map(([t,items])=>[t,items.filter(Boolean).sort((a,b)=>a[1].localeCompare(b[1],undefined,{sensitivity:'base'}))]).sort((a,b)=>a[0].localeCompare(b[0]));
  page.innerHTML=head('The Fit Company · '+APP_VERSION,'More')+'<p>'+esc(F.me().email)+'</p>'+(!ct&&!fit?'<p>Ask your coach to enable your modules, then refresh access.</p>':'')+
  (!combined()&&on('workouts')&&!fallback?'<a href="../tfc-app/">Open Fitness</a>':fallback?'<a href="../cut-tracker/">Open Tracker</a>':'')+
- (canPhase()?'<section class="diet-link">'+act('diet','Phase & targets  ›')+'</section>':'')+
+ (!on('settingsHub')&&canPhase()?'<section class="diet-link">'+act('diet','Phase & targets  ›')+'</section>':'')+
  (!clean&&on('helpWiki')?act('wiki','Help Center'):'')+(clean&&ct&&on('reminders')?act('notifications','Notifications'):'')+(onlyWorkoutAlerts()?act('workoutAlerts','Reminder settings'):'')+(on('findSettings')?'<input type="search" style="width:100%" placeholder="Find settings or tools" aria-label="Find settings" id="search">':'')+
  (on('oneSettings')?'<section class="box shortcuts">'+act('prefs','App settings')+act('retry','Sync now')+'</section>':'')+
  groups.filter(Boolean).map(([title,items])=>on('oneSettings')?
@@ -715,6 +835,8 @@ function prefs(){
      if(button){if(key==='ctAdmin')button.textContent='Nutrition and progress settings';host.insertBefore(button,host.querySelector('label.rule'))}
    }
  }
+ if(!essential()&&permits('fitness')&&on('adaptiveTraining')&&on('oneSettings'))$('#content').insertAdjacentHTML('beforeend',act('progression','Progression'));
+ styleSettings();
  if($('#accent'))$('#accent').value=Object.hasOwn(palette(),ls.getItem('fitco-accent'))?ls.getItem('fitco-accent'):'orange';
  $('#theme').value=selectedTheme();
  if($('#first'))$('#first').value=keys.includes(read('fitco-start'))?read('fitco-start'):keys[0];
@@ -755,6 +877,12 @@ async function go(k){
    await go('workout');if(route==='workout')bridge('fitness')?.next();return}
  if(k==='sync')return syncCenter();
  if(k==='retry'&&on('quietSync'))return refreshQuiet(true);
+ if(k==='progression'){
+   if(!permits('fitness')||essential()||!on('adaptiveTraining'))return go('more');
+   await go('fitAdmin');
+   if(route==='fitAdmin'&&!frames.fitness?.hidden)bridge('fitness')?.openProgression?.();
+   return;
+ }
  if(k==='profile')return profile();
  if(k==='diet'&&!canPhase())return go('more');
  if(k==='notifications'&&(!permits('tracker')||!on('reminders')))return go('more');
@@ -989,6 +1117,13 @@ addEventListener('pointerdown',e=>setTimeout(topUp),{capture:true});   // after 
 addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')topUp()},{capture:true});
 window.addEventListener('storage',e=>{if(e.key==='fitco-theme')theme();if(['fitco-me','fitco-flags','fitco-owner-v2'].includes(e.key))accessChanged()});
 setInterval(()=>{updatePill();if(ready&&route==='today'&&!page.contains(document.activeElement)&&!dialog.open){const top=page.scrollTop;today();page.scrollTop=top}},10000);
+let lastNight;
+function refreshHours(){
+ const night=on('lowLight')&&read('fitco-early')&&isBlackTime(new Date());
+ if(ready&&night!==lastNight){lastNight=night;theme()}
+}
+setInterval(refreshHours,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHours()});
 setInterval(()=>{theme();if(ready&&A.token()&&navigator.onLine&&!document.hidden)F.refresh(A.token(),{app,sheet:link()})},300000);
 if(on('singleEditor')&&navigator.locks)navigator.locks.request('fitco-edit-v2',{ifAvailable:true},async lock=>{
  if(!lock)return lockScreen();await init();await new Promise(()=>{});

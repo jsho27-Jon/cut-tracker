@@ -90,6 +90,26 @@ window.TrainingSignals=(()=>{
    if(suggest)h+='<p><b>Next check · </b>'+advice(data)+'</p>';
    return h;
  }
+ // Derive one representative week and repeat its aggregates only while real comparisons are unavailable.
+ // No database, queue, target or export writes. No recommendations on synthetic weeks.
+ function preview(today,entries,sessions,count=3){
+   const stamp=Date.parse(today+'T00:00:00Z');
+   const end=stamp-((new Date(stamp).getUTCDay()+6)%7)*DAY;
+   const from=key(stamp-6*DAY);
+   const recent=x=>x.day>=from&&x.day<=today;
+   const meals=entries.filter(f=>recent(f)&&+f.kcal>0&&Number.isFinite(+f.kcal)&&Number.isFinite(+f.protein)&&f.protein!==''&&f.protein!=null);
+   const days=new Set(meals.map(x=>x.day)).size;
+   const lifts=new Set();
+   for(const s of sessions.filter(recent))if(!s.easy)for(const x of s.sets||[]){
+     if(x.k==='m'&&!x.bw&&x.ex&&x.name&&+x.w>0&&+x.r>=1&&+x.r<=15)lifts.add(x.name);
+   }
+   if(!days||!lifts.size)return '';
+   const avg=field=>Math.round(meals.reduce((sum,e)=>sum+Number(e[field]),0)/days);
+   const kcal=avg('kcal'),protein=avg('protein');
+   const points=Array.from({length:count},(_,i)=>({date:key(end-(count-i)*7*DAY),kcal,protein,index:100,days}));
+   const example=html({points,lifts:[...lifts],preview:true},true,false,false);
+   return example;
+ }
  function html(data,full=false,suggest=false,clear=false){
    const intro='Signals needs three consecutive completed weeks with food logged on at least four days each and a weighted lift repeated every week.';
    if(!data)return '<section class="sig"><h2>Signals</h2><p>'+intro+'</p></section>';
@@ -97,6 +117,7 @@ window.TrainingSignals=(()=>{
    const date=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
    let h='<section class="sig"><h2>Signals</h2><small>Weeks of '+date(a.date)+' – '+date(b.date)+' · '+lifts.length+' matched lift'+(lifts.length===1?'':'s')+'</small>'+
     '<p>Daily average on logged days <b>'+delta(b.kcal-a.kcal)+' kcal</b> and <b>'+delta(b.protein-a.protein)+' g protein</b>. Estimated strength <b>'+delta(b.index-100)+'%</b> over the same period.</p>';
+   if(data.preview)h='<section class="sig"><h2>Signals · Preview</h2><p><strong>Repeated data, not a measured trend.</strong> These three columns repeat the same recent seven-day window ('+a.days+' food days and '+lifts.length+' weighted exercises). Strength is indexed to 100.</p><small>Replaced automatically after three comparable completed weeks. No history is saved.</small>';
    if(suggest)h+='<p><b>Next check · </b>'+advice(data)+'</p>';
    if(clear){
      h=explain(data,date,suggest);
@@ -113,7 +134,8 @@ window.TrainingSignals=(()=>{
      h+='<details><summary>How this is calculated</summary><p>Each bar starts on Monday. Days logged per week, oldest first: '+p.map(q=>q.days).join(', ')+'. Missing days are excluded. Partial logs can lower averages.</p><p>Matched lifts: '+lifts.map(safe).join(', ')+'. For each lift, the first week is 100. Each week uses your best estimated max from weighted main sets of 1–15 reps, then averages the changes across lifts. Easy sessions and bodyweight exercises are excluded.</p></details>';
    }
    if(clear&&!full)h+='</details>';
+   if(data.preview)return h+'</section>';
    return h+'<small>These changes may be unrelated. Your targets and program stay the same.</small></section>';
  }
- return {series,html,advice};
+ return {series,html,advice,preview};
 })();

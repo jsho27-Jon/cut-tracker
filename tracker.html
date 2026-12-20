@@ -1637,7 +1637,7 @@ function viewCut() {
   h += smartCardHtml();
   if (s.flag) h += `<section class="card glass" data-card="pace" data-title="Pace check"><h2>Pace check</h2><div class="flag ${s.flag.kind === 'slow' ? 'slow' : s.flag.kind === 'fast' ? 'fast' : 'okk'}">${esc(s.flag.text)}</div><p class="muted small">Suggest only – targets never change automatically.</p></section>`;
   if (s.minicut) h += `<section class="card glass" data-card="minicut" data-title="Mini cut check"><h2>Mini cut check</h2><div class="flag ${s.minicut.due ? 'slow' : 'okk'}">${s.minicut.due ? 'A mini cut may be due.' : 'No mini cut needed yet.'}${s.minicut.reasons.length ? '<ul>' + s.minicut.reasons.map((r) => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}</div><p class="muted small">Expect one only after 3–4+ months of lean massing: 3–4 weeks at ~${esc(S('minicut_rate_pct'))}%/week. Never straight out of a long cut.</p></section>`;
-  h += `<section class="card glass chart" data-card="trend" data-title="Weight trend"><h2>Weight trend</h2>${chartSvg()}<div class="row muted small mt"><span>━ 7-day average</span><span>┅ target path (${esc(S('rate_low'))}–${esc(S('rate_high'))} lb/wk)</span></div></section>`;
+  h += `<section class="card glass chart" data-card="trend" data-title="Weight trend"><h2>Weight trend</h2>${chartSvg()}</section>`;
   const wd = DRAFTS['w.date'] || todayStr();
   h += `<section class="card glass" id="weighin" data-card="weighin" data-title="Weigh-in"><h2>Weigh-in</h2><p class="muted small">Weigh daily, fasted. Waist at the navel, weekly.</p>
     <div class="grid2"><div><label class="f">Date</label><input class="in" type="date" data-draft="w.date" value="${wd}"></div><div class="full"><label class="f">Weight (lb)</label><input class="in" inputmode="decimal" data-draft="w.weight" id="wWeight" placeholder="159.0"></div></div>
@@ -1718,34 +1718,68 @@ function smoothPath(pts) {
   return d;
 }
 function chartSvg() {
-  const ws = weights(); const ph = currentPhase(); const start = ph.startDate || S('start_date'); const t = todayStr();
+  const phased = FitcoFlags.on('phaseTrend');
+  const t = todayStr(), ph = currentPhase(), start = ph.startDate || S('start_date');
+  const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && ymd(parseYmd(d)) === d;
+  if (phased && (!validDate(start) || start > t)) return '<p class="muted">A current phase start date is needed to show this trend.</p>';
+  const ws = weights().filter(x => !phased || (validDate(x.date) && x.date <= t));
   const startW = ph.phase === 'cut' || ph.virtual ? SN('start_weight') : (avg7(start, ws) || {}).avg || SN('start_weight');
-  const goalLow = SN('goal_low'), goalHigh = SN('goal_high'); const rl = SN('rate_low'), rh = SN('rate_high');
+  const goalLow = SN('goal_low'), goalHigh = SN('goal_high'), goal = (goalLow + goalHigh) / 2;
+  const rl = SN('rate_low'), rh = SN('rate_high'), rate = (rl + rh) / 2;
   const isCut = ph.phase === 'cut' || ph.phase === 'minicut';
-  const end = isCut && startW && goalHigh ? addDays(start, Math.ceil(((startW - (goalLow + goalHigh) / 2) / ((rl + rh) / 2)) * 7) + 7) : addDays(t, 14);
-  const lastDay = end > t ? end : addDays(t, 7);
-  const span = Math.max(14, daysBetween(start, lastDay));
-  const avgPts = []; for (let i = 0; i <= daysBetween(start, t); i++) { const d = addDays(start, i); if (ws.some((w) => w.date === d)) { const a = avg7(d, ws); if (a) avgPts.push([i, a.avg]); } }
-  const raw = ws.filter((w) => w.date >= start).map((w) => [daysBetween(start, w.date), w.w]);
-  const ys = raw.map((p) => p[1]).concat(avgPts.map((p) => p[1])).concat([startW, goalLow].filter((v) => v != null));
-  if (!ys.length) return '<p class="muted">Log weigh-ins to see the trend.</p>';
+  const planned = isCut && startW > 0 && goalLow > 0 && goalHigh >= goalLow && rl > 0 && rh >= rl;
+  let caption = '', lastDay;
+  if (phased) {
+    // A saved change or restart begins a new interval. Maintenance days do not.
+    const next = phaseRows().find(p => !p.virtual && p.startDate > t && validDate(p.startDate));
+    const estimate = planned && startW > goal ? addDays(start, Math.ceil((startW - goal) * 7 / rate)) : null;
+    if (next) {
+      lastDay = addDays(next.startDate, -1);
+      caption = 'Phase ends ' + longDate(lastDay) + ' · ' + (PHASE_NAME[next.phase] || 'New phase') + ' starts ' + shortDate(next.startDate) + '.';
+    } else if (validDate(estimate) && estimate > t) {
+      lastDay = estimate;
+      caption = 'Estimated goal date · ' + longDate(lastDay) + '. Based on the planned pace. No phase end scheduled.';
+    } else {
+      lastDay = t;
+      caption = 'Through today · No phase end scheduled.';
+    }
+  } else {
+    const end = isCut && startW && goalHigh ? addDays(start, Math.ceil((startW - goal) / rate * 7) + 7) : addDays(t, 14);
+    lastDay = end > t ? end : addDays(t, 7);
+  }
+  const span = Math.max(phased ? 1 : 14, daysBetween(start, lastDay));
+  const raw = ws.filter(w => w.date >= start).map(w => [daysBetween(start, w.date), w.w]);
+  const avgPts = ws.filter(w => w.date >= start && w.date <= t).map(w => [daysBetween(start, w.date), avg7(w.date, ws).avg]);
+  const pathShown = phased ? planned : isCut && startW;
+  const ys = raw.map((p) => p[1]).concat(avgPts.map((p) => p[1])).concat((phased ? (planned ? [startW, goalLow, goalHigh] : []) : [startW, goalLow]).filter(v => v != null));
+  const note = caption ? `<p class="small muted">${esc(caption)}</p>` : '';
+  if (!ys.length) return note + '<p class="muted">Log weigh-ins to see the trend.</p>';
   const yMin = Math.floor(Math.min(...ys) - 1), yMax = Math.ceil(Math.max(...ys) + 1);
   const W = 340, H = 200, L = 34, R = 8, TP = 10, B = 24;
   const X = (i) => L + (i / span) * (W - L - R), Y = (v) => TP + (1 - (v - yMin) / (yMax - yMin)) * (H - TP - B);
   let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight chart"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="var(--blue)"/><stop offset="1" stop-color="var(--olive)"/></linearGradient></defs>`;
   for (let v = yMin; v <= yMax; v += Math.max(1, Math.round((yMax - yMin) / 5))) svg += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".08"/><text x="${L - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="currentColor" opacity=".6">${v}</text>`;
-  if (isCut && startW) {
-    const goal = (goalLow + goalHigh) / 2; const fast = [], slow = [];
-    for (let i = 0; i <= span; i += 2) { fast.push([X(i), Y(Math.max(goal, startW - (rh * i) / 7))]); slow.push([X(i), Y(Math.max(goal, startW - (rl * i) / 7))]); }
-    svg += `<path d="M${fast.map((p) => p.join(',')).join(' L')} L${slow.reverse().map((p) => p.join(',')).join(' L')} Z" fill="var(--olive)" opacity=".12"/>`;
-    svg += `<line x1="${X(0)}" y1="${Y(startW)}" x2="${X(span)}" y2="${Y(Math.max(goal, startW - (((rl + rh) / 2) * span) / 7))}" stroke="var(--olive)" stroke-dasharray="5 5" stroke-width="2" opacity=".8"/>`;
+  if (pathShown) {
+    // Keep the same weekly pace across a short phase or a long hold at goal.
+    const trajectory = speed => {
+      const bend = (startW - goal) * 7 / speed;
+      const path = [[X(0), Y(startW)]];
+      if (phased && bend > 0 && bend < span) path.push([X(bend), Y(goal)]);
+      path.push([X(span), Y(Math.max(phased ? Math.min(goal, startW) : goal, startW - speed * span / 7))]);
+      return path.map(p => p.join(','));
+    };
+    const envelope = trajectory(rl).reverse().join(' L');
+    svg += `<path d="M${trajectory(rh).join(' L')} L${envelope} Z" fill="var(--olive)" opacity=".12"/>`;
+    svg += `<path d="M${trajectory(rate).join(' L')}" stroke="var(--olive)" fill="none" stroke-dasharray="5 5" stroke-width="2" opacity=".8"/>`;
     svg += `<rect x="${L}" y="${Y(goalHigh)}" width="${W - L - R}" height="${Math.max(1, Y(goalLow) - Y(goalHigh))}" fill="var(--blue)" opacity=".08"/>`;
   }
   svg += raw.map((p) => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.6" fill="currentColor" opacity=".3"/>`).join('');
   if (avgPts.length) svg += `<path d="${smoothPath(avgPts.map((p) => [X(p[0]), Y(p[1])]))}" fill="none" stroke="url(#lg)" stroke-width="3.5" stroke-linecap="round"/>`;
   const ti = daysBetween(start, t); svg += `<line x1="${X(ti)}" x2="${X(ti)}" y1="${TP}" y2="${H - B}" stroke="var(--blue)" opacity=".35"/>`;
   svg += `<text x="${L}" y="${H - 6}" font-size="10" fill="currentColor" opacity=".6">${shortDate(start)}</text><text x="${W - R}" y="${H - 6}" font-size="10" text-anchor="end" fill="currentColor" opacity=".6">${shortDate(lastDay)}</text></svg>`;
-  return svg;
+  const pace = pathShown ? `<span>┅ Planned pace · ${rl}–${rh} lb/wk</span>` : '';
+  const legend = phased ? `<div class="row muted small mt"><span>━ 7-day average</span>${pace}</div>` : `<div class="row muted small mt"><span>━ 7-day average</span><span>┅ target path (${esc(S('rate_low'))}–${esc(S('rate_high'))} lb/wk)</span></div>`;
+  return note + svg + legend;
 }
 function phasePanels(cur){
   let h = `<section class="card glass"><h2>Phase</h2><p>Now: <b>${PHASE_NAME[cur.phase]}</b> since ${longDate(cur.startDate)}</p>
@@ -2558,7 +2592,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
