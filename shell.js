@@ -124,6 +124,7 @@ const simple=()=>essential()||on('simpleMore')&&on('oneSettings');
 const hasWorkoutPrefs=()=>['restTimer','setChecks','setCounter','swiftSets'].some(on);
 function applyStyle(root){
  root.toggleAttribute('data-scene-gauge',on('sceneGauge')&&on('scenePicker'));
+ root.toggleAttribute('data-shared-layout',ready&&on('sharedLayout'));
  root.toggleAttribute('data-polish240',ready&&on('unifiedStyle'));
  root.toggleAttribute('data-essential',ready&&essential());
  const {scene,motion}=look();
@@ -345,7 +346,7 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','demoCharts','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['sharedLayout','autonomousTraining','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','demoCharts','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
@@ -679,6 +680,24 @@ function simpleMenu(groups,ct,fit){
 function profile(){
  modal('<h2>My profile</h2><p>'+esc(F.me().name||'')+'</p><p>'+esc(F.me().email)+'</p><p>'+(essential()?'Essential':'Advanced')+' mode</p>'+act('sync','Account and sync')+act('prefs','Edit display settings'));
 }
+const menuGroups={
+ 'Notifications':['#ac4249','M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM9 20q3 3 6 0'],
+ 'My plan':['#357850','M4 6h16v15H4z M8 3v5m8-5v5M4 11h16M8 15l3 3 5-5'],
+ 'My profile':['#86519d','M12 3a4 4 0 1 0 .1 8A4 4 0 0 0 12 3 M4 21a8 7 0 0 1 16 0'],
+ 'Help & support':['#4169b2','M12 3a9 9 0 1 0 .1 18A9 9 0 0 0 12 3 M9 10a3 3 0 1 1 4 2.8L12 14M12 17h.1'],
+ 'Coach tools':['#ae581d','M3 20h18M5 16v-4m7 4V4m7 12V8'],
+ 'Account settings':['#52627c','M4 6h4m4 0h8M4 12h10m4 0h2M4 18h4m4 0h8M8 4h4v4H8zM14 10h4v4h-4zM8 16h4v4H8z']
+};
+function menuIcon(title){
+ const [color,path]=menuGroups[title]||menuGroups['Account settings'];
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" style="background:'+color+'"><path d="'+path+'"/></svg>';
+}
+const trainingMenuAllowed=()=>on('sharedLayout')&&permits('fitness')&&!essential()&&on('adaptiveTraining');
+function trainingMenu(){
+ if(!trainingMenuAllowed())return go('more');
+ modal('<h2>Training program</h2><div class="settings-hub"><section><h3>'+menuIcon('My plan')+'My plan</h3><div>'+
+  act('progression','Progression')+act('program','Program and exercise library')+act('fitAdmin','Training days and workout settings')+'</div></section></div>');
+}
 function more(){
  const ct=permits('tracker'),fit=permits('fitness');
  let groups=[
@@ -691,10 +710,11 @@ function more(){
  // 2.3.3 alphaLists: sections and the items inside them read A to Z.
  const clean=simple();
  if(clean)groups=simpleMenu(groups,ct,fit);
- if(on('settingsHub')&&canPhase()){
+ if(trainingMenuAllowed()||on('settingsHub')&&canPhase()){
    let plan=groups.find(g=>g&&g[0]==='My plan');
    if(!plan){plan=['My plan',[]];groups.unshift(plan)}
-   plan[1].push(['diet','Phase & targets']);
+   if(on('settingsHub')&&canPhase())plan[1].push(['diet','Phase & targets']);
+   if(trainingMenuAllowed())plan[1].push(['trainingMenu','Training program']);
  }
  if(clean&&on('alphaLists'))for(const [,items] of groups)items.sort((a,b)=>(a?.[1]||'').localeCompare(b?.[1]||''));
  if(!clean&&on('alphaLists'))groups=groups.filter(Boolean).map(([t,items])=>[t,items.filter(Boolean).sort((a,b)=>a[1].localeCompare(b[1],undefined,{sensitivity:'base'}))]).sort((a,b)=>a[0].localeCompare(b[0]));
@@ -704,14 +724,28 @@ function more(){
  (!clean&&on('helpWiki')?act('wiki','Help Center'):'')+(clean&&ct&&on('reminders')?act('notifications','Notifications'):'')+(onlyWorkoutAlerts()?act('workoutAlerts','Reminder settings'):'')+(on('findSettings')?'<input type="search" style="width:100%" placeholder="Find settings or tools" aria-label="Find settings" id="search">':'')+
  (on('oneSettings')?'<section class="box shortcuts">'+act('prefs','App settings')+act('retry','Sync now')+'</section>':'')+
  groups.filter(Boolean).map(([title,items])=>on('oneSettings')?
-  '<section class="folder"><details><summary>'+title+'</summary>'+items.filter(i=>i&&i[0]!=='prefs').map(item=>act(...item)).join('')+'</details></section>':'<section class="box"><h2>'+title+'</h2>'+items.filter(Boolean).map(item=>act(...item)).join('')+'</section>').join('');
+  '<section class="folder"><details><summary>'+(on('sharedLayout')?menuIcon(title):'')+title+'</summary>'+items.filter(i=>i&&i[0]!=='prefs').map(item=>act(...item)).join('')+'</details></section>':'<section class="box"><h2>'+title+'</h2>'+items.filter(Boolean).map(item=>act(...item)).join('')+'</section>').join('');
+ if(on('sharedLayout')){
+   const alerts=page.querySelector(':scope > button:is([data-go=notifications],[data-go=workoutAlerts])');
+   if(alerts){
+     alerts.classList.add('alert-row');
+     alerts.insertAdjacentHTML('afterbegin',menuIcon('Notifications'));
+   }
+   const labels={trainingMenu:'Progression, exercises and training days',diet:'Nutrition goals and macros',profile:'Account and display name',people:'Client access and feature flags'};
+   for(const b of page.querySelectorAll('.folder .action')){
+     const detail=labels[b.dataset.go];
+     if(!detail)continue;
+     const title=document.createElement('span'),caption=document.createElement('small');
+     title.textContent=b.textContent;caption.textContent=detail;title.append(caption);b.replaceChildren(title);
+   }
+ }
  paintSupport();refreshSupport();
  // Keep alternate routes discoverable in search, but avoid two visible settings paths.
- const redundant=key=>clean&&(['ctAdmin','fitAdmin'].includes(key)&&on('oneSettings')||['ctTour','fitTour','ctHelp','fitHelp','ctNew','fitNew'].includes(key)&&on('helpWiki'))||on('tidyMenu')&&((on('helpWiki')&&['ctTour','fitTour','ctHelp','fitHelp','ctNew','fitNew'].includes(key))||(on('oneSettings')&&['ctAdmin','fitAdmin'].includes(key))||key==='refresh'||(key==='updates'&&on('healthPanel'))||(key==='history'&&keys.includes('history')&&on('thumbNav')));
+ const redundant=key=>key==='program'&&trainingMenuAllowed()||clean&&(['ctAdmin','fitAdmin'].includes(key)&&on('oneSettings')||['ctTour','fitTour','ctHelp','fitHelp','ctNew','fitNew'].includes(key)&&on('helpWiki'))||on('tidyMenu')&&((on('helpWiki')&&['ctTour','fitTour','ctHelp','fitHelp','ctNew','fitNew'].includes(key))||(on('oneSettings')&&['ctAdmin','fitAdmin'].includes(key))||key==='refresh'||(key==='updates'&&on('healthPanel'))||(key==='history'&&keys.includes('history')&&on('thumbNav')));
  for(const b of page.querySelectorAll('button[data-go]'))if(redundant(b.dataset.go))b.hidden=true;
  if($('#search'))$('#search').oninput=e=>page.querySelectorAll('section').forEach(s=>{
    const q=e.target.value.trim().toLowerCase();
-   for(const b of s.querySelectorAll('button'))b.hidden=(!q&&redundant(b.dataset.go))||!((s.querySelector('h2,summary')?.textContent||'')+' '+b.textContent+(b.dataset.go==='ctAdmin'?' tracker settings nutrition goals maintenance days':b.dataset.go==='diet'?' diet cut mini cut minicut maintenance lean bulk macros calories protein carbs fat':b.dataset.go==='fitAdmin'?' workout preferences schedule weekdays checks vibration counter rest':b.dataset.go==='prefs'?' background motion gauge accents appearance theme':'')+(b.dataset.go==='prefs'?' color theme appearance greetings launch name':'')).toLowerCase().includes(q);
+   for(const b of s.querySelectorAll('button'))b.hidden=(!q&&redundant(b.dataset.go))||!((s.querySelector('h2,summary')?.textContent||'')+' '+b.textContent+(b.dataset.go==='trainingMenu'?' adaptive automatic assisted volume specialization sets feedback':b.dataset.go==='ctAdmin'?' tracker settings nutrition goals maintenance days':b.dataset.go==='diet'?' diet cut mini cut minicut maintenance lean bulk macros calories protein carbs fat':b.dataset.go==='fitAdmin'?' workout preferences schedule weekdays checks vibration counter rest':b.dataset.go==='prefs'?' background motion gauge accents appearance theme':'')+(b.dataset.go==='prefs'?' color theme appearance greetings launch name':'')).toLowerCase().includes(q);
    s.hidden=!s.querySelector('button:not([hidden])');if(s.querySelector('details'))s.querySelector('details').open=!!q&&!s.hidden;
  });
 }
@@ -877,6 +911,7 @@ async function go(k){
    await go('workout');if(route==='workout')bridge('fitness')?.next();return}
  if(k==='sync')return syncCenter();
  if(k==='retry'&&on('quietSync'))return refreshQuiet(true);
+ if(k==='trainingMenu')return trainingMenu();
  if(k==='progression'){
    if(!permits('fitness')||essential()||!on('adaptiveTraining'))return go('more');
    await go('fitAdmin');

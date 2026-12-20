@@ -500,7 +500,12 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
     <h2>Progression</h2>
     <div data-flag="adaptiveTraining">
       <label class="fld">Progression method<select id="p-method"><option value="standard">Standard</option><option value="feedback">Feedback-based</option></select></label>
-      <p class="mute">Feedback-based adds an optional check-in at Finish for straight sets at one weight. Approve each adjustment for the next build session. Skipping keeps standard progression. Easy weeks, specialty lifts and substitutions keep their own rules.</p>
+      <div id="p-adaptive" hidden>
+        <p class="mute" id="p-explain"></p>
+        <button class="btn ghost" id="p-restore" hidden>Restore previous progression</button>
+        <details id="p-history"><summary>Progression history</summary><div></div></details>
+      </div>
+      <p class="mute" id="p-old">Feedback-based adds an optional check-in at Finish for straight sets at one weight. Approve each adjustment for the next build session. Skipping keeps standard progression. Easy weeks, specialty lifts and substitutions keep their own rules.</p>
     </div>
     <p class="mute" style="margin:0 0 10px;font-size:14px">Standard double progression. When every main set hits the top of the rep range at one weight, the target goes up by the exercise's weight step.</p>
     <div class="grid4">
@@ -526,7 +531,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
   </div>
   <div class="panel" data-flag="specialization">
     <h2>Specialization</h2>
-    <p class="mute" style="margin:0 0 10px;font-size:14px">Bring up one or two muscles. It only adds sets to exercises whose main muscle you pick; nothing is removed. Works in any program. Easy and deload weeks stay as they are.</p>
+    <p id="sp-intro" class="mute" style="margin:0 0 10px;font-size:14px">Bring up one or two muscles. It only adds sets to exercises whose main muscle you pick; nothing is removed. Works in any program. Easy and deload weeks stay as they are.</p>
     <label class="tog"><input type="checkbox" id="sp-on">Specialization on</label>
     <div class="grid4">
       <label class="fld">Muscle 1<select id="sp-m1"></select></label>
@@ -1085,7 +1090,7 @@ function createProgram(tpl,name,dayLabels,staging=false,custom=null){
   return id;
 }
 
-const isProg=e=>{const v=settings.vp;return !!(v&&v.on&&(v.muscles||[]).includes((e.m||[])[0]))};
+const isProg=e=>{if(managedLift(e))return false;const v=settings.vp;return !!(v&&v.on&&(v.muscles||[]).includes((e.m||[])[0]))};
 function vpSets(wk,blk){const v=settings.vp,base=Math.max(3,v.start+(blk-1)*v.blockStep);return wk===DELOAD()?base:base+Math.floor((wk-1)/Math.max(1,v.every))*v.step}
 /* 1.6.0: each exercise's own Sets number is its baseline; volume progression ADDS this many on top. */
 const vpAdd=(wk,blk)=>{const v=settings.vp;return Math.max(0,(blk-1)*v.blockStep+(wk===DELOAD()?0:Math.floor((wk-1)/Math.max(1,v.every))*v.step))};
@@ -1095,8 +1100,19 @@ function migrateVP(){const v=settings.vp;if(!v||v.perEx)return false;let n=0;
   if(v.on)PG.forEach(d=>d.ex.forEach(e=>{if(isProg(e)&&!is531(e)&&e.sets!==Math.max(3,v.start)){e.sets=Math.max(3,v.start);n++}}));
   settings={...settings,vp:{...v,perEx:1}};return n}
 /* Specialization only ever ADDS sets, to exercises whose main muscle is picked (not 5/3/1 main lifts, not easy weeks). */
-const specAdd=(e,wk=state.week)=>{const p=settings.spec;if(!p||!p.on||!FitcoFlags.on('specialization')||is531(e)||wk===DELOAD())return 0;return (p.muscles||[]).includes((e.m||[])[0])?Math.max(1,Math.min(2,Number(p.add)||1)):0};
+const specAdd=(e,wk=state.week)=>{if(managedLift(e))return 0;const p=settings.spec;if(!p||!p.on||!FitcoFlags.on('specialization')||is531(e)||wk===DELOAD())return 0;return (p.muscles||[]).includes((e.m||[])[0])?Math.max(1,Math.min(2,Number(p.add)||1)):0};
+// Adaptive owns the set count for compatible lifts. Never stack scheduled and priority increases.
+const adaptiveAvailable=()=>FitcoFlags.on('adaptiveTraining')&&FitcoFlags.on('autonomousTraining');
+const automatic=()=>settings.vp.adaptive===true&&settings.vp.auto===true&&adaptiveAvailable();
+const pausedAuto=()=>settings.vp.auto===true&&settings.vp.adaptive===true&&!adaptiveAvailable();
+const managedLift=e=>settings.vp.adaptive===true&&(adaptiveAvailable()||pausedAuto())&&!e.original&&!is531(e)&&!isTop(e)&&!isWave(e)&&
+  (!e.bw||settings.vp.auto===true)&&e.lo>=1&&e.lo<=e.hi&&e.hi<=15;
+const priorityLift=e=>managedLift(e)&&settings.spec?.on&&FitcoFlags.on('specialization')&&settings.spec.muscles?.includes(e.m?.[0]);
+const adaptiveCap=e=>e.m?.includes('Calves')?3:6;
 function feedbackLift(e){
+  if(pausedAuto())return false;
+  if(managedLift(e))return !isEasy();
+  if(settings.vp.auto)return false;
   return settings.vp.adaptive===true&&FitcoFlags.on('adaptiveTraining')&&!isEasy()&&!e.original&&!e.bw&&
     !is531(e)&&!isTop(e)&&!isWave(e)&&!specAdd(e)&&e.lo>=1&&e.lo<=e.hi&&e.hi<=15;
 }
@@ -1105,13 +1121,13 @@ function feedbackLift(e){
 function feedbackTarget(e){
   if(!feedbackLift(e))return null;
   const t=state.targets[e.id],match=/^Feedback · ([1-6]) sets? × (\d{1,2}) reps?\. /.exec(t?.note||'');
-  if(!match||t.w?.length!==+match[1]||+match[2]<e.lo||+match[2]>e.hi)return null;
+  if(!match||(managedLift(e)&&+match[1]>adaptiveCap(e))||t.w?.length!==+match[1]||+match[2]<e.lo||+match[2]>e.hi)return null;
   return {count:+match[1],reps:+match[2]};
 }
 const setsFor=(e,wk=state.week,blk=state.block)=>e.original?setsFor(e.original,wk,blk):
-  (wk===state.week&&blk===state.block?feedbackTarget(e)?.count:null)??(is531(e)?3:e.sets+(isProg(e)?vpAdd(wk,blk):0))+specAdd(e,wk);
+  (wk===state.week&&blk===state.block?feedbackTarget(e)?.count:null)??(managedLift(e)?Math.min(e.sets,adaptiveCap(e)):is531(e)?3:e.sets+(isProg(e)?vpAdd(wk,blk):0))+specAdd(e,wk);
 const estMin=d=>Math.round(8+d.ex.reduce((a,e)=>a+setsFor(e)*(e.lo<=8?3:2)+e.drops,0));
-const vpText=()=>{const v=settings.vp;return v.on?`${v.muscles.join(', ')}: each exercise starts at its own sets, +${v.step} every ${v.every} build week${v.every>1?'s':''}, +${v.blockStep} per new block; easy week drops back to the block start`:'Off'};
+const vpText=()=>{const v=settings.vp;if(pausedAuto())return 'Automatic progression paused';if(v.adaptive&&adaptiveAvailable())return (automatic()?'Automatic':'Assisted')+' · scheduled volume and extra sets paused on adaptive lifts';return v.on?`${v.muscles.join(', ')}: each exercise starts at its own sets, +${v.step} every ${v.every} build week${v.every>1?'s':''}, +${v.blockStep} per new block; easy week drops back to the block start`:'Off'};
 async function putSettings(x){commitWork({'cpb-settings':x},x.vp.adaptive||settings.vp.adaptive?['set','sum','progs']:['set','sum'],true);settings=x;flush()}
 
 function targetW(e,i){if(is531(e)){const t=state.targets[e.id];if(!t||!t.tm)return null;const w=wave(state.week)[i];return w?rnd(t.tm*w[0],5):null}
@@ -1265,6 +1281,7 @@ function renderList(){
     const note=isEasy()?(is531(e)?'Deload: the training max does not change.':'Easy week: no progression.'):(t&&t.note?t.note:is531(e)?'First time: log your three sets; the training max is worked out from your top set.':(e.bw?'Log added weight; 0 = bodyweight.':`First time: pick a weight you can do for about ${repHi(e)} reps with 1–2 left.`));
     return `<article class="ex" data-fx-index="${n}"><div class="ex-h"><div class="num">${String(n+1).padStart(2,'0')}</div><div><h3>${esc(e.name)}</h3><div class="mg">${esc(e.mg)}${sp?` · <span class="spec">★ Specialization +${sp} set${sp>1?'s':''}</span>`:''}</div></div></div>
     ${fitOpt('liftGrid')?`<div class="tline lift-grid">${fitOpt('targetGuide')?`<button class="fx-guide" data-guide="${n}">Target${tgt}</button>`:`<span>Target${tgt}</span>`}<span>Last<b>${last?esc(last):'–'}</b></span><span>PR<b>${pr?fmt(pr.w)+' × '+pr.r:'–'}</b></span></div>`:`<div class="tline">${FitcoFlags.on('targetGuide')?`<button class="fx-guide" data-guide="${n}">Target ${tgt}</button>`:`<span>Target ${tgt}</span>`}<span>Last <b>${last?esc(last):'–'}</b></span>${pr?`<span>PR <b style="color:var(--lime)">${fmt(pr.w)} × ${pr.r}</b></span>`:''}</div>`}
+    ${automatic()&&feedbackLift(e)?recoveryField(e,n):''}
     <div class="colh"><span></span><span>Weight · lb</span><span>Reps</span><span></span></div>
     ${checksOn()&&!fitOpt('quietWorkout')?`<p class="fx-hint">Check a set to accept the numbers and start rest. Edit any value first.</p>`:''}
     <div class="rows">${rows}</div><div class="fx-actions">
@@ -1382,10 +1399,22 @@ async function save(approved=new Map()){
   const d=PG[view],prev=clone(state),sn={};dayExercises().forEach(e=>{if((notes[e.id]||'').trim())sn[e.id]=notes[e.id].trim()});
   const doc={ts:Date.now(),date:today(),program:PROGS.active,block:state.block,cycle:state.cycle,week:state.week,easy:isEasy(),day:d.key,dayName:d.name,sets,notes:sn,prev};
   const next=advance(progress(state,sets),view),id='s'+doc.ts,prBefore=prTimeline(mySessions()).best;
-  if(approved instanceof Map&&approved.size)for(const e of dayExercises()){
-    const answer=approved.get(e.id);
-    const plan=answer&&feedbackProposal(e,sets,answer);
-    if(plan)next.targets[e.id]=plan;
+  const decisions=[],budget=approved instanceof Map&&approved.size?newBudget():null;
+  for(const e of orderLifts(dayExercises())){
+    const answer=approved instanceof Map&&approved.get(e.id);
+    const plan=answer&&feedbackProposal(e,sets,answer,budget);
+    if(plan){
+      next.targets[e.id]=plan;
+      if(managedLift(e))decisions.push({ex:e.id,a:answer,w:plan.w[0],note:plan.note});
+    }else if((automatic()||pausedAuto())&&managedLift(e)&&!isEasy()&&sets.some(x=>x.k==='m'&&x.ex===e.id)){
+      // Missing feedback or an override must not silently accept standard increases.
+      if(state.targets[e.id])next.targets[e.id]=state.targets[e.id];
+      else {
+        const rows=sets.filter(x=>x.k==='m'&&x.ex===e.id);
+        next.targets[e.id]={w:rows.map(row=>row.w),note:'No automatic increase. Repeat logged weight.'};
+      }
+      if(automatic())decisions.push({ex:e.id,note:'Held · skipped or overridden.'});
+    }
   }
   const records=new Map();
   for(const x of sets){
@@ -1400,7 +1429,9 @@ async function save(approved=new Map()){
     const history=[{id,...doc},...sessions],remaining={...draft};
     delete remaining[dkey(d)];
     const jobs=addOperation(queue,{t:'append',rows:sessionRows({id,...doc})});
-    commitWork({'cpb-sessions':history,'cpb-state':next,'cpb-draft':remaining,'cpb-notes':notes},['set','tg','sum','notes'],true,jobs);
+    const updated=decisions.length?withDecisions([{id,ts:doc.ts,rows:decisions},...decisionLog()]):null;
+    commitWork({'cpb-sessions':history,'cpb-state':next,'cpb-draft':remaining,'cpb-notes':notes,...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','notes',...(updated?['progs']:[])],true,jobs);
+    if(updated)settings=updated;
     clearTimeout(draftTimer);clearTimeout(noteTimer);
     draftDirty=false;noteDirty=false;draft=remaining;sessions=history;state=next;rest=null;
   }catch(err){
@@ -1417,7 +1448,9 @@ async function undo(){
   const s=sessions[0];if(!s||!s.prev||pidOf(s)!==PROGS.active)return;
   try{
     const history=sessions.slice(1),back={...defState(),...s.prev};
-    commitWork({'cpb-sessions':history,'cpb-state':back},['log','set','tg','sum'],true);
+    const updated=decisionLog().some(row=>row.id===s.id)?withDecisions(decisionLog().filter(row=>row.id!==s.id)):null;
+    commitWork({'cpb-sessions':history,'cpb-state':back,...(updated?{'cpb-settings':updated}:{})},['log','set','tg','sum',...(updated?['progs']:[])],true);
+    if(updated)settings=updated;
     sessions=history;state=back;notifyWorkout();flush();undoArm=false;view=state.dayIdx;renderAll()}
   catch(e){undoArm=false;renderSessions();$('#hist').insertAdjacentHTML('afterbegin','<p class="empty">Couldn’t undo. Try again.</p>')}
 }
@@ -1631,7 +1664,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -1647,7 +1680,15 @@ function renderAdminSync(){
 function renderAdminProg(src){
   const x=src||settings;
   $('#p-goal').value=GOALS[x.goal.name]?x.goal.name:'Custom';$('#p-min').value=x.goal.min;$('#p-max').value=x.goal.max;
-  $('#p-method').value=x.vp.adaptive?'feedback':'standard';
+  const method=$('#p-method'),modern=adaptiveAvailable();
+  method.innerHTML='<option value="standard">Standard</option>'+(modern?'<option value="scheduled">Scheduled volume</option><option value="feedback">Adaptive · Assisted</option><option value="auto">Adaptive · Automatic</option>':'<option value="feedback">Feedback-based</option>');
+  method.value=modern?(x.vp.adaptive?(x.vp.auto?'auto':'feedback'):x.vp.on?'scheduled':'standard'):(x.vp.adaptive&&!x.vp.auto?'feedback':'standard');
+  $('#p-adaptive').hidden=!modern;$('#p-old').hidden=modern;
+  $('#p-method').disabled=pausedAuto();
+  if(!$('#paused-method'))$('#p-old').insertAdjacentHTML('afterend','<p id="paused-method">Automatic progression paused by admin. Adaptive lifts use base sets and hold load.</p>');
+  $('#paused-method').hidden=!pausedAuto();
+  $('#p-restore').hidden=!modern||!x.vp.previous;
+  if(modern)renderDecisions();
   $('#p-on').checked=!!x.vp.on;$('#p-start').value=x.vp.start;$('#p-step').value=x.vp.step;$('#p-every').value=x.vp.every;$('#p-block').value=x.vp.blockStep;
   $('#p-musc').innerHTML=GROUPS.map(g=>`<label class="tog"><input type="checkbox" data-pm="${g}"${x.vp.muscles.includes(g)?' checked':''}>${g}</label>`).join('');
   drawPreview(x);
@@ -1655,9 +1696,17 @@ function renderAdminProg(src){
 function readProg(){
   const n=(id,min,d)=>{const v=parseInt($(id).value,10);return isNaN(v)?d:Math.max(min,v)};
   const gname=$('#p-goal').value,mn=n('#p-min',1,10),mx=Math.max(mn,n('#p-max',1,20));
-  return {...settings,goal:{name:gname,min:mn,max:mx},vp:{...settings.vp,...(FitcoFlags.on('adaptiveTraining')?{adaptive:$('#p-method').value==='feedback'}:{}),on:$('#p-on').checked,start:n('#p-start',3,3),step:n('#p-step',0,1),every:Math.min(4,n('#p-every',1,2)),blockStep:n('#p-block',0,1),muscles:[...document.querySelectorAll('[data-pm]:checked')].map(c=>c.dataset.pm)}};
+  const choice=$('#p-method').value,prior=settings.vp,adaptive=['auto','feedback'].includes(choice);
+  const mode=adaptiveAvailable()?{adaptive,auto:choice==='auto'}:FitcoFlags.on('adaptiveTraining')&&!prior.auto?{adaptive}:{};
+  if(adaptiveAvailable()&&priorMethod(prior)!==choice)mode.previous={adaptive:!!prior.adaptive,auto:!!prior.auto,on:!!prior.on};
+  return {...settings,goal:{name:gname,min:mn,max:mx},vp:{...prior,...mode,on:$('#p-on').checked,start:n('#p-start',3,3),step:n('#p-step',0,1),every:Math.min(4,n('#p-every',1,2)),blockStep:n('#p-block',0,1),muscles:[...document.querySelectorAll('[data-pm]:checked')].map(c=>c.dataset.pm)}};
 }
+function priorMethod(v){return v.adaptive?(v.auto?'auto':'feedback'):v.on?'scheduled':'standard'}
 function drawPreview(x){
+  if(adaptiveAvailable()){
+    const intro=x.vp.auto?'Enter recovery and finish check-ins. Checked decisions apply automatically when you save. Uncheck a lift or skip feedback to hold.': 'Check each recommendation you want to use at Finish. Skipping keeps standard load rules.';
+    $('#p-explain').textContent=x.vp.adaptive?intro+' Scheduled volume below applies only to unmanaged lifts. Adaptive lifts use specialization as priority. Easy weeks and specialty lifts retain their own rules.':x.vp.on?'Scheduled volume adds sets to selected muscles on top of double progression.':'Build to the top of your rep range before increasing weight.';
+  }
   const keep=settings;settings=x;
   const wks=Array.from({length:WEEKS()},(_,i)=>i+1);
   const rows=[1,2,3].map(b=>`<tr><td>Block ${b}</td>${wks.map(w=>`<td class="n"${b===state.block&&w===state.week?' style="color:var(--lime);font-weight:700"':''}>${x.vp.on?'+'+vpAdd(w,b):'–'}</td>`).join('')}</tr>`).join('');
@@ -1668,6 +1717,13 @@ function renderAdminSpec(){const p=settings.spec,o=(v,blank)=>(blank?'<option va
   $('#sp-on').checked=!!p.on;$('#sp-m1').innerHTML=o((p.muscles||[])[0]||'Chest');$('#sp-m2').innerHTML=o((p.muscles||[])[1]||'',1);$('#sp-add').value=String(p.add||1);specPreview()}
 function readSpec(){const m1=$('#sp-m1').value,m2=$('#sp-m2').value;return {on:$('#sp-on').checked,muscles:[...new Set([m1,m2].filter(Boolean))].slice(0,2),add:+$('#sp-add').value||1}}
 function specPreview(){const p=readSpec(),hit=PG.flatMap(d=>d.ex.filter(e=>!is531(e)&&p.muscles.includes((e.m||[])[0])));
+  if(settings.vp.adaptive&&adaptiveAvailable()){
+    $('#sp-intro').textContent='Priority muscles may earn a set sooner with good recovery. Extra sets below apply only to unmanaged exercises. Easy weeks are unchanged.';
+    const picks=hit.filter(managedLift);
+    $('#sp-prev').textContent=p.on?'Priority · '+(picks.map(e=>e.name).join(', ')||'No compatible lifts')+'. Fixed additions · '+(hit.length-picks.length)*p.add+' sets.':'Off.';
+    return;
+  }
+  $('#sp-intro').textContent='Bring up one or two muscles by adding sets to exercises targeting them. Easy weeks stay unchanged.';
   $('#sp-prev').textContent=!p.on?'Off.':hit.length?`Adds ${p.add*hit.length} sets a week across ${hit.length} exercise${hit.length>1?'s':''}: ${hit.map(e=>e.name).join(', ')}.`:`No exercise in this program has ${p.muscles.join(' or ')} as its main muscle yet. Add one in Admin › Exercises.`}
 const GREET_DEF=['Early morning','Good morning','Good afternoon','Good evening','Late night'];
 function greetGet(){let c=null;try{c=JSON.parse(localStorage.getItem('fitco-greet')||'null')}catch(e){}return GREET_DEF.map((d,i)=>(c&&c[i])||d)}
@@ -2158,10 +2214,20 @@ document.addEventListener('input',ev=>{
   if(t.id==='a-dlabel'&&edit){edit[aDay].label=t.value.trim()||edit[aDay].label;$('#a-msg2').textContent='Unsaved changes'}
   if(t.id==='a-dname'&&edit){edit[aDay].name=t.value;$('#a-msg2').textContent='Unsaved changes'}
   if(t.id==='a-dmins'&&edit){edit[aDay].mins=parseInt(t.value,10)||0;$('#a-msg2').textContent='Unsaved changes'}
+  if(adaptiveAvailable()){
+    if(t.id==='p-method'&&['standard','scheduled'].includes(t.value))$('#p-on').checked=t.value==='scheduled';
+    if(t.id==='p-on'&&['standard','scheduled'].includes($('#p-method').value))$('#p-method').value=t.checked?'scheduled':'standard';
+  }
   if((t.id&&t.id.startsWith('p-'))||t.dataset.pm){if(t.id==='p-goal'&&GOALS[t.value]){$('#p-min').value=GOALS[t.value][0];$('#p-max').value=GOALS[t.value][1]}drawPreview(readProg());$('#p-msg').textContent='Unsaved changes';return}
   if((t.dataset.tw||t.dataset.fxWave)&&tgPending){$('#a-msg3').textContent='Unsaved changes'}
 });
 document.addEventListener('change',ev=>{const t=ev.target;
+  if(t.dataset.recovery!=null&&automatic()){
+    const e=dayExercises()[+t.dataset.recovery];if(!e||!feedbackLift(e))return;
+    const answers=dd()._readiness||(dd()._readiness={});
+    if(t.value==='')delete answers[e.id];else answers[e.id]=+t.value;
+    saveDraft();return
+  }
   if(t.id==='prog-sel'){const id=t.value,nm=(PROGS.list[id]||{}).name;if(switchProgram(id)){renderAll();if(tab==='admin')renderAdmin();say(`Switched to ${nm}. Other programs are untouched.`,'ok')}return}
   if(t.id==='su-tpl'){customBuilder('su');return}
   if(t.id==='pg-tpl'){renderAdminProgs();return}
@@ -2260,7 +2326,7 @@ document.addEventListener('click',async ev=>{
     if(a==='doresetcards'){closeModal();FitcoCards.reset('tfc-history');FitcoCards.apply($('#v-history'),'tfc-history');$('#ap-msg').textContent='Card layout reset ✓';return}
     if(a==='dodelete'){const nm=deleteProgram(modal.id);closeModal();renderAll();renderAdmin();$('#pg-msg').textContent=nm?`Deleted ${nm}.`:'Couldn’t delete that program.';return}
     if(a==='cancel')closeModal();else if(a==='doswap')doSwap();else if(a==='donew')doNewBlock();else if(a==='doimport')doImport();return}
-  if(b.id==='save'){if(FitcoFlags.on('finishReview'))reviewFinish();else save();return}
+  if(b.id==='save'){if(FitcoFlags.on('finishReview')||automatic())reviewFinish();else save();return}
   if(b.id==='undo'){if(undoArm)undo();else{undoArm=true;renderSessions()}return}
   if(b.dataset.aday){aDay=+b.dataset.aday;renderAdminEx();return}
   if(b.dataset.aswap!=null){openSwap(+b.dataset.aswap);return}
@@ -2277,7 +2343,16 @@ document.addEventListener('click',async ev=>{
     const n={...state,blockCycles:c,cycle:cy,week:+$('#a-week').value,dayIdx:+$('#a-day').value};
     try{await putState(n);view=n.dayIdx;renderAll();renderAdmin();$('#a-msg1').textContent='Block settings saved.'}catch(e){$('#a-msg1').textContent='Couldn’t save. Try again.'}return}
   if(b.id==='a-newblock'){openNewBlock();return}
-  if(b.id==='p-save'){const x=readProg();try{await putSettings(x);renderAll();renderAdmin();$('#p-msg').textContent='Progression saved.'}catch(e){$('#p-msg').textContent='Couldn’t save. Try again.'}return}
+  if(b.id==='p-restore'&&adaptiveAvailable()&&settings.vp.previous){
+    const {adaptive,auto,on}=settings.vp.previous;
+    await saveMethod({...settings,vp:{...settings.vp,adaptive:!!adaptive,auto:!!auto,on:!!on,previous:null}});return
+  }
+  if(b.id==='p-save'){const x=readProg();await saveMethod(x);return}
+  async function saveMethod(x){
+    if(priorMethod(x.vp)!==priorMethod(settings.vp)&&PG.some(d=>Object.keys(draft[dkey(d)]||{}).some(key=>Object.values(draft[dkey(d)][key]||{}).some(row=>row?.r||row?.w||row?.checked)))){
+      $('#p-msg').textContent='Finish your open workout before switching progression. Your draft is unchanged.';return
+    }
+    try{await putSettings(x);renderAll();renderAdmin();$('#p-msg').textContent='Progression saved.'}catch(e){$('#p-msg').textContent='Couldn’t save. Try again.'}return}
   if(b.dataset.tr){delete tgPending.targets[b.dataset.tr];delete tgPending.last[b.dataset.tr];renderAdminTg();$('#a-msg3').textContent='Reset pending. Save targets to apply.';return}
   if(b.id==='a-savetg'){
     if(FitcoFlags.on('waveEditor')&&!readWaveFields())return;
@@ -2479,7 +2554,7 @@ function showGuide(i){
     (isWave(e)?WAVE_NAMES[waveSlot(e)]+' day. Each wave has a separate weight. ':'')+
       'Hit '+repHi(e)+' reps on all '+setsFor(e)+' main sets at one weight to add '+fmt(e.inc)+' lb next time.';
   const bonus=specAdd(e);
-  openModal('How your target works',`<h3>${esc(e.name)}</h3><p>${esc(rows.join(' · '))}</p><p>${esc(why)}</p>
+  openModal('How your target works',`<h3>${esc(e.name)}</h3><p>${esc(rows.join(' · '))}</p><p>${managedLift(e)?'Adaptive · use the finish check-in to adjust the next build session. Scheduled set additions are paused.':esc(why)}</p>
     ${isEasy()?'<p>Easy week. Targets stay unchanged.'+(is531(e)?'':' Weights use 85% of build targets when available.')+'</p>':''}
     ${bonus?'<p>Specialization added '+bonus+' set(s).</p>':''}
     ${e.drops?'<p>Each drop uses 75% of the prior relevant weight, rounded to 2.5 lb.</p>':''}
@@ -2520,48 +2595,103 @@ function feedbackMain(e,logs){
   if(!main.length||main.length>6||main.length!==setsFor(e)||!main.every(x=>Number.isFinite(x.w)&&x.w>0&&x.w===main[0].w&&Number.isInteger(x.r)&&x.r>0))return null;
   return main;
 }
-function feedbackProposal(e,logs,answers){
+function feedbackProposal(e,logs,answers,budget){
   const main=feedbackMain(e,logs);
   if(!main||answers.length!==4||!answers.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=(i===0?4:2)))return null;
   const [rir,pump,work,recovery]=answers;
   const low=Math.min(...main.map(x=>x.r)),cap=e.m?.includes('Calves')?3:6;
   let count=main.length,weight=main[0].w,reps=Math.max(e.lo,Math.min(e.hi,low)),reason;
-  if(recovery===2||work===2){
+  const history=managedLift(e)?adaptiveHistory(e,main):{};
+  if(recovery===2||work===2||history.fatigue){
     if(count>1)count--;
-    reason=(recovery===2?'Still sore':'Workload too high')+' · '+(count<main.length?'drop one set.':'hold at one set.');
+    reason=(recovery===2?'Still sore':work===2?'Workload too high':'Performance declined twice')+' · '+(count<main.length?'drop one set.':'hold at one set.');
   }else if(low<e.lo||rir===0){
     reason=low<e.lo?'Below range. Review the load before repeating.':'No reps left. Repeat before adding load.';
     if(low<e.lo&&weight>e.inc&&e.inc>0){weight-=e.inc;reason='Below range. Drop one weight step.'}
+  }else if(history.caution){
+    reason='Recent fatigue or fewer reps at this load. Repeat before progressing.';
   }else if(low>=e.hi&&e.inc>0&&e.inc<=weight*.075){
     weight+=e.inc;reps=e.lo;reason='All sets reached the top with room left. Add one weight step.';
-  }else if(rir>=3&&pump===0&&work===0&&recovery===0&&count<cap&&low<e.hi){
-    count++;reason='Low pump, light workload and full recovery. Try one more set.';
+  }else if(rir>=(priorityLift(e)?2:3)&&pump===0&&work===0&&recovery===0&&count<cap&&low<e.hi){
+    const limit=managedLift(e)&&reserveSet(e,budget||newBudget());
+    if(limit)reason=limit+' Hold sets.';
+    else {count++;reason=(priorityLift(e)?'Priority muscle. ':'')+'Low pump, light workload and full recovery. Try one more set.'}
   }else if(low<e.hi&&rir>=2){
     reps++;reason='Room left on the last set. Add a rep to the lowest set.';
   }else reason=low>=e.hi?'At the top. Review the weight step before increasing.':'Repeat to build consistency.';
+  if(history.fatigue||((work===2||recovery===2)&&history.recent))reason+=' Repeated fatigue. Consider an early deload with your coach. Your schedule is unchanged.';
   return {w:Array(count).fill(weight),note:'Feedback · '+count+' set'+(count===1?'':'s')+' × '+reps+' rep'+(reps===1?'':'s')+'. '+reason};
 }
-function feedbackMarkup(index){
+function recoveryField(e,n){
+  const x=dd()._readiness?.[e.id];
+  return '<label class="fld">Recovery before training<select data-recovery="'+n+'"><option value="">Check in now or at finish</option>'+['Fully recovered','Just in time','Still sore'].map((label,i)=>'<option value="'+i+'" '+(x===i?'selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+}
+function feedbackMarkup(index,e){
   const fields=[['Reps left on last set (RIR)','0','1','2','3','4+'],['Pump','Low','Good','High'],['Workload','Light','Right','Too much'],['Recovery before today','Fully recovered','Just in time','Still sore']];
-  return '<details data-feedback="'+index+'"><summary>Adjust next target · optional</summary><div class="grid4">'+
+  return '<details data-feedback="'+index+'"'+(automatic()?' open':'')+'><summary>'+(automatic()?'Automatic · skip to hold':'Adjust next target · optional')+'</summary><div class="grid4">'+
     fields.map(([title,...options])=>'<label class="fld full">'+title+'<select><option value="">Choose</option>'+options.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('')+'</select></label>').join('')+
     '</div><p aria-live="polite">Answer all four to see a suggestion.</p><label class="tog" hidden><input type="checkbox">Use this next build session</label></details>';
 }
+// Check-ins live inside the active program's existing settings JSON. Keep bounded for Sheets.
+function decisionLog(){return Array.isArray(settings.vp.decisions)?settings.vp.decisions:[]}
+function withDecisions(list){
+  const decisions=list.slice(0,12),x={...settings,vp:{...settings.vp,decisions}};
+  while(decisions.length&&JSON.stringify(x).length>32000)decisions.pop();
+  return x;
+}
+function renderDecisions(){
+  const names=new Map(PG.flatMap(d=>d.ex.map(e=>[e.id,e.name])));
+  $('#p-history div').innerHTML=decisionLog().map(item=>'<h3>'+esc(new Date(item.ts).toLocaleDateString())+'</h3>'+
+    item.rows.map(row=>'<p><strong>'+esc(names.get(row.ex)||'Previous exercise')+'</strong> '+(row.w!=null?esc(fmt(row.w))+' lb · ':'')+esc(row.note)+'</p>').join('')).join('')||'<p>No saved decisions yet.</p>';
+}
+function adaptiveHistory(e,main){
+  // Only compare complete sets at the same external load and set count in this program.
+  const prior=mySessions().filter(x=>!x.easy&&x.block===state.block&&x.cycle===state.cycle)
+    .map(x=>({id:x.id,rows:x.sets.filter(r=>r.ex===e.id&&r.k==='m')})).filter(x=>x.rows.length).slice(0,2);
+  const score=rows=>rows.reduce((n,r)=>n+r.r,0);
+  const scores=prior.map(x=>x.rows.length===main.length&&x.rows.every(r=>r.w===main[0].w&&!!r.bw===!!e.bw)?score(x.rows):null);
+  const last=decisionLog().find(x=>x.id===prior[0]?.id)?.rows.find(row=>row.ex===e.id)?.a;
+  const recent=!!last&&(last[2]===2||last[3]===2);
+  const loss=scores[0]!=null&&score(main)<scores[0];
+  return {recent,caution:recent||loss,fatigue:loss&&scores[1]!=null&&scores[0]<scores[1]};
+}
+function orderLifts(list){return [...list].sort((a,b)=>Number(!!priorityLift(b))-Number(!!priorityLift(a)))}
+function newBudget(){return {minutes:estMin(PG[view]),direct:weeklyPlan().d}}
+function reserveSet(e,budget){
+  const minutes=e.lo<=8?3:2,muscles=e.m||[];
+  const day=PG[view],limit=Math.min(day.mins,settings.vp.dayLimits?.[day.key]||Infinity);
+  if(!(limit>=budget.minutes+minutes))return 'Session time limit.';
+  if(muscles.some(m=>(budget.direct[m]||0)+1>settings.goal.max))return 'Weekly set limit.';
+  budget.minutes+=minutes;
+  for(const muscle of muscles)budget.direct[muscle]=(budget.direct[muscle]||0)+1;
+  return '';
+}
 function watchFeedback(exercises,sets){
-  const approved=new Map();
-  for(const box of document.querySelectorAll('#m-body [data-feedback]')){
-    const e=exercises[+box.dataset.feedback],accept=box.querySelector('input');
-    box.onchange=event=>{
-      approved.delete(e.id);
-      if(event.target!==accept)accept.checked=false;
+  const approved=new Map();if(!exercises.length)return approved;
+  const boxes=[...document.querySelectorAll('#m-body [data-feedback]')];
+  const entries=new Map(boxes.map(box=>[exercises[+box.dataset.feedback],box]));
+  function update(){
+    const budget=newBudget();
+    approved.clear();
+    for(const e of orderLifts(exercises)){
+      const box=entries.get(e),accept=box.querySelector('input');
       const answers=Array.from(box.querySelectorAll('select'),x=>parseInt(x.value,10));
-      const plan=feedbackProposal(e,sets,answers);
-      box.querySelector('p').textContent=plan?fmt(plan.w[0])+' lb · '+plan.note:'Answer all four to see a suggestion.';
+      const plan=feedbackProposal(e,sets,answers,accept.checked?budget:clone(budget));
+      box.querySelector('p').textContent=plan?fmt(plan.w[0])+' lb · '+plan.note:automatic()?'Complete all four to apply. Missing feedback holds this target.':'Answer all four to see a suggestion.';
       accept.closest('label').hidden=!plan;
       if(plan&&accept.checked)approved.set(e.id,answers);
+    }
+  }
+  for(const [e,box] of entries){
+    const accept=box.querySelector('input'),ready=dd()._readiness?.[e.id];
+    if(automatic()&&ready!=null)box.querySelectorAll('select')[3].value=String(ready);
+    box.onchange=event=>{
+      if(event.target===accept)box.dataset.override='1';
+      else if(!automatic()||!box.dataset.override)accept.checked=automatic();
+      update();
     };
   }
-  return approved;
+  update();return approved;
 }
 function reviewFinish(){
   const d=PG[view],{sets,errs}=collect(),missing=[],odd=[],invalid=[];
@@ -2583,14 +2713,14 @@ function reviewFinish(){
         odd.push(e.name+' · '+fmt(item.w)+' lb'+(ref?' (target '+fmt(ref)+')':''));
       }
     }
-    const checkin=feedbackMain(e,logs)?feedbackMarkup(feedback.push(e)-1):'';
+    const checkin=feedbackMain(e,logs)?feedbackMarkup(feedback.push(e)-1,e):automatic()&&feedbackLift(e)&&logs.length?'<small>Target held · complete all main sets at one positive load to adjust.</small>':'';
     return `<div class="fx-review"><strong>${esc(e.name)} · ${logs.length}/${total}</strong>
       <small>${logs.map(s=>(s.k==='d'?'Drop ':'')+fmt(s.w)+' × '+s.r).join(' · ')||'Skipped'}</small>${checkin}</div>`;
   }).join('');
   /* 2.3.3 quietReview: nothing skipped, missing, invalid or unusual means there is nothing to review. */
   if(!feedback.length&&FitcoFlags.on('quietReview')&&sets.length&&!skipped&&!errs.length&&!invalid.length&&!missing.length&&!odd.length){save();return}
   const line=(a,l)=>a.length?`<p>${l} · ${esc([...new Set(a)].join(', '))}</p>`:'';
-  const signature=JSON.stringify([dkey(d),state.dayIdx,sets,dd()]);
+  const signature=JSON.stringify([dkey(d),state.dayIdx,sets,dd(),state.week,state.cycle,state.block,settings,automatic()]);
   openModal('Review workout',`<p>${esc(d.name)} · ${sets.length} entered · ${skipped} remaining</p>
     ${line(errs,'Missing weights')}${line(invalid,'Check weight or reps')}${line(missing,'Weights without reps will be skipped')}${line(odd,'Review unusual weights')}
     <p>All sets with valid reps will be saved, including manually typed sets. Next workout · ${esc(PG[(view+1)%PG.length].name)}</p>
@@ -2604,7 +2734,7 @@ function reviewFinish(){
   const approved=watchFeedback(feedback,sets);
   const done=$('#m-act [data-act="fxfinish"]');
   if(done)done.onclick=()=>{
-    if(signature!==JSON.stringify([dkey(PG[view]),state.dayIdx,collect().sets,dd()])){reviewFinish();return}
+    if(signature!==JSON.stringify([dkey(PG[view]),state.dayIdx,collect().sets,dd(),state.week,state.cycle,state.block,settings,automatic()])){reviewFinish();return}
     done.disabled=true;closeModal();save(approved)
   };
 }
@@ -2920,7 +3050,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.4.2'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.5.0'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));

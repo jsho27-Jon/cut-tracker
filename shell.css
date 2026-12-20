@@ -171,3 +171,43 @@ nav .support-count{position:absolute;top:0;right:1px}
 .night-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
 .night-times small{grid-column:1/-1}
 .night-times input{display:block;width:100%;min-width:0;margin-top:5px;padding:6px;font-size:16px}
+
+/* Shared preferences, More, dashboard, reports and coach tools. Keep primary actions centered. */
+html[data-shared-layout] {--ui-radius:19px;--ui-inset:15px;--ui-gap:12px;--ui-action:48px}
+html[data-shared-layout] #page :is(.box,.sig,.analytics,.folder>details),
+html[data-shared-layout] #tools :is(details,.pp-card) {border-radius:19px;overflow-wrap:anywhere}
+html[data-shared-layout] :is(#page,#tools,#dialog) input[type=search] {border-radius:15px;min-height:46px;font-size:16px;padding-inline:14px}
+html[data-shared-layout] #page :is(.box,.sig,.analytics) h2,
+html[data-shared-layout] #tools h2 {font-size:19px;letter-spacing:-.45px;font-weight:680;line-height:1.25}
+html[data-shared-layout] #page .folder>details {padding:0;margin:10px 0}
+html[data-shared-layout] #page .folder summary {
+ display:flex;align-items:center;gap:10px;list-style:none;
+ font-weight:620;color:var(--text);padding:12px 14px;min-height:54px;line-height:1.3;
+}
+html[data-shared-layout] .folder summary::-webkit-details-marker {display:none}
+html[data-shared-layout] :is(.folder summary,.alert-row) svg {
+ width:28px;height:28px;flex:none;padding:4px;border-radius:9px;
+ fill:none;stroke:white;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}
+html[data-shared-layout] .folder summary:after {
+ content:'';width:8px;height:8px;border:solid var(--sub);border-width:0 2px 2px 0;
+ margin-left:auto;margin-right:4px;transform:rotate(-45deg);flex:none;
+}
+html[data-shared-layout] .folder details[open]>summary:after {transform:rotate(45deg)}
+html[data-shared-layout] #page .folder button.action {
+ display:flex;justify-content:space-between;text-align:left;align-items:center;
+ padding:13px 16px;min-height:52px;border:0;border-top:1px solid var(--line);
+ background:transparent;border-radius:0;margin:0;box-shadow:none;font-size:15px;font-weight:500;
+}
+html[data-shared-layout] #page .folder button.action:after {display:block;content:'›';font:23px/1 system-ui;color:var(--sub)}
+html[data-shared-layout] .folder button small {font-size:13px;font-weight:400;margin-top:3px;line-height:1.4}
+html[data-shared-layout] #page .folder button.action:active {background:var(--tint)}
+html[data-shared-layout] #tools .fc-ppl .fl2 {align-items:center;padding:14px 4px;border-color:var(--line)}
+html[data-shared-layout] #tools .fc-ppl .fl2 small {opacity:1;line-height:1.45}
+html[data-shared-layout] #dialog {overscroll-behavior:contain;border-radius:22px 22px 0 0;scroll-padding-block:18px}
+html[data-shared-layout] #dialog #close {border-radius:50%;width:44px;height:44px;padding:0;background:var(--panel)}
+html[data-shared-layout] #dialog #content>h2:first-child {letter-spacing:-.7px;font-size:24px}
+html[data-shared-layout] #dialog .settings-hub .action:after {display:block}
+
+html[data-shared-layout] #page button.action.alert-row {justify-content:flex-start;gap:10px;text-align:left;padding:12px 14px;min-height:54px;background:var(--panel);font-size:16px;font-weight:620}
+html[data-shared-layout] #page button.action.alert-row:after {display:block;margin-left:auto;color:var(--sub)}

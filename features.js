@@ -15,6 +15,8 @@ simpleMore Streamlined More and settings
 quickMeals Fast meal logging
 clearSignals Plain-language Signals
 unifiedStyle Consistent controls and spacing`);
+  group('fitness','autonomousTraining Automatic progression');
+  group('tracker','sharedLayout Consistent app layout');
   group('fitness','adaptiveTraining Feedback-based progression');
   group('tracker',`settingsHub Grouped settings
 skyScene Daytime sky
@@ -278,6 +280,8 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "phaseShortcut": "Adds Phase & targets to More and App settings. Tap the phase on Today to open it. Requires nutrition access and Advanced mode. Keeps existing phase rules.",
   "newScenes": "Adds three animated backgrounds. Motion Off and system reduced motion show a still frame. Requires Scene backgrounds.",
   "wideAccent": "Adds five accent colors and applies your selection to tabs, settings, date controls and highlights. Warning colors stay independent.",
+  "autonomousTraining": "Offers automatic next-session adjustments for eligible lifts. Requires feedback progression. Choose the method per program. Users can override a change and keep their saved volume schedule.",
+  "sharedLayout": "Uses grouped settings-style rows, spacing and controls across More, admin, dialogs, food and workouts. Includes the training program shortcut in My plan. Module permissions stay unchanged.",
   "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
   "signalPreview": "Only the primary admin can see this. Repeats the last seven days in three labeled preview columns until Signals has real comparisons. No records are written.",
   "phaseTrend": "Ends the weight graph at the planned phase boundary and distinguishes a projected goal date from a scheduled end.",

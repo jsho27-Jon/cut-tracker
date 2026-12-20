@@ -183,3 +183,31 @@ html[data-essential] #v-admin .admin-only{display:none!important}
 [data-wide-accent] :is(.datebar button,.phase-now,#fit-date .d,.card>h2,#finished-today .eyebrow,.panel>h2){color:var(--accent)}
 [data-wide-accent] :is(.datebar,#fit-date,.chips button[aria-pressed=true]){border-color:color-mix(in srgb,var(--accent) 42%,transparent)}
 [data-wide-accent] :is(input,select,progress){accent-color:var(--accent)}
+
+/* Use the same spacing and disclosure language as the parent settings sheet. */
+html[data-embedded][data-shared-layout] {
+ --ui-radius:19px;--ui-inset:15px;--ui-gap:12px;--ui-action:48px;
+ --font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--cond:var(--font);
+}
+html[data-embedded][data-shared-layout] :is(.card.glass,.panel,.ex,.day,.modal,dialog.food-confirm) {border-radius:19px}
+html[data-embedded][data-shared-layout] :is(.panel,.card.glass,.modal,.sheet-body) {padding:var(--ui-inset)}
+html[data-embedded][data-shared-layout] :is(.panel,.card,.sheet,.modal,.ex) :is(h2,h3) {
+ letter-spacing:-.025em;line-height:1.28;font-weight:680;overflow-wrap:anywhere;
+}
+html[data-embedded][data-shared-layout] :is(.meal-title,.sheet-head,.modal,.panel,.card) :is(h2,h3) {font-size:19px}
+html[data-embedded][data-shared-layout] :is(.sheet,.modal) {scroll-padding-block:18px;overscroll-behavior:contain}
+html[data-embedded][data-shared-layout] :is(.sheet,.modal,.panel,.card) :is(input[type=search],select) {border-radius:13px}
+html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details:only-child>summary {
+ display:flex;align-items:center;gap:10px;list-style:none;min-height:44px;font-size:16px;line-height:1.35;
+ font-weight:620;cursor:pointer;color:inherit;letter-spacing:-.015em;
+}
+html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details:only-child>summary::-webkit-details-marker {display:none}
+html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details:only-child>summary:after {
+ content:'';width:8px;height:8px;flex:none;margin-left:auto;margin-right:4px;border:solid currentColor;
+ border-width:0 2px 2px 0;opacity:.7;transform:rotate(-45deg);
+}
+html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details[open]:only-child>summary {
+ border-bottom:1px solid #8293a544;padding-bottom:10px;margin-bottom:14px;
+}
+html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details[open]:only-child>summary:after {transform:rotate(45deg)}
+html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card):has(>details:only-child:not([open])) {padding-block:5px}

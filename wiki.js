@@ -22,6 +22,13 @@ window.FitWiki=(()=>{
   if(tracker)add('Start here','Tracker tour and frequently asked questions',[
    'Replay the short walkthrough or open the full help for food, check-ins and setup.'
   ],[['ctTour','Tracker tour'],['ctHelp','Food and progress help']]);
+  if(fit&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Automatic progression and recovery',[
+   'Open More → App settings → Progression or use My plan → Training program when available. Check the active program before changing its method.',
+   'Standard uses the existing lift rules. Scheduled volume uses the saved set increases. Assisted needs approval. Automatic uses completed work and your answers to prepare next targets. Scheduled increases stay saved and do not stack on automatic lifts.',
+   'Report recovery, reps left on your last working set, pump and workload. At Finish check each proposed change. Override an adjustment before saving. Skipping feedback is not a signal to increase.',
+   'Specialization prioritizes muscles in automatic mode. Easy weeks and specialty lifts retain their own rules. For bodyweight movements only a positive added load can progress automatically. No assisted-load conversion.',
+   'If a suggestion is missing, check your method, flags, eligibility and completed sets. Use the previous method to exit automatic mode. Undo last workout reverses the whole save. Sync before changing devices.'
+  ]);
   if(fit)add('Start here','Workout tour and frequently asked questions',[
    'Replay the workout walkthrough or check the full training guide for exercise, program and progression details.'
   ],[['fitTour','Workout tour'],['fitHelp','Workout help']]);
@@ -93,6 +100,7 @@ window.FitWiki=(()=>{
   if(fit&&on('customWizard'))add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
   if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Coach tools → Support inbox. Review the report and mark it In progress or Resolved. Check Invites and activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
   add('What’s new','Release history',[
+   '2.5.0 • Grouped navigation and optional automatic progression. Search for Progression in App settings.',
    '2.4.2 • Open More → My plan → Phase & targets, or tap your phase on Today. Search App settings for your training plan, background, local black hours and calorie display. The rising graph plots food in entry order. Use Welcome messages to customize workout days. When a future phase is saved, weight trend ends the day before it begins.',
    '2.4.1 • In Advanced mode, open More → Phase & targets or tap the phase in Today. Choose a start date and confirm Switch phase. Saving targets alone does not change phase. App settings includes accent colors, background, gauge and motion. Tabs start at the top.',
    '2.4.0 • Today checks off your first confirmed food log, scheduled workout and due check-ins. Use More for My plan, App settings and Notifications. Coaches can enable Essential mode for a person under Access. It starts off for everyone. Admins can try Progress → Demo to explore 12 weeks of sample data. Exit demo to return to your records.',
