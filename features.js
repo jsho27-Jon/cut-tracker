@@ -10,7 +10,8 @@ window.FITCO_FEATURES = (() => {
   group('tracker',`
 supportInbox Support inbox
 supportAlerts Admin report notifications`,{def:false,adminDefault:true,safety:true});
-  group('fitness',`customWizard Guided custom program`);
+  group('fitness',`completedDayOnly Completed day summary only
+customWizard Guided custom program`);
   group('tracker', `
 combined Combined app
 nutrition Nutrition module
@@ -81,6 +82,8 @@ clientSummary Workout summary in Progress
 foodConfirm Confirm food removal
 systemTheme Follow system by default
 macroSpacing Roomier macro bars
+fluidWater Smooth water gauge
+ekgScenes EKG backgrounds
 extraScenes Nebula and meadow backgrounds
 glassUI Liquid Glass
 scenePicker Scene backgrounds
@@ -258,8 +261,11 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "supportInbox": "Shows admins a support queue, open count and status controls. Reports remain in the activity log when off.",
   "supportAlerts": "Allows admins to receive new report alerts on subscribed phones. The primary admin starts opted in. Other admins can opt in from the inbox.",
   "systemTheme": "Uses the device theme until a theme is chosen. Off restores the dark default and preserves explicit choices.",
+  "fluidWater": "Gives the Today calorie bubble two water currents and smooth level changes. Requires the liquid gauge. Motion Off or reduced motion keeps it still.",
+  "ekgScenes": "Adds Mint pulse, Monitor grid and Accent pulse backgrounds. Decorative only. Motion uses the existing device and app settings.",
   "extraScenes": "Adds Nebula Flight and Windblown Meadow to Background. Off temporarily falls back to Moonlit Pacific for these choices.",
   "macroSpacing": "Aligns Today's macro values and increases space around the bars. Off restores compact rows.",
+  "completedDayOnly": "With Completed workout summary enabled, shows only the saved workout on a completed day. Home opens a separate read-only preview. Turn off to restore the previous inline next workout.",
   "customWizard": "Offers guided day and exercise setup for new users and new programs. Off keeps the original program templates and blank program option.",
   "glassUI": "Rounds cards, adds translucent surfaces and floats the navigation bar across the app. Classic styling returns when disabled.",
   "scenePicker": "Lets this person select an ocean, space, stylized waves or Classic background on this device.",

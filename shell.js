@@ -22,7 +22,9 @@ dialog.addEventListener('close',()=>{if(!dialog.open)$('#support-inbox')?.remove
 const warn=e=>modal('<h2>Check your connection</h2><p>'+esc(e.message||e.code||e)+'</p>');
 const accents={orange:['Original orange','#ffa052','#984810'],olive:['Brand olive','#c4ce69','#566410'],blue:['Ocean blue','#72baff','#135798'],emerald:['Emerald','#53d6a2','#00684c'],purple:['Purple','#c7a0ff','#6935a0'],teal:['Teal','#50d4d1','#006662'],crimson:['Crimson','#ff8399','#a12143']};
 const sceneNames={pacific:'Moonlit Pacific',orbit:'Orbital Drift',lagoon:'Lagoon',glacier:'Glacier',midnight:'Midnight Ocean',classic:'Classic'};
-const availableScenes=()=>on('extraScenes')?{...sceneNames,nebula:'Nebula Flight',meadow:'Windblown Meadow'}:sceneNames;
+const availableScenes=()=>({...sceneNames,
+ ...(on('extraScenes')?{nebula:'Nebula Flight',meadow:'Windblown Meadow'}:{}),
+ ...(on('ekgScenes')?{ekg:'EKG · Mint pulse',ekgGrid:'EKG · Monitor grid',ekgAccent:'EKG · Accent pulse'}:{})});
 const motionNames={off:'Off',subtle:'Subtle',immersive:'Immersive'};
 const prefKey=k=>'tfc-view-'+F.me()?.email+'-'+k;
 const choice=(k,opts,def)=>Object.hasOwn(opts,ls.getItem(prefKey(k)))?ls.getItem(prefKey(k)):def;
@@ -41,7 +43,7 @@ function applyStyle(root){
  root.toggleAttribute('data-macro-space',on('macroSpacing'));
  root.dataset.scene=scene;root.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'off':motion;
  root.toggleAttribute('data-glass',ready&&on('glassUI'));
- if(root===document.documentElement)FitScenes.show($('#scenery'),scene,root.dataset.motion);
+
 
  const pick=on('accentPicker')&&accents[ls.getItem('fitco-accent')];
  root.toggleAttribute('data-space',on('controlSpacing'));
@@ -50,6 +52,7 @@ function applyStyle(root){
    root.style.setProperty('--pick',pick[1]);
    root.style.setProperty('--accent',pick[root.dataset.theme==='light'?2:1]);
  }else for(const key of ['--accent','--pick'])root.style.removeProperty(key);
+ if(root===document.documentElement)FitScenes.show($('#scenery'),scene,root.dataset.motion);
 }
 function fitTabs(){
  const root=document.documentElement,v=window.visualViewport;
@@ -373,7 +376,13 @@ page.addEventListener('click',e=>{
  const opened=page.querySelector('[data-today-card="'+key+'"]');
  if(opened){opened.tabIndex=-1;opened.focus({preventScroll:true})}
 });
+function surface(){
+ return ['#75e2ef80','#209fae'].map((color,n)=>'<svg aria-hidden="true" viewBox="0 0 200 18" preserveAspectRatio="none"><path fill="'+color+'" d="M0 9 q25 -9 50 0 t50 0 t50 0 t50 0 V25 H0Z"/><path fill="none" stroke="'+(n?'#b2ffffb5':'#8fffff60')+'" stroke-width=".9" d="M0 9 q25 -9 50 0 t50 0 t50 0 t50 0"/></svg>').join('')
+}
+
+let lastWater;
 function today(){
+ let water;
  const cards={};
  const ct=permits('tracker'),fit=permits('fitness'),day=bridge('tracker')?.snapshot().day,train=bridge('fitness')?.snapshot();
  const name=ls.getItem('fitco-name')||F.me().name?.split(' ')[0]||'';
@@ -394,7 +403,9 @@ function today(){
    if(meter){
      const left=meter.max-meter.value,percent=meter.position*100;
      const gauge=document.createElement('div');gauge.className='waterline';
-     gauge.innerHTML=`<div class="bubble" style="--level:${percent}%"><i></i><b>${Math.round(meter.value).toLocaleString()}</b>kcal logged</div><div><strong>${Math.round(Math.abs(left))} kcal</strong><br>${left<0?'over':'remaining'}<br>of ${Math.round(meter.max).toLocaleString()} kcal</div>`;
+     const fluid=on('fluidWater');
+     if(fluid)water={key:prefKey('meter')+new Date().toDateString(),percent};
+     gauge.innerHTML=`<div class="bubble${fluid?' fluid':''}" style="--level:${percent}%"><i>${fluid&&percent>0&&percent<100?surface():''}</i><b>${Math.round(meter.value).toLocaleString()}</b>kcal logged</div><div><strong>${Math.round(Math.abs(left))} kcal</strong><br>${left<0?'over':'remaining'}<br>of ${Math.round(meter.max).toLocaleString()} kcal</div>`;
      const old=box.querySelector('.hero>b');old.nextSibling.remove();old.replaceWith(gauge);
      meter.hidden=true;
      if(box.querySelector('.targets'))meter.nextElementSibling.hidden=true;
@@ -409,6 +420,16 @@ function today(){
  if(on('smartReminders')&&read('fitco-dismiss')!==date()&&pending().some(Boolean)&&!frames.tracker?.contentWindow.Checkins?.silent())h+='<div class="box">Changes are waiting on this phone.'+act('sync','Review sync')+act('dismiss','Dismiss for today')+'</div>';
  cards.signals=signals(!keys.includes('cut'));
  page.innerHTML=h+todayCards(cards);
+ if(water && lastWater?.key===water.key && document.documentElement.dataset.motion!=='off' &&
+    !matchMedia('(prefers-reduced-motion:reduce)').matches){
+   const now=performance.now();
+   // Today can render twice as the embedded modules finish loading.
+   if(lastWater.percent!==water.percent){water.from=lastWater.percent;water.start=now}
+   else if(now-lastWater.start<850)water=lastWater;
+   if(now-water.start<850)page.querySelector('.bubble.fluid i')?.animate?.(
+     [{height:water.from+'%'},{height:water.percent+'%'}],{duration:850,delay:water.start-now,easing:'ease-in-out'});
+ }
+ lastWater=water;
 }
 
 // Keep only the count in memory. Reports never enter browser storage.
@@ -611,7 +632,17 @@ async function go(k){
  if(k==='phase'){if(!permits('tracker')||!on('nutrition'))return go('more');await go('ctAdmin');if(route==='ctAdmin')bridge('tracker')?.reviewPhase?.();return}
  if(k==='support')return supportInbox();
  if(k==='wiki'&&!on('helpWiki'))k='more';
- if(k==='nextWorkout'){await go('workout');if(route==='workout')bridge('fitness')?.next();return}
+ if(k==='nextWorkout'){
+   if(permits('fitness')&&on('completedDayOnly')&&on('lastDone')){
+     const b=await openEngine('fitness');
+     if(!permits('fitness')||route!=='today')return;
+     if(b.snapshot().last?.date===date()){
+       const next=b.nextPreview();
+       if(next)return modal('<div class="eyebrow">Next workout · Preview</div><h2>'+esc(next.name)+'</h2>'+next.exercises.map(n=>'<p>'+esc(n)+'</p>').join(''));
+       return;
+     }
+   }
+   await go('workout');if(route==='workout')bridge('fitness')?.next();return}
  if(k==='sync')return syncCenter();
  if(k==='retry'&&on('quietSync'))return refreshQuiet(true);
  if(k==='prefs')return prefs();

@@ -9,7 +9,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.3.4'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.3.5'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -258,5 +258,5 @@
  FitcoQA.add('Lists','2.3.3','A to Z: Tracker word lists read in order; number lists keep theirs',async({assert})=>{const sel=document.createElement('select');sel.innerHTML='<option value="s">Side</option><option value="f">Front</option><option value="b" selected>Back</option>';document.body.append(sel);
    try{FitcoPolish.sortAll();assert([...sel.options].map(o=>o.textContent).join()==='Back,Front,Side'&&sel.value==='b','not sorted');const t=document.createElement('select');t.innerHTML='<option>7:00</option><option>6:00</option><option>8:00</option>';FitcoPolish.sortSelect(t);assert(t.options[0].textContent==='7:00','times re-ordered')}finally{sel.remove()}});
  FitcoQA.add('Taps','2.3.3','Taps: no tap rectangle in the Tracker; keyboard outline stays',({assert})=>{const st=document.getElementById('fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent),'tap style missing')});
- FitcoQA.add('Taps','2.3.4','Buttons shrink slightly when pressed (not with reduced motion)',({assert})=>{const st=document.getElementById('fc-press');assert(st&&/scale\(\.96\)/.test(st.textContent)&&/prefers-reduced-motion:no-preference/.test(st.textContent),'press style missing')});
+ FitcoQA.add('Taps','2.3.5','Buttons shrink slightly when pressed (not with reduced motion)',({assert})=>{const st=document.getElementById('fc-press');assert(st&&/scale\(\.96\)/.test(st.textContent)&&/prefers-reduced-motion:no-preference/.test(st.textContent),'press style missing')});
 })();

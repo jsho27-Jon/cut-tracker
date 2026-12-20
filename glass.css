@@ -71,3 +71,21 @@ html[data-glass] nav [aria-current]{background:color-mix(in srgb,var(--text) 13%
 @supports not (grid-template-columns:subgrid){
  [data-macro-space] .targets:has(.macroBar)>div{display:flex}
 }
+
+[data-scene^=ekg] #scenery{background:#07192b}
+[data-scene=ekgGrid] #scenery{background:#020907}
+[data-scene^=ekg] #scenery .scene-bottom{transform:scaleY(-1)!important}
+[data-scene^=ekg][data-theme=dark] #scenery:after{background:linear-gradient(90deg,#01102585,transparent)}
+.bubble.fluid i{left:0;background:linear-gradient(175deg,#209fae,#036490 55%,#032c58);transition:height .85s ease-in-out}
+.bubble.fluid i:before,.bubble.fluid i:after{display:none}
+.bubble.fluid svg{position:absolute;left:0;top:-9px;width:200%;height:18px;overflow:visible;transform:translateX(-22%)}
+.bubble.fluid svg+svg{transform:translateX(-40%)}
+.bubble.fluid b{position:relative;text-shadow:0 1px 4px #001628}
+@keyframes ripple235{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:no-preference){
+ [data-motion=immersive] .fluid svg,[data-motion=subtle] .fluid svg{animation:ripple235 4.5s linear infinite}
+ [data-motion] .bubble.fluid svg+svg{animation-direction:reverse;animation-duration:3.3s}
+ [data-motion=subtle] .bubble.fluid svg{animation-duration:7s}
+}
+[data-motion=off] .bubble.fluid i{transition:none}
+@media(prefers-reduced-motion:reduce){.bubble.fluid i{transition:none}}

@@ -93,6 +93,7 @@ window.FitWiki=(()=>{
   if(fit&&on('customWizard'))add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
   if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Coach tools → Support inbox. Review the report and mark it In progress or Resolved. Check Invites and activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
   add('What’s new','Release history',[
+   '2.3.5 • Completed days show the saved session. Use Show next workout on Today for a separate preview. Admin switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.',
    '2.3.4 • Back goes to Today before asking to close, Stay and Close fixed, a button press effect, and the rest timer, check marks and −/+ buttons as your own choices in Workout preferences.',
    '2.3.3 • A to Z lists, a check before Back closes the app, smoother taps, person pages in People & features, and admin switches for the rest timer, set check marks and the weight and reps counter.',
    '2.3.1 • System appearance, roomier macro bars, custom programs, two new motion scenes and an admin support inbox.',

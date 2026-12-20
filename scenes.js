@@ -2,10 +2,30 @@
 window.FitScenes = (() => {
   'use strict';
   const videos={pacific:'bg0.mp4',orbit:'bg1.mp4',nebula:'bg2.mp4',meadow:'bg3.mp4'};
-  const colors = {nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
+  const colors = {ekg:1,ekgGrid:1,ekgAccent:1,nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let active;
+function trace(ctx,style,phase,w,h,accent){
+ const color=style==='ekgGrid'?'#4dfc8d':style==='ekgAccent'?accent:'#60ffda';
+ ctx.save();
+ if(style==='ekgGrid'){
+  ctx.strokeStyle='#35d97e25';ctx.lineWidth=.65;ctx.beginPath();
+  for(let i=0;i<w;i+=12){ctx.moveTo(i,0);ctx.lineTo(i,h)}
+  for(let i=0;i<h;i+=12){ctx.moveTo(0,i);ctx.lineTo(w,i)}ctx.stroke()
+ }
+ const pulse=(x,c,d)=>Math.exp(-((x-c)**2)/(2*d*d));
+ const y=x=>{let t=x%184;return h*(.53-.054*pulse(t,29,5)+.055*pulse(t,53,2.3)-.32*pulse(t,59,2.5)+.15*pulse(t,65,2.5)-.10*pulse(t,97,9))};
+ let tip=w*(phase%1);
+ ctx.lineWidth=1.6;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=color;ctx.shadowColor=color;
+ for(let pass=0;pass<2;pass++){
+  ctx.globalAlpha=pass?1:.32;ctx.shadowBlur=pass?9:2;
+  let start=pass?tip-125:0,end=pass?tip:w;
+  if(pass){const gradient=ctx.createLinearGradient(start,0,end,0);gradient.addColorStop(0,'transparent');gradient.addColorStop(1,color);ctx.strokeStyle=gradient}
+  ctx.beginPath();for(let x=start;x<=end;x+=.5)ctx.lineTo(x,y(x));ctx.stroke()
+ }
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(tip,y(tip),2.6,0,Math.PI*2);ctx.fill();ctx.restore()
+}
   function paint(ctx, scene, phase, subtle, lower) {
     if (!ctx) return;
     const width = 384, height = 192;
@@ -14,6 +34,11 @@ window.FitScenes = (() => {
     ctx.setTransform(1.5,0,0,1.5,0,0);
     ctx.clearRect(0,0,width,height);
     ctx.globalAlpha = subtle ? .65 : 1;
+    if(scene.startsWith('ekg')){
+      ctx.scale(1,.7);ctx.translate(0,lower?28:60);
+      trace(ctx,scene,.18+phase/PI,width,140,active?.accent||'#ffa052');
+      return;
+    }
     function glow(x,y,r,inner,outer) {
       const gradient = ctx.createRadialGradient(x,y,0,x,y,r);
       gradient.addColorStop(0,inner);
@@ -154,11 +179,13 @@ window.FitScenes = (() => {
     if(!host)return;
     if(!Object.hasOwn(colors,scene))scene='classic';
     if(!['immersive','subtle'].includes(motion))motion='off';
-    if(active?.host===host&&active.scene===scene&&active.motion===motion&&active.reduced===media.matches)return;
+    const accent=scene==='ekgAccent'?getComputedStyle(host).getPropertyValue('--accent').trim()||'#ffa052':'';
+    if(active?.accent===accent&&active?.host===host&&active.scene===scene&&active.motion===motion&&active.reduced===media.matches)return;
     active?.dispose();
     host.setAttribute('aria-hidden','true');host.style.pointerEvents='none';
     host.replaceChildren();
-    active={host,scene,motion,reduced:media.matches,dispose:scene==='classic'?()=>{}:setup(host,scene,motion)};
+    active={host,scene,motion,accent,reduced:media.matches};
+    active.dispose=scene==='classic'?()=>{}:setup(host,scene,motion);
   }
   media.addEventListener?.('change',()=>{if(active)show(active.host,active.scene,active.motion)});
   return {show};
