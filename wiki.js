@@ -69,6 +69,11 @@ window.FitWiki=(()=>{
    'In Trends → Food, choose a time range. The solid line shows intake. The dotted line shows the calorie ceiling or protein minimum. Expand All values for exact numbers.',
    'An incomplete day can lower the average. A missing day leaves a gap. Check meal entries before changing your targets.'
   ],[['trends','Open Trends']],['chart-food','Calorie and protein charts with dashed target lines']);
+  if(food&&fit&&on('signals'))add('Progress','Understand Signals',[
+   'Today links to the weekly comparison when Check-ins is available. Progress → Trends → Compare lets you examine an individual lift over different dates.',
+   'Use three consecutive completed weeks with at least four food days each and a shared weighted lift. Preview repeats one week. It cannot generate advice.',
+   on('signalDepth')&&'Expanded Signals compares working sets, retained recovery answers and matched lifts. Coverage reflects logged days and lift count. It cannot tell you what caused a change.'
+  ]);
   if(progress&&fit&&on('trainingGraphs'))add('Progress','Compare strength and volume',[
    'In Trends → Training, select the exercise and program. Top main set uses the highest load and then reps to break ties. For an unweighted bodyweight exercise, compare reps.',
    'Weekly volume adds load times reps, including drops. Check the first and last week for partial data before comparing.'
@@ -100,6 +105,7 @@ window.FitWiki=(()=>{
   if(fit&&on('customWizard'))add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
   if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Coach tools → Support inbox. Review the report and mark it In progress or Resolved. Check Invites and activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
   add('What’s new','Release history',[
+   '2.5.1 • Search starts at the top of More. Back moves one menu level. Return to Food to resume an edited quantity or custom food on this device. The separate demo is retired.',
    '2.5.0 • Grouped navigation and optional automatic progression. Search for Progression in App settings.',
    '2.4.2 • Open More → My plan → Phase & targets, or tap your phase on Today. Search App settings for your training plan, background, local black hours and calorie display. The rising graph plots food in entry order. Use Welcome messages to customize workout days. When a future phase is saved, weight trend ends the day before it begins.',
    '2.4.1 • In Advanced mode, open More → Phase & targets or tap the phase in Today. Choose a start date and confirm Switch phase. Saving targets alone does not change phase. App settings includes accent colors, background, gauge and motion. Tabs start at the top.',

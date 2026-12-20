@@ -30,3 +30,13 @@
 .analytics .calendar .miss{background:color-mix(in srgb,#f89b40 32%,transparent)}
 .analytics .calendar .logged{background:var(--tint)}
 .analytics #fileResult a{display:block;padding:10px;color:var(--accent)}
+
+/* Report controls reflow independently of wide, scrollable data tables. */
+html[data-safe-controls] #progressSwitch {flex-wrap:wrap}
+html[data-safe-controls] #progressSwitch button {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+html[data-safe-controls] .analytics .filters button {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+html[data-safe-controls] .analytics :is(.exports,#customPeriod)>* {min-width:0}
+@media(max-width:360px) {
+ html[data-safe-controls] .analytics :is(.exports,#customPeriod) {grid-template-columns:minmax(0,1fr)}
+ html[data-safe-controls] .analytics .report-head select {width:100%;max-width:100%}
+}

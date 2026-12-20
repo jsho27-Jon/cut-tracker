@@ -138,12 +138,7 @@ nav .support-count{position:absolute;top:0;right:1px}
 #day-plan .plan-step span{color:var(--accent);font-size:19px;width:21px;flex:none}
 #day-plan .plan-step b{margin-left:auto;font-size:20px}
 #day-plan .done{opacity:.79;min-height:34px}
-.demo-note{position:sticky;top:0;background:var(--panel);backdrop-filter:blur(22px);border:1px solid var(--line);border-radius:18px;display:flex;align-items:center;gap:8px;padding:8px 12px;z-index:4;justify-content:space-between}
-.demo-note strong{font-size:14px;color:var(--accent)}
-.demo-note button.action{width:auto;min-height:44px;margin:0}
-#sample-signals{margin-bottom:24px}
 @media(max-width:380px){#progressSwitch button{padding-inline:2px;font-size:12px}}
-#sample-signals{scroll-margin-top:100px}.demo-note .action{white-space:nowrap;flex-shrink:0}
 .phase-tags button{min-height:38px;padding:5px 13px;border-radius:22px;background:var(--tint);color:var(--accent);border:1px solid var(--line);font:700 14px system-ui}
 .pref-links{display:flex;gap:8px;flex-wrap:wrap}
 .pref-links .action{flex:1 1 122px}
@@ -211,3 +206,27 @@ html[data-shared-layout] #dialog .settings-hub .action:after {display:block}
 
 html[data-shared-layout] #page button.action.alert-row {justify-content:flex-start;gap:10px;text-align:left;padding:12px 14px;min-height:54px;background:var(--panel);font-size:16px;font-weight:620}
 html[data-shared-layout] #page button.action.alert-row:after {display:block;margin-left:auto;color:var(--sub)}
+
+/* 2.5.1. Narrow dialogs and large type must still expose every action. */
+html[data-safe-controls] :is(#page,#content,.fx-card,header,nav) :is(button,summary) {
+ max-width:100%;white-space:normal;overflow-wrap:anywhere;
+}
+html[data-safe-controls] :is(header,nav,.rule,.pair,.close-acts)>button {min-width:0}
+html[data-safe-controls] :is(#page,#content,.fx-card) :is(input:not([type=checkbox]),select,textarea) {min-width:0;max-width:100%}
+html[data-safe-controls] :is(#dialog,.fx-card) {
+ max-height:min(94dvh,var(--screen,94dvh));overflow:auto;overscroll-behavior:contain;
+ overflow-wrap:anywhere;scroll-padding-bottom:calc(20px + env(safe-area-inset-bottom));
+}
+html[data-safe-controls] .close-acts {flex-wrap:wrap}
+html[data-safe-controls] .close-acts button.action {flex:1 1 110px}
+html[data-safe-controls] #page {scroll-padding-bottom:24px;overflow-wrap:anywhere}
+html[data-safe-controls] header #home {font-size:clamp(18px,5.8vw,24px);min-width:0}
+@media(max-width:360px) {
+ html[data-safe-controls] #dialog .settings-hub .rule:has(select,input:not([type=checkbox])) {flex-wrap:wrap}
+ html[data-safe-controls] #dialog .settings-hub .rule :is(select,input:not([type=checkbox])) {width:100%;text-align:left}
+ html[data-safe-controls] #dialog .night-times {grid-template-columns:minmax(0,1fr)}
+}
+
+.sig .sig-lift{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.sig-lift span{overflow-wrap:anywhere;text-transform:capitalize}
+.sig-lift b{font-variant-numeric:tabular-nums;white-space:nowrap}

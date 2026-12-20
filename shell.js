@@ -124,6 +124,7 @@ const simple=()=>essential()||on('simpleMore')&&on('oneSettings');
 const hasWorkoutPrefs=()=>['restTimer','setChecks','setCounter','swiftSets'].some(on);
 function applyStyle(root){
  root.toggleAttribute('data-scene-gauge',on('sceneGauge')&&on('scenePicker'));
+ root.toggleAttribute('data-safe-controls',ready&&on('safeControls'));
  root.toggleAttribute('data-shared-layout',ready&&on('sharedLayout'));
  root.toggleAttribute('data-polish240',ready&&on('unifiedStyle'));
  root.toggleAttribute('data-essential',ready&&essential());
@@ -232,6 +233,7 @@ function launch(firstPage){
  });
 }
 function startScreen(message=''){
+ clearPath();
  reveal();
  ready=false;setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
  $('#progressSwitch').hidden=true;panes.hidden=nav.hidden=true;page.hidden=false;
@@ -289,50 +291,11 @@ function progressModes(){
  }
  return modes;
 }
-// Generated only for the demo route. Never mount an engine or save a record here.
-function demoAllowed(){
- return ready&&F.isAdmin()&&on('demoCharts')&&on('progressTabs')&&G.owner()?.email===F.me()?.email&&
-   read('fitco-flags-owner')===F.me()?.email&&progressModes().length>0;
-}
-function showDemo(){
- const today=date(),entries=[],sessions=[],body=[],targets={};
- const day=i=>new Date(Date.parse(today+'T00:00:00Z')+(i-83)*86400000).toISOString().slice(0,10);
- const start=day(42),round=x=>Math.round(x*10)/10;
- const lifts=[
-   [['Bench press','Chest',125],['Cable row','Back',95],['Lateral raise','Shoulders',15]],
-   [['Leg press','Quads',245],['Leg curl','Hamstrings',75],['Calf raise','Calves',100]]
- ];
- for(let i=0;i<84;i++){
-   const date=day(i),dow=new Date(date+'T00:00:00Z').getUTCDay(),week=Math.floor(i/7),cut=i>=42;
-   const weekend=dow===0||dow===6;
-   const protein=Math.round(143+2*week+6*Math.cos(i)),fat=Math.round(59+6*Math.sin(i)+8*weekend);
-   const carbs=Math.round((cut?175:224)+weekend*42+16*Math.sin(i*1.4));
-   const kcal=4*(protein+carbs)+9*fat;
-   targets[date]={phase:cut?'Cut':'Maintenance',phaseStart:cut?start:day(0),kcal:cut?1950:2110,kcalHigh:cut?2050:2230,carbs:cut?182:230,fat:62,proteinMin:150};
-   for(const [meal,r] of [['Breakfast',.25],['Lunch',.35],['Dinner',.4]])
-     entries.push({date,day:date,meal,kcal:round(kcal*r),protein:round(protein*r),carbs:round(carbs*r),fat:round(fat*r)});
-   body.push({date,weight:round(179-.02*i-.105*Math.max(i-42,0)+.55*Math.sin(i)),waist:round(35-i*.015+.12*Math.sin(i)),bodyFat:round(20-i*.02+.2*Math.cos(i))});
-   if(![0,2,4,6].includes(dow))continue;
-   const lower=dow===0||dow===4,sets=[];
-   for(const [name,muscle,base] of lifts[+lower])for(let j=0;j<3;j++){
-     const w=base+(base>20?5:2.5)*Math.floor(week/3);
-     sets.push({id:name,ex:name,name,muscle,k:'m',w,r:9+week%3-j,bw:false,drop:false});
-   }
-   sessions.push({date,day:date,name:lower?'Lower':'Upper',program:'Example split',programId:'sample',sets});
- }
- page.innerHTML='<div class="demo-note"><strong>Sample data · 12 weeks</strong>'+act('exitDemo','Exit demo')+'</div><p>Fictional logs only. Your records are untouched.</p><button id="see-signals" class="action">View sample Signals ↓</button><div id="sample-trends"></div><div id="sample-signals"></div>';
- $('#see-signals').onclick=()=>$('#sample-signals').scrollIntoView({block:'start'});
- const host=$('#sample-trends');
- ProgressView.mount(host,{mode:'trends',demo:true,today,waiting:false,allowed:()=>route==='demo'&&demoAllowed(),on:()=>true,
-  source:{entries,sessions,body,targets,start,goal:[165,170],canFit:true,canFood:true,canBody:true}});
- const period=host.querySelector('#period');period.value='all';period.dispatchEvent(new Event('change',{bubbles:true}));
- $('#sample-signals').innerHTML=TrainingSignals.html(TrainingSignals.series(today,entries,sessions),true,on('signalAdvice'),on('clearSignals'));
-}
 function progressHeader(k){
  const host=$('#progressSwitch'),modes=progressModes();
- if(demoAllowed())modes.push('demo');
- host.hidden=k==='demo'||modes.length<2||!modes.includes(k);
- host.innerHTML=host.hidden?'':modes.map(m=>`<button data-go="${m}" aria-pressed="${m===k}">${({cut:'Check-ins',trends:'Trends',reports:'Reports',demo:'Demo'})[m]}</button>`).join('');
+
+ host.hidden=modes.length<2||!modes.includes(k);
+ host.innerHTML=host.hidden?'':modes.map(m=>`<button data-go="${m}" aria-pressed="${m===k}">${({cut:'Check-ins',trends:'Trends',reports:'Reports'})[m]}</button>`).join('');
 }
 async function showAnalysis(k){
  const who=F.me()?.email,grant=signature();
@@ -346,11 +309,12 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['sharedLayout','autonomousTraining','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','demoCharts','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
  if(signature()!==grants){
+   clearPath();
    if($('#support-inbox')){dialog.close();$('#content').replaceChildren()}
    if(!supportAllowed())setSupportCount(0);
    for(const k of Object.keys(frames))if(!permits(k)){frames[k].remove();delete frames[k]}
@@ -400,8 +364,10 @@ function signals(full=false){
  const result=TrainingSignals.series(date(),food,sessions);
  if(!result&&on('signalPreview')&&F.isAdmin()&&F.me()?.email===F.ADMINS[0]){
    const sample=TrainingSignals.preview(date(),food,sessions);
-   if(sample)return sample;
+   if(sample)return !full&&on('signalLink')?'<section class="sig"><h2>Signals · Preview</h2><p>One recent week repeated for illustration.</p>'+act('signalDetail','View preview')+'</section>':sample;
  }
+ if(!full&&on('signalLink'))return '<section class="sig"><h2>Signals</h2><p>'+esc(TrainingSignals.summary(date(),food,sessions,result,on('signalDepth')))+'</p>'+act('signalDetail','View Signals')+'</section>';
+ if(full&&on('signalDepth'))return TrainingSignals.deep(result,sessions,on('signalAdvice'));
  return TrainingSignals.html(result,full,on('signalAdvice'),on('clearSignals'));
 }
 function targets(day){
@@ -608,7 +574,7 @@ function today(){
    cards.progress='<section class="box"><div class="eyebrow">Progress</div><div class="pair">'+(on('weight')?act('weigh',w?'Weight · '+w+' lb':'Weigh in'):'')+(on('photos')?act('photo','Take photos'):'')+'</div></section>';
  }
  if(on('smartReminders')&&read('fitco-dismiss')!==date()&&pending().some(Boolean)&&!frames.tracker?.contentWindow.Checkins?.silent())h+='<div class="box">Changes are waiting on this phone.'+act('sync','Review sync')+act('dismiss','Dismiss for today')+'</div>';
- cards.signals=signals(!keys.includes('cut'));
+ cards.signals=signals(!progressModes().includes('cut'));
  // Preserve an expanded Signals graph when background refresh replaces the page.
  const expanded=page.querySelector('.sig details[open]')!=null;
  page.innerHTML=h+dailyPlan(day,train)+todayCards(cards);
@@ -739,6 +705,7 @@ function more(){
      title.textContent=b.textContent;caption.textContent=detail;title.append(caption);b.replaceChildren(title);
    }
  }
+ if(on('menuFlow')&&$('#search'))page.querySelector('h1')?.after($('#search'));
  paintSupport();refreshSupport();
  // Keep alternate routes discoverable in search, but avoid two visible settings paths.
  const redundant=key=>key==='program'&&trainingMenuAllowed()||clean&&(['ctAdmin','fitAdmin'].includes(key)&&on('oneSettings')||['ctTour','fitTour','ctHelp','fitHelp','ctNew','fitNew'].includes(key)&&on('helpWiki'))||on('tidyMenu')&&((on('helpWiki')&&['ctTour','fitTour','ctHelp','fitHelp','ctNew','fitNew'].includes(key))||(on('oneSettings')&&['ctAdmin','fitAdmin'].includes(key))||key==='refresh'||(key==='updates'&&on('healthPanel'))||(key==='history'&&keys.includes('history')&&on('thumbNav')));
@@ -945,24 +912,30 @@ async function go(k){
  }
  if(k==='weigh'&&!on('weight')||k==='photo'&&!on('photos')||k==='food'&&!on('nutrition'))k=keys[0];
  if(['cut','reports','trends'].includes(k)&&!progressModes().includes(k))k=progressModes()[0]||'more';
- if(k==='exitDemo')return go(progressModes().includes('trends')?'trends':progressModes()[0]||'more');
- if(k==='demo'&&!demoAllowed())return go('more');
- const analysis=k==='demo'||k==='trends'||k==='reports';
+ if(k==='demo'||k==='exitDemo')return go('more');
+ if(k==='signalDetail'){
+   if(!on('signals')||!progressModes().includes('cut'))return;
+   await go('cut');
+   if(route==='cut')frames.tracker?.contentDocument.querySelector('.sig')?.scrollIntoView({block:'start'});
+   return;
+ }
+ const analysis=k==='trends'||k==='reports';
  const m=/^(fit|program|history|workout)/.test(k)?'fitness':'tracker';
  const engine=!analysis&&!['today','more','wiki','workoutAlerts'].includes(k);
  if(engine&&!permits(m))k='more';
  const before=route,prev=Object.values(frames).find(el=>!el.hidden);
  const alerts=$('#workout-alerts');if(alerts){alerts.hidden=true;if(!onlyWorkoutAlerts())alerts.remove()}
+ if(on('menuFlow')&&before!==k&&prev===frames.tracker&&['food','ctSetup'].includes(before))bridge('tracker')?.leaveFood?.();
  if(prev)pos[route]=prev.contentWindow.scrollY;
- if(before==='demo'||before==='reports'||before==='trends')page.replaceChildren();
+ if(before==='reports'||before==='trends')page.replaceChildren();
  route=k;document.documentElement.dataset.view=k;progressHeader(k);
- for(const b of nav.children)b.toggleAttribute('aria-current',b.dataset.go===(['weigh','photo','reports','trends','demo'].includes(k)?'cut':k));
+ for(const b of nav.children)b.toggleAttribute('aria-current',b.dataset.go===(['weigh','photo','reports','trends'].includes(k)?'cut':k));
  panes.hidden=!engine||k==='more';page.hidden=!panes.hidden;
  page.scrollTop=0;
  for(const el of Object.values(frames))el.hidden=true;
  if(k==='wiki')return FitWiki.open({host:page,on,admin:F.isAdmin(),features:F.FEATURES,go});
  if(k==='workoutAlerts'){if(!onlyWorkoutAlerts())return go('more');page.textContent='Opening reminder settings…';await openAlerts(true);return}
- if(k==='demo')return showDemo();
+
  if(analysis)return await showAnalysis(k);
  if(k==='more')return more();
  if(k==='today'){
@@ -997,7 +970,7 @@ async function go(k){
      const check=setInterval(()=>{
        if(route!==k||!form.isConnected||!form.getClientRects().length){
          clearInterval(check);
-         if(route===k&&ready){go(keys[0]);updatePill()}
+         if(route===k&&ready){if(on('menuFlow')&&trail.length)stepBack(true);else go(keys[0]);updatePill()}
        }
      },250);
    }else if(route===k&&F.me().email!=='jsho27@gmail.com')go('more');
@@ -1051,7 +1024,72 @@ function notifyWorkouts(){
 }
 window.addEventListener('fit-workout-changed',notifyWorkouts);
 window.FitcoShell={permitsReminderFrame:w=>onlyWorkoutAlerts()&&w===$('#workout-alerts')?.contentWindow,workoutDays,schedule,setSchedule,signals,refreshQuiet,permits,authenticate,runChecks,finish,busy,updates,go};
-document.addEventListener('click',e=>go(e.target.closest('[data-go]')?.dataset.go));
+// Only retain navigation context. Never cache form values or authenticated markup.
+const trail=[];
+let dialogKey='',restoring=false;
+const headerBack=document.createElement('button'),modalBack=document.createElement('button');
+for(const b of [headerBack,modalBack]){
+ b.type='button';b.hidden=true;b.textContent='‹ Back';b.className='level-back';
+ b.style.cssText='color:var(--accent);background:transparent;border:0;padding:8px 10px;font:inherit;min-height:44px;white-space:nowrap;cursor:pointer';
+ b.onclick=()=>stepBack();
+}
+$('#home').before(headerBack);$('#close').after(modalBack);
+function paintBack(){
+ const active=ready&&on('menuFlow')&&trail.length>0;
+ headerBack.hidden=!active||dialog.open;
+ modalBack.hidden=!active||!dialog.open||!dialogKey;
+ $('#home').style.display=headerBack.hidden?'':'none';
+}
+function clearPath(){trail.length=0;dialogKey='';paintBack()}
+function snapshotMenu(){
+ return {key:dialog.open?dialogKey:route,top:dialog.open?dialog.scrollTop:page.scrollTop,
+   query:$('#search')?.value||'',folders:[...page.querySelectorAll('.folder details')].map(x=>x.open)};
+}
+async function followMenu(button){
+ const key=button.dataset.go;
+ if(!on('menuFlow')||!ready)return go(key);
+ const isTab=nav.contains(button)||$('#progressSwitch').contains(button)||keys.includes(key);
+ if(isTab){clearPath();return go(key)}
+ const prev=snapshotMenu();
+ const nested=['prefs','profile','trainingMenu','progression','ctSetup','fitSetup','ctAdmin','fitAdmin','notifications','diet','history','wiki','program','sync','layout','people','logs','support','workoutAlerts','updates','ctChecks','fitChecks'];
+ if(nested.includes(key)&&prev.key&&prev.key!==key){
+   trail.push(prev);if(trail.length>10)trail.shift();
+ }
+ dialogKey="";
+ await go(key);
+ dialogKey=dialog.open?key:'';
+ paintBack();
+}
+async function stepBack(skipInner=false){
+ if(restoring||!on('menuFlow'))return;
+ if(!dialog.open&&!skipInner){
+   for(const [m,el] of Object.entries(frames)){
+     if(el&&!el.hidden&&bridge(m)?.backLayer?.())return;
+   }
+ }
+ const prev=trail.pop();
+ if(!prev){if(dialog.open)dialog.close();else go(homeRoute());paintBack();return}
+ restoring=true;
+ try{
+   if(route==='ctSetup'&&!frames.tracker?.hidden)bridge('tracker')?.leaveFood?.();
+   if(['trainingMenu','prefs','profile','sync'].includes(prev.key)&&route!=='more')await go('more');
+   await go(prev.key);
+   dialogKey=dialog.open?prev.key:'';
+   if(prev.key==='more'){
+     const search=$('#search');
+     if(search&&prev.query){search.value=prev.query;search.dispatchEvent(new Event('input'))}
+     page.querySelectorAll('.folder details').forEach((d,i)=>d.open=!!prev.folders[i]);
+   }
+   (dialog.open?dialog:page).scrollTop=prev.top;
+ }finally{restoring=false;paintBack()}
+}
+dialog.addEventListener('cancel',e=>{
+ if(on('menuFlow')&&trail.length&&dialogKey){e.preventDefault();stepBack()}
+});
+dialog.addEventListener('close',()=>{
+ if(!dialog.open&&!restoring&&dialogKey){while(trail.length&&trail.at(-1).key!==route)trail.pop();trail.pop();dialogKey='';paintBack()}
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)followMenu(b)});
 $('#home').onclick=()=>{if(ready)modal('<h2>The Fit Company</h2>'+keys.map(k=>act(k,routes[k][0])).join('')+(permits('fitness')&&!keys.includes('history')?act('history','History'):'')+(permits('fitness')&&!essential()?act('program','Program'):'')+act('sync','Sync')+'<a href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener">The Fit Company website</a>')};
 status.onclick=()=>go('sync');
 window.addEventListener('online',updatePill);window.addEventListener('offline',updatePill);
@@ -1142,6 +1180,10 @@ function closePrompt(){
 window.addEventListener('popstate',()=>{
  if(!backOn()||leaving||spare<1)return;
  spare--;
+ if(on('menuFlow')&&ready&&!$('#leave-now')){
+   if(!dialog.open&&Object.entries(frames).some(([m,el])=>el&&!el.hidden&&bridge(m)?.backLayer?.()))return;
+   if(trail.length&&(!dialog.open||dialogKey)){stepBack(true);return}
+ }
  if(dialog.open&&!$('#leave-now')){dialog.close();return}
  if(dialog.open)return;                              // Back while the close question is showing: keep asking
  if(on('backToToday')&&ready&&route&&route!==homeRoute()){go(homeRoute());return}

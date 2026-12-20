@@ -211,3 +211,34 @@ html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details[open]
 }
 html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details[open]:only-child>summary:after {transform:rotate(45deg)}
 html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card):has(>details:only-child:not([open])) {padding-block:5px}
+
+/* 2.5.1. Let actions reflow instead of cutting them off inside glass cards. */
+html[data-safe-controls] :is(.btn,.fx-b,.save,.dsel button,.chips button,.filt button,.alts button) {
+ max-width:100%;white-space:normal;overflow-wrap:anywhere;
+}
+html[data-safe-controls] :is(.sheet,.fx-card,dialog.food-confirm){
+ min-width:0;max-height:92dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
+}
+html[data-safe-controls] :is(.card,.sheet,.panel,.fx-card,.modal) :is(select,input,textarea) {min-width:0;max-width:100%}
+html[data-safe-controls] :is(.banner,.date-today,.sheet-head,.list-row,.meal-actions,.filt,.dsel,.chips) {flex-wrap:wrap}
+html[data-safe-controls] :is(.banner .msg,.sheet-head h3,.list-row .grow) {overflow-wrap:anywhere;min-width:min(128px,100%)}
+html[data-safe-controls] .date-today input.in {flex:1 1 138px}
+html[data-safe-controls] .row:has(#mdAdd) {flex-wrap:wrap}
+html[data-safe-controls] .row:has(#mdAdd) > :is(.date-today,input.in) {flex:1 1 205px;min-width:0}
+html[data-safe-controls] .row:has(#mdAdd)>button {flex:1 0 auto}
+html[data-safe-controls] .dsel button {flex:1 0 auto}
+html[data-safe-controls] .meal-actions .btn {flex-basis:86px}
+html[data-safe-controls] #ovl {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+/* The later glass skin sets overflow:hidden on generic modals. Restore scrolling
+   even for actions outside the Save & Advance review (pause, settings, swaps). */
+html[data-safe-controls] #ovl .modal {
+ min-width:0;max-height:100%;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
+}
+html[data-safe-controls] #savebar {max-height:60dvh;overflow:auto}
+html[data-safe-controls] #savebar .in>div:first-child {min-width:0;overflow-wrap:anywhere}
+html[data-safe-controls] #savebar #rest {flex-wrap:wrap}
+html[data-safe-controls] body:has(#rest:not([hidden])) .wrap {padding-bottom:calc(185px + env(safe-area-inset-bottom))}
+@media (max-height:320px) {
+ html[data-safe-controls] #ovl .modal {padding:10px}
+ html[data-safe-controls] #savebar {max-height:70dvh}
+}

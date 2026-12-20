@@ -35,6 +35,10 @@ window.TrainingSignals=(()=>{
    const points=rows.map(w=>({date:w.from,days:w.days.size,kcal:Math.round(w.kcal/w.days.size),protein:Math.round(w.protein/w.days.size),
      index:Math.round(100*common.reduce((n,id)=>n+w.lifts.get(id)/rows[0].lifts.get(id),0)/common.length)}));
    const result={points,stale:rows.at(-1)!==weeks.at(-1),lifts:common.map(id=>JSON.parse(id)[1])};
+   result.changes=common.map(id=>({
+     name: JSON.parse(id)[1],
+     pct:Math.round(100*(rows.at(-1).lifts.get(id)/rows.at(-3).lifts.get(id)-1))
+   })).sort((a,b)=>b.pct-a.pct);
    // Only compare complete, recent weeks. Require multiple meals per day to limit partial-log bias.
    if(!result.stale&&points.slice(-3).every(p=>p.days===7)){
      const start=points.at(-3).date, byDay=new Map();
@@ -110,7 +114,7 @@ window.TrainingSignals=(()=>{
    const example=html({points,lifts:[...lifts],preview:true},true,false,false);
    return example;
  }
- function html(data,full=false,suggest=false,clear=false){
+ function html(data,full=false,suggest=false,clear=false,lead=null){
    const intro='Signals needs three consecutive completed weeks with food logged on at least four days each and a weighted lift repeated every week.';
    if(!data)return '<section class="sig"><h2>Signals</h2><p>'+intro+'</p></section>';
    const {points:p,lifts}=data, a=p[0],b=p.at(-1),delta=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
@@ -125,6 +129,7 @@ window.TrainingSignals=(()=>{
      h+='<p><b>'+p.length+' weeks of logs</b> · Strength starts at 100 in the first week shown. Missing days are excluded. Partial logs can lower averages.</p>';
      if(data.weekend)h+='<p>Last three weeks · 15 weekdays averaged '+data.weekend.weekday+' kcal, 6 weekend days averaged '+data.weekend.weekend+' kcal.</p>';
    }
+   if(lead)h='<section class="sig"><h2>Signals</h2>'+lead;
    if(full||clear){
      for(const [k,name,color] of [['kcal','Calories per logged day','#f0a15b'],['protein','Protein per logged day (g)','#70b2e6'],['index','Strength index','#86bc63']]){
        const values=p.map(q=>q[k]),max=Math.max(...values,1);
@@ -137,5 +142,64 @@ window.TrainingSignals=(()=>{
    if(data.preview)return h+'</section>';
    return h+'<small>These changes may be unrelated. Your targets and program stay the same.</small></section>';
  }
- return {series,html,advice,preview};
+ // Results only use the current program and the three latest comparable weeks.
+ function insight(data,sessions){
+   if(!data||data.stale||data.preview)return null;
+   const [a,b,c]=data.points.slice(-3);
+   const weeks=[a,b,c].map(p=>{
+     const end=key(Date.parse(p.date+'T00:00:00Z')+7*DAY);
+     const rows=sessions.filter(s=>s.day>=p.date&&s.day<end&&!s.easy);
+     const main=rows.flatMap(s=>s.sets||[]).filter(x=>x.k==='m'&&+x.r>0);
+     const answers=rows.flatMap(s=>s.feedback||[]).filter(x=>Array.isArray(x)&&x.length===4&&x.every(Number.isInteger));
+     return {sets:main.length,logs:answers.length,hard:answers.filter(x=>x[2]===2||x[3]===2).length};
+   });
+   const coverage=a.days+b.days+c.days,match=data.lifts.length;
+   const quality=Math.min(a.days,b.days,c.days)<5||match<2?'Limited':coverage>=19&&match>=3?'Strong':'Moderate';
+   const logged=weeks.reduce((n,w)=>n+w.logs,0),hard=weeks.reduce((n,w)=>n+w.hard,0);
+   const growth=weeks[2].sets-weeks[0].sets;
+   const score=Math.round(100*(c.index-a.index)/a.index);
+   const pct=x=>(x>0?'+':'')+x;
+   const caution=weeks[2].hard>0&&weeks[1].hard>0;
+   const lead=caution?'Recovery flags appeared in two consecutive weeks.':
+    growth>0&&score<=0?'More working sets, no gain in estimated strength.':
+    score>=3&&growth<=0?'Estimated strength rose without adding sets.':
+    'Estimated strength '+pct(score)+'% across '+match+' matched lift'+(match===1?'':'s')+'.';
+   const next=caution?'Review which lifts felt too hard or still sore in Progression history before adding sets.':
+    match===1?'Repeat a second weighted lift with the same setup to make the comparison broader.':
+    growth>0&&score<=0?'Check whether more sets came from extra sessions. Compare the same lifts and rest periods next week.':advice(data);
+   return {quality,coverage,weeks,logged,hard,lead,next};
+ }
+ function summary(today,food,sessions,data,plus){
+   if(!data){
+     const now=Date.parse(today+'T00:00:00Z'),start=now-((new Date(now).getUTCDay()+6)%7)*DAY;
+     const count=new Set(food.filter(f=>f.day>=key(start)&&f.day<=today&&+f.kcal>0&&Number.isFinite(+f.protein)&&f.protein!=null&&f.protein!=='').map(f=>f.day)).size;
+     return count+' of 7 days logged this week. Comparisons need three completed weeks and a repeated weighted lift.';
+   }
+   if(data.stale)return 'The latest week is missing a comparable lift or enough food logs.';
+   const stats=plus&&insight(data,sessions);
+   if(stats)return stats.lead;
+   const [a,,c]=data.points.slice(-3);
+   return 'Estimated strength '+Math.round(100*(c.index-a.index)/a.index)+'% over three weeks.';
+ }
+ function deep(data,sessions,suggest){
+   const x=insight(data,sessions);
+   if(!x)return html(data,true,suggest,true);
+   const {quality,coverage,weeks,logged,hard,lead,next}=x;
+   const date=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+   const [a,,c]=data.points.slice(-3);
+   const delta=n=>n>0?'+'+n:String(n);
+   const safe=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+   const split=data.changes?.length>1?'<details><summary>What moved the strength index?</summary><p>Best estimated strength by lift, first to last of these three weeks.</p>'+data.changes.map(row=>'<p class="sig-lift"><span>'+safe(row.name)+'</span><b>'+delta(row.pct)+'%</b></p>').join('')+'</details>':'';
+   const context='<p><strong>'+lead+'</strong></p><small>Weeks starting '+date(a.date)+' to '+date(c.date)+'</small>'+split+
+    '<p>Daily averages on logged days changed by '+delta(c.kcal-a.kcal)+' kcal and '+delta(c.protein-a.protein)+' g of protein.</p>'+
+    '<p><b>Working sets</b> · '+weeks.map(w=>w.sets).join(' → ')+'<br><small>All main sets in the active program, excluding easy sessions and drops.</small></p>'+
+    '<p><b>Recovery</b> · '+(logged?hard+' of '+logged+' saved exercise check-ins reported lingering soreness or excessive workload.':'No saved feedback for these weeks. Missing answers do not count as recovered.')+'</p>'+
+    '<details><summary>'+quality+' comparison coverage</summary><p>'+coverage+' of 21 food days and '+data.lifts.length+' shared lifts. Strong needs 19 days and 3 lifts, moderate needs 5 days each week and 2 lifts. Fewer means limited. This rates data coverage, not certainty or cause. Only retained feedback is counted.</p></details>'+
+    (suggest?'<p><b>Next check</b> · '+next+'</p>':'');
+
+   return html(data,true,false,false,context+
+    (data.weekend?'<p>Daily calories · weekdays '+data.weekend.weekday+', weekends '+data.weekend.weekend+'.</p>':'')+
+    '<small>Full history · weekly averages and strength relative to the first week (100).</small>');
+ }
+ return {series,html,advice,preview,insight,summary,deep};
 })();
