@@ -9,10 +9,10 @@ const files={
   "core.js": "77abda4d77496d2d255e0cc6261c08262117159a629859e3fbc6b7fda7857cde",
   "engine-glass.css": "1add18b7151979444238ab2df3ae2595ef9e1ebeb3547a0ce3afdda8a1ec5c05",
   "extras.js": "41a9e7731ffc9f5ca7d702aa7518aa6cde407437470cec88c092554671f2847b",
-  "features.js": "58b11410e3b8a5d797e31b82a44ac4065a0af2ffc175914e71e4bf1e566b1296",
+  "features.js": "f4a6553248149f2112a17129de96e332aa69182d52d1b1be5e409f426e170fdd",
   "fitness-config.js": "df576a0bd08f6ef910f422a0136dda25552f13cd1e901a0285c927de05f029a1",
   "fitness.html": "f618a39f32d617a39469ba547632719b1c021e5600fc3892b29e7ab4785d78bb",
-  "flags.js": "8d4d87f85516b3cb6d5b1da1e6275229a2a30f4f20034e0aeba7d1e95687b6fb",
+  "flags.js": "61d40b1bd57251bc25a1affe5a2067d3cc02bb8c26e8e05e21a1d7bf33ed1518",
   "food.css": "c678d669d86c9bc9a15bcb2a724fab56c50a20b6d92bc6134f36c6104b132186",
   "food.js": "6d683ad05f78b8d19b5a7b85602bebe7302edd67e107cb417b61ff63fb63d2fd",
   "glass.css": "979ec918a30dc777002a6741403f70967687839141602604bccf389e3651a886",
@@ -33,7 +33,7 @@ const files={
   "reports.js": "5eeafcde3e0d7d14aa86a3bfef3e3b4f48ca04a53d8a13e5831d13c8f0c0073a",
   "scenes.js": "ad0a90dbe06572939d9ab71e260412c5f087861dd3e553c13610d7420db500af",
   "shell.css": "8191a1293c4e77c3e656d8297feea0abd5908bdf20f58ab4cd04a5ea5079b57b",
-  "shell.js": "48feaec091416959e71ce6dc78ef7c83e61be26a48b54e5e7cad94f43f507d84",
+  "shell.js": "2e4bee9152e24463a2a2fe1e7f3d198e6d4ac23e59350ada36edcb254687df08",
   "signals.js": "63c04d068635df300f6c64b8f408578a6392570828b9946382b3ec90f51ec771",
   "tracker-checkins.js": "e157f44efe951d39a9161956a8e724792c9d5cfc1e5d88d6069fe1f8c38211a4",
   "tracker-setup.js": "ba9c8ca9a38dc6244414c0b34a982a06a2e8a6679edd7084b4b7dbce2185d973",
@@ -45,7 +45,7 @@ const files={
   "workout-dates.css": "20bf8dc2eca29b0e70ffbcf500187a88715fbd1da044dae92c71651cbf1faf55",
   "workout-dates.js": "2e6786e25581bff4bb10fe5b02102a3cf43b842ba9167099241afadc62fd8e66"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-0cfba07483e4';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-c60f924620f1';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(cacheName);
  await Promise.all(Object.entries(files).map(async ([path,want])=>{
