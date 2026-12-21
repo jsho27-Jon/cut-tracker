@@ -7,6 +7,7 @@ window.FITCO_FEATURES = (() => {
       list.push({app,key,label:words.join(' '),def:true,...opts});
     }
   }
+  group('fitness','workoutClock Workout duration timer',{def:false});
   group('fitness','progressionWizard Progression setup wizard');
   group('tracker','preferredLogin Preferred Google account');
   group('tracker','menuReturn Stable menu navigation');
@@ -299,6 +300,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
   "progressionWizard": "Adds Help me choose to Progression. Reviews a suggested training method before you save. Requires progression access.",
   "preferredLogin": "Use the verified account as a hint on sign-in. Google controls when authorization is required. Signing out clears the preference.",
+  "workoutClock": "Optional stopwatch for today’s workout. Saves elapsed time in workout history on this device. Does not change the rest countdown, training rotation or Sheets sync.",
   "hideInstalledInstall": "Hides Install on this device when FitCo is opened from its installed app icon. Keeps install help in browser mode.",
   "menuReturn": "Nests App settings and Sync now inside More and keeps the menu behind connection panels. Back restores the previous menu without opening Progress.",
   "notificationsMenu": "Puts Reminder settings inside a collapsed Notifications group in More. Existing reminder times, permissions and delivery stay the same. Turning it off restores the previous menu layout.",
