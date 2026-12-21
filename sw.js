@@ -9,10 +9,10 @@ const files={
   "core.js": "77abda4d77496d2d255e0cc6261c08262117159a629859e3fbc6b7fda7857cde",
   "engine-glass.css": "1add18b7151979444238ab2df3ae2595ef9e1ebeb3547a0ce3afdda8a1ec5c05",
   "extras.js": "41a9e7731ffc9f5ca7d702aa7518aa6cde407437470cec88c092554671f2847b",
-  "features.js": "f4a6553248149f2112a17129de96e332aa69182d52d1b1be5e409f426e170fdd",
+  "features.js": "ddfed56b4b6f33431b9247c9ffa2d2e081064d67ded9724f037a419b31d7a05b",
   "fitness-config.js": "df576a0bd08f6ef910f422a0136dda25552f13cd1e901a0285c927de05f029a1",
-  "fitness.html": "f618a39f32d617a39469ba547632719b1c021e5600fc3892b29e7ab4785d78bb",
-  "flags.js": "61d40b1bd57251bc25a1affe5a2067d3cc02bb8c26e8e05e21a1d7bf33ed1518",
+  "fitness.html": "6f3fb9a5df0c9eefa4168ed76bcf3a22a2162d19db73caa7053f109824e865e5",
+  "flags.js": "6a3740f542bcdd88909b19f78c7a19cc18d189f9a551b0f7ac1d1a47ab1f010d",
   "food.css": "c678d669d86c9bc9a15bcb2a724fab56c50a20b6d92bc6134f36c6104b132186",
   "food.js": "6d683ad05f78b8d19b5a7b85602bebe7302edd67e107cb417b61ff63fb63d2fd",
   "glass.css": "979ec918a30dc777002a6741403f70967687839141602604bccf389e3651a886",
@@ -45,7 +45,7 @@ const files={
   "workout-dates.css": "20bf8dc2eca29b0e70ffbcf500187a88715fbd1da044dae92c71651cbf1faf55",
   "workout-dates.js": "2e6786e25581bff4bb10fe5b02102a3cf43b842ba9167099241afadc62fd8e66"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-c60f924620f1';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-6f97abfe18df';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(cacheName);
  await Promise.all(Object.entries(files).map(async ([path,want])=>{
