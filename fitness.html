@@ -1216,7 +1216,8 @@ function clockScope(){
 }
 function clockBook(){return ls.get(CLOCK_KEY)||{}}
 function clockRead(book,scope){return book[scope]||{run:null,saved:{}}}
-function clockTarget(){return JSON.stringify([PROGS.active,state.block,state.cycle,state.week,PG[view]?.key])}
+function clockSlot(program,position,day){return JSON.stringify([program,position.block,position.cycle,position.week,day])}
+function clockTarget(){return clockSlot(PROGS.active,state,PG[view]?.key)}
 function clockAllowed(){return !!clockScope()&&workoutAccess()&&FitcoFlags.on('workoutClock')}
 function clockDay(){return ymd(Date.now())}
 function clockSaved(id){return clockAllowed()?clockRead(clockBook(),clockScope()).saved[id]:undefined}
@@ -1225,24 +1226,31 @@ function clockSavedPanel(s){
   if(!s)return '';
   const value=clockSaved(s.id);
   if(!Number.isSafeInteger(value))return '';
-  const state=clockRead(clockBook(),clockScope()),day=clockDay();
-  const isToday=ymd(+s.ts)===day, target='session:'+s.id;
-  const running=state.run?.day===day&&state.run.target===target;
+  const state=clockRead(clockBook(),clockScope()),target='session:'+s.id;
+  const running=state.run?.target===target;
   return '<div class="panel" data-flag="workoutClock"><p>Workout duration: <b'+(running?' data-clock-live="" role="timer"':'')+'>'+clock.label(running?clock.elapsed(state.run,Date.now()):value)+'</b> · on this device</p>'+
-    (isToday?'<button type="button" class="btn" data-clock-session="'+esc(s.id)+'"'+(!running&&state.run?.day===day?' disabled':'')+'>'+(running?'Save extra time':'Resume workout timer')+'</button>':'')+'</div>';
+    (running||ymd(+s.ts)===clockDay()?'<button type="button" class="btn" data-clock-session="'+esc(s.id)+'"'+(!running&&state.run?' disabled':'')+'>'+(running?'Save extra time':'Resume workout timer')+'</button>':'')+
+    (running?' <button type="button" class="btn" data-clock-session="'+esc(s.id)+'" data-clock-cancel>Cancel extra time</button>':'')+'</div>';
 }
 function paintWorkoutClock(){
   const box=$('#workout-clock'),btn=$('#start-workout-clock'),out=$('#workout-clock-elapsed');
   box.hidden=!clockAllowed()||fitDates?.browsing()||!PG[view]?.ex.length;
   if(!clockAllowed())return;
-  const state=clockRead(clockBook(),clockScope()),day=clockDay();
-  const active=state.run?.day===day,running=active&&state.run.target===clockTarget();
-  btn.hidden=!!running;btn.disabled=!!active||saving;
-  $('#cancel-workout-clock').hidden=!active||state.run.target.startsWith('session:');
-  btn.textContent=active?'Timer running for another workout':'Start workout timer';
-  out.hidden=!running;
-  if(running)out.textContent=clock.label(clock.elapsed(state.run,Date.now()));
-  if(active)document.querySelectorAll('[data-clock-live]').forEach(el=>{el.textContent=clock.label(clock.elapsed(state.run,Date.now()))});
+  const state=clockRead(clockBook(),clockScope()),target=clockTarget(),now=Date.now();
+  const active=!!state.run,running=active&&state.run.target===target;
+  const paused=state.paused?.[target];
+  btn.hidden=running;btn.disabled=active||saving;
+  $('#cancel-workout-clock').hidden=!active&&!Number.isSafeInteger(paused);
+  $('#cancel-workout-clock').textContent=state.run?.target.startsWith('session:')?'Cancel extra time':'Cancel workout timer';
+  btn.textContent=active?'Timer running for another workout':Number.isSafeInteger(paused)?'Resume workout timer':'Start workout timer';
+  out.hidden=!running&&!Number.isSafeInteger(paused);
+  if(!out.hidden){
+    const label=clock.label(running?clock.elapsed(state.run,now):paused)+(running?'':' · paused');
+    if(out.textContent!==label)out.textContent=label;
+  }
+  if(active)document.querySelectorAll('[data-clock-live]').forEach(el=>{
+    const label=clock.label(clock.elapsed(state.run,now));if(el.textContent!==label)el.textContent=label;
+  });
 }
 function workoutClockAction(button){
   if(!clockAllowed()||saving)return;
@@ -1252,20 +1260,30 @@ function workoutClockAction(button){
     if(fitDates?.browsing()||!PG[view]?.ex.length)return;
     next=clock.start(state,clockTarget(),day,now);
   }else if(button.id==='cancel-workout-clock'){
-    if(state.run?.day!==day||state.run.target.startsWith('session:'))return;
-    next={...state,run:null};
+    if(state.run)next=clock.cancel(state,state.run.target);
+    else if(Number.isSafeInteger(state.paused?.[clockTarget()])){
+      const paused={...state.paused};delete paused[clockTarget()];next={...state,paused};
+    }
   }else{
-    const id=button.dataset.clockSession,s=mySessions().find(x=>x.id===id);
-    if(!s||ymd(+s.ts)!==day||!Number.isSafeInteger(state.saved[id]))return;
-    const target='session:'+id;
-    next=clock.finish(state,target,day,now,id)||clock.start(state,target,day,now,state.saved[id]);
+    const id=button.dataset.clockSession,s=mySessions().find(x=>x.id===id),target='session:'+id;
+    if(!s||!Number.isSafeInteger(state.saved[id]))return;
+    if(state.run?.target===target){
+      if(button.hasAttribute('data-clock-cancel'))next=clock.cancel(state,target);
+      else {
+        const long=clock.needsConfirmation(state.run,now);
+        if(long&&!window.confirm('This timer has been running for at least four hours. Save all of that extra time?'))return;
+        next=clock.finish(state,target,now,id,long);
+      }
+    }else if(!button.hasAttribute('data-clock-cancel')&&ymd(+s.ts)===day)next=clock.start(state,target,day,now,state.saved[id]);
   }
   if(!next)return;
   try{
     clockWrite(book,scope,next);
-    if(button.dataset.clockSession){
+    if(button.dataset.clockSession||button.id==='cancel-workout-clock'){
       if(tab==='history')renderSessions();else showCompleted();
-      [...document.querySelectorAll('[data-clock-session]')].find(el=>el.dataset.clockSession===button.dataset.clockSession)?.focus();
+      const target=[...document.querySelectorAll('[data-clock-session]')].find(el=>el.dataset.clockSession===button.dataset.clockSession);
+      if(target?.closest('details'))target.closest('details').open=true;
+      target?.focus();
     }
     paintWorkoutClock();
   }catch(e){paintWorkoutClock()}
@@ -1463,12 +1481,17 @@ async function save(approved=new Map()){
   if(errs.length){$('#s-msg').textContent='Add a weight for: '+errs.join(', ');return}
   if(!sets.length)return;
   if(saving||!workoutAccess())return;
-  saving=true;$('#save').disabled=true;$('#s-msg').textContent='Saving…';
   const d=PG[view],prev=clone(state),sn={};dayExercises().forEach(e=>{if((notes[e.id]||'').trim())sn[e.id]=notes[e.id].trim()});
   const doc={ts:Date.now(),date:today(),program:PROGS.active,block:state.block,cycle:state.cycle,week:state.week,easy:isEasy(),day:d.key,dayName:d.name,sets,notes:sn,prev};
   const next=advance(progress(state,sets),view),id='s'+doc.ts,prBefore=prTimeline(mySessions()).best;
   const timerScope=clockAllowed()?clockScope():'', timerBook=timerScope?clockBook():null;
-  const timerDone=timerBook?clock.finish(clockRead(timerBook,timerScope),clockTarget(),clockDay(),doc.ts,id):null;
+  const timerState=timerBook?clockRead(timerBook,timerScope):null,target=clockTarget();
+  const long=timerState?.run?.target===target&&clock.needsConfirmation(timerState.run,doc.ts);
+  if(long&&!window.confirm('This timer has been running for at least four hours. Save all of that workout time?')){
+    $('#s-msg').textContent='Timer still running. Cancel the timer to save without duration.';return;
+  }
+  const timerDone=timerState?clock.finish(timerState,target,doc.ts,id,long):null;
+  saving=true;$('#save').disabled=true;$('#s-msg').textContent='Saving…';
   const decisions=[],budget=approved instanceof Map&&approved.size?newBudget():null;
   for(const e of orderLifts(dayExercises())){
     const answer=approved instanceof Map&&approved.get(e.id);
@@ -1519,7 +1542,9 @@ async function undo(){
   try{
     const history=sessions.slice(1),back={...defState(),...s.prev};
     const updated=decisionLog().some(row=>row.id===s.id)?withDecisions(decisionLog().filter(row=>row.id!==s.id)):null;
-    commitWork({'cpb-sessions':history,'cpb-state':back,...(updated?{'cpb-settings':updated}:{})},['log','set','tg','sum',...(updated?['progs']:[])],true);
+    const scope=clockScope(),book=scope?clockBook():null;
+    const undone=book?clock.undo(clockRead(book,scope),s.id,clockSlot(pidOf(s),s.prev,s.day),Date.now()):null;
+    commitWork({'cpb-sessions':history,'cpb-state':back,...(undone?{[CLOCK_KEY]:{...book,[scope]:undone}}:{}),...(updated?{'cpb-settings':updated}:{})},['log','set','tg','sum',...(updated?['progs']:[])],true);
     if(updated)settings=updated;
     sessions=history;state=back;notifyWorkout();flush();undoArm=false;view=state.dayIdx;renderAll()}
   catch(e){undoArm=false;renderSessions();$('#hist').insertAdjacentHTML('afterbegin','<p class="empty">Couldn’t undo. Try again.</p>')}
