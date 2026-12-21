@@ -334,7 +334,7 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['hideInstalledInstall','progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
@@ -709,6 +709,12 @@ function more(){
  // 2.3.3 alphaLists: sections and the items inside them read A to Z.
  const clean=simple();
  if(clean)groups=simpleMenu(groups,ct,fit);
+ if(on('hideInstalledInstall')&&(window.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone===true)){
+  groups=groups.map(g=>g&&[g[0],g[1].filter(item=>item&&item[0]!=='install')]);
+ }
+ const workoutAlerts=onlyWorkoutAlerts();
+ const nestedAlerts=on('notificationsMenu')&&on('oneSettings')&&((ct&&on('reminders'))||workoutAlerts);
+ if(nestedAlerts)groups.unshift(['Notifications',[[workoutAlerts?'workoutAlerts':'notifications','Reminder settings']]]);
  if(on('menuReturn')&&on('oneSettings')){
    let account=groups.find(g=>g&&['Account','Account settings'].includes(g[0]));
    if(!account){account=['Account settings',[['prefs','App settings']]];groups.splice(1,0,account)}
@@ -725,7 +731,7 @@ function more(){
  page.innerHTML=head('The Fit Company · '+APP_VERSION,'More')+'<p>'+esc(F.me().email)+'</p>'+(!ct&&!fit?'<p>Ask your coach to enable your modules, then refresh access.</p>':'')+
  (!combined()&&on('workouts')&&!fallback?'<a href="../tfc-app/">Open Fitness</a>':fallback?'<a href="../cut-tracker/">Open Tracker</a>':'')+
  (!on('settingsHub')&&canPhase()?'<section class="diet-link">'+act('diet','Phase & targets  ›')+'</section>':'')+
- (!clean&&on('helpWiki')?act('wiki','Help Center'):'')+(clean&&ct&&on('reminders')?act('notifications','Notifications'):'')+(onlyWorkoutAlerts()?act('workoutAlerts','Reminder settings'):'')+(on('findSettings')?'<input type="search" style="width:100%" placeholder="Find settings or tools" aria-label="Find settings" id="search">':'')+
+ (!clean&&on('helpWiki')?act('wiki','Help Center'):'')+(!nestedAlerts&&clean&&ct&&on('reminders')?act('notifications','Notifications'):'')+(!nestedAlerts&&workoutAlerts?act('workoutAlerts','Reminder settings'):'')+(on('findSettings')?'<input type="search" style="width:100%" placeholder="Find settings or tools" aria-label="Find settings" id="search">':'')+
  (on('oneSettings')&&!on('menuReturn')?'<section class="box shortcuts">'+act('prefs','App settings')+act('retry','Sync now')+'</section>':'')+
  groups.filter(Boolean).map(([title,items])=>on('oneSettings')?
   '<section class="folder"><details><summary>'+(on('sharedLayout')?menuIcon(title):'')+title+'</summary>'+items.filter(i=>i&&(on('menuReturn')||i[0]!=='prefs')).map(item=>act(...item)).join('')+'</details></section>':'<section class="box"><h2>'+title+'</h2>'+items.filter(Boolean).map(item=>act(...item)).join('')+'</section>').join('');
@@ -750,7 +756,7 @@ function more(){
  for(const b of page.querySelectorAll('button[data-go]'))if(redundant(b.dataset.go))b.hidden=true;
  if($('#search'))$('#search').oninput=e=>page.querySelectorAll('section').forEach(s=>{
    const q=e.target.value.trim().toLowerCase();
-   for(const b of s.querySelectorAll('button'))b.hidden=(!q&&redundant(b.dataset.go))||!((s.querySelector('h2,summary')?.textContent||'')+' '+b.textContent+(b.dataset.go==='trainingMenu'?' adaptive automatic assisted volume specialization sets feedback':b.dataset.go==='ctAdmin'?' tracker settings nutrition goals maintenance days':b.dataset.go==='diet'?' diet cut mini cut minicut maintenance lean bulk macros calories protein carbs fat':b.dataset.go==='fitAdmin'?' workout preferences schedule weekdays checks vibration counter rest':b.dataset.go==='prefs'?' background motion gauge accents appearance theme':'')+(b.dataset.go==='prefs'?' color theme appearance greetings launch name':'')).toLowerCase().includes(q);
+   for(const b of s.querySelectorAll('button'))b.hidden=(!q&&redundant(b.dataset.go))||!((s.querySelector('h2,summary')?.textContent||'')+' '+b.textContent+(b.dataset.go==='trainingMenu'?' adaptive automatic assisted volume specialization sets feedback':b.dataset.go==='ctAdmin'?' tracker settings nutrition goals maintenance days':b.dataset.go==='diet'?' diet cut mini cut minicut maintenance lean bulk macros calories protein carbs fat':b.dataset.go==='fitAdmin'?' workout preferences schedule weekdays checks vibration counter rest':b.dataset.go==='prefs'?' background motion gauge accents appearance theme':'')+(b.dataset.go==='prefs'?' color theme appearance greetings launch name':'')+(['notifications','workoutAlerts'].includes(b.dataset.go)?' push alerts reminder time':'')).toLowerCase().includes(q);
    s.hidden=!s.querySelector('button:not([hidden])');if(s.querySelector('details'))s.querySelector('details').open=!!q&&!s.hidden;
  });
 }
