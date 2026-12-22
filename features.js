@@ -11,6 +11,7 @@ window.FITCO_FEATURES = (() => {
   group('fitness','inlineExerciseFeedback Exercise check-ins during workout',{def:true});
   group('fitness','workoutClock Workout duration timer',{def:false});
   group('fitness','progressionWizard Progression setup wizard');
+  group('fitness','guidedProgressionV2 Guided progression setup',{def:false});
   group('tracker','preferredLogin Preferred Google account');
   group('tracker','menuReturn Stable menu navigation');
   group('tracker','hideInstalledInstall Hide redundant install option');
@@ -300,6 +301,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "safeControls": "Lets long actions wrap and keeps buttons reachable in narrow screens and dialogs.",
   "sharedLayout": "Uses grouped settings-style rows, spacing and controls across More, admin, dialogs, food and workouts. Includes the training program shortcut in My plan. Module permissions stay unchanged.",
   "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
+  "guidedProgressionV2": "Shows all four existing progression methods and a step-by-step unsaved settings review. No change to progression calculations. Requires the existing progression wizard.",
   "progressionWizard": "Adds Help me choose to Progression. Reviews a suggested training method before you save. Requires progression access.",
   "preferredLogin": "Use the verified account as a hint on sign-in. Google controls when authorization is required. Signing out clears the preference.",
   "inlineExerciseFeedback": "For feedback-based progression, log recovery before the exercise and reps left, pump and workload right after its main sets. Finish only asks for unanswered feedback; skipping still holds targets as before.",
