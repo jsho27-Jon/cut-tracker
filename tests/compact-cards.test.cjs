@@ -67,9 +67,20 @@ test('compact Recovery carries the original values and Skip for now clears inste
  assert.equal(draft._readiness.curl,undefined);
  assert.match(src,/accept=box.querySelector\('input'\),ready=dd\(\)._readiness\?\.\[e.id\]/);
 });
-test('inline scripts parse, flag defaults off, and cache matches every shipped asset',()=>{
+test('inline scripts parse, flag defaults on, and cache matches every shipped asset',()=>{
  for(const [,js] of src.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))new vm.Script(js);
- assert.match(fs.readFileSync('features.js','utf8'),/compactExerciseCards Compact workout cards',\{def:false\}/);
+ assert.match(fs.readFileSync('features.js','utf8'),/compactExerciseCards Compact workout cards',\{def:true\}/);
  const files=JSON.parse(fs.readFileSync('sw.js','utf8').match(/const files=(\{[\s\S]*?\});/)[1]);
  for(const [file,want] of Object.entries(files))assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'),want,file);
+});
+
+test('actual flag policy defaults on, honors per-account off and emergency pause',()=>{
+ const storage=new Map();
+ const env={window:null,localStorage:{getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+  document:{documentElement:{dataset:{}},head:{appendChild(){}},getElementById(){return null},createElement(){return {}}},Event:class{},dispatchEvent(){},addEventListener(){}};
+ env.window=env;vm.createContext(env);vm.runInContext(fs.readFileSync('features.js','utf8'),env);vm.runInContext(fs.readFileSync('flags.js','utf8'),env);
+ assert.equal(env.FitcoFlags.on('compactExerciseCards'),true);
+ storage.set('fitco-flags',JSON.stringify({compactExerciseCards:false}));assert.equal(env.FitcoFlags.on('compactExerciseCards'),false);
+ storage.set('fitco-flags',JSON.stringify({compactExerciseCards:true,pauseEnhancements:true}));assert.equal(env.FitcoFlags.on('compactExerciseCards'),false);
+ storage.set('fitco-flags',JSON.stringify({compactExerciseCards:true}));assert.equal(env.FitcoFlags.on('compactExerciseCards'),true);
 });

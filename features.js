@@ -7,7 +7,7 @@ window.FITCO_FEATURES = (() => {
       list.push({app,key,label:words.join(' '),def:true,...opts});
     }
   }
-  group('fitness','compactExerciseCards Compact workout cards',{def:false});
+  group('fitness','compactExerciseCards Compact workout cards',{def:true});
   group('fitness','progressionWizard Progression setup wizard');
   group('tracker','preferredLogin Preferred Google account');
   group('tracker','menuReturn Stable menu navigation');
