@@ -144,7 +144,7 @@ html[data-space] :is(.pills,.fx-actions,.fx-work-tools,.actions,.btns){gap:10px;
 html[data-space] .panel>.btn+.btn{margin-top:10px}
 html[data-accent] :is(.save,.btn.pri,.tag){background:var(--pick);color:#081829;box-shadow:none}
 </style><link rel="stylesheet" href="workout-dates.css">
-<script src="workout-dates.js"></script><link rel="stylesheet" href="engine-glass.css"></head>
+<script src="workout-dates.js"></script><script src="workout-clock.js"></script><link rel="stylesheet" href="engine-glass.css"></head>
 <body>
 <style>
 #splash{position:fixed;inset:0;z-index:100;background:#0b1d3a;transition:opacity .6s ease}
@@ -298,7 +298,12 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
 .nbox textarea{width:100%;min-height:52px;resize:vertical;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:10px 12px;font-size:16px;line-height:1.4}
 </style>
   <div id="work-tools" class="fx-work-tools"></div>
-  <div id="list"></div><div id="work-end"></div>
+  <section id="workout-clock" class="panel" data-flag="workoutClock" aria-label="Workout timer" hidden>
+  <button type="button" class="btn" id="start-workout-clock">Start workout timer</button>
+  <b id="workout-clock-elapsed" role="timer" aria-label="Elapsed workout time" hidden></b>
+  <button type="button" class="btn" id="cancel-workout-clock" hidden>Cancel workout timer</button>
+</section>
+<div id="list"></div><div id="work-end"></div>
 </section>
 
 <style>
@@ -1258,6 +1263,86 @@ function showTab(t){tab=t;if(t!=='workout')stopAwake();document.querySelectorAll
 
 /* ---------- Workout ---------- */
 let viewedAfterSave='',fitDates;
+const CLOCK_KEY='tfc-workout-clock-v1', clock=window.FitcoWorkoutClock;
+function clockScope(){
+  if(window.FITCO_SANDBOX)return 'sandbox';
+  const o=window.FitcoGuard.owner(),id=sheetId(syncCfg.url);
+  return o?.id&&o.id===id&&o.email===FitcoFlags.me()?.email?JSON.stringify([o.email,id]):'';
+}
+function clockBook(){return ls.get(CLOCK_KEY)||{}}
+function clockRead(book,scope){return book[scope]||{run:null,saved:{}}}
+function clockSlot(program,position,day){return JSON.stringify([program,position.block,position.cycle,position.week,day])}
+function clockTarget(){return clockSlot(PROGS.active,state,PG[view]?.key)}
+function clockAllowed(){return !!clockScope()&&workoutAccess()&&FitcoFlags.on('workoutClock')}
+function clockDay(){return ymd(Date.now())}
+function clockSaved(id){return clockAllowed()?clockRead(clockBook(),clockScope()).saved[id]:undefined}
+function clockWrite(book,scope,next){storeGroup({[CLOCK_KEY]:{...book,[scope]:next}})}
+function clockSavedPanel(s){
+  if(!s)return '';
+  const value=clockSaved(s.id);
+  if(!Number.isSafeInteger(value))return '';
+  const state=clockRead(clockBook(),clockScope()),target='session:'+s.id;
+  const running=state.run?.target===target;
+  return '<div class="panel" data-flag="workoutClock"><p>Workout duration: <b'+(running?' data-clock-live="" role="timer"':'')+'>'+clock.label(running?clock.elapsed(state.run,Date.now()):value)+'</b> · on this device</p>'+
+    (running||ymd(+s.ts)===clockDay()?'<button type="button" class="btn" data-clock-session="'+esc(s.id)+'"'+(!running&&state.run?' disabled':'')+'>'+(running?'Save extra time':'Resume workout timer')+'</button>':'')+
+    (running?' <button type="button" class="btn" data-clock-session="'+esc(s.id)+'" data-clock-cancel>Cancel extra time</button>':'')+'</div>';
+}
+function paintWorkoutClock(){
+  const box=$('#workout-clock'),btn=$('#start-workout-clock'),out=$('#workout-clock-elapsed');
+  box.hidden=!clockAllowed()||fitDates?.browsing()||!PG[view]?.ex.length;
+  if(!clockAllowed())return;
+  const state=clockRead(clockBook(),clockScope()),target=clockTarget(),now=Date.now();
+  const active=!!state.run,running=active&&state.run.target===target;
+  const paused=state.paused?.[target];
+  btn.hidden=running;btn.disabled=active||saving;
+  $('#cancel-workout-clock').hidden=!active&&!Number.isSafeInteger(paused);
+  $('#cancel-workout-clock').textContent=state.run?.target.startsWith('session:')?'Cancel extra time':'Cancel workout timer';
+  btn.textContent=active?'Timer running for another workout':Number.isSafeInteger(paused)?'Resume workout timer':'Start workout timer';
+  out.hidden=!running&&!Number.isSafeInteger(paused);
+  if(!out.hidden){
+    const label=clock.label(running?clock.elapsed(state.run,now):paused)+(running?'':' · paused');
+    if(out.textContent!==label)out.textContent=label;
+  }
+  if(active)document.querySelectorAll('[data-clock-live]').forEach(el=>{
+    const label=clock.label(clock.elapsed(state.run,now));if(el.textContent!==label)el.textContent=label;
+  });
+}
+function workoutClockAction(button){
+  if(!clockAllowed()||saving)return;
+  const book=clockBook(),scope=clockScope(),state=clockRead(book,scope),day=clockDay(),now=Date.now();
+  let next;
+  if(button.id==='start-workout-clock'){
+    if(fitDates?.browsing()||!PG[view]?.ex.length)return;
+    next=clock.start(state,clockTarget(),day,now);
+  }else if(button.id==='cancel-workout-clock'){
+    if(state.run)next=clock.cancel(state,state.run.target);
+    else if(Number.isSafeInteger(state.paused?.[clockTarget()])){
+      const paused={...state.paused};delete paused[clockTarget()];next={...state,paused};
+    }
+  }else{
+    const id=button.dataset.clockSession,s=mySessions().find(x=>x.id===id),target='session:'+id;
+    if(!s||!Number.isSafeInteger(state.saved[id]))return;
+    if(state.run?.target===target){
+      if(button.hasAttribute('data-clock-cancel'))next=clock.cancel(state,target);
+      else {
+        const long=clock.needsConfirmation(state.run,now);
+        if(long&&!window.confirm('This timer has been running for at least four hours. Save all of that extra time?'))return;
+        next=clock.finish(state,target,now,id,long);
+      }
+    }else if(!button.hasAttribute('data-clock-cancel')&&ymd(+s.ts)===day)next=clock.start(state,target,day,now,state.saved[id]);
+  }
+  if(!next)return;
+  try{
+    clockWrite(book,scope,next);
+    if(button.dataset.clockSession||button.id==='cancel-workout-clock'){
+      if(tab==='history')renderSessions();else showCompleted();
+      const target=[...document.querySelectorAll('[data-clock-session]')].find(el=>el.dataset.clockSession===button.dataset.clockSession);
+      if(target?.closest('details'))target.closest('details').open=true;
+      target?.focus();
+    }
+    paintWorkoutClock();
+  }catch(e){paintWorkoutClock()}
+}
 function latestSession(){
   const s=mySessions().reduce((last,x)=>+x.ts>(+last?.ts||0)?x:last,null);
   return s?{id:s.id,name:s.dayName,date:ymd(+s.ts),count:s.sets?.length||0}:null;
@@ -1275,11 +1360,11 @@ function showCompleted(){
       rows.get(x.name).push((x.k==='d'?'Drop ':'')+(x.bw&&!+x.w?'BW':fmt(+x.w)+' lb')+' × '+x.r);
     }
     const recap='<details><summary>View completed sets</summary>'+[...rows].map(([name,sets])=>'<p><b>'+esc(name)+'</b><br>'+esc(sets.join(' · '))+'</p>').join('')+'</details>';
-    box.innerHTML='<div class="eyebrow">✓ Completed today</div><h2>'+esc(s.name)+'</h2><p>'+s.count+(s.count===1?' set':' sets')+' logged</p>'+recap+
+    box.innerHTML='<div class="eyebrow">✓ Completed today</div><h2>'+esc(s.name)+'</h2><p>'+s.count+(s.count===1?' set':' sets')+' logged</p>'+recap+clockSavedPanel(mySessions().find(x=>x.id===s.id))+
       (collapsed&&!isolated?'<button class="btn" id="view-next">Show next workout</button>':'');
     $('#v-workout').classList.toggle('completed',collapsed);
   }else $('#v-workout').classList.remove('completed');
-  fitDates?.render();
+  fitDates?.render();paintWorkoutClock();
 }
 function renderHero(){
   showCompleted();
@@ -1497,10 +1582,17 @@ async function save(approved=new Map()){
   if(errs.length){$('#s-msg').textContent='Add a weight for: '+errs.join(', ');return}
   if(!sets.length)return;
   if(saving||!workoutAccess())return;
-  saving=true;$('#save').disabled=true;$('#s-msg').textContent='Saving…';
   const d=PG[view],prev=clone(state),sn={};dayExercises().forEach(e=>{if((notes[e.id]||'').trim())sn[e.id]=notes[e.id].trim()});
   const doc={ts:Date.now(),date:today(),program:PROGS.active,block:state.block,cycle:state.cycle,week:state.week,easy:isEasy(),day:d.key,dayName:d.name,sets,notes:sn,prev};
   const next=advance(progress(state,sets),view),id='s'+doc.ts,prBefore=prTimeline(mySessions()).best;
+  const timerScope=clockAllowed()?clockScope():'', timerBook=timerScope?clockBook():null;
+  const timerState=timerBook?clockRead(timerBook,timerScope):null,target=clockTarget();
+  const long=timerState?.run?.target===target&&clock.needsConfirmation(timerState.run,doc.ts);
+  if(long&&!window.confirm('This timer has been running for at least four hours. Save all of that workout time?')){
+    $('#s-msg').textContent='Timer still running. Cancel the timer to save without duration.';return;
+  }
+  const timerDone=timerState?clock.finish(timerState,target,doc.ts,id,long):null;
+  saving=true;$('#save').disabled=true;$('#s-msg').textContent='Saving…';
   const decisions=[],budget=approved instanceof Map&&approved.size?newBudget():null;
   for(const e of orderLifts(dayExercises())){
     const answer=approved instanceof Map&&approved.get(e.id);
@@ -1532,7 +1624,7 @@ async function save(approved=new Map()){
     delete remaining[dkey(d)];
     const jobs=addOperation(queue,{t:'append',rows:sessionRows({id,...doc})});
     const updated=decisions.length?withDecisions([{id,ts:doc.ts,rows:decisions},...decisionLog()]):null;
-    commitWork({'cpb-sessions':history,'cpb-state':next,'cpb-draft':remaining,'cpb-notes':notes,...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','notes',...(updated?['progs']:[])],true,jobs);
+    commitWork({'cpb-sessions':history,'cpb-state':next,'cpb-draft':remaining,'cpb-notes':notes,...(timerDone?{[CLOCK_KEY]:{...timerBook,[timerScope]:timerDone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','notes',...(updated?['progs']:[])],true,jobs);
     if(updated)settings=updated;
     clearTimeout(draftTimer);clearTimeout(noteTimer);
     draftDirty=false;noteDirty=false;draft=remaining;sessions=history;state=next;rest=null;
@@ -1551,7 +1643,9 @@ async function undo(){
   try{
     const history=sessions.slice(1),back={...defState(),...s.prev};
     const updated=decisionLog().some(row=>row.id===s.id)?withDecisions(decisionLog().filter(row=>row.id!==s.id)):null;
-    commitWork({'cpb-sessions':history,'cpb-state':back,...(updated?{'cpb-settings':updated}:{})},['log','set','tg','sum',...(updated?['progs']:[])],true);
+    const scope=clockScope(),book=scope?clockBook():null;
+    const undone=book?clock.undo(clockRead(book,scope),s.id,clockSlot(pidOf(s),s.prev,s.day),Date.now()):null;
+    commitWork({'cpb-sessions':history,'cpb-state':back,...(undone?{[CLOCK_KEY]:{...book,[scope]:undone}}:{}),...(updated?{'cpb-settings':updated}:{})},['log','set','tg','sum',...(updated?['progs']:[])],true);
     if(updated)settings=updated;
     sessions=history;state=back;notifyWorkout();flush();undoArm=false;view=state.dayIdx;renderAll()}
   catch(e){undoArm=false;renderSessions();$('#hist').insertAdjacentHTML('afterbegin','<p class="empty">Couldn’t undo. Try again.</p>')}
@@ -1685,6 +1779,7 @@ function renderSessions(){
     const ns=Object.entries(s.notes||{}).map(([id,t])=>`<li class="nt">${esc((exOf(id)||{name:(s.sets.find(x=>x.ex===id)||{}).name||'Note'}).name)}: ${esc(t)}</li>`).join('');
     return `<details class="hist"${top&&undoArm?' open':''}><summary><small>${esc(s.date)} · Block ${esc(s.block||1)} · Cycle ${esc(s.cycle)} · Week ${esc(s.week)}${s.easy?' · Easy':''}</small><h3>${esc(s.dayName)}</h3><small>${main} main sets${drops?` · ${drops} drops`:''}</small></summary>
     <ul>${(s.sets||[]).map(x=>`<li class="${x.k==='d'?'d':''}"><span>${esc(x.name)} · ${x.k==='d'?'Drop':'Set'} ${Number(x.i)+1}</span><span>${esc(fmt(Number(x.w)))} × ${esc(x.r)}</span></li>`).join('')}${ns}</ul>
+    ${clockSavedPanel(s)}
     ${top&&s.prev?`<div style="padding:0 14px 14px"><button class="btn warn" id="undo">${undoArm?'Tap again to undo this save':'Undo this save'}</button></div>`:''}</details>`;
   }).join('');
 }
@@ -1766,7 +1861,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -2427,6 +2522,7 @@ document.addEventListener('click',async ev=>{
   if(th&&th.dataset.ls){const k=th.dataset.ls;lgSort={k,d:lgSort.k===k?-lgSort.d:(['ts','w','r','e'].includes(k)?-1:1)};renderDash();return}
   const tr=ev.target.closest('tr[data-pick]');if(tr){pick=tr.dataset.pick;renderDash();$('#chart').scrollIntoView({behavior:'smooth',block:'center'});return}
   const b=ev.target.closest('button');if(!b)return;
+  if(b.id==='start-workout-clock'||b.id==='cancel-workout-clock'||b.dataset.clockSession!=null)return workoutClockAction(b);
   if(b.hasAttribute('data-inline-feedback')){setInlineFeedback(b);return}
   if(b.hasAttribute('data-card-menu-toggle')){
     const menu=b.closest('article')?.querySelector('.compact-ex-menu');
@@ -3124,6 +3220,19 @@ addEventListener('fitco-flags',()=>{
   inlineFeedbackWasOn=enabled;
   if(!saving)renderList();
 });
+setInterval(()=>{if(!document.hidden)paintWorkoutClock()},500);
+let clockWasAllowed=clockAllowed();
+addEventListener('fitco-flags',()=>{
+  const allowed=clockAllowed();
+  if(allowed===clockWasAllowed)return;
+  clockWasAllowed=allowed;
+  if(!allowed){
+    const scope=clockScope(),book=clockBook(),state=clockRead(book,scope);
+    if(scope&&state.run)try{clockWrite(book,scope,{...state,run:null})}catch(e){}
+  }
+  if(tab==='history')renderSessions();else if(tab==='workout')showCompleted();
+  paintWorkoutClock();
+});
 addEventListener('online',()=>flush());addEventListener('offline',()=>pill());
 document.addEventListener('visibilitychange',()=>{if(document.hidden){persistEdits();return}
   if(tab==='workout'&&!$('#finished-today').hidden&&latestSession()?.date!==ymd(Date.now()))showCompleted();
@@ -3288,7 +3397,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.5.4+20261222'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.5.5+20261222'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));
