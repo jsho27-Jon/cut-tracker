@@ -1,0 +1,44 @@
+name: Verify FitCo Pages release
+on:
+  push:
+    branches: [main]
+
+# Read-only: Pages remains configured to publish main/root.
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  post-merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify tests, deployment revision, and live assets
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_SHA: ${{ github.event.before }}
+        run: |
+          set -o pipefail
+          { python3 tools/test_verify_release.py && python3 tools/verify_release.py live; } 2>&1 | tee "$RUNNER_TEMP/fitco-verify.log"
+      - name: Preserve verification evidence
+        if: always()
+        shell: bash
+        env:
+          PREVIOUS_SHA: ${{ github.event.before }}
+          RESULT: ${{ steps.verify.outcome }}
+        run: |
+          {
+            echo "## FitCo Pages release verification"
+            if test "$RESULT" = success; then echo "**LIVE VERIFIED**"; else echo "**RELEASE FAILED** — pause dependent releases; inspect checks below."; fi
+            echo "Intended commit: \`$GITHUB_SHA\`"
+            echo "Previous commit (rollback reference): \`$PREVIOUS_SHA\`"
+            echo 'Workflow checks are read-only; no automatic rollback.'
+            echo '~~~text'
+            if test -f "$RUNNER_TEMP/fitco-verify.log"; then cat "$RUNNER_TEMP/fitco-verify.log"; else echo 'Verification did not run.'; fi
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
