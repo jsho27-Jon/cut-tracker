@@ -9,7 +9,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.5.6+20261222'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.6.0+20261222'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -106,7 +106,7 @@
     asUser('jsho27@gmail.com'); const [r3, c3] = await fakeFetch(() => new Response('{}'), () => FitcoFlags.shareWithCoach('tok', 'SHEET3')); eq(r3, 'self'); eq(c3.length, 0); asUser(null);
   });
   A('Photo reading', '1.5.9', 'No third-party review queue on either Sheet', ({ assert }) => {
-    const own = localStorage.getItem(LS_SHEET_URL); localStorage.setItem(LS_SHEET_URL, JSON.stringify('https://docs.google.com/spreadsheets/d/1BetaUserSheetAbcdefghijklmnop/edit'));
+    const own = localStorage.getItem(LS_SHEET_URL); localStorage.setItem(LS_SHEET_URL, JSON.stringify('https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID-FOR-TESTS-ONLY-B/edit'));
     try { assert(FitcoFlags.AI_MODES.every(([mode])=>['manual','gemini'].includes(mode)), 'unexpected review option'); assert(!/Muse/.test(laterText()), 'unexpected reader'); } finally { if (own == null) localStorage.removeItem(LS_SHEET_URL); else localStorage.setItem(LS_SHEET_URL, own); }
     if (!ownSheet() && CFG.SHEET_URL) assert(FitcoFlags.AI_MODES.every(([mode])=>['manual','gemini'].includes(mode)), 'unexpected external queue');
   });

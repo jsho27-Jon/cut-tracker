@@ -11,7 +11,7 @@ let ready=false,route='',keys=[],reg,grants='',applying=false;
 const combined=()=>!fallback&&on('combined');
 function permits(m){return ready&&!!G.owner()?.email&&G.owner().email===F.me()?.email&&(m==='fitness'?(fallback||combined())&&on('workouts'):m==='tracker'&&!fallback&&['nutrition','weight','photos'].some(on))}
 const pending=()=>['ct_queue_v1','tfc-queue'].map(k=>read(k)?.length||0);
-const busy=()=>Object.keys(frames).some(m=>bridge(m)?.busy()||frames[m].contentDocument.querySelector('#fx,.fc-edit'));
+const busy=()=>Object.keys(frames).some(m=>bridge(m)?.busy()||frames[m].contentDocument.querySelector('#fx:not([data-info]),.fc-edit'));
 const link=()=>ls.getItem('fitco-sheet-url')||read('ct_sheet_url_v1')||read('cpb-sync')?.url||'';
 const date=()=>new Date().toLocaleDateString('sv-SE');
 const act=(key,title,primary=false)=>`<button class="action ${primary?'primary':''}" data-go="${key}">${esc(title)}</button>`;
@@ -260,7 +260,7 @@ function startScreen(message=''){
  reveal();
  ready=false;setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
  $('#progressSwitch').hidden=true;panes.hidden=nav.hidden=true;page.hidden=false;
- page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" style="border-radius:20%" src="icon-192.png?v=8a1" alt=""><br><br>${head(fallback?'The Fit Company · Training':'The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per browser profile. Keep the same account for both apps.</small>`;
+ page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" style="border-radius:20%" src="icon-192.png?v=8a1" alt=""><br><br>${head(fallback?'The Fit Company · Training':'The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per browser profile. Keep the same account for both apps.</small><p>${act('privacy','Privacy')}</p>`;
 }
 async function welcome(){
  const code=read('fitco-invite');if(!code||!navigator.onLine)return;
@@ -290,8 +290,6 @@ async function connect(t){
  const email=await verify(t);
  const ids=[ls.getItem('fitco-sheet-url'),read('ct_sheet_url_v1'),read('cpb-sync')?.url,G.owner()?.id].map(G.sheet).filter(Boolean);
  if(new Set(ids).size>1)throw Error('Tracker and Fitness have different Sheet links. Uploads paused. Keep this browser intact and have your coach reconcile the links.');
- const personal=email==='jsho27@gmail.com';
- if(!personal&&ids.includes(G.sheet(window.CT_CONFIG?.SHEET_URL||window.TFC_CONFIG?.sheetUrl)))throw Error('This phone has the original owner’s Sheet. Use a separate browser profile.');
  if(!G.owner()&&(ids.length||pending().some(Boolean)||read('cpb-sessions')?.length||Object.keys(read('ct_db_v1')?.tables?.Daily||{}).length)){
    if(!confirm('Link the existing FitCo data on this device to '+email+'? Only continue if it is yours.'))throw Error('No data linked.');
  }
@@ -334,7 +332,7 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['hideInstalledInstall','progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['hideInstalledInstall','progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalRecovery','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','clearFinish','curatedScenes','newScenes','sceneGauge','tabTop','wideAccent','essentialMode','dailyPlan','quickMeals','simpleMore','swiftSets','clearSignals','unifiedStyle','combined','nutrition','workouts','photos','weight','systemTheme','macroSpacing','extraScenes','customWizard','today','thumbNav','progressTabs','personalReports','pdfReports','csvReports','weeklyReview','comparePeriods','coverageNotes','milestones','foodGraphs','trainingGraphs','bodyGraphs','pairedGraphs','goalTrend','reminders','glassUI','scenePicker','sceneMotion','liquidGauge','macroBars','shortPhase','helpWiki','workoutDates','recoveryGuide'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
@@ -366,6 +364,7 @@ const routes={
 };
 function showHome(initial){
  ready=true;status.hidden=false;grants=signature();theme();
+ if(initial&&G.owner()?.id)navigator.storage?.persist?.().catch(()=>{});   // ask the phone not to clear saved workouts when space runs low
  const ct=permits('tracker'),fit=permits('fitness');
  if(initial&&!read('fitco-start-version')&&ls.getItem('fitco-name')&&on('fastLaunch')&&read('fitco-greet')&&!ls.getItem('fitco-greet-splash'))save('fitco-greet-splash',true);
  save('fitco-start-version',APP_VERSION);
@@ -387,20 +386,21 @@ function signals(full=false){
  if(essential()||!on('signals')||!on('nutrition')||!permits('fitness')||!permits('tracker')||!bridge('tracker')||!bridge('fitness'))return '';
  const food=bridge('tracker').logged(),sessions=bridge('fitness').logged();
  const result=TrainingSignals.series(date(),food,sessions);
+ const personal=full&&on('signalRecovery')?TrainingSignals.recovery(date(),bridge('fitness').recovery()):'';
  if(ownSignals()&&on('signalDepth')&&full){
    const own=on('signalPreview')&&F.isAdmin()&&F.me()?.email===F.ADMINS[0];
    const outlook=on('signalOutlook')&&on('signalAdvice')?TrainingSignals.outlook(date(),food,sessions,result):'';
-   const real=outlook+TrainingSignals.deep(result,sessions,!outlook&&on('signalAdvice'));
+   const real=outlook+TrainingSignals.deep(result,sessions,!outlook&&on('signalAdvice'))+personal;
    if(!own)return real;
    return real+'<details class="box" id="signal-example" '+(!result?'open':'')+'><summary>Four-week example · fictional</summary>'+TrainingSignals.example(date(),on('signalAdvice'))+'</details>';
  }
  if(!ownSignals()&&!result&&on('signalPreview')&&F.isAdmin()&&F.me()?.email===F.ADMINS[0]){
    const sample=TrainingSignals.preview(date(),food,sessions);
-   if(sample)return !full&&on('signalLink')?'<section class="sig"><h2>Signals · Preview</h2><p>One recent week repeated for illustration.</p>'+act('signalDetail','View preview')+'</section>':sample;
+   if(sample)return personal?sample+personal:!full&&on('signalLink')?'<section class="sig"><h2>Signals · Preview</h2><p>One recent week repeated for illustration.</p>'+act('signalDetail','View preview')+'</section>':sample;
  }
  if(!full&&(on('signalLink')||ownSignals()))return '<section class="sig"><h2>Signals</h2><p>'+esc(TrainingSignals.summary(date(),food,sessions,result,on('signalDepth')))+'</p>'+act('signalDetail','View Signals')+'</section>';
- if(full&&on('signalDepth'))return TrainingSignals.deep(result,sessions,on('signalAdvice'));
- return TrainingSignals.html(result,full,on('signalAdvice'),on('clearSignals'));
+ if(full&&on('signalDepth'))return TrainingSignals.deep(result,sessions,on('signalAdvice'))+personal;
+ return TrainingSignals.html(result,full,on('signalAdvice'),on('clearSignals'))+personal;
 }
 function targets(day){
  if(!on('homeTargets')||!day?.targets||!read('ct_meta_v1')?.lastSync)return '';
@@ -704,7 +704,7 @@ function more(){
  ct&&['Tracker',[['ctAdmin','Tracker settings · targets, reminders and data'],['ctSetup','Set up or reconnect Tracker'],['ctHelp','Food and progress help'],['ctTour','Tracker tour'],['ctNew','What’s new in Tracker']]],
  fit&&['Training',[['program','Program and exercise library'],['history','Workout history'],['fitAdmin','Workout settings · programs, rest and data'],['fitSetup','Set up or reconnect workouts'],['fitHelp','Workout help'],['fitTour','Workout tour'],['fitNew','What’s new in Fitness']]],
  F.isAdmin()&&['Coach tools',[['people','People & features'],['invite','Invite a client'],supportAllowed()&&['support','Support inbox'],['logs','Invites and activity log'],ct&&['ctChecks','Run Tracker checks'],fit&&['fitChecks','Run Fitness checks']]],
- ['Support',[['report','Report a problem'],['logout','Sign out'],on('safeLeave')&&['leave','Leave FitCo.']]]
+ ['Support',[['report','Report a problem'],['privacy','Privacy'],['logout','Sign out'],on('safeLeave')&&['leave','Leave FitCo.']]]
  ];
  // 2.3.3 alphaLists: sections and the items inside them read A to Z.
  const clean=simple();
@@ -900,16 +900,20 @@ async function go(k){
  try{
  if(!k)return;
  if(k!=='workout'&&route==='workout')bridge('fitness')?.suspend?.();
+ if(routes[k]&&k!==route)for(const m in frames)frames[m].contentDocument?.querySelector('#fx[data-info]')?.remove();   // help left open on another tab
  dialog.close();
  if(k==='reload')return location.reload();
  if(k==='cancelInvite'){ls.removeItem('fitco-invite');return location.reload()}
  if(k==='login'||k==='chooseLogin'){
    const t=await authenticate({chooseAccount:k==='chooseLogin'});await connect(t);
-   if(!ready)showHome(true);else{accessChanged();go('retry')}return;
+   if(!ready){showHome(true);offerRestore()}else{accessChanged();go('retry')}return;
  }
+ if(k==='privacy')return await privacyPage();
  if(!ready)return;
  if(k==='logout'){if(confirm('Sign out of both apps on this device? Pending work stays here.')){await A.signOut();F.signedOut();startScreen()}return}
  if(k==='phase'){if(essential())return go('food');if(!permits('tracker')||!on('nutrition'))return go('more');await go('ctAdmin');if(route==='ctAdmin')bridge('tracker')?.reviewPhase?.();return}
+ if(k==='restore')return await restore();
+ if(k==='privacy')return await privacyPage();
  if(k==='support')return supportInbox();
  if(k==='wiki'&&!on('helpWiki'))k='more';
  if(k==='nextWorkout'){
@@ -1000,7 +1004,7 @@ async function go(k){
  if(m==='fitness'&&(on('trainingDay')||on('workoutDates'))&&permits('tracker')&&on('nutrition'))await openEngine('tracker');
  if(!ownSignals()&&k==='cut'&&permits('fitness')&&on('signals')&&on('nutrition'))await openEngine('fitness');
  const b=await openEngine(m);if(route!==k)return;
- if(!/Setup|Help|New|Tour/.test(k)&&F.me().email!=='jsho27@gmail.com'&&
+ if(!/Setup|Help|New|Tour/.test(k)&&(F.me().email!=='jsho27@gmail.com'||!link())&&
    (m==='tracker'?!read('ct_meta_v1')?.lastSync&&!pending()[0]:!b.snapshot().known&&!pending()[1])){
    panes.hidden=true;page.hidden=false;
    page.innerHTML=head('Welcome',m==='tracker'?'Set up Tracker':'Set up workouts')+'<p>Connect your Sheet before logging. If you already have one, use its link.</p>'+act(m==='tracker'?'ctSetup':'fitSetup','Get started',true)+act('retry','Check sync');
@@ -1197,15 +1201,45 @@ async function register(){
  reg.onupdatefound=()=>{const w=reg.installing;if(w)w.onstatechange=()=>setTimeout(offer,50)};
  }catch(e){$('#update').hidden=false;$('#update').textContent='Offline setup incomplete. Reopen online to retry.'}
 }
+/* New phone, existing account: bring everything back without hunting for a Sheet link. */
+const needsRestore=()=>ready&&navigator.onLine&&!!A.token()&&!!F.me()?.linked&&!G.sheet(link());
+function offerRestore(){
+ if(needsRestore())modal('<div class="eyebrow">Welcome back</div><h2>Restore your data?</h2><p>Your account already has a FitCo Sheet with your food, weight and workouts. Bring it back to this phone in one tap.</p>'+act('restore','Restore my data',true)+act('ctSetup','Use a different Sheet'));
+}
+async function restore(){
+ modal('<h2>Restoring your data</h2><p role="status">Finding your Sheet…</p>');
+ const t=A.token();let url=F.me()?.sheet||'';
+ try{if(!G.sheet(url))url=await window.FitcoCore.findSheet(t)}catch(e){url=''}
+ if(!G.sheet(url))return modal('<h2>We could not find your Sheet</h2><p>Open Google Drive, copy the link to your FitCo Sheet, then choose Reconnect existing data and paste it.</p>'+act('ctSetup','Paste my Sheet link',true)+act('report','Report a problem'));
+ await G.check(t,G.sheet(url));
+ ls.setItem('fitco-sheet-url',url);save('ct_sheet_url_v1',url);
+ if(!ls.getItem('fitco-name')&&F.me()?.name)ls.setItem('fitco-name',F.me().name.split(' ')[0]);
+ location.reload();
+}
+async function privacyPage(){
+ const html=await (await fetch('privacy.html')).text();
+ modal(new DOMParser().parseFromString(html,'text/html').querySelector('main').innerHTML);
+}
 async function init(){
  try{
  theme();register();X.init({app,version:APP_VERSION,sheetId:()=>G.owner()?.id||''});
  const code=new URLSearchParams(location.search).get('invite');if(code){save('fitco-invite',code);history.replaceState(null,'',location.pathname)}
  if(read('__fitco-qa-backup')){startScreen('An unfinished 1.6.1 check was found. Finish recovery in the previous build before continuing.');page.querySelectorAll('button').forEach(b=>b.remove());return}
+ await A.ready?.();
  const cached=!!G.owner()?.email&&G.owner().email===F.me()?.email&&read('fitco-flags-owner')===F.me()?.email&&!read('fitco-invite');
  if(!A.token()||!navigator.onLine){if(!cached){startScreen();welcome();return}}
- else try{await connect(A.token())}catch(e){if(!cached||!F.me()||!F.status().error||!A.token()||e.message!==F.status().error)throw e}
- showHome(true);
+ else if(cached){
+   /* This phone already passed the account check. Open from saved data now, so weak signal cannot lock anyone out,
+      and check again in the background. Uploads still wait for the check (guard.js). */
+   showHome(true);
+   connect(A.token()).catch(e=>{
+     const signal=!e.code&&/^(TypeError|AbortError|TimeoutError)$/.test(e.name)||e.message===F.status().error||/^Cannot verify Google account/.test(e.message);
+     if(signal&&F.me()){if(ready)announce('Weak signal. Changes stay on this phone');return}
+     startScreen(e.message||'Check your connection.');
+   });
+   return;
+ }else await connect(A.token());
+ showHome(true);offerRestore();
  }catch(e){startScreen(e.message||'Check your connection.')}
 }
 window.addEventListener('fitco-flags',accessChanged);

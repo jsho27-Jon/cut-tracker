@@ -1,12 +1,13 @@
 name = "fitco-auth"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+# Old versions must not stay reachable at their own public addresses. They run with the live storage and secrets.
+preview_urls = false
 
 [vars]
 GOOGLE_CLIENT_ID = "310670346845-b8l3qdqudq8dokqnmvchhc0ca6pf2ahf.apps.googleusercontent.com"
 ALLOWED_ORIGIN = "https://jsho27-jon.github.io"
 SCOPES = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file"
-LOGIN_HINT = "jsho27@gmail.com"
 
 # KV namespace SESSIONS created with: npx wrangler kv namespace create SESSIONS
 [[kv_namespaces]]

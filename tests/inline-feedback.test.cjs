@@ -17,7 +17,7 @@ function harness({on=true,auto=true,complete=true,write=true,drops=1,compact=tru
    automatic:()=>auto,fitOpt:k=>!!flags[k],FitcoFlags:{on:k=>!!flags[k]},esc:s=>String(s??'').replace(/</g,'&lt;'),saveDraft(){c.writes++;return write},writes:0,
    document:{querySelectorAll(sel){return sel.includes('data-inline-panel')?[panel]:[]},querySelector:()=>control,createElement:()=>({focus(){},remove(){}})},setTimeout(){},
    $:()=>list,clone:x=>JSON.parse(JSON.stringify(x)),updateCount(){},showWorkTools(){},targetW:()=>45,checksOn:()=>true,
-   repLo:()=>8,repHi:()=>12,fmt:String,isTop:()=>false,is531:()=>false,isEasy:()=>false,isWave:()=>false,suggestReps:()=>10,feedbackTarget:()=>false,
+   repLo:()=>8,repHi:()=>12,fmt:String,isTop:()=>false,is531:()=>false,isEasy:()=>false,isWave:()=>false,suggestReps:()=>10,modelLift:()=>null,modelCheckin:()=>'',feedbackTarget:()=>false,
    prTimeline:()=>({best:{}}),mySessions:()=>[],lastLiftSlots:()=>new Map(),notes:{qa:'QA notes'},specAdd:()=>0,state:{targets:{},last:{}}};
  vm.createContext(c);
  vm.runInContext(src.slice(src.indexOf('function feedbackMain('),src.indexOf('function feedbackProposal(')),c);
@@ -80,7 +80,7 @@ test('Finish auto applies complete inline answers using existing proposal map; a
   const box={dataset:{feedback:'0'},querySelector(sel){return sel==='input'?accept:p},querySelectorAll(){return selects}};
   c.document.querySelectorAll=()=>[box];c.newBudget=()=>({});c.orderLifts=x=>x;
   c.feedbackProposal=(_e,_s,a)=>a.every(Number.isInteger)?{w:[45],note:'QA'}:null;
-  vm.runInContext(src.slice(src.indexOf('function watchFeedback('),src.indexOf('function reviewFinish(')),c);
+  vm.runInContext(src.match(/const goodAnswers=.*;/)[0]+src.slice(src.indexOf('function watchFeedback('),src.indexOf('function reviewFinish(')),c);
   const approved=c.watchFeedback([e],sets);assert.equal(approved.has(e.id),wanted);
   if(wanted)assert.deepEqual(JSON.parse(JSON.stringify(approved.get(e.id))),values);
   if(!auto){accept.checked=true;box.onchange({target:accept});assert.equal(approved.has(e.id),true);}

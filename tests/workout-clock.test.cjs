@@ -6,6 +6,7 @@ const src = fs.readFileSync('fitness.html','utf8');
 const sandbox = {window:{}};
 vm.runInNewContext(fs.readFileSync('workout-clock.js','utf8'),sandbox);
 const C = sandbox.window.FitcoWorkoutClock, day='2026-12-21';
+vm.runInNewContext(fs.readFileSync('sync-merge.js','utf8'),sandbox);const FitcoMerge=sandbox.window.FitcoMerge;
 test('optional timer never creates a record without Start',()=>{
   assert.equal(C.finish({run:null,saved:{}},'a',10000,'s'),null);
 });
@@ -38,7 +39,7 @@ test('duration joins the existing atomic commit, not Sheets rows',async()=>{
     clone:x=>x,state:{},notes:{}, dayExercises:()=>[],today:()=>day,PROGS:{active:'cpb'},isEasy:()=>false,advance:()=>({}),progress:()=>({}),
     prTimeline:()=>({best:{}}),mySessions:()=>[],clockAllowed:()=>true,clockScope:()=> 'owner',clockBook:()=>({owner:C.start({saved:{}},'a',day,1000)}),
     clockRead:(book,scope)=>book[scope],clockTarget:()=> 'a',clockDay:()=> '2026-12-22',clock:C,orderLifts:()=>[],e1:()=>0,sessions:[],draft:{},dkey:()=> 'day',addOperation:(_q,op)=>[op],queue:[],
-    sessionRows:s=>[['synthetic',s.id]],commitWork:(...args)=>{if(b.failed)throw Error('fixture storage failure');b.writes.push(args)},
+    FitcoMerge,modelOf:()=>'',sessionRows:s=>[['synthetic',s.id]],commitWork:(...args)=>{if(b.failed)throw Error('fixture storage failure');b.writes.push(args)},
     CLOCK_KEY:'clock',clearTimeout(){},draftTimer:0,noteTimer:0,draftDirty:true,noteDirty:true,rest:null,
     updateCount(){},notifyWorkout(){},renderAll(){},scrollTo(){},flush(){}};
   vm.createContext(b);
@@ -97,12 +98,12 @@ test('actual history button cancels a resume without saving it and guards long t
   accept=true;click(false);assert.equal(confirmations,2);assert.ok(wrote.saved.s>8*3600000);
 });
 test('actual Undo commits timer cleanup alongside the existing history rollback',async()=>{
-  const action=src.slice(src.indexOf('async function undo('),src.indexOf('/* ---------- Analytics'));
+  const action=src.slice(src.indexOf('function undoneRows('),src.indexOf('/* ---------- Analytics'));
   const done={id:'s',day:'day',prev:{block:1},program:'cpb'};
   const timer=C.start({saved:{s:10000}},'session:s',day,1000,10000);
   const ctx={sessions:[done],pidOf:s=>s.program,PROGS:{active:'cpb'},defState:()=>({dayIdx:0}),decisionLog:()=>[],
     clockScope:()=> 'owner',clockBook:()=>({owner:timer}),clockRead:(b,k)=>b[k],clock:C,clockSlot:()=> 'a',Date:{now:()=>2000},
-    CLOCK_KEY:'timer',writes:[],commitWork:(...a)=>ctx.writes.push(a),state:{},notifyWorkout(){},flush(){},undoArm:true,view:0,renderAll(){},renderSessions(){}};
+    CLOCK_KEY:'timer',FitcoMerge,queue:[],addOperation:(q,op)=>[...q,op],writes:[],commitWork:(...a)=>ctx.writes.push(a),rowsFor:()=>[],settings:{},state:{},notifyWorkout(){},flush(){},undoArm:true,view:0,renderAll(){},renderSessions(){}};
   vm.createContext(ctx);vm.runInContext(action,ctx);await ctx.undo();
   assert.equal(ctx.writes.length,1);
   const fields=ctx.writes[0][0];assert.equal(fields['cpb-sessions'].length,0);

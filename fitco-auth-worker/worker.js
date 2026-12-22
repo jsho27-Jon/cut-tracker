@@ -8,17 +8,20 @@
  * Routes
  *   GET  /login?return=<app url>   → redirects to Google's consent screen
  *   GET  /callback                 → Google sends the user back here; stores the refresh token,
- *                                    then returns to the app with #fitco_session=…&fitco_token=…&fitco_exp=…
+ *                                    then returns to the app with a one-time #fitco_code=…
+ *   POST /exchange { code, verifier } → { session, access_token, expires_in }. Only the browser that started the
+ *                                    sign-in has the verifier, so a link opened on another device is useless.
  *   POST /token   (Authorization: Bearer <session>) → { access_token, expires_in }
  *   POST /logout  (Authorization: Bearer <session>) → revokes and forgets the refresh token
  *   GET  /health                   → "ok"
  *
- * Bindings (wrangler.toml): SESSIONS (KV), vars GOOGLE_CLIENT_ID, ALLOWED_ORIGIN, SCOPES, LOGIN_HINT
+ * Bindings (wrangler.toml): SESSIONS (KV), vars GOOGLE_CLIENT_ID, ALLOWED_ORIGIN, SCOPES
  * Secrets (wrangler secret put): GOOGLE_CLIENT_SECRET, ENC_KEY (32 random bytes, base64)
  */
 const GOOGLE_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
 const GOOGLE_REVOKE = 'https://oauth2.googleapis.com/revoke';
+const DAY = 86400, IDLE = 45 * DAY, LONGEST = 180 * DAY;   // seconds: forget unused sessions, and never keep one longer than this
 
 export default {
   async fetch(req, env) {
@@ -28,6 +31,7 @@ export default {
       if (url.pathname === '/health') return new Response('ok');
       if (url.pathname === '/login' && req.method === 'GET') return login(req, env, url);
       if (url.pathname === '/callback' && req.method === 'GET') return callback(req, env, url);
+      if (url.pathname === '/exchange' && req.method === 'POST') return cors(env, req, await exchange(req, env));
       if (url.pathname === '/token' && req.method === 'POST') return cors(env, req, await token(req, env));
       if (url.pathname === '/logout' && req.method === 'POST') return cors(env, req, await logout(req, env));
       return new Response('Not found', { status: 404 });
@@ -41,8 +45,10 @@ export default {
 async function login(req, env, url) {
   const ret = url.searchParams.get('return') || '';
   if (!allowedReturn(env, ret)) return page('Sign-in link is not valid', 'This sign-in can only return to the FitCo apps.', 400);
+  const challenge = url.searchParams.get('challenge') || '';
+  if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) return page('Update the app', 'Close The Fit Company, open it again, and tap Sign in.', 400);
   const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
-  await env.SESSIONS.put('st:' + state, JSON.stringify({ ret }), { expirationTtl: 600 });
+  await env.SESSIONS.put('st:' + state, JSON.stringify({ ret, challenge }), { expirationTtl: 600 });
   const p = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
     redirect_uri: url.origin + '/callback',
@@ -53,7 +59,8 @@ async function login(req, env, url) {
     include_granted_scopes: 'true',
     state
   });
-  if (env.LOGIN_HINT) p.set('login_hint', env.LOGIN_HINT);
+  const hint = url.searchParams.get('hint') || '';                // the account this browser already uses, if any
+  if (/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(hint)) p.set('login_hint', hint);
   return Response.redirect(GOOGLE_AUTH + '?' + p.toString(), 302);
 }
 
@@ -73,15 +80,29 @@ async function callback(req, env, url) {
   const t = await r.json();
   if (!r.ok || !t.refresh_token) return back({ fitco_auth_error: t.error || 'no_refresh_token' });
 
+  const code = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  await env.SESSIONS.put('c:' + await sha256(code), JSON.stringify({ rt: await encrypt(env, t.refresh_token), at: await encrypt(env, t.access_token), exp: Date.now() + (Number(t.expires_in) || 3600) * 1000, scope: t.scope || '', challenge: saved.challenge }), { expirationTtl: 300 });
+  return back({ fitco_code: code });
+}
+
+async function exchange(req, env) {
+  if (req.headers.get('Origin') !== env.ALLOWED_ORIGIN) return json({ error: 'origin' }, 403);
+  const b = await req.json().catch(() => ({})), ok = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
+  if (!ok(b.code) || !ok(b.verifier)) return json({ error: 'reauth' }, 401);
+  const key = 'c:' + await sha256(b.code), rec = await env.SESSIONS.get(key, 'json');
+  if (!rec) return json({ error: 'reauth' }, 401);
+  await env.SESSIONS.delete(key);                                 // one try, right or wrong
+  if (await sha256(b.verifier) !== rec.challenge) return json({ error: 'reauth' }, 401);
   const sid = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  await env.SESSIONS.put('s:' + await sha256(sid), JSON.stringify({ rt: await encrypt(env, t.refresh_token), created: Date.now(), scope: t.scope || '' }));
-  return back({ fitco_session: sid, fitco_token: t.access_token, fitco_exp: String(Date.now() + (Number(t.expires_in) || 3600) * 1000) });
+  await env.SESSIONS.put('s:' + await sha256(sid), JSON.stringify({ rt: rec.rt, created: Date.now(), used: Date.now(), scope: rec.scope }), { expirationTtl: IDLE });
+  return json({ session: sid, access_token: await decrypt(env, rec.at), expires_in: Math.max(60, Math.round((rec.exp - Date.now()) / 1000)) });
 }
 
 async function token(req, env) {
   if (!originOk(env, req)) return json({ error: 'origin' }, 403);
   const rec = await session(req, env);
   if (!rec) return json({ error: 'reauth' }, 401);
+  if (Date.now() - (rec.data.created || 0) > LONGEST * 1000) { await env.SESSIONS.delete(rec.key); return json({ error: 'reauth' }, 401); }
   const r = await fetch(GOOGLE_TOKEN, {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: await decrypt(env, rec.data.rt), grant_type: 'refresh_token' })
@@ -92,6 +113,8 @@ async function token(req, env) {
     return json({ error: 'reauth' }, 401);
   }
   if (!r.ok) return json({ error: 'google', status: r.status }, 502);
+  /* Keep active sessions alive with about one write a week. Sessions saved before this version get an end date too. */
+  if (Date.now() - (rec.data.used || 0) > 7 * DAY * 1000) await env.SESSIONS.put(rec.key, JSON.stringify({ ...rec.data, used: Date.now() }), { expirationTtl: IDLE }).catch(() => {});
   return json({ access_token: t.access_token, expires_in: t.expires_in, scope: t.scope });
 }
 

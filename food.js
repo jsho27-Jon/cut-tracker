@@ -247,7 +247,7 @@ window.FoodKit = (() => {
     if (num(food.fib100) > num(food.c100)) errors.push('Fiber exceeds total carbs.');
     if (num(food.fib100) < 0) errors.push('Fiber cannot be negative.');
     if (food.p100 + food.c100 + food.f100 > 105) errors.push('Nutrients exceed the serving weight.');
-    const cals = kcalPer100(food.p100,food.c100,food.f100,food.fib100)*grams/100;
+    const cals = kcalPer100(food.p100,food.c100,food.f100,food.fib100)*grams/100;   // macros only, to check the printed number
     if (grams && num(printed) != null && Math.abs(cals-printed)>Math.max(10,printed*.1)) {
       errors.push('Printed ' + fmt(printed) + ' kcal, calculated ' + fmt(cals) + '. Verify serving size and macros.');
     }
