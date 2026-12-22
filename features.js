@@ -8,6 +8,7 @@ window.FITCO_FEATURES = (() => {
     }
   }
   group('fitness','compactExerciseCards Compact workout cards',{def:true});
+  group('fitness','inlineExerciseFeedback Exercise check-ins during workout',{def:true});
   group('fitness','progressionWizard Progression setup wizard');
   group('tracker','preferredLogin Preferred Google account');
   group('tracker','menuReturn Stable menu navigation');
@@ -300,6 +301,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
   "progressionWizard": "Adds Help me choose to Progression. Reviews a suggested training method before you save. Requires progression access.",
   "preferredLogin": "Use the verified account as a hint on sign-in. Google controls when authorization is required. Signing out clears the preference.",
+  "inlineExerciseFeedback": "For feedback-based progression, log recovery before the exercise and reps left, pump and workload right after its main sets. Finish only asks for unanswered feedback; skipping still holds targets as before.",
   "compactExerciseCards": "Shows Target and Last once, groups drop sets, and moves secondary actions into More. Recovery and Notes stay available. Does not change workout saves, targets, or progression.",
   "hideInstalledInstall": "Hides Install on this device when FitCo is opened from its installed app icon. Keeps install help in browser mode.",
   "menuReturn": "Nests App settings and Sync now inside More and keeps the menu behind connection panels. Back restores the previous menu without opening Progress.",
