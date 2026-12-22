@@ -18,11 +18,19 @@ python3 tools/verify_release.py local
 
 Use a new output directory each run. For the isolated mutation proof, use the same command with `--prove-regression` and a different output directory. It must exit nonzero on the invalid-range assertion, not simply fail to start. The mutation modifies only the archived temporary app, never Git. To test a candidate use its full 40-character SHA. Exact source served from git archive; original runtime files are not patched. Cached state fixture uses fresh browser contexts and synthetic records only (no real OAuth); loopback server, outbound route abort, DNS blocking, restrictive CSP, service workers blocked, no network writes. Known CSP-denied Google login and font requests are recorded; unexpected console errors and uncaught errors fail. Screenshots and hashes live in the output directory; test logs summarize each case. CI uses a fresh standard runner, not Codespaces/Cloudflare previews.
 
+To prove the whole gate, use `--prove-all` with a new output directory. It makes 11 separate broken copies and exits zero only when the check written for each bug is the one that fails. If a seeded bug's original text no longer appears in the app, it stops and asks you to update `MUTATIONS`.
+
 ### Coverage
 
 - 390 CSS pixels in shell and iframe, document overflow checks, dark/light across four paths.
 - Each explicit progression method, selected option, invalid set range, invalid schedule interval, empty muscle selection, goal and range, review-only state, back/cancel, explicit save, reload persistence.
 - Initial feature disabled (legacy helper), live off while guide is open, adjacent compact card menu, RP recovery control, timer start/cancel, guard against changing method with a workout draft, unchanged historical workout records/targets/program/food/notes.
+- Saved schedule: add sets, interval, block value and muscles, checked in the form, in saved settings and after a reload. Scheduled uses +2 every 2, +1 per block, Chest. Assisted uses +4 every 3, +2 per block, Chest and Back, so a swapped or defaulted value cannot pass. Standard and Automatic must leave the schedule untouched.
+- Review screen: every row and the "Nothing is saved" note, word for word, before and after Back.
+- Set preview for 3 blocks of 5 weeks, and 4 planned sets in the workout itself once the program reaches week 3.
+- The save is queued for upload. Nothing is sent.
+- History & PRs before the change, then after saving and a reload: 19 sessions, 76 main sets, 19 drop sets, both records, estimated 1RM, the exercise table, the latest five log rows and the goal range in the title.
+- All expected values are written by hand in `run.py`. Never copy them from the app's output.
 - Existing unit and cache manifest checks. A synthetic storage fixture is not a real login. Account/program switching, every possible regression, assistive technology, real phone usability, PWA service worker behavior and real OAuth remain independent/manual checks; Doogs and Jonathan must approve any reduction in independent scope.
 
 ### CI and release gate

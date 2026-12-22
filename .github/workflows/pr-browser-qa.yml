@@ -51,20 +51,33 @@ jobs:
           else
             echo "Merge and tested head trees identical." | tee "$RUNNER_TEMP/fitco-qa/merge.log"
           fi
+      - name: Prove the browser gate catches seeded bugs
+        # Only when the test itself or the guide it checks changes. Broken copies live in a temporary folder, never in Git.
+        id: proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(tools/browser-qa/|progression-guide\.js$)'; then
+            "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$HEAD_SHA" --output "$RUNNER_TEMP/fitco-qa/proof" --prove-all 2>&1 | tee "$RUNNER_TEMP/fitco-qa/proof.log"
+          else
+            echo "Not needed: neither the browser test nor the progression guide changed." | tee "$RUNNER_TEMP/fitco-qa/proof.log"
+          fi
       - name: Record test result and immutable revision
         if: always()
         env:
           RESULT: ${{ steps.checks.outcome }}
+          PROOF: ${{ steps.proof.outcome }}
         shell: bash
         run: |
           {
             echo '## FitCo pre-merge browser QA'
             echo "Automated result: $RESULT"
+            echo "Seeded-bug proof: $PROOF"
             echo "Head: $HEAD_SHA"
             echo "Base: $BASE_SHA"
             echo "Merge candidate: $MERGE_SHA"
             echo 'Automated test evidence is NOT independent QA, OAuth smoke, release authority or deployment.'
-            for f in unit.log head.log merge.log; do
+            for f in unit.log head.log merge.log proof.log; do
               if test -f "$RUNNER_TEMP/fitco-qa/$f"; then
                 echo "### $f"; echo '~~~text'; tail -c 50000 "$RUNNER_TEMP/fitco-qa/$f"; echo '~~~'
               fi
