@@ -43,4 +43,4 @@ html[data-accent] .btn:not(.soft,.danger,.ghost,[disabled]){background:var(--pic
 .sig .sig-lift{display:flex;justify-content:space-between;gap:12px;align-items:center}
 .sig-lift span{overflow-wrap:anywhere;text-transform:capitalize}
 .sig-lift b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.row.day-pills{gap:6px}.day-pills .badge{flex:none;margin:0;padding:4px 9px;white-space:nowrap;font-size:var(--t13,13px);line-height:1.35}.day-pills .phase-now{color:var(--ink)}.day-note{margin:8px 0 10px}
+.row.wrap.day-pills{gap:4px}.day-pills .badge{flex:none;margin:0;padding:4px 5px;white-space:nowrap;font-size:var(--t13,13px);line-height:1.35}.day-pills .phase-now{color:var(--ink)}.day-note{margin:8px 0 10px}

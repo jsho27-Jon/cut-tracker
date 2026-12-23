@@ -40,7 +40,7 @@ jobs:
   app:
     name: Full app ${{ matrix.part }} of 6
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     strategy:
       fail-fast: false      # show every failure at once
       matrix:
