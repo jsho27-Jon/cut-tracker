@@ -101,6 +101,56 @@ def _(b):
     for i in range(q.js('PG.length')):q.log3(110+i*5)                       # the other phone trains until the same day comes round again
     q.wait(2000);was=rows();eq(len(was),12,'targets before');p.js('undo()');p.wait(3500);eq(rows(),was,'targets after the stale Undo');eq(sheet(f)['workouts'],4)
     p.reload();q.reload();eq(p.js('state.targets'),q.js('state.targets'),'both phones agree');eq([len(p.js('Object.keys(state.targets)')),p.js('state.dayIdx')],[12,q.js('state.dayIdx')]);eq(p.err+q.err,[],'page errors')
+def concurrent_partial_workouts(b):
+    # The first phone continues directly from setup. It does not reload before logging.
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f)
+    r=p.js("(async()=>await applyTfcSetup({name:'Beta',mode:'paste',url:'https://docs.google.com/spreadsheets/d/%s/edit',tpl:'ul'}))()"%SID)
+    assert 'ERR' not in str(r),r
+    p.log3(100);q=Phone(b,f);p.log3(110);p.log3(120)
+    eq(sheet(f)['workouts'],3);eq(sheet(f)['targets'],9)
+    log=copy.deepcopy([r for r in f.tabs['TFC Log'][1:] if r and r[0]])
+    targets=copy.deepcopy([r for r in f.tabs['TFC Targets'][1:] if r and r[0]])
+    q.log3(60);eq(sheet(f)['workouts'],4)
+    return f,p,q,log,targets
+
+def target_snapshot(f):
+    return sorted([list(r[:6]) for r in f.tabs['TFC Targets'][1:] if r and r[0]],key=lambda r:(str(r[0]),str(r[5])))
+
+@test('REL-02 independent stale partial workout Undo immediately after setup','fail','pass')
+def _(b):
+    f,p,q,log,targets=concurrent_partial_workouts(b)
+    was=sorted([list(r[:6]) for r in targets],key=lambda r:(str(r[0]),str(r[5])))
+    q.js('undo()');q.wait(3500)
+    actual=target_snapshot(f)
+    print('         synthetic targets before:',json.dumps(was),flush=True)
+    print('         synthetic targets after:',json.dumps(actual),flush=True)
+    eq([r for r in f.tabs['TFC Log'][1:] if r and r[0]],log,'unrelated log rows')
+    eq(actual,was,'unrelated target rows')
+    p.reload();eq(p.js('sessions.length'),3)
+
+@test('REL-01 independent concurrent legacy deletion during Undo recovers unrelated sets','fail','pass')
+def _(b):
+    from collections import Counter
+    f,p,q,log,targets=concurrent_partial_workouts(b)
+    hit=[]
+    def legacy_delete(req,url,path):
+        if not hit and req.method=='POST' and path.endswith(':batchUpdate') and 'deleteDimension' in (req.post_data or ''):
+            hit.append(copy.deepcopy(f.tabs['TFC Log'][1]));del f.tabs['TFC Log'][1]
+    f.fail=legacy_delete
+    q.js('undo()');q.wait(4500);f.fail=None
+    assert hit,'concurrent legacy deletion was not injected'
+    # This race leaves a partial Undo queued; retry through the real sync entry point.
+    if q.js('queue.length'):q.js('flush()');q.wait(3500)
+    canon=lambda rows:Counter(json.dumps(r) for r in rows if r and r[0])
+    actual=[r for r in f.tabs['TFC Log'][1:] if r and r[0]]
+    missing=canon(log)-canon(actual);extra=canon(actual)-canon(log)
+    print('         synthetic Undo log before:',json.dumps(log),flush=True)
+    print('         synthetic Undo log after:',json.dumps(actual),flush=True)
+    print('         missing rows:',json.dumps(list(missing.elements())),flush=True)
+    print('         extra rows:',json.dumps(list(extra.elements())),flush=True)
+    eq(canon(actual),canon(log),'unrelated log rows after overlapping delete/Undo')
+    eq(q.js('queue.length'),0,'Undo upload completed')
+    p.reload();eq(p.js('sessions.length'),3)
 @test('REL-02 saving on an old phone keeps the other phone\'s progress','fail','pass')
 def _(b):
     f,p,q,before=two(b);now=sheet(f);assert now['nextDay']>=before['nextDay'] and now['targets']>=before['targets'],f'{before} became {now}'
@@ -168,6 +218,35 @@ def _(b):
             return real(route)
         p.c.unroute('**/*');p.c.route('**/*',old_app);p.fj("(CT.updateentry('%s',{grams:250}),syncNow('x'))"%ids[1]);p.wait(4000);assert seen,'the old app never acted'
         eq(meals(f),[('Bread','250'),('Cheese','100'),('Dates','100')],'moment %d'%moment);eq(p.err,[],'page errors');p.c.close()
+@test('REL-03 independent edit of third food during old-device first-row deletion','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Eater(b,f)
+    # Deliberately use the direct setup/save path and four stable request IDs.
+    p.pg.evaluate("FitcoShell.go('food')");p.wait(1500)
+    o=dict(name='Beta',mode='paste',url='https://docs.google.com/spreadsheets/d/%s/edit'%SID,phase='cut',weight=180,goal=170,kcal=2000,protein=150,fat=60)
+    r=p.fj("(async()=>await TrackerSetupFlow.apply(%s))()"%json.dumps(o));assert 'ERR' not in str(r),r;p.wait(1000)
+    for n in range(1,5):
+        p.fj("CT.addentry({clientRequestId:'r%d',day:todayStr(),meal:'lunch',grams:100,food:{id:'x',name:'Food %d',p100:10,c100:10,f100:1,fib100:''}}).status"%(n,n))
+    p.fj("syncNow('x')");p.wait(1500)
+    h=f.tabs['CT_FoodEntries'][0];key=h.index('id');grams=h.index('grams')
+    def active():
+        rows=[r for r in f.tabs['CT_FoodEntries'][1:] if r and r[key]]
+        eq(len(rows),len({r[key] for r in rows}),'no duplicate food IDs')
+        return {r[key]:copy.deepcopy(r) for r in rows}
+    before=active();eq(set(before),{'e_r1','e_r2','e_r3','e_r4'})
+    hit=[]
+    def legacy_delete(req,url,path):
+        if hit:return
+        raw=U.unquote(req.url)+(req.post_data or '')
+        if req.method in ('PUT','POST') and ('CT_FoodEntries' in raw or 'findReplace' in raw) and 'e_r3' in raw:
+            tab=f.tabs['CT_FoodEntries'];i=next(i for i,r in enumerate(tab[1:],1) if r[key]=='e_r1');hit.append(copy.deepcopy(tab[i]));del tab[i]
+    f.fail=legacy_delete;p.fj("(CT.updateentry('e_r3',{grams:333}),syncNow('x'))");p.wait(4000);f.fail=None
+    after=active();print('         synthetic foods before:',json.dumps(before),flush=True);print('         synthetic foods after:',json.dumps(after),flush=True)
+    assert hit,'concurrent delete was not injected'
+    # Ambiguous deletion may restore Food 1 under the conservative policy. No other entry may be lost or duplicated.
+    assert {'e_r2','e_r3','e_r4'}<=set(after)<={'e_r1','e_r2','e_r3','e_r4'},set(after)
+    eq(after['e_r2'],before['e_r2'],'Food 2 unchanged');eq(after['e_r4'],before['e_r4'],'Food 4 unchanged')
+    eq(float(after['e_r3'][grams]),333,'intended edit')
 @test('NUT-01 label calories are used, and gaps are flagged','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Eater(b,f);p.fsetup();go=lambda o:p.fj("(()=>{const x=offToFood(%s),e=CT.addentry({day:todayStr(),meal:'snack',grams:100,food:x}).entry;return [e.kcal,typeof foodWarnings==='function'?foodWarnings(x).length:0]})()"%json.dumps(o))
