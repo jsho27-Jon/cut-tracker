@@ -62,7 +62,11 @@ class Fake:
             if path.endswith('/files'):return ok({'files':[{'id':SID,'ownedByMe':True}] if getattr(s,'drive',False) and 'fitcoSetup' in U.unquote_plus(p.query) else []})
             return ok({'id':'perm1'})
         if p.netloc.startswith('fitco-push.'):
-            if path=='/me':return ok({'ok':True,'email':s.email,'name':'Beta Tester','flags':s.flags,'revision':1,'admin':False,'linked':s.linked,'sheet':getattr(s,'sheet',''),'profile':None})
+            if path=='/me':return ok({'ok':True,'email':s.email,'name':'Beta Tester','flags':s.flags,'revision':1,'admin':getattr(s,'admin',False),'linked':s.linked,'sheet':getattr(s,'sheet',''),'profile':None})
+            if path.startswith('/admin/'):
+                b=json.loads(q.post_data or '{}');s.calls=getattr(s,'calls',[]);s.calls.append((path,{k:v for k,v in b.items() if k!='token'}))
+                s.rev=getattr(s,'rev',0)+(path in('/admin/invite','/admin/flag'))
+                return ok({'ok':True,'revision':s.rev,'grants':{},'code':'00000000-0000-4000-8000-000000000000','users':[],'logs':[],'invites':[]})
             if path=='/leave':s.left=getattr(s,'left',0)+1;return ok({'ok':True,'more':True,'cursor':'c'} if s.left==1 else {'ok':True})
             return ok({'ok':True})
         if p.netloc=='sheets.googleapis.com':

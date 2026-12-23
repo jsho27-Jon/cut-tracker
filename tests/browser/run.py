@@ -359,6 +359,108 @@ def _(b):
     p.pg.evaluate("FitcoShell.go('insights')");p.wait(1500);t=p.pg.inner_text('#page');assert 'Your recovery patterns' in t and '4 of 8' in t and '14 sets a week: 4 of 4 flagged' in t,t[:600]
     f.flags['signalRecovery']=False;p.reload();p.pg.evaluate("FitcoShell.go('insights')");p.wait(1500);assert 'recovery patterns' not in p.pg.inner_text('#page');eq(p.err,[],'page errors')
 
+# ---- 2.7.0: a new person's first days ----
+NEW={**FLAGS,'progressionModels':False,'easySetup':True,'quickFood':True,'effortTargets':True,'groupCheckin':True,'quickSettings':True}
+TRAIN={**NEW,'adaptiveTraining':True,'autonomousTraining':True}
+def fill_sets(p):p.js("(()=>{dayExercises().forEach(e=>{const x=dd()[e.id]={};for(let i=0;i<setsFor(e);i++)x['m'+i]={w:'100',r:String(e.lo+1)}});saveDraft();renderList();reviewFinish()})()");p.wait(500)
+@test('UX-01 one short setup makes the Sheet, targets, program and training days','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW),linked=False);p=Phone(b,f,sheet=False);g=p.pg;p.wait(1500);go=lambda:(g.click('.su button.primary'),p.wait(350));err=lambda:g.inner_text('.su-error')
+    g.fill('[name=name]','Alex');go();assert '18 or older' in err(),err()
+    g.check('#newAdult');go()
+    for k,v in dict(weight='185',target='120',age='17',feet='5',inches='9').items():g.fill(f'[name={k}]',v)
+    g.check('[name=sex][value=m]');g.check('[name=activity][value=light]');go();assert 'adults 18' in err(),err()
+    g.fill('[name=age]','34');go();assert 'below the healthy range' in err(),err()
+    g.fill('[name=target]','170');go();assert '1,940' in g.inner_text('.su-targets'),g.inner_text('.su-targets')
+    g.click('.su summary');g.fill('[name=kcal]','1100');go();assert '1,200' in err(),err()
+    g.fill('[name=kcal]','2000');go();go()
+    g.wait_for_selector('text=You’re ready',timeout=30000);s={r[0]:r[1] for r in f.tabs['CT_Settings'] if r}
+    eq([s[k] for k in('phase','start_weight','goal_low','training_days','cut_kcal')],['cut','185','170','1,2,4,5','2000'],'saved in the Sheet')
+    eq({r[1] for r in f.tabs['TFC Program'][1:] if len(r)>1 and r[1]}!=set(),True,'program saved')
+    said=json.dumps(f.tabs);assert not any(x in said.lower() for x in('"age"','"height"','"sex"')),'body details were saved'
+    g.click('[data-go=logFood]');p.wait(2500);assert food(g).locator('.sheet [type=search],.sheet input[placeholder^=Search]').first.is_visible(),'search is open';eq(p.err,[],'page errors')
+@test('UX-01 the invite form uses plain choices and switches the short setup on','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW));f.admin=True;p=Phone(b,f);g=p.pg;g.evaluate("FitcoShell.go('invite')");p.wait(700);g.fill('#fx-in','Sam');g.fill('#fx-ie','sam@example.com');g.locator('[data-grant]').first.check()
+    g.click('.fx-start summary');g.select_option('[data-profile=phase]','cut');[g.locator(f'[data-day="{d}"]').check(force=True) for d in(1,4)];g.fill('[data-profile=kcal]','900');g.click('#fx-go');p.wait(300);assert '1,200' in g.inner_text('#fx-out')
+    g.fill('[data-profile=kcal]','2100');g.click('#fx-go');g.wait_for_selector('#fx-share');inv=[c[1] for c in f.calls if c[0]=='/admin/invite'];eq(len(inv),1);eq({k:v for k,v in inv[0]['profile'].items() if v},{'phase':'cut','kcal':'2100','training_days':'1,4'})
+    eq([(c[1]['key'],c[1]['on'],c[1]['email']) for c in f.calls if c[0]=='/admin/flag'],[(k,True,'sam@example.com') for k in('easySetup','quickFood','effortTargets','groupCheckin','quickSettings')]);eq(p.err,[],'page errors')
+@test('UX-06 a saved food is logged from Today in four taps or fewer','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW));p=Eater(b,f);p.fsetup();p.fj("CT.createcustomfood({name:'Oats',p100:13,c100:68,f100:7,serving:50})");p.pg.evaluate("FitcoShell.go('today')");p.wait(1200)
+    p.pg.locator('#page button',has_text='Log food').first.click();p.wait(1200);t=food(p.pg);t.locator('.res [role=button]',has_text='Oats').first.click();p.wait(600);t.locator('.sheet button',has_text='Log to').last.click();p.wait(900)
+    eq(p.fj('entriesFor(todayStr()).map(e=>e.name)'),['Oats'],'logged in three taps');eq(p.err,[],'page errors')
+@test('PRG-03 each week shows an effort target, and new programs do half the sets in the easy week','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW));p=Phone(b,f);p.setup('ul');week=lambda n:p.js("(()=>{const w=state.week;state.week=%d;renderAll();const r=[$('.effort').textContent,PG[0].ex.map(e=>setsFor(e)),dayExercises().reduce((n,e)=>n+e.drops,0)];state.week=w;renderAll();return r})()"%n)
+    base=week(1);eq([week(n)[0] for n in(1,2,3)],['Stop 3 reps short','Stop 2 reps short','Stop 1 rep short']);assert week(4)[0].startswith('Go until no clean reps are left'),week(4)
+    easy=week(5);eq(easy[0],'Stop at least 4 reps short');eq(easy[1],[-(-n//2) for n in base[1]],'half the sets');eq(easy[2],0,'no drop sets');assert base[2]>0;eq(week(4)[1],base[1],'build weeks keep their sets')
+    p.reload();eq(week(5)[1],easy[1],'after a reload');p.js("(()=>{const {easyHalf,...vp}=settings.vp;settings={...settings,vp}})()");eq(week(5)[1:],base[1:],'an older program keeps every set')
+    f.flags['effortTargets']=False;p.reload();eq(p.pg.evaluate("0")+fit(p.pg).locator('.effort').count(),0,'switched off');eq(p.err,[],'page errors')
+@test('PRG-04 a full Upper workout needs 12 or fewer check-in answers','fail','pass')
+def _(b):
+    f=Fake(flags=dict(TRAIN));p=Phone(b,f);p.setup('ul');p.js("putSettings({...settings,vp:{...settings.vp,adaptive:true,auto:true}})");p.wait(900);p.show();x=fit(p.pg);eq(x.locator('#list [data-recovery],#list [data-inline-panel]').count(),0,'no questions during the workout')
+    fill_sets(p);groups=x.locator('[data-group]');asks=x.locator('[data-group] fieldset').count();assert 0<asks<=12,asks;eq(x.locator('[data-group] .fx-left select').first.input_value(),'3','reps left starts at this week\'s target')
+    for i in range(groups.count()):groups.nth(i).locator('[data-group-ask=ready]').first.click();groups.nth(i).locator('[data-group-ask=feel]').nth(1).click()
+    x.locator('#m-act [data-act=cancel]').click();p.wait(200);p.js('reviewFinish()');p.wait(300);eq(x.locator('[data-group] [aria-pressed=true]').count(),asks,'answers kept after going back')
+    x.locator('#m-act [data-act=fxfinish]').click();p.wait(2500);a=p.js('Object.values(sessions[0].answers)');eq(len(a),x.locator('body').count()*6,'every adjustable lift has an answer');eq(a[0],[3,1,1,0]);eq(p.js("Object.values(state.targets).filter(t=>/^Feedback/.test(t.note)).length"),6,'targets set');eq(p.err,[],'page errors')
+@test('PRG-04 the short check-in and the long one give the same next targets','fail','pass')
+def _(b):
+    out=[]
+    for short in(True,False):
+        f=Fake(flags={**TRAIN,'groupCheckin':short,'inlineExerciseFeedback':False});p=Phone(b,f);p.setup('ul');p.js("putSettings({...settings,vp:{...settings.vp,adaptive:true,auto:true}})");p.wait(900);p.show();fill_sets(p);x=fit(p.pg)
+        if short:
+            for i in range(x.locator('[data-group]').count()):
+                q=x.locator('[data-group]').nth(i);q.locator('[data-group-ask=ready]').nth(i%3).click();q.locator('[data-group-ask=feel]').nth(i%3).click()
+            v=x.evaluate("()=>[...document.querySelectorAll('[data-feedback]')].sort((a,b)=>a.dataset.feedback-b.dataset.feedback).map(b=>[...b.querySelectorAll('select')].map(s=>s.value))")
+        else:
+            for i,row in enumerate(v):
+                x.locator(f'[data-feedback="{i}"]').evaluate('d=>d.open=true')
+                for j,n in enumerate(row):x.locator(f'[data-feedback="{i}"] select').nth(j).select_option(n)
+        x.locator('#m-act [data-act=fxfinish]').click();p.wait(2000);out.append(p.js("PG[0].ex.map(e=>[state.targets[e.id]?.w,state.targets[e.id]?.note])"));eq(p.err,[],'page errors');p.c.close()
+    assert out[0]==out[1],[(a,b) for a,b in zip(*out) if a!=b]
+@test('UX-05 training days, daily targets and reminders are one tap from More','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW));p=Eater(b,f);p.setup('ul');p.fsetup();g=p.pg
+    for label,want in(('Training days','Training days'),('Daily targets','Phase'),('Reminders','Notifications')):
+        g.evaluate("FitcoShell.go('more')");p.wait(900);g.locator('.quick-set button',has_text=label).click();p.wait(1300)
+        seen=' '.join(x.inner_text('body') for x in g.frames if x==g.main_frame or x.frame_element().is_visible());assert want in seen,(label,seen[:300])
+    for route in('fitAdmin','ctAdmin','program','workout','food'):
+        g.evaluate(f"FitcoShell.go('{route}')");p.wait(900)
+        for x in g.frames:
+            if x!=g.main_frame and x.frame_element().is_visible():assert not __import__('re').search(r'\bAdmin\b|food bookings|to floor|Save & Advance',x.inner_text('body')),route
+@test('UI-04 nothing is cut off at 320, 390 or 1440 px, and History starts short','fail','pass')
+def _(b):
+    for w in(320,390,1440):
+        f=Fake(flags=dict(NEW));p=Eater(b,f,w=w,h=900);p.setup('ul');p.fsetup();p.js("(()=>{const now=Date.now();sessions=[...Array(24)].map((_,n)=>{const d=PG[n%4];return {id:'t'+n,program:PROGS.active,ts:now-(n+1)*864e5,date:'x',block:1,cycle:1,week:1,easy:false,day:d.key,dayName:d.name,notes:{},sets:d.ex.flatMap(e=>[...Array(e.sets)].map((_,i)=>({ex:e.id,name:e.name,m:e.m[0],k:'m',i,w:100,r:8,bw:0})))}});ls.set('cpb-sessions',sessions);renderAll()})()")
+        for route in('today','food','workout','cut','more','history','program','diet','fitAdmin'):
+            p.pg.evaluate(f"FitcoShell.go('{route}')");p.wait(700)
+            for x in p.pg.frames:
+                if x==p.pg.main_frame or x.frame_element().is_visible():eq(x.evaluate("Math.max(0,document.documentElement.scrollWidth-innerWidth)"),0,f'{route} is wider than {w} px')
+            if route=='program':eq(fit(p.pg).evaluate("(()=>{const b=[...document.querySelectorAll('#weekdays [data-weekday]')];return [new Set(b.map(x=>Math.round(x.getBoundingClientRect().top))).size,b.filter(x=>x.scrollWidth>x.clientWidth+1||x.getClientRects().length>1).length,Math.max(...b.map(x=>{const r=document.createRange();r.selectNodeContents(x);return r.getClientRects().length}))]})()"),[1,0,1],f'training days fit one row at {w} px')
+            if route=='history':x=fit(p.pg);eq(x.locator('#hist details').count(),10);x.locator('#hist-more').click();p.wait(200);eq(x.locator('#hist details').count(),24)
+        p.c.close()
+MOUSE_ONLY="()=>[...document.querySelectorAll('[data-act],[data-go],[data-food]')].filter(e=>e.checkVisibility()&&!e.matches('button,a,input,select,textarea,summary,label,[role=button],[aria-hidden=true],.sheet-backdrop,.scrim')&&!e.querySelector('[role=button]')).map(e=>e.outerHTML.slice(0,120))"
+NAMELESS="()=>[...document.querySelectorAll('button,select,input:not([type=hidden]),textarea,a[href],summary,[role=button]')].filter(e=>e.checkVisibility({visibilityProperty:true})&&!e.closest('[aria-hidden=true]')).filter(e=>!((e.getAttribute('aria-label')||'').trim()||(e.getAttribute('aria-labelledby')||'').split(' ').some(i=>document.getElementById(i)?.textContent.trim())||[...(e.labels||[])].some(l=>l.textContent.trim())||(!/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)&&(e.textContent.trim()||e.querySelector('img[alt]:not([alt=\"\"])')))||(e.title||'').trim())).map(e=>e.outerHTML.slice(0,120))"
+@test('UI-02 every button and field has a name for screen readers, and cards work from a keyboard','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW));p=Eater(b,f);p.setup('ul');p.fsetup();g=p.pg
+    def names(at):
+        for x in g.frames:
+            if x==g.main_frame or x.frame_element().is_visible():eq(x.evaluate(NAMELESS),[],at);eq(x.evaluate(MOUSE_ONLY),[],at+': only works with a mouse or finger')
+    for route in('today','food','workout','cut','more','history','fitAdmin','ctAdmin','diet','reports','program','prefs','notifications','sync'):
+        g.evaluate(f"FitcoShell.go('{route}')");p.wait(900)
+        for x in g.frames:
+            if x==g.main_frame or x.frame_element().is_visible():x.evaluate("()=>document.querySelectorAll('details').forEach(d=>d.open=true)")
+        p.wait(200);names(route);g.evaluate("document.querySelector('#dialog').open&&document.querySelector('#close').click()")
+    g.evaluate("FitcoShell.go('food')");p.wait(900);p.fj("openAdd('lunch')");p.wait(500);names('Add food');t=food(g);assert t.evaluate("document.activeElement.closest('.sheet')!==null"),'focus moved into the pop-up';t.locator('.sheet').first.press('Escape');p.wait(400);eq(t.locator('.sheet').count(),0,'Escape closes it')
+    p.fj("ACT.quickWeigh()");p.wait(500);names('Weigh in');p.fj('closeSheet()');p.wait(300);card=t.locator('.remind [role=button]').first
+    if card.count():card.press('Enter');p.wait(600);assert t.locator('.sheet').count() or 'photo' in t.inner_text('body').lower()
+@test('2.7 with its switches off looks and works like 2.6','fail','pass')
+def _(b):
+    f=Fake(flags={**FLAGS,'progressionModels':False});p=Eater(b,f);p.setup('ul');p.fsetup();g=p.pg;eq(p.js('settings.vp.easyHalf??null'),None);eq(p.js("PG[0].ex.map(e=>setsFor(e,DELOAD()))"),p.js("PG[0].ex.map(e=>setsFor(e,1))"),'easy week sets');eq(fit(g).locator('.effort').count(),0)
+    g.evaluate("FitcoShell.go('today')");p.wait(1000);g.locator('#page button',has_text='Log food').first.click();p.wait(1200);eq(food(g).locator('.sheet').count(),0,'Log food opens Food');g.evaluate("FitcoShell.go('more')");p.wait(900);eq(g.locator('.quick-set').count(),0);eq(p.err,[],'page errors')
+
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')
@@ -369,7 +471,7 @@ with sync_playwright() as pw:
         if A.only and A.only.lower() not in name.lower():continue
         want=base if A.expect=='base' else patched;ran+=1
         try:fn(b);got,why='pass',''
-        except Exception as e:got,why='fail',str(e).split('\n')[0][:170]
+        except Exception as e:got,why='fail',str(e).split("\n")[0][:900]
         ok=got==want;bad+=not ok
         print(('ok    ' if ok else 'WRONG ')+f'{got:4} (expected {want}) {name}'+(f'\n         {why}' if why else ''),flush=True)
         for c in b.contexts:c.close()

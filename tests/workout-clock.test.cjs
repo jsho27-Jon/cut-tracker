@@ -37,7 +37,7 @@ test('duration joins the existing atomic commit, not Sheets rows',async()=>{
   const b={writes:[], failed:true, window:{},Date:{now:()=>11000},fitDates:{browsing:()=>false},
     collect:()=>({sets:[{k:'m',ex:'a'}],errs:[]}),saving:false,workoutAccess:()=>true,$:()=>({}),PG:[{key:'day',label:'Day',name:'Day'}],view:0,
     clone:x=>x,state:{},notes:{}, dayExercises:()=>[],today:()=>day,PROGS:{active:'cpb'},isEasy:()=>false,advance:()=>({}),progress:()=>({}),
-    prTimeline:()=>({best:{}}),mySessions:()=>[],clockAllowed:()=>true,clockScope:()=> 'owner',clockBook:()=>({owner:C.start({saved:{}},'a',day,1000)}),
+    effortText:()=>'',weekStop:()=>null,easyHalf:()=>false,prTimeline:()=>({best:{}}),mySessions:()=>[],clockAllowed:()=>true,clockScope:()=> 'owner',clockBook:()=>({owner:C.start({saved:{}},'a',day,1000)}),
     clockRead:(book,scope)=>book[scope],clockTarget:()=> 'a',clockDay:()=> '2026-12-22',clock:C,orderLifts:()=>[],e1:()=>0,sessions:[],draft:{},dkey:()=> 'day',addOperation:(_q,op)=>[op],queue:[],
     FitcoMerge,modelOf:()=>'',sessionRows:s=>[['synthetic',s.id]],commitWork:(...args)=>{if(b.failed)throw Error('fixture storage failure');b.writes.push(args)},
     CLOCK_KEY:'clock',clearTimeout(){},draftTimer:0,noteTimer:0,draftDirty:true,noteDirty:true,rest:null,

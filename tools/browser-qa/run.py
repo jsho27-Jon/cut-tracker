@@ -15,7 +15,7 @@ LABELS = {
     'standard':'Standard · Build reps at your current load, then increase weight. Base sets stay the same.',
     'scheduled':'Scheduled volume · Add planned sets to selected muscles at set intervals, alongside normal load progression.',
     'feedback':'Adaptive · Assisted · Use exercise feedback; you review and approve individual suggestions at Finish.',
-    'auto':'Adaptive · Automatic · Checked feedback-based decisions apply on Save & Advance. Uncheck or skip to hold.'}
+    'auto':'Adaptive · Automatic · Checked feedback-based decisions apply when you finish the workout. Uncheck or skip to hold.'}
 VOLUME = {'standard':'Off','auto':'Off',
     'scheduled':'+2 sets every 2 build week(s); +1 per new block. Chest',
     'feedback':'+4 sets every 3 build week(s); +2 per new block. Chest, Back'}

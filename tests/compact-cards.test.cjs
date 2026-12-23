@@ -12,7 +12,7 @@ function context({compact=true,drops=0,clear=true,tap=true,saveOkay=true}={}){
  const ctx={$:()=>list,document:{querySelector:()=>control,createElement:()=>({focus(){this.focused=true},remove(){this.removed=true}})},setTimeout:(fn,ms)=>{ctx.expire=fn;ctx.delay=ms;},
    fitOpt:k=>!!flag[k],FitcoFlags:{on:k=>!!flag[k]},dd:()=>draft,targetW:()=>35,checksOn:()=>tap,repLo:()=>10,repHi:()=>15,
    fmt:String,esc:s=>String(s??'').replace(/</g,'&lt;'),isTop:()=>false,is531:()=>false,isEasy:()=>false,isWave:()=>false,
-   modelLift:()=>null,modelCheckin:()=>'',feedbackTarget:()=>false,suggestReps:()=>10,prTimeline:()=>({best:{curl:{w:35,r:15}}}),mySessions:()=>[],
+   modelLift:()=>null,modelCheckin:()=>'',feedbackTarget:()=>false,suggestReps:()=>10,effortText:()=>'',weekStop:()=>null,easyHalf:()=>false,prTimeline:()=>({best:{curl:{w:35,r:15}}}),mySessions:()=>[],
    lastLiftSlots:()=>new Map([['curl',{rows:{m0:{w:35,r:15},m1:{w:35,r:12},m2:{w:35,r:10},d0:{w:25,r:9}}}]]),
    dayExercises:()=>[e],state:{targets:{},last:{}},notes:{curl:'Keep elbows still.'},specAdd:()=>0,setsFor:()=>3,automatic:()=>true,feedbackLift:()=>true,
    showWorkTools(){},saving:false,clone:x=>JSON.parse(JSON.stringify(x)),saveDraft:()=>saveOkay,updateCount(){}};

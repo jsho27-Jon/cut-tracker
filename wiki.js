@@ -56,8 +56,18 @@ window.FitWiki=(()=>{
    add('Workout','Save a session without losing a draft',[
     'Open Workout. Check the exercise target and last performance, enter the load and reps and check off completed sets. Use History on a card, when available, to compare earlier attempts.',
     'Clear all affects the unsaved entries on one exercise. Use Undo immediately if you cleared it by mistake.',
-    'Choose Save & advance and review any missing sets. Check workout history after saving. Previewing a routine does not complete it.'
+    'Tap Finish workout and review any missing sets. Check workout history after saving. Previewing a routine does not complete it.'
    ],[['workout','Open Workout'],['history','Workout history']]);
+   if(on('effortTargets'))add('Workout','How hard should I push?',[
+    'Each exercise shows how many reps to stop short. The number drops through the build weeks: 3, 2, 1, then 0. Stopping 2 reps short means you could have done 2 more with good form.',
+    'At 0, stop as soon as you cannot do another clean rep. Use safeties or a spotter for barbell presses and squats.',
+    'In the easy week, stop at least 4 reps short. Programs started in version 2.7 or later also do about half the sets.'
+   ],[['workout','Open Workout']]);
+   if(on('groupCheckin'))add('Workout','The quick check-in at Finish',[
+    'For each muscle, answer two questions: were you recovered before today, and how was the work? Skip a muscle to keep its targets the same.',
+    'Reps left starts at the number your week called for. Change it for any exercise that was easier or harder.',
+    'The app shows the next target before you finish. Uncheck one to keep your current target.'
+   ],[['workout','Open Workout']]);
    if(on('workoutDates'))add('Workout','Browse workout dates',[
     'Swipe across the workout or use the arrows. Tap the date to pick a day. Past workouts and future previews are read-only. Return to Today before entering sets.',
     'Train today lets you choose a workout on a scheduled rest day. Your rotation advances when you save.',

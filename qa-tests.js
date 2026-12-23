@@ -9,7 +9,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.6.0+20261222'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '2.7.0+20261223'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -66,7 +66,7 @@
   });
 
   /* ---- 1.5.9 ---- */
-  const asUser = (email) => { if (email) localStorage.setItem('fitco-me', JSON.stringify({ email, name: 'QA' })); else localStorage.removeItem('fitco-me'); FitcoFlags.apply(); };
+  const asUser = (email) => { if (email) localStorage.setItem('fitco-me', JSON.stringify({ email, name: 'QA', admin: email === FitcoFlags.COACH })); else localStorage.removeItem('fitco-me'); FitcoFlags.apply(); };
   const shown = (el) => !!el && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0;
   const fakeFetch = async (fn, body) => { const real = window.fetch; const calls = []; window.fetch = async (u, o) => { calls.push([String(u), o]); return fn(String(u), o); }; try { return [await body(), calls]; } finally { window.fetch = real; } };
   A('Header', '1.5.9', 'Header says FitCo. Tracker, without "by JBS"', ({ assert }) => { const t = document.querySelector('.brand .bs').textContent; assert(t === 'FitCo. Tracker', 'header is ' + t); });
@@ -76,7 +76,7 @@
     assert(!shown(document.querySelector('[data-act=loadPeople]')), 'People card showing'); assert([...document.querySelectorAll('h2')].some((h) => h.textContent === 'Your data' && shown(h)), 'no Your data card');
   });
   A('Admin only', '1.5.9', 'Jonathan: everything shows', async ({ assert }) => {
-    asUser('jsho27@gmail.com'); await go('admin');
+    asUser('fitco.jbs@gmail.com'); await go('admin');
     assert(shown(document.querySelector('[data-act=runChecks]')), 'Run checks hidden'); assert(shown(document.getElementById('ct-sheet-url')), 'Sheet link hidden'); assert(shown(document.querySelector('[data-act=loadPeople]')), 'People card hidden');
     asUser('fitco.jbs@gmail.com'); assert(FitcoFlags.isAdmin(), 'coach account is not admin'); asUser(null); assert(!FitcoFlags.isAdmin(), 'signed out counts as admin');
   });
@@ -89,7 +89,7 @@
   });
   A('Feature flags', '1.5.9', 'Unfinished features: only admins see them', ({ assert }) => {
     const f = { key: 'qaUnfinished', app: 'tracker', label: 'QA', def: false,adminDefault:true }; FitcoFlags.FEATURES.push(f);
-    try { asUser('beta@example.com'); assert(!FitcoFlags.on('qaUnfinished'), 'user sees it'); localStorage.setItem('fitco-flags', JSON.stringify({ qaUnfinished: true })); assert(FitcoFlags.on('qaUnfinished'), 'switch-on ignored'); localStorage.removeItem('fitco-flags'); asUser('jsho27@gmail.com'); assert(FitcoFlags.on('qaUnfinished'), 'admin can\'t see it'); }
+    try { asUser('beta@example.com'); assert(!FitcoFlags.on('qaUnfinished'), 'user sees it'); localStorage.setItem('fitco-flags', JSON.stringify({ qaUnfinished: true })); assert(FitcoFlags.on('qaUnfinished'), 'switch-on ignored'); localStorage.removeItem('fitco-flags'); asUser('fitco.jbs@gmail.com'); assert(FitcoFlags.on('qaUnfinished'), 'admin can\'t see it'); }
     finally { FitcoFlags.FEATURES.splice(FitcoFlags.FEATURES.indexOf(f), 1); FitcoFlags.apply(); }
   });
   A('Feature flags', '1.5.9', 'Flags load from the Worker after sign-in', async ({ eq }) => {
@@ -103,7 +103,7 @@
     const [r, calls] = await fakeFetch(() => new Response('{"id":"1"}'), () => FitcoFlags.shareWithCoach('tok', 'SHEET1'));
     eq(r, 'ok'); const b = JSON.parse(calls[0][1].body); eq(b.role, 'reader'); eq(b.emailAddress, 'fitco.jbs@gmail.com'); eq(FitcoFlags.sharedWithCoach('SHEET1'), true);
     const [r2] = await fakeFetch(() => new Response('{}', { status: 403 }), () => FitcoFlags.shareWithCoach('tok', 'SHEET2')); eq(r2, 'noaccess');
-    asUser('jsho27@gmail.com'); const [r3, c3] = await fakeFetch(() => new Response('{}'), () => FitcoFlags.shareWithCoach('tok', 'SHEET3')); eq(r3, 'self'); eq(c3.length, 0); asUser(null);
+    asUser('fitco.jbs@gmail.com'); const [r3, c3] = await fakeFetch(() => new Response('{}'), () => FitcoFlags.shareWithCoach('tok', 'SHEET3')); eq(r3, 'self'); eq(c3.length, 0); asUser(null);
   });
   A('Photo reading', '1.5.9', 'No third-party review queue on either Sheet', ({ assert }) => {
     const own = localStorage.getItem(LS_SHEET_URL); localStorage.setItem(LS_SHEET_URL, JSON.stringify('https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID-FOR-TESTS-ONLY-B/edit'));
@@ -114,7 +114,7 @@
 
   /* ---- 1.6.0 ---- */
   A('Fields', '1.6.0', 'Every Admin field fills its space (label on top)', async ({ assert }) => {
-    asUser('jsho27@gmail.com'); await go('admin'); document.querySelectorAll('#view details').forEach((d) => { d.open = true; });
+    asUser('fitco.jbs@gmail.com'); await go('admin'); document.querySelectorAll('#view details').forEach((d) => { d.open = true; });
     const bad = [];
     for (const cell of document.querySelectorAll('#view .grid2 > div')) { const f = cell.querySelector('input.in, select.in'); if (!f || !shown(f)) continue;
       const fr = f.getBoundingClientRect(), cr = cell.getBoundingClientRect(), lab = cell.querySelector('label.f');
@@ -124,7 +124,7 @@
     assert(!bad.length, bad.slice(0, 4).join('; ')); asUser(null);
   });
   A('Fields', '1.6.0', 'Phase "Switch to" and weigh-in Weight get the whole row', async ({ assert }) => {
-    asUser('jsho27@gmail.com'); await go('admin'); const sel = document.getElementById('phSel'); assert(sel && sel.getBoundingClientRect().width > 250, 'Switch to too narrow');
+    asUser('fitco.jbs@gmail.com'); await go('admin'); const sel = document.getElementById('phSel'); assert(sel && sel.getBoundingClientRect().width > 250, 'Switch to too narrow');
     await go('cut'); const w = document.getElementById('wWeight'); assert(w && w.getBoundingClientRect().width > 250, 'Weight too narrow'); asUser(null);
   });
   A('Weigh-in banner', '1.6.0', 'No button pill; tapping the banner opens the weigh-in', async ({ assert }) => {
@@ -148,7 +148,7 @@
     const b = document.querySelector('[data-act=scanLabel]'); try { assert(!b || !shown(b), 'scan button showing'); } finally { localStorage.removeItem('fitco-flags'); asUser(null); }
   });
   A('Photo reading', '1.6.0', 'Test result survives the page redrawing mid-read', async ({ assert }) => {
-    asUser('jsho27@gmail.com'); await go('admin'); const real = aiRead; aiRead = () => new Promise((r) => setTimeout(() => r({ model: 'qa-model', kcal: 150 }), 120));
+    asUser('fitco.jbs@gmail.com'); await go('admin'); const real = aiRead; aiRead = () => new Promise((r) => setTimeout(() => r({ model: 'qa-model', kcal: 150 }), 120));
     try { const p = aiTest('label', new Blob(['x'])); render(); await p; const out = document.getElementById('aiTestOut'); assert(out && /Worked/.test(out.textContent) && /qa-model/.test(out.textContent), 'result lost: ' + (out ? out.textContent : 'no box')); }
     finally { aiRead = real; UI.aiTest = ''; asUser(null); }
   });
@@ -203,7 +203,7 @@
   });
   A('Invites', '1.6.1', 'Invite links open the app with the invite code', ({ eq }) => { eq(FitcoExtras.inviteLink('abc123'), 'https://jsho27-jon.github.io/cut-tracker/?invite=abc123'); eq(FitcoExtras.inviteLink('abc123', 'fitness'), 'https://jsho27-jon.github.io/tfc-app/?invite=abc123'); });
   A('Invites', '1.6.1', 'Admin sees Invite someone and the log; others don\'t', async ({ assert }) => {
-    asUser('beta@example.com'); await go('admin'); assert(!shown(document.querySelector('[data-act=fxInvite]')), 'user sees Invite'); asUser('jsho27@gmail.com'); await go('admin'); assert(shown(document.querySelector('[data-act=fxInvite]')) && shown(document.querySelector('[data-act=fxLog]')), 'admin can\'t see Invite'); asUser(null);
+    asUser('beta@example.com'); await go('admin'); assert(!shown(document.querySelector('[data-act=fxInvite]')), 'user sees Invite'); asUser('fitco.jbs@gmail.com'); await go('admin'); assert(shown(document.querySelector('[data-act=fxInvite]')) && shown(document.querySelector('[data-act=fxLog]')), 'admin can\'t see Invite'); asUser(null);
   });
   A('Run checks', '1.6.1', 'The app behind the checks is hidden while they run', ({ assert }) => assert(document.documentElement.classList.contains('fc-qa-running') && getComputedStyle(document.getElementById('view')).visibility === 'hidden', 'app visible behind checks'));
 })();
@@ -217,7 +217,7 @@
    assert(['nutrition','weight','photos','workouts','combined'].every(x=>!FitcoFlags.on(x)));
  });
  test('Both admin addresses get initial access',({assert})=>{
-   for(const email of FitcoFlags.ADMINS){localStorage.setItem('fitco-me',JSON.stringify({email}));assert(['nutrition','weight','photos','workouts','combined'].every(FitcoFlags.on))}
+   for(const email of ['admin@example.com']){localStorage.setItem('fitco-me',JSON.stringify({email,admin:true}));assert(['nutrition','weight','photos','workouts','combined'].every(FitcoFlags.on))}
    localStorage.removeItem('fitco-me');
  });
  test('Emergency pause keeps modules and account checks',({assert})=>{
