@@ -13,7 +13,7 @@ class Sheet{
   ids(t){return this.read(t).slice(1).filter(r=>r[0]).map(r=>r[0]+'='+r[2]).sort()}
 }
 function phone(sheet,data,random,wait=async()=>{}){
-  const box={window:{},T,PROGS:{list:{p1:{}}},ls:{get:()=>null},syncCfg:{url:'x'},sheetId:()=>'X',storeGroup(){},tabTitles:async()=>Object.values(T),addTabs:async()=>{},q:t=>"'"+t+"'",enc:encodeURIComponent,HEAD,body:r=>r.slice(1),JSON,Map,Set,Object,String,Promise,Math:Object.assign(Object.create(Math),{random}),setTimeout:(f)=>setImmediate(f),
+  const box={window:{},T,PROGS:{list:{p1:{}}},ls:{get:()=>null},syncCfg:{url:'x'},queue:[],sheetId:()=>'X',storeGroup(){},tabTitles:async()=>Object.values(T),addTabs:async()=>{},q:t=>"'"+t+"'",enc:encodeURIComponent,HEAD,body:r=>r.slice(1),JSON,Map,Set,Object,String,Promise,Math:Object.assign(Object.create(Math),{random}),setTimeout:(f)=>setImmediate(f),
     rowsFor:k=>[HEAD[k],...Object.entries(data[k]).map(([id,v])=>k==='tg'?[id,id,v,'','','p1']:[id,id,v])],
     gfetch:async(url,opts={})=>{await wait();sheet.between();const u=decodeURIComponent(url),b=opts.body&&JSON.parse(opts.body),tab=x=>/'([^']+)'/.exec(x)[1];
       if(u.includes(':append'))sheet.add(tab(u),b.values);else if(u.includes('values:batchUpdate'))b.data.forEach(d=>sheet.put(tab(d.range),+/!A(\d+)/.exec(d.range)[1],d.values));

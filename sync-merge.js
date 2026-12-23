@@ -29,54 +29,106 @@ window.FitcoMerge = (() => {
   const later = (a,b) => {for (let i = 0; i < a.length; i++) if ((+a[i]||0) !== (+b[i]||0)) return (+a[i]||0) > (+b[i]||0);return true};
 
   /* Two devices changed one program's settings: keep one side's settings and both sides' check-in decisions. */
-  function settle(own,theirs,undone,keepTheirs) {
+  function settle(own,theirs,known,undone,keepTheirs) {
     try {
       const a = JSON.parse(own), b = JSON.parse(theirs), keep = keepTheirs ? b : a, all = new Map();
-      for (const d of [...(b.vp?.decisions || []),...(a.vp?.decisions || [])]) if (d?.id && !undone.includes(d.id)) all.set(d.id,d);
+      /* known: what both had at the last sync. One that is now missing on either side was removed on purpose. */
+      const A = new Set((a.vp?.decisions || []).map(d => d?.id)), B = new Set((b.vp?.decisions || []).map(d => d?.id));
+      for (const d of [...(b.vp?.decisions || []),...(a.vp?.decisions || [])])
+        if (d?.id && !undone.includes(d.id) && ((A.has(d.id) && B.has(d.id)) || !known.includes(d.id))) all.set(d.id,d);
       if (!a.vp?.decisions && !b.vp?.decisions) return keepTheirs ? theirs : own;
       const list = [...all.values()].sort((x,y) => (+y.ts||0)-(+x.ts||0)).slice(0,12);keep.vp = {...keep.vp,decisions:list};
       while (list.length && JSON.stringify(keep).length > 32000) list.pop();
       return JSON.stringify(keep);
     } catch {return own}
   }
+  const checkins = rows => Object.fromEntries((rows || []).slice(1).filter(full).map(r => {let d = [];try {d = JSON.parse(cell(r[12])).vp?.decisions || []} catch {}return [cell(r[0]),d.map(x => x?.id)]}));
+  const known = (a,b) => {const x = checkins(a), y = checkins(b);return Object.fromEntries(Object.keys(x).map(k => [k,x[k].filter(id => y[k]?.includes(id))]))};
   /* Returns the rows the tab should hold, and whether another device changed it since our last sync.
-     how.undone: rows an Undo put back, so they never replace something newer from another device.
-     how.dropped: programs deleted on this device. */
+     how.undone: what waiting Undos put back, and which of those lifts other workouts trained too.
+     how.logged: what the workouts saved here since the last upload trained, and the day each one led to.
+     how.dropped: programs deleted on this device.
+     keep.n: what the Sheet has from another device that this device has not loaded yet.
+     keep.o: what another device had when a save here replaced it. Undoing that save puts it back. */
   function merge(tab,remote,local,base,how = {}) {
     const head = local[0];
     if (!(remote || []).some(full)) return {rows:local, moved:false};                // new or emptied tab
     const R = items(tab,remote), L = items(tab,local), l = base?.l, r = base?.r;
-    const mine = k => !l || !same(l[k],print(tab,L.get(k))), theirs = k => !!r && !same(r[k],R.has(k) ? print(tab,R.get(k)) : undefined);
-    const moved = !!r && [...new Set([...R.keys(),...Object.keys(r)])].some(theirs), out = [];
+    const now = k => L.has(k) ? print(tab,L.get(k)) : null, n = base?.n || {}, o = {...base?.o}, fresh = {};
+    const logged = how.logged || {lifts:[],places:[]}, trainedHere = k => tab === 'tg' && L.has(k) && logged.lifts.includes(k.split('|')[0]);
+    const mine = k => !l || !same(l[k],print(tab,L.get(k))) || trainedHere(k), theirs = k => !!r && !same(r[k],R.has(k) ? print(tab,R.get(k)) : undefined);
+    const newer = k => theirs(k) || !!n[k];                                              // another device changed it, and this one has not loaded that
+    let moved = !!r && [...new Set([...R.keys(),...Object.keys(r)])].some(newer);const out = [];
     const dropped = how.dropped || [], ofDropped = (k,v) => tab === 'tg' ? dropped.includes(program(v[0][5])) : tab === 'notes' ? dropped.some(p => k.startsWith(p+'_')) : dropped.includes(k);
-    const undone = k => how.undone?.[tab] && k in how.undone[tab] && L.has(k) && same(how.undone[tab][k],print(tab,L.get(k)));
+    const undoing = !!how.undone?.ids?.length, undone = k => !!how.undone?.[tab] && k in how.undone[tab] && same(how.undone[tab][k],now(k));
     if (tab === 'set' && l && R.has('program') && L.has('program') && !mine('program') && cell(R.get('program')[0][1]) !== cell(L.get('program')[0][1]))
-      return {rows:[head,...[...R.values()].flat()], moved:true};                      // another device switched programs
+      return {rows:[head,...[...R.values()].flat()], moved:true, keep:{n:{place:1},o}};    // another device switched programs
+    const keepTheirs = (k,v) => {out.push([k,v]);if (newer(k) || !(l && k in l)) fresh[k] = tab === 'progs' ? {p:1,s:1} : 1};
+    const putBack = k => {out.push([k,[o[k].row]]);fresh[k] = 1;delete o[k];moved = true};
     for (const [k,v] of R) {
-      if (!L.has(k)) {if (!(l && k in l) || (theirs(k) && !ofDropped(k,v))) out.push([k,v]);continue}   // new from elsewhere, or removed here but changed there since
-      if (!mine(k) || (tab !== 'progs' && undone(k) && theirs(k))) {out.push([k,v]);continue}
+      if (tab === 'tg' && theirs(k)) delete o[k];
+      if (tab === 'tg' && undone(k) && !ofDropped(k,v)) {
+        /* An Undo left this lift as it was before the workout. Three things can stand in the way: */
+        const id = k.split('|')[0], others = how.undone.kept ? how.undone.kept.includes(id) : !!o[k], fits = o[k] && !o[k].mine.includes(now(k));
+        if (newer(k) && !same(l?.[k],print(tab,v))) {keepTheirs(k,v);continue}          // another device changed it since
+        if (others && fits) {putBack(k);continue}                                        // the workout had replaced another device's row
+        if (others && !o[k]) {keepTheirs(k,v);fresh[k] = 1;continue}                     // another device logged the very same numbers
+        if (fits) delete o[k];                                                          // an earlier workout here still needs it otherwise
+        if (L.has(k)) out.push([k,L.get(k)]);continue;
+      }
+      if (!L.has(k)) {
+        if (!(l && k in l) || (newer(k) && !ofDropped(k,v))) keepTheirs(k,v);             // new from elsewhere, or removed here but changed there since
+        continue;
+      }
+      if (!mine(k) && !(tab === 'progs' && (undoing || k === logged.program))) {keepTheirs(k,v);continue}
       const own = L.get(k);
-      if (tab === 'notes' && theirs(k) && cell(own[0][2]) !== cell(v[0][2])) {
+      if (tab === 'tg') {
+        if (l && newer(k) && !same(now(k),print(tab,v))) o[k] = {row:v[0].slice(0,6), mine:[]};
+        if (o[k]) o[k] = {...o[k], mine:[...o[k].mine.filter(x => x !== now(k)),now(k)].slice(-6)};
+        out.push([k,own]);
+      } else if (tab === 'notes' && newer(k) && cell(own[0][2]) !== cell(v[0][2])) {
         const a = cell(v[0][2]), b = cell(own[0][2]);
         out.push([k,[[own[0][0],own[0][1],a.includes(b) ? a : b.includes(a) ? b : a+'\n'+b]]]);
       } else if (tab === 'progs') {
         const was = l?.[k] || [], saw = r?.[k] || [], row = Array.from({length:14}, (_,i) => was[i] === hash(cell(own[0][i])) ? v[0][i] ?? '' : own[0][i] ?? '');
-        const at = PLACE.progs, my = at.some(i => was[i] !== hash(cell(own[0][i]))), their = !r || at.some(i => saw[i] !== hash(cell(v[0][i])));
-        const pick = !my || (their && later(at.map(i => v[0][i]),at.map(i => own[0][i]))) ? v[0] : own[0];
-        at.forEach(i => row[i] = pick[i] ?? '');
-        if (was[12] !== hash(cell(own[0][12])) && r?.[k] && saw[12] !== hash(cell(v[0][12]))) row[12] = settle(cell(own[0][12]),cell(v[0][12]),how.undone?.ids || [],undone(k));
+        const at = PLACE.progs, vals = x => at.map(i => x[i]), my = at.some(i => was[i] !== hash(cell(own[0][i]))), their = !r || n[k]?.p || at.some(i => saw[i] !== hash(cell(v[0][i])));
+        const pick = where(my,their,vals(v[0]),vals(own[0]),k === how.undone?.program ? how.undone : null,k === logged.program ? logged.places : []);
+        at.forEach((i,j) => row[i] = pick[j] ?? '');
+        const ours = was[12] !== hash(cell(own[0][12])), changed = r?.[k] && (n[k]?.s || saw[12] !== hash(cell(v[0][12])));
+        if (ours && changed) row[12] = settle(cell(own[0][12]),cell(v[0][12]),base?.d?.[k] || [],how.undone?.ids || [],undone(k));
+        const ahead = pick.some((x,i) => cell(x) !== cell(vals(own[0])[i]));if (r?.[k] && (ahead || changed)) fresh[k] = {...(ahead ? {p:1} : {}),...(changed ? {s:1} : {})};
         out.push([k,[row]]);
       } else out.push([k,own]);
     }
     for (const [k,v] of L) if (!R.has(k) && (!l || !(k in l) || mine(k))) out.push([k,v]);
     if (tab === 'set') {
-      const at = PLACE.set, by = new Map(out), val = m => at.map(k => m.get(k)?.[0]?.[1]);
-      const my = at.some(k => L.has(k) && mine(k)), their = !r || at.some(theirs);
-      const from = !my || (their && later(val(R),val(L))) ? R : L;
-      at.forEach(k => {if (from.has(k) && by.has(k)) by.set(k,from.get(k))});
-      return {rows:[head,...[...by.values()].flat()], moved};
+      const at = PLACE.set, by = new Map(out), vals = m => at.map(k => m.get(k)?.[0]?.[1]);
+      const my = at.some(k => L.has(k) && mine(k)), their = !r || !!n.place || at.some(theirs), pick = where(my,their,vals(R),vals(L),how.undone,logged.places);
+      at.forEach((k,i) => {const row = by.get(k)?.[0];if (row) by.set(k,[[row[0],pick[i] ?? row[1],...row.slice(2)]])});
+      for (const k of at) delete fresh[k];if (pick.some((x,i) => cell(x) !== cell(vals(L)[i]))) fresh.place = 1;
+      return {rows:[head,...[...by.values()].flat()], moved:moved || !!fresh.place, keep:{n:fresh,o}};
     }
-    return {rows:[head,...out.flatMap(([,v]) => v)], moved};
+    return {rows:[head,...out.flatMap(([,v]) => v)], moved:moved || Object.keys(fresh).length > 0, keep:{n:fresh,o}};
+  }
+  /* The place in a program after two devices moved it: the one further along wins.
+     After an Undo: step back from where the undone workouts led, but not behind the day after a workout
+     another device logged meanwhile. If someone has moved on since, leave it alone. */
+  function where(my,their,R,L,undo,places) {
+    const eq = (a,b) => a.every((x,i) => (+x||0) === (+b[i]||0)), saved = places.some(x => eq(x,L)), floor = undo?.place;
+    my = my || saved;                                                                  // a workout saved here led to this day, even if it was this day before
+    const ahead = at => floor && !later(at,floor) ? floor : at;
+    if (undo?.left && undo.steps.every(s => s.to) && eq(L,undo.left)) {
+      const own = undo.bare || L, moved = my || !eq(own,L);                            // own: this device's own step back, before it looked at other workouts
+      let at = moved ? own : R;
+      if (their) {                                                                     // the Sheet has moved: step back from there
+        const again = s => places.some(x => later(x,s.to));                             // logged again here since
+        at = R;for (const s of [...undo.steps].reverse()) if (eq(at,s.to) && !again(s)) at = s.from;
+        if (moved && !later(at,own)) at = own;                                         // earlier workouts here that are still waiting to upload
+      }
+      return ahead(at);
+    }
+    const at = !my || (their && later(R,L)) ? R : L;
+    return saved ? ahead(at) : at;
   }
   /* Only the rows that differ, so two devices saving at the same moment rarely touch the same cells. */
   function patch(remote,rows,width = 26) {
@@ -120,11 +172,22 @@ window.FitcoMerge = (() => {
     const back = (cur,d) => {const o = {...cur};for (const [k,[was,made]] of Object.entries(d || {})) if (same(o[k],made)) {if (was == null) delete o[k];else o[k] = was}return o};
     return {...now, ...(same(place(now),c.to) ? c.from : {}), targets:back(now.targets,c.targets), last:back(now.last,c.last)};
   }
-  /* Rows of other workouts that went missing while one was being removed. */
+  /* Sets of other workouts that went missing while one was being removed. */
   function lost(before,after,gone) {
     const id = r => [r[0],r[9],r[12],r[13]].map(cell).join('|'), left = new Map();
     after.filter(full).forEach(r => left.set(id(r),(left.get(id(r)) || 0)+1));
     return before.slice(1).filter(r => {if (!full(r) || gone(r)) return false;const n = left.get(id(r)) || 0;if (n) left.set(id(r),n-1);return !n});
   }
-  return {tabs,mark,merge,patch,arrange,check,change,unwind,lost,program};
+  /* Which of them to put back. If none of our own sets are left, the removal hit the right rows, and anything else
+     that is missing is another device's own Undo. If some are left, the rows had moved up, so ours hit rows further
+     down, by as many as they moved. A workout that lost only some of its sets gets them back too. */
+  function hit(before,after,gone) {
+    const at = rows => rows.map((r,i) => i && gone(r) ? i : 0).filter(Boolean), own = at(before), stayed = at(after), reach = new Set();
+    if (!stayed.length || !own.length) return [];
+    const moved = Math.max(stayed.length,own[0]-stayed[0]);
+    for (const n of own) for (let x = 1; x <= moved; x++) reach.add(n+x);
+    const left = new Set(after.slice(1).map(r => cell(r[0])));
+    return lost(before,after,gone).filter(r => reach.has(before.indexOf(r)) || left.has(cell(r[0])));
+  }
+  return {tabs,mark,known,later,merge,patch,arrange,check,change,unwind,lost,hit,program};
 })();

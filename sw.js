@@ -11,7 +11,7 @@ const files={
   "extras.js": "c662138e20d24c2663c90f77e3b9ca6b87cea68b7eba5673f9452950aa4344a4",
   "features.js": "5bfd645d75790241ee9a6d3fa111b794e536ffdfaa0335382f7ee8444292c329",
   "fitness-config.js": "e22f072376006b41540bc9aec7b460747ccf09cc983312021f94d8c1d56bb88f",
-  "fitness.html": "56652d4fe64752a988844f22c8838af170f8d358525284d68c35f48e610d0b06",
+  "fitness.html": "9488d8dcf58867fff225e77a0a12bbb0539e3651ce38138f18028bd8c753290f",
   "flags.js": "bca5498d4c482687edd3f516b9de612fc0c6cd0451223504e7415d0fead276c5",
   "food.css": "f018a41f5222e547147324913124bec98858190804494dbc65bca7dc19620f07",
   "food.js": "3f9cdfbac31a8ca3a72354631f36750c016b04ba9eec4120ca2e6e61146984b5",
@@ -53,13 +53,13 @@ const files={
   "version.js": "4617388d7b8b58cfe38f8408efe6ce6a9038daa7f2d6b5423808ec48a055811b",
   "wiki.css": "d7a335e5989d152be16d84e4c7b9a7c2fa45e91b0e61c6ba3ab9a4a01c8bd70d",
   "wiki.js": "85890a420893adeb710df7c670a492b14db4898fba639b8b446ad9423474b28d",
-  "sync-merge.js": "881ee9499e7d0af4ed76097a80adb532b588625b8db5252b5852cb0e9b601edb",
+  "sync-merge.js": "8a2b1c8cf61fdba261084e85e27c1016561ff477ae1547c6c8f19d7623e24490",
   "progression-models.js": "189927e1b5fa3fd05d6e362a026eeb5698fdbc4e146f94f6f9648e54a83f5a36",
   "workout-clock.js": "c3a2cde91a3eaa86b272f3277624b60c1b7d1b80d18e5b3a013d037fb4654c87",
   "workout-dates.css": "20bf8dc2eca29b0e70ffbcf500187a88715fbd1da044dae92c71651cbf1faf55",
   "workout-dates.js": "2e6786e25581bff4bb10fe5b02102a3cf43b842ba9167099241afadc62fd8e66"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-b250f55f14fd';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-80c96e0d001b';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(cacheName);
  await Promise.all(Object.entries(files).map(async ([path,want])=>{

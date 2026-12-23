@@ -98,7 +98,7 @@ test('actual history button cancels a resume without saving it and guards long t
   accept=true;click(false);assert.equal(confirmations,2);assert.ok(wrote.saved.s>8*3600000);
 });
 test('actual Undo commits timer cleanup alongside the existing history rollback',async()=>{
-  const action=src.slice(src.indexOf('function undoneRows('),src.indexOf('/* ---------- Analytics'));
+  const action=src.slice(src.indexOf('function undoneFrom('),src.indexOf('/* ---------- Analytics'));
   const done={id:'s',day:'day',prev:{block:1},program:'cpb'};
   const timer=C.start({saved:{s:10000}},'session:s',day,1000,10000);
   const ctx={sessions:[done],pidOf:s=>s.program,PROGS:{active:'cpb'},defState:()=>({dayIdx:0}),decisionLog:()=>[],

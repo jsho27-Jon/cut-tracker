@@ -1690,12 +1690,12 @@ async function save(approved=new Map()){
   try{
     if(modelOf())next.targets={...next.targets,...modelTargets([{id,...doc},...sessions].filter(x=>pidOf(x)===PROGS.active),next)};
     /* The Undo copy holds only what this workout changed. Older workouts drop theirs, which also saves space. */
-    doc.prev={block:prev.block,cycle:prev.cycle,week:prev.week,dayIdx:prev.dayIdx,change:FitcoMerge.change(prev,next)};
+    doc.prev={block:prev.block,cycle:prev.cycle,week:prev.week,dayIdx:prev.dayIdx,seen:sessions.slice(0,30).map(s=>s.id),old:sessions[29]?.ts||0,change:FitcoMerge.change(prev,next)};
     const history=[{id,...doc},...sessions.slice(0,2),...sessions.slice(2).map(({prev:_,...old})=>old)],remaining={...draft};
     delete remaining[dkey(d)];
     const jobs=addOperation(queue,{t:'append',rows:sessionRows({id,...doc})});
     const updated=decisions.length?withDecisions([{id,ts:doc.ts,rows:decisions},...decisionLog()]):null;
-    commitWork({'cpb-sessions':history,'cpb-state':next,'cpb-draft':remaining,'cpb-notes':notes,...(timerDone?{[CLOCK_KEY]:{...timerBook,[timerScope]:timerDone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','notes','progs'],true,jobs);
+    commitWork({'cpb-sessions':history,'cpb-state':next,'cpb-draft':remaining,'cpb-notes':notes,...(timerDone?{[CLOCK_KEY]:{...timerBook,[timerScope]:timerDone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','notes','progs'],true,jobs,{logged:[{id,program:PROGS.active,lifts:[...new Set(sets.map(x=>x.ex))],to:[next.block,next.cycle,next.week,next.dayIdx]}]});
     if(updated)settings=updated;
     clearTimeout(draftTimer);clearTimeout(noteTimer);
     draftDirty=false;noteDirty=false;draft=remaining;sessions=history;state=next;rest=null;
@@ -1709,11 +1709,25 @@ async function save(approved=new Map()){
     $('#s-msg').textContent=msg;scrollTo({top:0,behavior:'smooth'});
   flush(msg);
 }
+/* Where the undone workout started and led, and which workouts this phone knew of when it was saved. */
+function undoneFrom(prev,back){
+  const at=x=>x?[x.block,x.cycle,x.week,x.dayIdx]:null;
+  return {from:at(prev),to:at(prev.change?.to),left:at(back),seen:prev.seen||null,old:prev.old||0};
+}
+/* The furthest day the given workouts led to: [block, cycle, week, day]. Workouts look like {block,cycle,week,day}. */
+function furthest(list){
+  let far=null;
+  for(const x of list){
+    const di=PG.findIndex(d=>d.key===x.day);if(di<0)continue;
+    const n=advance({block:x.block||1,cycle:x.cycle||1,week:x.week||1},di),to=[n.block,n.cycle,n.week,n.dayIdx];if(!far||FitcoMerge.later(to,far))far=to;
+  }
+  return far;
+}
 /* Which rows an Undo put back. If another device has changed one of them since, that newer row stays. */
 function undoneRows(id,back,updated){
   const marks=()=>Object.fromEntries(['tg','progs'].map(k=>[k,FitcoMerge.mark(k,rowsFor(k))])),before=marks(),was=[state,settings];
   let after;try{state=back;if(updated)settings=updated;after=marks()}finally{[state,settings]=was}
-  const changed=k=>Object.fromEntries(Object.entries(after[k]).filter(([x,v])=>JSON.stringify(v)!==JSON.stringify(before[k][x])));
+  const changed=k=>Object.fromEntries([...new Set([...Object.keys(before[k]),...Object.keys(after[k])])].filter(x=>JSON.stringify(after[k][x])!==JSON.stringify(before[k][x])).map(x=>[x,after[k][x]??null]));
   return {ids:[id],tg:changed('tg'),progs:changed('progs')};
 }
 async function undo(){
@@ -1723,10 +1737,13 @@ async function undo(){
     const back=s.prev.change?FitcoMerge.unwind(state,s.prev.change)      // saved before this version: put back this workout's own lifts only
       :{...state,block:s.prev.block,cycle:s.prev.cycle,week:s.prev.week,dayIdx:s.prev.dayIdx,targets:{...state.targets},last:{...state.last}};
     if(!s.prev.change)for(const k of ['targets','last'])for(const [id,[was]] of Object.entries(only(s.prev[k]))){if(was==null)delete back[k][id];else back[k][id]=was}
+    /* Another device logged a workout meanwhile: do not go back behind the day after it. */
+    const far=s.prev.seen?furthest(history.filter(x=>pidOf(x)===PROGS.active&&!s.prev.seen.includes(x.id)&&x.ts>(s.prev.old||0))):null;
+    const bare=[back.block,back.cycle,back.week,back.dayIdx];if(far&&!FitcoMerge.later(bare,far))[back.block,back.cycle,back.week,back.dayIdx]=far;
     const updated=decisionLog().some(row=>row.id===s.id)?withDecisions(decisionLog().filter(row=>row.id!==s.id)):null;
     const scope=clockScope(),book=scope?clockBook():null;
     const undone=book?clock.undo(clockRead(book,scope),s.id,clockSlot(pidOf(s),s.prev,s.day),Date.now()):null;
-    commitWork({'cpb-sessions':history,'cpb-state':back,...(undone?{[CLOCK_KEY]:{...book,[scope]:undone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','progs'],true,addOperation(queue,{t:'unlog',id:s.id}),{undone:undoneRows(s.id,back,updated)});
+    commitWork({'cpb-sessions':history,'cpb-state':back,...(undone?{[CLOCK_KEY]:{...book,[scope]:undone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','progs'],true,addOperation(queue,{t:'unlog',id:s.id}),{undone:{...undoneRows(s.id,back,updated),program:PROGS.active,...undoneFrom(s.prev,back),bare}});
     if(updated)settings=updated;
     sessions=history;state=back;notifyWorkout();flush();undoArm=false;view=state.dayIdx;renderAll()}
   catch(e){undoArm=false;renderSessions();$('#hist').insertAdjacentHTML('afterbegin','<p class="empty">Couldn’t undo. Try again.</p>')}
@@ -2197,8 +2214,8 @@ function restoreWorkout(s){({state,PG,notes,settings,sessions,PROGS,view,draft,s
 function addOperation(jobs,op,inFlight=activeUpload){
   const last=jobs[jobs.length-1],id=sheetId(syncCfg.url);
   if(op.t==='write'&&!op.replace&&last&&last!==inFlight&&last.t==='write'&&!last.replace&&(!last.sheet||last.sheet===id)){
-    const undone=op.undone||last.undone?{undone:{ids:[...(last.undone?.ids||[]),...(op.undone?.ids||[])],tg:{...last.undone?.tg,...op.undone?.tg},progs:{...last.undone?.progs,...op.undone?.progs}}}:{};
-    return [...jobs.slice(0,-1),{...last,sheet:id,tabs:[...new Set([...last.tabs,...op.tabs])],...undone}]
+    const undone=op.undone||last.undone?{undone:{...last.undone,...op.undone,ids:[...(last.undone?.ids||[]),...(op.undone?.ids||[])],tg:{...last.undone?.tg,...op.undone?.tg},progs:{...last.undone?.progs,...op.undone?.progs}}}:{};
+    return [...jobs.slice(0,-1),{...last,sheet:id,tabs:[...new Set([...last.tabs,...op.tabs])],...undone,...(last.logged||op.logged?{logged:[...(last.logged||[]),...(op.logged||[])]}:{})}]
   }
   return [...jobs,{...op,sheet:id}];
 }
@@ -2400,9 +2417,10 @@ async function setupTabs(){
 /* ---- write only what changed on this device ---- */
 let syncBase=ls.get('tfc-base'),needPull=false,needSum=false;
 const baseNow=()=>syncBase?.sheet===sheetId(syncCfg.url)?syncBase:null;
-function saveBase(keys,local,remote,extra={}){
+function saveBase(keys,local,remote,extra={},keep={}){
+  const heard=baseNow()?.tabs.progs?.d||{},known=()=>{const d=FitcoMerge.known(local.progs,remote.progs);if(keep.progs)for(const k in d)d[k]=[...new Set([...d[k],...(heard[k]||[])])];return d};   // a save has not loaded the Sheet, so it keeps what was known before
   const next={sheet:sheetId(syncCfg.url),tabs:{...baseNow()?.tabs}};
-  for(const k of keys)next.tabs[k]={l:FitcoMerge.mark(k,local[k]),r:FitcoMerge.mark(k,remote[k])};
+  for(const k of keys)next.tabs[k]={l:FitcoMerge.mark(k,local[k]),r:FitcoMerge.mark(k,remote[k]),n:keep[k]?.n||{},o:keep[k]?.o||next.tabs[k]?.o||{},...(k==='progs'?{d:known()}:{})};
   storeGroup({...extra,'tfc-base':next});syncBase=next;
 }
 const widen=rows=>rows.map(r=>{const o=r.map(c=>c==null?'':c);while(o.length<26)o.push('');return o});
@@ -2411,18 +2429,43 @@ async function readTabs(keys){
   return Object.fromEntries(keys.map((k,i)=>[k,(r.valueRanges[i]||{}).values||[]]));
 }
 const addRows=(k,rows)=>gfetch('/values/'+enc(q(T[k])+'!A1')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:rows.map(r=>r.map(c=>c==null?'':c))})});
+const readLog=async()=>(await gfetch('/values/'+enc(q(T.log)+'!A:Z')+'?valueRenderOption=UNFORMATTED_VALUE')).values||[];
+/* What the remaining workouts in the Sheet say about each waiting Undo. If another device logged one meanwhile, Undo must
+   not go back behind the day after it, and must leave the targets of the lifts it trained. */
+function weighUndos(rows){
+  const undos=queue.map(x=>x.undone).filter(u=>u&&u.program===PROGS.active),leaving=new Set(queue.filter(x=>x.t==='unlog'&&x.id!=null).map(x=>String(x.id)));
+  const rest=body(rows).filter(r=>String(r[0]??'')!==''&&!leaving.has(String(r[0]))&&pidCol(r[18])===PROGS.active),trained=new Set(rest.map(r=>String(r[9])));
+  for(const u of undos){
+    const seen=new Set(u.seen||[]),others=u.seen?rest.filter(r=>!seen.has(String(r[0]))&&num(r[1],0)>u.old):[],lifts=new Set(others.map(r=>String(r[9])));
+    u.kept=Object.entries(u.tg||{}).map(([k,left])=>[k.split('|')[0],left]).filter(([x,left])=>lifts.has(x)||(left===null&&trained.has(x))).map(([x])=>x);
+    u.place=furthest(others.map(r=>({block:num(r[3],1),cycle:num(r[4],1),week:num(r[5],1),day:String(r[7])})));
+  }
+}
+/* What this device has now already includes every Undo still waiting to upload, so each save has to know about all of them. */
+function waitingUndos(op){
+  const all=[...new Set([op,...queue])].map(x=>x.undone).filter(Boolean);if(!all.length)return undefined;
+  const places=all.map(u=>u.place).filter(Boolean).sort((a,b)=>FitcoMerge.later(a,b)?-1:1),last=all[all.length-1];
+  return {ids:all.flatMap(u=>u.ids||[]),tg:Object.assign({},...all.map(u=>u.tg)),progs:Object.assign({},...all.map(u=>u.progs)),program:last.program,
+    steps:all.map(u=>({from:u.from,to:u.to})),left:last.left,bare:last.bare,place:places[0],kept:all.every(u=>u.kept)?all.flatMap(u=>u.kept):null};
+}
+/* The workouts saved here that this upload, or one waiting behind it, still has to bring to the Sheet. */
+function waitingWorkouts(op){
+  const leaving=new Set(queue.filter(x=>x.t==='unlog').map(x=>String(x.id))),all=[...new Set([op,...queue])].flatMap(x=>x.logged||[]).filter(x=>!leaving.has(String(x.id))&&x.program===PROGS.active);
+  return {program:all.length?PROGS.active:null,lifts:all.flatMap(x=>x.lifts),places:all.map(x=>x.to)};
+}
 async function writeTabs(keys,op={}){
   const have=await tabTitles(),need=keys.filter(k=>!have.includes(T[k]));await addTabs(need.map(k=>T[k]));
+  if(queue.some(x=>x.undone&&!x.undone.kept))weighUndos(await readLog());
   const mine=keys.filter(k=>FitcoMerge.tabs.includes(k)),seen=[...mine,...(keys.includes('log')?['log']:[])];
-  const how={undone:op.undone,dropped:Object.keys(baseNow()?.tabs.progs?.l||{}).filter(id=>!PROGS.list[id])};
+  const how={undone:waitingUndos(op),logged:waitingWorkouts(op),dropped:Object.keys(baseNow()?.tabs.progs?.l||{}).filter(id=>!PROGS.list[id])};
   for(let turn=0;;turn++){
-    const local=Object.fromEntries(mine.map(k=>[k,rowsFor(k)])),result={},data=[],clear=[],add=[],read=seen.length?await readTabs(seen):{};
+    const local=Object.fromEntries(mine.map(k=>[k,rowsFor(k)])),result={},keep={},data=[],clear=[],add=[],read=seen.length?await readTabs(seen):{};
     let moved=false;
     const whole=(k,rows)=>{data.push({range:q(T[k])+'!A1',values:widen(rows)});clear.push(q(T[k])+'!A'+(rows.length+1)+':Z')};
     for(const k of mine){
       if(op.replace){result[k]=local[k];whole(k,local[k]);continue}
       const m=FitcoMerge.merge(k,read[k],local[k],baseNow()?.tabs[k],how),p=FitcoMerge.arrange(k,read[k],m.rows);
-      result[k]=m.rows;moved=moved||m.moved;if(p.add.length)add.push([k,p.add]);
+      result[k]=m.rows;keep[k]=m.keep;moved=moved||m.moved;if(p.add.length)add.push([k,p.add]);
       p.data.forEach(d=>data.push({range:q(T[k])+'!A'+d.row,values:d.values}));if(p.clearFrom)clear.push(q(T[k])+'!A'+p.clearFrom+':Z');
     }
     const saved=!op.replace&&!!(data.length||clear.length||add.length);
@@ -2446,7 +2489,7 @@ async function writeTabs(keys,op={}){
         await new Promise(r=>setTimeout(r,200+Math.random()*600*(turn+1)));continue;
       }
     }
-    if(mine.length)saveBase(mine,local,result);
+    if(mine.length)saveBase(mine,local,result,{},keep);
     return;
   }
 }
@@ -2454,12 +2497,16 @@ async function writeTabs(keys,op={}){
 async function removeRows(op){
   const gone=r=>op.id!=null?String(r[0]??'')===String(op.id):pidCol(r[18])===op.program&&String(r[0]??'')!=='';
   const tab=((await gfetch('?fields=sheets.properties(sheetId,title)')).sheets||[]).find(x=>x.properties.title===T.log);if(!tab)return;
-  const readLog=async()=>(await gfetch('/values/'+enc(q(T.log)+'!A:Z')+'?valueRenderOption=UNFORMATTED_VALUE')).values||[];
-  const before=await readLog(),at=before.map((r,i)=>i&&gone(r)?i:0).filter(Boolean);if(!at.length)return;
+  /* The sets around the ones being removed stay on this phone until the check is done, so closing the app halfway loses nothing. */
+  const repair=async(before,after)=>{const lost=FitcoMerge.hit(before,after,gone);if(lost.length)await addRows('log',lost);localStorage.removeItem('tfc-rescue')};
+  const waiting=ls.get('tfc-rescue');if(waiting){if(waiting.sheet===sheetId(syncCfg.url)&&waiting.id===(op.id??op.program))await repair(waiting.rows,await readLog());else localStorage.removeItem('tfc-rescue')}
+  const before=await readLog(),at=before.map((r,i)=>i&&gone(r)?i:0).filter(Boolean);
+  if(op.id!=null)weighUndos(before);
+  if(!at.length)return;
   const runs=[];for(const i of at){const x=runs[runs.length-1];if(x&&x[1]===i)x[1]=i+1;else runs.push([i,i+1])}
+  try{localStorage.setItem('tfc-rescue',JSON.stringify({sheet:sheetId(syncCfg.url),id:op.id??op.program,rows:before.length<=400?before:[before[0],...before.slice(Math.max(1,at[0]-60),at[at.length-1]+120)]}))}catch{}
   await gfetch(':batchUpdate',{method:'POST',body:JSON.stringify({requests:runs.reverse().map(([a,b])=>({deleteDimension:{range:{sheetId:tab.properties.sheetId,dimension:'ROWS',startIndex:a,endIndex:b}}}))})});
-  const after=await readLog(),lost=FitcoMerge.lost(before,after,gone);
-  if(lost.length)await gfetch('/values/'+enc(q(T.log)+'!A1')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:lost})});
+  const after=await readLog();await repair(before,after);
   if(after.slice(1).some(gone))throw {code:'net',message:'Undo is not finished yet. It will retry.'};
 }
 async function appendRows(rows){

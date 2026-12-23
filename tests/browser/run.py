@@ -175,7 +175,7 @@ def _(b):
     p.pg.evaluate("FitcoShell.go('workout')");p.wait(1500);p.log3(100);eq(p.js('[sessions.length,queue.length>0]'),[1,True]);eq(sheet(f)['workouts'],0,'nothing uploaded yet');f.fail=None;p.reload();p.wait(3000);eq(sheet(f)['workouts'],1,'uploaded once signal returned')
 @test('REL-05 a different Google account is still blocked','pass','pass')
 def _(b):
-    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);f.email='someone.else@example.com';p.pg.reload();p.wait(5000);assert p.pg.evaluate("document.querySelector('nav').hidden"),'open';assert 'different FitCo account' in p.pg.inner_text('body')
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);f.email='someone.else@example.com';p.pg.reload();p.pg.get_by_text('different FitCo account').first.wait_for(timeout=30000);p.wait(1500);assert p.pg.evaluate("document.querySelector('nav').hidden"),'open'
 @test('REL-06 a help pop-up left on Workout does not block syncing','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.show();p.js('FitcoExtras.whatsNew(true)');p.wait(500);p.pg.evaluate("FitcoShell.go('today')");p.wait(900);assert not p.pg.evaluate('FitcoShell.busy()'),'app still reports unsaved work'
