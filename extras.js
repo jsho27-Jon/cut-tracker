@@ -46,6 +46,14 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
 .fx-card label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px;opacity:.85}
 .fx-card input,.fx-card textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border-radius:14px;border:1px solid rgba(127,140,160,.45);background:rgba(127,140,160,.12);color:inherit}
 .fx-card textarea{min-height:110px;resize:vertical}
+.fx-card .fx-start select{width:100%;box-sizing:border-box}
+.fx-card .fx-days{border:0;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;min-width:0}
+.fx-card .fx-days legend{font-size:14px;font-weight:600;padding:0 0 6px}
+.fx-card .fx-days label{position:relative;margin:0;opacity:1}
+.fx-card .fx-days input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.fx-card .fx-days span{display:grid;place-items:center;min-height:46px;border:1px solid rgba(127,140,160,.55);border-radius:12px;font-size:13px}
+.fx-card .fx-days input:checked+span{background:#a04404;border-color:#a04404;color:#fff}
+.fx-card .fx-days input:focus-visible+span{outline:3px solid currentColor;outline-offset:2px}
 .fx-b{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:12px;border-radius:999px;border:1px solid rgba(127,140,160,.45);background:rgba(127,140,160,.14);color:inherit;font-family:inherit;font-weight:700;font-size:16px;line-height:1;cursor:pointer;text-decoration:none;box-sizing:border-box;padding:0 16px}
 .fx-b.pri{background:linear-gradient(#ffb066,#f07c1e);color:#111;border-color:transparent}
 .fx-x{float:right;min-width:44px;min-height:44px;border-radius:999px;border:1px solid rgba(127,140,160,.45);background:transparent;color:inherit;font-size:20px;cursor:pointer}
@@ -86,8 +94,8 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     ['Can I use it without signal?', 'Yes. Log as usual; it uploads later. Photo reading needs signal.'],
     ['How do I install it?', 'Android (Chrome): tap ⋮ then "Add to Home screen". iPhone (Safari): tap Share then "Add to Home Screen". Open it from the new icon from then on.'],
     ['How do I get the latest version?', 'Open More and check for updates. Close every app window and reopen to load an installed update. Pull down to sync your data.'],
-    ['Something looks wrong', 'Use Report a problem (Admin › Help). It sends your note and the app version to your coach.'],
-    ['How do I stop using the apps?', 'Admin › Help › Delete my data from this phone. It clears this phone, turns off reminders and stops sharing with your coach. Your Google Sheet stays yours.']
+    ['Something looks wrong', 'Use More › Help & support › Report a problem. It sends your note and the app version to your coach.'],
+    ['How do I stop using the apps?', 'More › My profile › Leave FitCo. It clears this phone, turns off reminders and stops sharing with your coach. Your Google Sheet stays yours.']
   ];
   function help() {
     const items = [...(C.help || []), ...COMMON_FAQ];
@@ -307,14 +315,27 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     form.onsubmit=e=>{e.preventDefault();load()};await load();
   }
   const inviteLink = (code, app) => (APPS[app || 'tracker'].url) + '?invite=' + encodeURIComponent(code);
+  /* Starting values a coach can choose. Every field can be left alone; setup then asks the person or suggests a number. */
+  const NEW_PERSON=['easySetup','quickFood','effortTargets','groupCheckin','quickSettings'];
+  function startingValues(){
+    const pick=(k,label,options)=>'<label for="fx-p-'+k+'">'+label+'</label><select id="fx-p-'+k+'" data-profile="'+k+'">'+options.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select>';
+    const number=(k,label)=>'<label for="fx-p-'+k+'">'+label+'</label><input id="fx-p-'+k+'" data-profile="'+k+'" type="number" inputmode="numeric" min="0" step="1" placeholder="Suggest for them">';
+    return '<details class="fx-start"><summary>Starting values (optional)</summary><p class="fx-m">Leave anything blank and setup will ask them or suggest it.</p>'+
+      pick('phase','Goal',[['','They choose'],['cut','Lose fat'],['maintenance','Stay the same'],['bulk','Build muscle']])+
+      pick('program','Program',[['','They choose'],['ul','Upper / Lower, 4 days'],['pp','Push / Pull, 4 days'],['ppl','Push / Pull / Legs, 6-day rotation']])+
+      '<fieldset class="fx-days"><legend>Training days</legend>'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d,i)=>'<label><input type="checkbox" data-day="'+i+'"><span>'+d+'</span></label>').join('')+'</fieldset>'+
+      number('kcal','Calories a day')+number('protein','Protein a day (g)')+number('fat','Fat a day (g)')+
+      '<label for="fx-p-maintenance_days">Dates to eat at maintenance</label><input id="fx-p-maintenance_days" data-profile="maintenance_days" autocomplete="off" placeholder="2027-01-15, 2027-02-14"></details>';
+  }
   function inviteForm() {
     const c = open(`<h2>Invite someone</h2><p class="fx-m">They get a personal link that walks them through installing The Fit Company, signing in and setting up. The link works for 30 days.</p>
       <label for="fx-in">First name</label><input id="fx-in" maxlength="40" autocomplete="off">
       <label for="fx-ie">Their Gmail (the Google account they'll sign in with)</label><input id="fx-ie" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
       <button class="fx-b pri" type="button" id="fx-go">Make invite link</button><div id="fx-out" aria-live="polite"></div>`);
     c.querySelector('#fx-go').insertAdjacentHTML('beforebegin',`<p>Choose access for this account. Existing grants will be replaced.</p>
-    ${['combined','nutrition','weight','photos','workouts'].map(k=>'<label style="display:flex;gap:10px"><input type="checkbox" style="width:24px" data-grant="'+k+'">'+esc(FitcoFlags.FEATURES.find(f=>f.key===k).label)+'</label>').join('')}
-    ${FitcoFlags.on('clientProfiles')?'<details><summary>Starting values (optional)</summary>'+['kcal','protein','fat','phase','training_days','maintenance_days','program'].map(k=>'<label>'+esc(k)+'<input data-profile="'+k+'"></label>').join('')+'<p>Phase cut, maintenance or bulk. Training days 0 to 6 from Sunday. Separate days and YYYY-MM-DD dates with commas. Programs ul, pp or ppl.</p></details>':''}`);
+    ${['combined','nutrition','weight','photos','workouts'].map(k=>'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" data-grant="'+k+'">'+esc(FitcoFlags.FEATURES.find(f=>f.key===k).label)+'</label>').join('')}
+    ${FitcoFlags.on('easySetup')?'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" id="fx-easy" checked>One short setup, effort targets and shorter check-ins</label>':''}
+    ${FitcoFlags.on('clientProfiles')?startingValues():''}`);
     c.querySelector('#fx-go').addEventListener('click', async () => {
       const name = c.querySelector('#fx-in').value.trim(), email = c.querySelector('#fx-ie').value.trim(), out = c.querySelector('#fx-out');
       if(!c.querySelector('[data-grant]:checked')&&!confirm('This invite enables no modules. Continue?'))return;
@@ -328,6 +349,10 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
         const target=email.toLowerCase();
         const flags=Object.fromEntries([...c.querySelectorAll('[data-grant]')].map(x=>[x.dataset.grant,x.checked]));
         const profile=Object.fromEntries([...c.querySelectorAll('[data-profile]')].map(x=>[x.dataset.profile,x.value.trim()]));
+        const picked=[...c.querySelectorAll('[data-day]:checked')].map(x=>x.dataset.day);if(picked.length)profile.training_days=picked.join(',');
+        if(profile.kcal&&!(+profile.kcal>=1200&&+profile.kcal<=6000)){out.textContent='Calories a day must be 1,200 to 6,000.';return}
+        const dates=(profile.maintenance_days||'').split(',').map(x=>x.trim()).filter(Boolean);
+        if(dates.some(x=>!/^\d{4}-\d{2}-\d{2}$/.test(x)||Number.isNaN(Date.parse(x)))){out.textContent='Write each maintenance date like 2027-01-15.';return}
         const {revision,grants}=await request('/admin/access',{email:target});
         if(!Number.isInteger(revision))throw Error('Update the Worker before inviting clients.');
         const differences=Object.keys(flags).filter(k=>!!grants[k]!==flags[k]);
@@ -336,8 +361,12 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
         }
         out.textContent='Making the link…';
         const j=await request('/admin/invite',{name,email:target,flags,profile,revision});
+        let easy='';
+        if(c.querySelector('#fx-easy')?.checked)try{
+          for(let i=0,at=j.revision;i<NEW_PERSON.length;i++)at=(await request('/admin/flag',{email:target,key:NEW_PERSON[i],on:true,revision:at})).revision;
+        }catch(e){easy='<p><b>The link works, but the short setup is not switched on.</b> Turn it on under More, People and features.</p>'}
         const link = inviteLink(j.code), text = `Hi ${name}! Here's your invitation to The Fit Company. Open this link on your phone and follow the steps. ${link}`;
-        out.innerHTML = `<p><b>Step 1, before they sign in:</b> add ${esc(email || 'their Gmail')} as a Test user in Google Cloud (Google blocks their sign-in until you do).</p>
+        out.innerHTML = easy+`<p><b>Step 1, before they sign in:</b> add ${esc(email || 'their Gmail')} as a Test user in Google Cloud (Google blocks their sign-in until you do).</p>
           <a class="fx-b" href="${TEST_USERS_URL}" target="_blank" rel="noopener">Open Google Cloud test users</a>
           <p><b>Step 2:</b> send them the link.</p><button class="fx-b pri" type="button" id="fx-share">Send invite…</button><p class="fx-m" style="word-break:break-all">${esc(link)}</p>`;
         out.querySelector('#fx-share').addEventListener('click', async () => {

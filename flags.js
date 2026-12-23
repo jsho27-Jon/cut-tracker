@@ -9,7 +9,6 @@
    To add a flag: add a line to FEATURES, then hide the feature with data-flag="key" on its element or
    FitcoFlags.on('key') in code, and add a Run checks check for it. */
 (function () {
-  const ADMINS = ['jsho27@gmail.com', 'fitco.jbs@gmail.com'];
   const COACH = 'fitco.jbs@gmail.com';
   const FEATURES = [
     { key: 'photoRead', app: 'tracker', label: 'Read photos with AI (labels and meals)', def: true },
@@ -36,11 +35,12 @@
     else localStorage.setItem(k, JSON.stringify(v));
   };
   const me = () => get(K_ME);
-  const isAdmin = () => { const m = me(); return !!(m && ADMINS.includes(String(m.email).toLowerCase())); };
+  // The server decides who is an admin and says so in /me. No email address decides anything in the app.
+  const isAdmin = () => me()?.admin === true;
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(['inlineExerciseFeedback','compactExerciseCards','workoutClock','progressionModels','hideInstalledInstall','notificationsMenu','guidedProgressionV2','progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalRecovery','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','wideAccent','newScenes','clearFinish','curatedScenes','sceneGauge','tabTop','essentialMode', 'dailyPlan', 'simpleMore', 'swiftSets', 'quickMeals', 'clearSignals', 'unifiedStyle', "fluidWater","ekgScenes","completedDayOnly","extraScenes","customWizard","systemTheme","macroSpacing","glassUI", "scenePicker", "sceneMotion", "liquidGauge", "macroBars", "shortPhase", "helpWiki", "workoutDates", "recoveryGuide",'phaseBadge','progressTabs','personalReports','csvReports','pdfReports','foodGraphs','bodyGraphs','goalTrend','trainingGraphs','pairedGraphs','weeklyReview','coverageNotes','comparePeriods','milestones','todayLayout','healthPanel','tidyMenu','liftHistory','prCheers','featurePresets','foodConfirm','mealMacros','overTargets','homePhase','phasePill','stableTabs','barcodeShortcut','controlSpacing','accentPicker','calorieColors','quietNext','liftGrid','approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','smoothLaunch','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
+  const canPause = new Set(['inlineExerciseFeedback','compactExerciseCards','workoutClock','progressionModels','effortTargets','groupCheckin','quickFood','easySetup','quickSettings','hideInstalledInstall','notificationsMenu','guidedProgressionV2','progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalRecovery','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','wideAccent','newScenes','clearFinish','curatedScenes','sceneGauge','tabTop','essentialMode', 'dailyPlan', 'simpleMore', 'swiftSets', 'quickMeals', 'clearSignals', 'unifiedStyle', "fluidWater","ekgScenes","completedDayOnly","extraScenes","customWizard","systemTheme","macroSpacing","glassUI", "scenePicker", "sceneMotion", "liquidGauge", "macroBars", "shortPhase", "helpWiki", "workoutDates", "recoveryGuide",'phaseBadge','progressTabs','personalReports','csvReports','pdfReports','foodGraphs','bodyGraphs','goalTrend','trainingGraphs','pairedGraphs','weeklyReview','coverageNotes','comparePeriods','milestones','todayLayout','healthPanel','tidyMenu','liftHistory','prCheers','featurePresets','foodConfirm','mealMacros','overTargets','homePhase','phasePill','stableTabs','barcodeShortcut','controlSpacing','accentPicker','calorieColors','quietNext','liftGrid','approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','smoothLaunch','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
     'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
     'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','pushRepair','smartReminders','fastLaunch',
     'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting',
@@ -142,7 +142,7 @@
 
   /* Share a Sheet with the coach, view only. 'ok' | 'self' (you are the coach) | 'noaccess' | 'error' */
   async function shareWithCoach(token, sheetId) {
-    const m = me(); if (m && ADMINS.includes(m.email)) return 'self';
+    if (isAdmin()) return 'self';
     if (!token || !sheetId) return 'error';
     if(!window.FITCO_QA)try{await FitcoGuard.check(token,sheetId)}catch{return 'error'}
     try {
@@ -166,7 +166,7 @@
     ['Guided training','workouts',{quietWorkout:false,recordTypes:true,plateauGuide:true}]
   ];
   const presetAccess=()=>isAdmin() && on('featurePresets') && on('accessEdits');
-  const activeModule=(u,key)=>u.flags[key]??(!!u.admin||ADMINS.includes(u.email));
+  const activeModule=(u,key)=>u.flags[key]??!!u.admin;
   const allowedPresetKey=k=>canPause.has(k)&&feature(k)&&!feature(k).safety&&!feature(k).core&&!MODULES.includes(k);
   const rawFlag=(u,k)=>typeof u.flags[k]==='boolean'?u.flags[k]:null;
   const flagText=v=>v===null?'Default':v?'On':'Off';
@@ -205,7 +205,7 @@
     const filter=tools?'<label>Find a person or feature<input type="search" data-fc-filter placeholder="Name, email or feature"></label>':'';
     const clock=status();
     const checked=clock.at ? new Date(clock.at).toLocaleString() : 'Not checked';
-    const supported=u=>!!u.admin||ADMINS.includes(u.email);
+    const supported=u=>!!u.admin;
     const row=(u,f,i)=>{
       const v=u.flags[f.key],pref=baseValue(f,supported(u));
       const id='flag-help-'+host.id+'-'+i+'-'+f.key;
@@ -482,6 +482,6 @@
     };
   }
 
-  window.FitcoFlags = { aiMode, AI_MODES, FEATURES, ADMINS, COACH, me, isAdmin, on, apply, refresh, signedOut, shareWithCoach, sharedWithCoach, shareHelp, renderPeople, worker, profile, status:()=>refreshFailure?{...status(),error:refreshFailure}:status() };
+  window.FitcoFlags = { aiMode, AI_MODES, FEATURES, COACH, me, isAdmin, on, apply, refresh, signedOut, shareWithCoach, sharedWithCoach, shareHelp, renderPeople, worker, profile, status:()=>refreshFailure?{...status(),error:refreshFailure}:status() };
   apply();
 })();

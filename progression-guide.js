@@ -4,7 +4,7 @@
     {id:'standard',label:'Standard',detail:'Build reps at your current load, then increase weight. Base sets stay the same.'},
     {id:'scheduled',label:'Scheduled volume',detail:'Add planned sets to selected muscles at set intervals, alongside normal load progression.'},
     {id:'feedback',label:'Adaptive · Assisted',detail:'Use exercise feedback; you review and approve individual suggestions at Finish.'},
-    {id:'auto',label:'Adaptive · Automatic',detail:'Checked feedback-based decisions apply on Save & Advance. Uncheck or skip to hold.'}
+    {id:'auto',label:'Adaptive · Automatic',detail:'Checked feedback-based decisions apply when you finish the workout. Uncheck or skip to hold.'}
   ];
   const validMethod=m=>MODELS.some(x=>x.id===m);
   const range=(lo,hi)=>Number.isInteger(lo)&&Number.isInteger(hi)&&lo>=1&&hi>=lo;

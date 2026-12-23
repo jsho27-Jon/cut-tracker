@@ -81,7 +81,9 @@ window.TrackerSetupFlow=(()=>{
       if(!['nutrition','weight','photos'].some(module)) throw problem('Ask your coach to enable a module.');
       if(SYNC.pending)await SYNC.pending;
       let url=o.url, partial=loadJSON('ct_setup_pending');
-      if(occupied() && (o.mode==='create'||parseSheetId(url)!==SHEET_ID())) throw problem('This device already contains data or a linked Sheet. Sync and back up before switching.');
+      const again=partial?.email===email && !!ownSheet() && parseSheetId(partial.url)===SHEET_ID();   // this setup, interrupted earlier
+      if(again)for(const op of QUEUE){op.tries=0;delete op.failed;}
+      if(occupied() && (o.mode==='create'?!again:parseSheetId(url)!==SHEET_ID())) throw problem('This device already contains data or a linked Sheet. Sync and back up before switching.');
       if(o.mode==='create'){
         if(partial?.email===email && partial.url) url=partial.url;
         else {

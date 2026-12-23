@@ -3,6 +3,7 @@ window.ProgressView=(()=>{
 const A=FitAnalysis,{days,add,group,round,sum,avg}=A;
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const value=x=>x==null?'—':h(x);
+const many=(n,word)=>n.toLocaleString('en-US')+' '+word+(n===1?'':'s');
 const nice=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 const options=(items,current)=>items.map(([id,label])=>`<option value="${h(id)}" ${id===current?'selected':''}>${h(label)}</option>`).join('');
 function section(title,body,note=''){
@@ -133,7 +134,7 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
      html+=plot('Weekly volume','lb × reps',weekly,x=>x.vol,null,'','Weeks start Monday. Includes drops and added weight. Boundary weeks may be partial.');
      html+=bars('Sets by muscle',Array.from(group(r.sets,x=>x.muscle),([k,v])=>[k,v.length]),'sets','Share of all saved sets including drops.');
      const prs=r.records.filter(x=>x.type==='PR').reverse();
-     if(prs.length)html+=section('Record timeline','<p>'+h(prs[0].name)+' · '+prs[0].w+' lb × '+prs[0].r+'</p>'+rows(['Date','Exercise','lb','Reps'],prs.map(x=>[x.date,x.name,x.w,x.r]),'View records'),'Main sets beating an earlier best within the program.');
+     if(prs.length)html+=section('Record timeline','<p>'+h(prs[0].name)+' · '+prs[0].w+' lb × '+prs[0].r+'</p>'+rows(['Date','Exercise','lb','Reps'],prs.map(x=>[x.date,x.name,x.w,x.r]),'View records'),'A record is a workout’s best main set beating every earlier workout in the program, counting weight and reps together. The workout screen uses the same rule.');
      html+=calendar(r,true);
    }
    if(tab==='pairs'){
@@ -162,9 +163,9 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
   let range;
   try{range=A.range(d,preset,from,to)}catch(e){q('.period-label').textContent='';out.innerHTML='<p role="alert">'+h(e.message)+'</p>';return}
   const {a,b}=range,r=A.period(d,a,b,on('comparePeriods')&&a>d.first);
-  q('.period-label').textContent=a+' – '+b;
+  q('.period-label').textContent=nice(a)+(a.slice(0,4)===b.slice(0,4)?'':', '+a.slice(0,4))+' – '+nice(b)+', '+b.slice(0,4);
   let info=waiting?'<p class="fine">Includes local changes waiting for sync.</p>':'';
-  if(on('coverageNotes'))info+='<p class="fine">'+[d.canFood&&r.food.length+'/'+r.n+' food days',d.canBody&&r.weights.length+' weigh-ins',d.canFit&&r.sessions.length+' workouts'].filter(Boolean).join(' · ')+'. Averages use available entries, including partial days.</p>';
+  if(on('coverageNotes'))info+='<p class="fine">'+[d.canFood&&r.food.length+'/'+r.n+' food days',d.canBody&&many(r.weights.length,'weigh-in'),d.canFit&&many(r.sessions.length,'workout')].filter(Boolean).join(' · ')+'. Averages use available entries, including partial days.</p>';
   if(!report){
     const body=charts(r);
     out.innerHTML=info+(body||'<p>No matching entries yet. Try a longer range or log a new entry.</p>');
@@ -176,7 +177,7 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
   if(!table.rows.length){out.innerHTML=lift+info+'<p>No matching records. Try a different range.</p>';return}
   current=m;
   if(waiting)m.notes.unshift('Includes local changes waiting for sync.');
-  out.innerHTML=lift+info+'<div class="exports">'+(on('pdfReports')?'<button class="primary" data-export="pdf">Save PDF</button>':'')+(on('csvReports')?'<button data-export="csv">Save CSV</button>':'')+'</div><div role="status" id="fileResult"></div>'+section('Report preview',tiles(m.metrics)+rows(table.headers,table.rows.slice(0,25),'Preview rows'),table.rows.length+' rows · only your data on this device. CSV contains all table rows.')+m.notes.map(n=>'<p class="fine">'+h(n)+'</p>').join('');
+  out.innerHTML=lift+info+'<div class="exports">'+(on('pdfReports')?'<button class="primary" data-export="pdf">Save PDF</button>':'')+(on('csvReports')?'<button data-export="csv">Save CSV</button>':'')+'</div><div role="status" id="fileResult"></div>'+section('Report preview',tiles(m.metrics)+rows(table.headers,table.rows.slice(0,25),'Preview rows'),many(table.rows.length,'row')+' · only your data on this device. CSV contains all table rows.')+m.notes.map(n=>'<p class="fine">'+h(n)+'</p>').join('');
  }
  async function download(format){
    if(!current||!allowed()||!on(format+'Reports'))return;

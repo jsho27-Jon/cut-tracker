@@ -236,5 +236,33 @@ html[data-view=insights] .sig-outlook h2{color:var(--accent)}
 html[data-view=insights] .sig-outlook p{padding-block:8px}
 #signal-example[open]>.sig {border:0;padding:0}
 #progressSwitch:has([data-go=insights]) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-#progressSwitch:has([data-go=insights]) button{min-height:42px;padding-inline:1px}
+#progressSwitch:has([data-go=insights]) button{min-height:44px;padding-inline:1px}
 @media(max-width:360px){#progressSwitch:has([data-go=insights]){grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ---- one short setup ---- */
+.su{max-width:560px;margin:0 auto}.su h1{margin-top:10px;outline:none}.su h2{margin:22px 0 4px}.su-top{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--sub)}
+.su-top progress{flex:1;height:8px;accent-color:var(--accent)}
+.su-field{display:block;margin:14px 0}.su-field span{display:block;font-weight:600;font-size:15px;margin-bottom:6px}.su-field input{width:100%;font-size:17px;min-height:48px}
+.su-two,.su-three{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.su-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.su-pick,.su-days{border:0;padding:0;margin:18px 0;min-width:0}.su-pick legend,.su-days legend{font-weight:600;font-size:15px;padding:0;margin-bottom:8px}
+.su-pick label{display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 14px;margin:8px 0;border:1px solid var(--line);border-radius:14px;background:var(--panel);cursor:pointer}
+.su-pick label:has(:checked),.su-days label:has(:checked) span{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.su-pick input{flex:none;width:22px;min-height:22px;height:22px;margin:0;accent-color:var(--accent)}.su-pick small{display:block;color:var(--sub);font-size:14px;line-height:1.35;margin-top:2px}
+.su-pick label:focus-within,.su :is(input,button,summary):focus-visible{outline:3px solid var(--accent);outline-offset:2px}.su-pick input:focus-visible{outline:none}
+.su-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.su-days legend{grid-column:1/-1}.su-days>label{display:block;margin:0}.su-days input{position:absolute;opacity:0;width:1px;min-height:1px;height:1px}.su-days span{display:grid;place-items:center;min-height:46px;padding:0;font-size:15px;border:1px solid var(--line);border-radius:14px;background:var(--panel);cursor:pointer}
+.su-days label:has(:checked) span{background:var(--tint);font-weight:700}.su-days label:focus-within{outline:none}.su-days input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.su-targets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}.su-targets div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}.su-targets .big{grid-column:1/-1}
+.su-targets b{display:block;font-size:22px}.su-targets .big b{font-size:38px;line-height:1.1}.su-targets span{color:var(--sub);font-size:14px}
+.su-note{color:var(--sub);font-size:14px}.su-error{color:var(--accent);font-weight:650;min-height:1.4em}.su-error:empty{min-height:0;margin:0}
+.su-go{display:flex;gap:10px;margin:18px 0 10px}.su-go button{flex:1;min-height:52px}.su-go [data-back]{flex:0 0 96px}
+.su-links{display:flex;flex-wrap:wrap;gap:8px}.su-links button{background:none;border:0;text-decoration:underline;font-weight:600;font-size:15px;padding:10px 6px}
+.su-list{list-style:none;padding:0;margin:20px 0}.su-list li{padding:12px 0 12px 34px;position:relative;border-bottom:1px solid var(--line)}.su-list li:before{content:"";position:absolute;left:4px;top:15px;width:16px;height:16px;border:2px solid var(--accent);border-radius:50%}.su-list li.done:before{background:var(--good);border-color:var(--good)}
+.su .consent{display:flex;gap:12px;align-items:flex-start;margin:14px 0}.su .consent input{flex:none;width:24px;height:24px;min-height:24px;margin:2px 0 0;accent-color:var(--accent)}.su .consent a{color:var(--accent)}
+.su [hidden]{display:none}.su-left small{display:block;color:var(--sub);font-size:14px}
+html[data-view=setup] nav{display:none}
+@media(max-width:350px){.su-three{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Quick settings on More */
+.quick-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:12px 0}
+.quick-set button{min-height:52px;padding:8px 6px;border-radius:14px;font:inherit;font-size:15px;font-weight:700;line-height:1.2;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
+#home strong{text-align:left}
+.phase-tags button{min-height:44px}.settings-hub .rule :is(select,input:not([type=checkbox])){min-height:44px}

@@ -18,7 +18,7 @@ window.FitcoCore = (()=>{
       check();
       const r=await fetch(drive+query,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
         signal:AbortSignal.timeout(20000),...(data?{method:'POST',body:JSON.stringify(data)}:{})});
-      if(!r.ok)throw Error('Drive could not confirm setup. Check Drive and retry. '+r.status);
+      if(!r.ok)throw Object.assign(Error('Drive could not confirm setup. Check Drive and retry. '+r.status),{status:r.status});
       const j=await r.json();check();return j;
     }
     const mimeType='application/vnd.google-apps.spreadsheet';
@@ -34,10 +34,14 @@ window.FitcoCore = (()=>{
       let id=await search();
       if(!id){
         if(FitcoFlags.me()?.linked)throw Error('This account already has a Sheet. Paste its link instead of creating another.');
-        if(localStorage.getItem(key))throw Error('A previous setup may still be finishing. Retry shortly or paste the Sheet link from Drive.');
-        localStorage.setItem(key,'pending');
-        const result=await api('?fields=id',{name:'FitCo · '+name,mimeType,appProperties:{fitcoSetup:marker}});
-        id=result.id;
+        /* The reply to an earlier try was lost, so Google may still list that Sheet. Two minutes is ample; then make one. */
+        const earlier=localStorage.getItem(key)||'',asked=+earlier.split(':')[1]||0;
+        if(earlier&&!earlier.startsWith('pending'))throw Error('A previous setup may still be finishing. Retry shortly or paste the Sheet link from Drive.');
+        if(earlier==='pending')localStorage.setItem(key,'pending:'+Date.now());
+        if(earlier&&Math.abs(Date.now()-asked)<120000||earlier==='pending')throw Error('Google may still be making your Sheet. Wait two minutes, then try again.');
+        localStorage.setItem(key,'pending:'+Date.now());
+        try{id=(await api('?fields=id',{name:'FitCo · '+name,mimeType,appProperties:{fitcoSetup:marker}})).id}
+        catch(e){if(e.status>=400&&e.status<500)localStorage.removeItem(key);throw e}   // Google said no, so nothing was made
       }
       if(!/^[\w-]{20,}$/.test(id||''))throw Error('Check the Sheet link in Drive.');
       localStorage.setItem(key,id);

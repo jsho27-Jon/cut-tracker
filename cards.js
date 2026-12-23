@@ -40,7 +40,7 @@
 .fc-rail i{position:absolute;right:4px;width:22px;min-height:64px;border-radius:12px;background:#a9c25a;border:2px solid #0b1d3a;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .fc-rail i::after{content:"";position:absolute;left:5px;right:5px;top:50%;height:8px;margin-top:-4px;border-top:2px solid #0b1d3a;border-bottom:2px solid #0b1d3a}
 .fc-edit{padding-right:34px}
-.fc-hint{margin:12px 0 0;font:500 12px system-ui,sans-serif;opacity:.6;text-align:center}
+.fc-hint{margin:12px 0 0;font:500 12px system-ui,sans-serif;opacity:.8;text-align:center}
 .fc-menu{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 .fc-menu .fc-sheet{width:min(560px,100%);max-height:70vh;overflow:auto;background:#14294f;color:#f2f5f5;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -20px 60px rgba(0,0,0,.5)}
 [data-theme=light] .fc-menu .fc-sheet{background:#f6f8fb;color:#0b1d3a}

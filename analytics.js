@@ -8,6 +8,7 @@ const num=Number.isFinite,round=n=>num(n)?Math.round(n*10)/10:null;
 const sum=a=>a.reduce((s,v)=>s+v,0),avg=a=>{const v=a.filter(num);return v.length?round(sum(v)/v.length):null};
 const unique=a=>[...new Set(a)],between=(a,b)=>x=>x.date>=a&&x.date<=b;
 const group=(a,fn)=>{const m=new Map();for(const x of a){const k=fn(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)}return m};
+const score=x=>x.bw&&!x.w?x.r:Math.round(x.w*(1+x.r/30)*10)/10;   // estimated one-rep max; reps for bodyweight
 const macros=['kcal','protein','carbs','fat'];
 const units={kcal:'kcal',protein:'g',carbs:'g',fat:'g',weight:'lb',waist:'in',volume:'lb × reps'};
 function dataset(data,today){
@@ -27,7 +28,7 @@ function dataset(data,today){
  for(const b of body)b.mean=avg(Array.from({length:7},(_,i)=>weights.get(add(b.date,-i))));
  const sets=[],records=[],best=new Map(),labels=new Map();
  for(const s of sessions){
-   s.volume=0;s.count=0;
+   s.volume=0;s.count=0;const top=new Map();
    for(const x of s.sets){
      if(!(x.r>0))continue;
      const key=JSON.stringify([s.programId,x.id||x.name,!!x.bw]);
@@ -35,11 +36,13 @@ function dataset(data,today){
      const v=round(x.w*x.r);
      sets.push({...x,key,date:s.date,program:s.program,volume:v,easy:s.easy});s.volume+=v||0;s.count++;
      if(x.drop||!num(x.w))continue;
-     const type=x.bw&&!x.w?'Reps':'Load',val=type==='Reps'?x.r:x.w,id=key+type;
-     const old=best.get(id);
-     if(old&&(val<old.val||val===old.val&&x.r<=old.r))continue;
-     best.set(id,{val,r:x.r});
-     records.push({...x,date:s.date,program:s.program,type:old?'PR':'Baseline',key});
+     const id=JSON.stringify([s.programId,x.id||x.name]),v1=score(x);
+     if(!top.has(id)||v1>top.get(id).score)top.set(id,{...x,date:s.date,program:s.program,key,score:v1});
+   }
+   // The same PR rule as the workout screen (prTimeline in fitness.html): one per exercise per workout, by estimated 1RM.
+   for(const [id,x] of top){
+     const old=best.get(id);if(old!=null&&!(x.score>old))continue;
+     best.set(id,x.score);records.push({...x,type:old!=null?'PR':'Baseline'});
    }
    s.volume=round(s.volume);
  }
@@ -72,7 +75,7 @@ function exerciseRows(r,key){
 }
 function metric(label,value,prev,unit='',compare=true){
  const change=num(value)&&num(prev)?round(value-prev):null;
- return {label,value:num(value)?round(value)+(unit?' '+unit:''):'—',detail:!compare?'':change===null?'No comparison':(change>0?'+':'')+change+(unit?' '+unit:'')+' vs prior'};
+ return {label,value:num(value)?round(value).toLocaleString('en-US')+(unit?' '+unit:''):'—',detail:!compare?'':change===null?'No comparison':(change>0?'+':'')+change+(unit?' '+unit:'')+' vs prior'};
 }
 function stats(r){
  const known=r.food.filter(x=>x.hit!==null);
@@ -140,7 +143,7 @@ function model(d,r,type,key,on){
    metrics.push(metricFor('weight','Avg weight','lb'),metricFor('waist','Avg waist','in'));
    charts.push(series(r,'weights','Weight','lb',x=>x.weight));
    if(!all)charts.push(series(r,'body','Waist','in',x=>x.waist));
-   if(on('coverageNotes'))notes.push(r.weights.length+' weigh-ins. Seven-day averages include available weigh-ins over the trailing seven days.');
+   if(on('coverageNotes'))notes.push(r.weights.length+(r.weights.length===1?' weigh-in':' weigh-ins')+'. Seven-day averages include available weigh-ins over the trailing seven days.');
    if(!all)tables.push(table('Measurements',['Date','Phase','Weight lb','7-day avg lb','Waist in','Body fat %'],r.body.map(x=>[x.date,d.targets[x.date]?.phase,x.weight,x.mean,x.waist,x.bodyFat])));
  }
  if(fit){

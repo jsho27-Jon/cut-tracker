@@ -13,6 +13,11 @@ window.FITCO_FEATURES = (() => {
   group('fitness','progressionModels Volume Climb and Power + Size',{def:false});
   group('fitness','progressionWizard Progression setup wizard');
   group('fitness','guidedProgressionV2 Guided progression setup',{def:false});
+  group('fitness','effortTargets Weekly effort targets and a lighter easy week',{def:false,adminDefault:true});
+  group('fitness','groupCheckin Shorter check-ins, by muscle',{def:false,adminDefault:true});
+  group('tracker','quickFood Log food opens the search',{def:false,adminDefault:true});
+  group('tracker','easySetup One short setup for new people',{def:false,adminDefault:true});
+  group('fitness','quickSettings Quick settings at the top of More',{def:false,adminDefault:true});
   group('tracker','preferredLogin Preferred Google account');
   group('tracker','menuReturn Stable menu navigation');
   group('tracker','hideInstalledInstall Hide redundant install option');
@@ -303,6 +308,11 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "safeControls": "Lets long actions wrap and keeps buttons reachable in narrow screens and dialogs.",
   "sharedLayout": "Uses grouped settings-style rows, spacing and controls across More, admin, dialogs, food and workouts. Includes the training program shortcut in My plan. Module permissions stay unchanged.",
   "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
+  "effortTargets": "Shows how many reps to stop short each week: 3, 2, 1, then 0. New programs also do about half the sets in the easy week. Existing programs keep their sets.",
+  "groupCheckin": "Asks two questions per muscle at Finish instead of four per exercise. Reps left starts at the week's target and can be changed. Needs adaptive progression.",
+  "quickSettings": "Shows Training days, Daily targets and Reminders at the top of More, one tap each.",
+  "quickFood": "Log food on Today opens the food search for the likely meal. The meal can be changed there.",
+  "easySetup": "One setup for food and training that suggests starting targets. Age, height and sex are used once for the estimate and never saved.",
   "guidedProgressionV2": "Shows all four existing progression methods and a step-by-step unsaved settings review. No change to progression calculations. Requires the existing progression wizard.",
   "progressionWizard": "Adds Help me choose to Progression. Reviews a suggested training method before you save. Requires progression access.",
   "preferredLogin": "Use the verified account as a hint on sign-in. Google controls when authorization is required. Signing out clears the preference.",

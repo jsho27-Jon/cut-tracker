@@ -1,5 +1,5 @@
 body{isolation:isolate}
-#scenery{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;max-width:740px;margin:auto}
+#scenery{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 [data-scene=midnight] #scenery{background:linear-gradient(#124575,#061628 45%,#09213a)}
 [data-scene=lagoon] #scenery{background:linear-gradient(#085052,#061922 55%,#0d4d54)}
 [data-scene=glacier] #scenery{background:linear-gradient(#37567c,#0a263f 43%,#345d7d)}
