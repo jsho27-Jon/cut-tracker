@@ -26,7 +26,7 @@ document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElemen
 <script src="extras.js"></script>
 <script src="config.js"></script>
 <script src="auth.js"></script><script src="food.js"></script><link rel="stylesheet" href="food.css">
-<script src="tracker-store.js"></script>
+<script src="older.js"></script><script src="tracker-store.js"></script>
 <script src="tracker-checkins.js"></script>
 <script src="tracker-setup.js"></script>
 <style>.sheet:focus{outline:none}.consent{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:15px;line-height:1.4}.consent input{width:24px;height:24px;flex:none;margin:0}.consent a{color:inherit;text-decoration:underline}
@@ -437,8 +437,7 @@ const reminderOnly=!!window.FITCO_EMBED&&new URLSearchParams(location.search).ge
 const reminderOwner=FitcoFlags.me()?.email;
 const localReminderKey='fitco-workout-reminders-'+reminderOwner;
 if(!reminderOnly)TrackerStore.restore();
-let DB = loadJSON(LS_DB) || { tables: {} };
-for (const t of Object.keys(SCHEMA)) DB.tables[t] = DB.tables[t] || {};
+let DB = reminderOnly ? { tables: Object.fromEntries(Object.keys(SCHEMA).map((t) => [t, {}])) } : TrackerStore.open();
 let QUEUE = loadJSON(LS_Q) || [];
 QUEUE.forEach(op=>{
   delete op.inFlight;
@@ -448,6 +447,7 @@ QUEUE.forEach(op=>{
   }
 });
 let META = loadJSON(LS_META) || { lastSync: null, synced: {}, consented: false, lastError: null };
+if (DB.lost) META.lastFull = 0;
 let DRAFTS = loadJSON(LS_DRAFT) || {};
 function loadJSON(k) { if(reminderOnly&&[LS_DB,LS_Q,LS_META,LS_DRAFT].includes(k))return null; try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function writeLS(k, v) {
@@ -477,12 +477,14 @@ function SN(key) { return num(S(key)); }
 function putRec(tab, rec) {
   const key = keyOf(tab, rec);
   if (DATE_KEYED.has(tab)) rec[SCHEMA[tab].key] = key;
+  if (tab === 'FoodEntries') { TrackerStore.touch(T(tab)[key]?.day); TrackerStore.touch(rec.day); }
   T(tab)[key] = rec;
   enqueue({ kind: 'upsert', tab, key });
   persist();
   return rec;
 }
 function delRec(tab, key) {
+  if (tab === 'FoodEntries') TrackerStore.touch(T(tab)[key]?.day);
   delete T(tab)[key];
   QUEUE = QUEUE.filter((op) => !(op.kind === 'upsert' && op.tab === tab && op.key === key && !op.inFlight));
   const inFlight = QUEUE.some((op) => op.tab === tab && op.key === key && op.inFlight);
@@ -882,11 +884,12 @@ function mergePulled(server, partial) {
     for (const [k, rec] of Object.entries(srv)) {
       if (pend.has(k)) continue;
       const old = local[k] || {};
+      if (tab === 'FoodEntries' && !FitOlder.same(old, rec)) { TrackerStore.touch(old.day || rec.day); TrackerStore.touch(rec.day); }
       for (const f of Object.keys(old)) if (f === 'image' || /Pending$/.test(f)) rec[f] = old[f]; // local-only fields
       local[k] = rec; setSynced(tab, k, true);
     }
     if (partial && partial.has(tab)) continue; // a windowed read can't prove a row was deleted
-    for (const k of Object.keys(local)) if (!srv[k] && !pend.has(k) && isSynced(tab, k)) { delete local[k]; setSynced(tab, k, false); }
+    for (const k of Object.keys(local)) if (!srv[k] && !pend.has(k) && isSynced(tab, k)) { if (tab === 'FoodEntries') TrackerStore.touch(local[k].day); delete local[k]; setSynced(tab, k, false); }
   }
 }
 async function pull(light) {
@@ -922,7 +925,7 @@ async function trackerSyncPass(reason) {
   try {
     await TrackerSetupFlow.verify(FA.token(), SHEET_ID());
     await flush(); await pull(light); if(TrackerSetupFlow.module('nutrition')) materializeAll(); await flush();
-    if (signedIn() && !QUEUE.length && !META.lastError) TrackerSetupFlow.synced();
+    if (signedIn() && !QUEUE.length && !META.lastError) { TrackerSetupFlow.synced(); ownSettings(); if (QUEUE.length) await flush(); }
     if(signedIn()&&!META.lastError){
       FoodKit.wake();
       if(pushState()==='on'&&lastReminderSettings!==JSON.stringify(remSettings()))refreshReminders();
@@ -930,6 +933,13 @@ async function trackerSyncPass(reason) {
   }
   catch (e) { META.lastError = e.message; if (e.kind==='guard' && reason!=='open' && reason!=='tick') showBanner(e.message,null); }
   finally { softRender(); }
+}
+/* Before 2.8 an admin's Sheet could be missing settings that the app filled in from numbers in its own code. Write them down once,
+   so nothing changes when those numbers leave the code. */
+function ownSettings() {
+  if (!FitcoFlags.isAdmin() || localStorage.getItem('ct_own_settings') || QUEUE.length || !META.lastFull || !T('Settings').phase || !Object.keys(T('Daily')).length) return;
+  TrackerStore.batch(() => { for (const key of [...PERSONAL, 'phase', 'start_date', 'photo_anchor_date']) { const r = T('Settings')[key]; if (DEFAULTS[key] && (!r || r.value == null || r.value === '')) putRec('Settings', { key, value: DEFAULTS[key] }); } });
+  localStorage.setItem('ct_own_settings', '1');
 }
 function noteSuccess() { flagsRefresh(); SYNC.failStreak = 0; SYNC.lastFailSig = ''; if (UI.fatal) { UI.fatal = null; softRender(); } }
 function noteFailure(e) {
@@ -1373,7 +1383,7 @@ function materializeBookings(day) {
     const id = `bk_${b.id}_${day}`; if (T('FoodEntries')[id]) continue;
     const e = { id, day, meal: b.meal, foodId: b.foodId, name: b.name, brand: brandOf(b), grams: num(b.grams), unit: b.unit || '', servingLabel: b.servingLabel || '', servingGrams: b.servingGrams || '',
       p100: b.p100, c100: b.c100, f100: b.f100, fib100: b.fib100 ?? '', kcal100: b.kcal100 ?? '', canned: b.canned, photoId: '', bookingId: b.id, clientRequestId: id, createdAt: nowIso(), updatedAt: nowIso() };
-    recompute(e); T('FoodEntries')[id] = e; enqueue({ kind: 'upsert', tab: 'FoodEntries', key: id }); made++;
+    recompute(e); TrackerStore.touch(e.day); T('FoodEntries')[id] = e; enqueue({ kind: 'upsert', tab: 'FoodEntries', key: id }); made++;
   }
   if (made) persist();
   return made;
@@ -2787,7 +2797,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);

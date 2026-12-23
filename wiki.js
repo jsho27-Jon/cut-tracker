@@ -68,8 +68,14 @@ window.FitWiki=(()=>{
     'Reps left starts at the number your week called for. Change it for any exercise that was easier or harder.',
     'The app shows the next target before you finish. Uncheck one to keep your current target.'
    ],[['workout','Open Workout']]);
+   if(on('editHistory'))add('Workout','Fix, delete or add a past workout',[
+    'Open Workout history and tap a workout. Choose Fix this workout to change weights, reps or sets. Records and Reports update at once.',
+    'To log a day you missed, choose Add a missed workout. Pick the date and workout, fill in what you did, and say whether your program should move on.',
+    'Your next target changes only when that was the lift\u2019s latest workout. A target you set by hand stays.',
+    'Delete removes a workout from every phone and from your Google Sheet. Your next workout stays the same.'
+   ],[['history','Workout history']]);
    if(on('workoutDates'))add('Workout','Browse workout dates',[
-    'Swipe across the workout or use the arrows. Tap the date to pick a day. Past workouts and future previews are read-only. Return to Today before entering sets.',
+    'Swipe across the workout or use the arrows. Tap the date to pick a day. Future previews are read-only. Return to Today before entering sets.',
     'Train today lets you choose a workout on a scheduled rest day. Your rotation advances when you save.',
     on('recoveryGuide')&&'On a rest day choose the 5-minute stretch or 10-minute beginner yoga. Pause and resume the timer as needed. Recovery sessions do not advance the program.'
    ].filter(Boolean),[['workout','Browse Workout']]);

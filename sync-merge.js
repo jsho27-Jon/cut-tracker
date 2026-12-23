@@ -82,6 +82,8 @@ window.FitcoMerge = (() => {
       }
       if (!mine(k) && !(tab === 'progs' && (undoing || k === logged.program))) {keepTheirs(k,v);continue}
       const own = L.get(k);
+      /* A corrected old workout moved this target here, but another device has trained the lift since. Theirs is newer. */
+      if (tab === 'tg' && how.past?.includes(k.split('|')[0]) && !trainedHere(k) && l && newer(k) && !same(now(k),print(tab,v))) {keepTheirs(k,v);continue}
       if (tab === 'tg') {
         if (l && newer(k) && !same(now(k),print(tab,v))) o[k] = {row:v[0].slice(0,6), mine:[]};
         if (o[k]) o[k] = {...o[k], mine:[...o[k].mine.filter(x => x !== now(k)),now(k)].slice(-6)};
@@ -189,5 +191,13 @@ window.FitcoMerge = (() => {
     const left = new Set(after.slice(1).map(r => cell(r[0])));
     return lost(before,after,gone).filter(r => reach.has(before.indexOf(r)) || left.has(cell(r[0])));
   }
-  return {tabs,mark,known,later,merge,patch,arrange,check,change,unwind,lost,hit,program};
+  /* A corrected workout keeps its first ID and adds a version: s123, then s123~k9x2. The latest version wins. */
+  const root = id => String(id ?? '').split('~')[0], stamp = id => {const v = String(id ?? '').split('~')[1];return v ? parseInt(v,36) || 0 : 0};
+  const version = (id,now) => root(id)+'~'+Math.max(now,stamp(id)+1).toString(36);
+  function latest(list) {
+    const best = new Map(), stale = [];
+    for (const s of list) {const k = root(s.id), was = best.get(k);if (!was) best.set(k,s);else if (stamp(s.id) > stamp(was.id)) {stale.push(was.id);best.set(k,s)} else if (s.id !== was.id) stale.push(s.id)}
+    return {list:list.filter(s => best.get(root(s.id)) === s), stale};
+  }
+  return {tabs,mark,known,later,merge,patch,arrange,check,change,unwind,lost,hit,program,root,version,latest};
 })();

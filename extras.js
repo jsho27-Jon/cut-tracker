@@ -316,7 +316,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
   const inviteLink = (code, app) => (APPS[app || 'tracker'].url) + '?invite=' + encodeURIComponent(code);
   /* Starting values a coach can choose. Every field can be left alone; setup then asks the person or suggests a number. */
-  const NEW_PERSON=['easySetup','quickFood','effortTargets','groupCheckin','quickSettings'];
+  const NEW_PERSON=['easySetup','quickFood','effortTargets','groupCheckin','quickSettings','editHistory','roomyHistory'];
   function startingValues(){
     const pick=(k,label,options)=>'<label for="fx-p-'+k+'">'+label+'</label><select id="fx-p-'+k+'" data-profile="'+k+'">'+options.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select>';
     const number=(k,label)=>'<label for="fx-p-'+k+'">'+label+'</label><input id="fx-p-'+k+'" data-profile="'+k+'" type="number" inputmode="numeric" min="0" step="1" placeholder="Suggest for them">';

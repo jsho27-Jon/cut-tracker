@@ -443,6 +443,7 @@ async function newPerson(){
    later:()=>go(keys.includes('today')?'today':'more'),
    existing:()=>go(ct?'ctSetup':'fitSetup'),
    done(a,{share,phoneDays}={}){
+     if(on('roomyHistory'))dataKept(true);
      updatePill();const food=ct&&on('nutrition');
      page.innerHTML=head('All set','You’re ready, '+a.name)+'<p>'+(phoneDays?'Your plan is saved in your own Google Sheet. Your training days are kept on this phone.':'Everything is saved in your own Google Sheet.')+'</p>'+
        (share?'<p>Sharing with your coach did not finish. You can share your Sheet in settings.</p>':'')+
@@ -917,6 +918,16 @@ function inspectHealth(){
    }catch{push.textContent='Unable to verify this device'}
  })();
 }
+/* Browsers may clear an app's data when a phone runs low on space, unless the app asked them not to. true: protected. null: cannot tell. */
+async function dataKept(ask){
+ try{const s=navigator.storage;if(!s?.persisted)return null;if(await s.persisted())return true;return ask&&s.persist?await s.persist():false}catch{return null}
+}
+async function showKept(ask){
+ const host=$('#kept');if(!host)return;const kept=await dataKept(ask);if(!host.isConnected)return;
+ host.innerHTML=kept==null?'This browser does not say whether it protects your data. Anything synced is safe in your Google Sheet.':kept?'Protected: this phone keeps your data until you remove it.':
+   'If this phone runs low on space, it may clear this app’s data. Anything synced is safe in your Google Sheet.'+(ask?' The browser said no for now. Installing the app on your Home Screen usually helps.':' <button class="action" id="keep-data">Protect my data on this phone</button>');
+ $('#keep-data')?.addEventListener('click',()=>showKept(true));
+}
 function syncCenter(){
  const s=F.status(),q=pending();
  let h='<h2>Sync</h2><p>'+esc(F.me().email)+' · '+(navigator.onLine?'Online':'Offline')+'</p>';
@@ -932,6 +943,7 @@ function syncCenter(){
    }
    h+='<small>'+esc(s.error||'Access checked '+new Date(s.at).toLocaleString())+'</small>';
  }
+ if(on('roomyHistory'))h+='<div class="box"><b>Data on this phone</b><p id="kept" role="status">Checking…</p></div>';
  if(on('releaseChecks')&&F.isAdmin())h+='<p>Build '+APP_VERSION+' · '+(on('healthPanel')?'':(reg?.active?'Offline files installed':'Offline files unconfirmed')+' · ')+(navigator.locks&&on('singleEditor')?'Single editor':'Check other windows')+'</p>';
  if(on('healthPanel')&&!essential()){
    h+='<section class="box" id="health"><h2>Device diagnostics</h2><dl>'+
@@ -942,6 +954,7 @@ function syncCenter(){
      act('updates','Check for updates')+'</section>';
  }
  modal(h+act('retry','Retry sync')+act('refresh','Refresh access'));
+ showKept(false);
  if(on('healthPanel')&&!essential())inspectHealth();
 }
 const greetings=['Early morning','Good morning','Good afternoon','Good evening','Late night'];
