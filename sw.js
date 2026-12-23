@@ -22,7 +22,7 @@ const files={
   "fitness.html": "d8eb80d2c9f3c4f7d54d83929f9470b5c680107b45f9679544d6683371bc477a",
   "flags.js": "ee52bf45f91b7e51264e0a3da8809b1cbebf308b6eab26f586d71e2695dc1dac",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
-  "food.css": "3826e0aef13626aaf64d16b0e9905c648abe77791850921611e26fda01266b94",
+  "food.css": "aa0c48a27766cd5ae0e4913fb6c69587ae1bde65b3627d611d56acfb397d724d",
   "food.js": "c5d46777fbeacc9dc047d87e49d64cf8e241e87d94c2bb30ca3c92ab3f8a2c5b",
   "glass.css": "2bea37900e4e0b6f359b59212fc994de87c96516afe56baf354f7aed95af0c02",
   "guard.js": "68b5fb4f9cc383cf42a631ccfc08a49c7b838985f30f033add99c1e17f0ee270",
@@ -67,7 +67,7 @@ const files={
   "workout-dates.js": "34c12c15c711f7de5ed31d1f343b59ebc2ea7a286e182633cf0be02ad0b1dcaf",
   "zxing.min.js": "d7cc8f69dd70bdcf3ac00c9ae572bf2acb9f4132ba379c72df842e4db918652d"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-439159c550b8';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-98106922e9f6';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(cacheName);
  await Promise.all(Object.entries(files).map(async ([path,want])=>{

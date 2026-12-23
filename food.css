@@ -44,3 +44,6 @@ html[data-accent] .btn:not(.soft,.danger,.ghost,[disabled]){background:var(--pic
 .sig-lift span{overflow-wrap:anywhere;text-transform:capitalize}
 .sig-lift b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .row.wrap.day-pills{gap:4px}.day-pills .badge{flex:none;margin:0;padding:4px 5px;white-space:nowrap;font-size:var(--t13,13px);line-height:1.35}.day-pills .phase-now{color:var(--ink)}.day-note{margin:8px 0 10px}
+/* A compact but fully readable pill size on phone-width screens. Keep wrapping
+   available at narrower widths or enlarged system text, never clip a label. */
+@media(max-width:440px){.day-pills .badge{font-size:var(--t12,12px);padding-inline:4px}}
