@@ -10,7 +10,7 @@
   const id='QA_SYNTHETIC_SHEET_ID';
   seed('fitco-me',{email,name:'Synthetic Athlete',admin:role==='admin',linked:true});
   seed('fitco-flags-owner',email); seed('fitco-owner-v2',{email,id});
-  seed('fitco-flags',{combined:true,guidedProgressionV2:true,nutrition:true,weight:true,photos:true,workouts:true,workoutClock:true,compactExerciseCards:true,inlineExerciseFeedback:true,reminders:true,personalReports:true,signalDepth:true,signalPreview:true,supportInbox:true});
+  seed('fitco-flags',{combined:true,guidedProgressionV2:true,nutrition:true,weight:true,photos:true,workouts:true,workoutClock:true,compactExerciseCards:true,inlineExerciseFeedback:true,groupCheckin:false,reminders:true,personalReports:true,signalDepth:true,signalPreview:true,supportInbox:true});
   seed('fitco-flags-status',{at:Date.now(),error:''});
   localStorage.setItem('fitco-sheet-url','https://docs.google.com/spreadsheets/d/'+id+'/edit');
   seed('cpb-sync',{url:'https://docs.google.com/spreadsheets/d/'+id+'/edit',lastAt:Date.now(),msg:''}); seed('tfc-read-sheet',id);
