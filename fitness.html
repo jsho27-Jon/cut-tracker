@@ -3635,9 +3635,20 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){persistEdi
   pill();if(!signedIn())return;if(queue.length)flush();else if(!editingWorkout()&&(!fitOn('fitAdaptive')||Date.now()-lastPull>300000))loadAll(false)
 });
 addEventListener('pagehide',persistEdits);
+const settled=async()=>{for(let i=0;i<360&&(flushing||loading||settingUp);i++)await new Promise(r=>setTimeout(r,250))};
 window.FitnessBridge={
  /* Used by the one short setup in the shell. */
  programs:()=>Object.entries(TEMPLATES).filter(([k,t])=>k!=='blank'&&(!t.model||FitcoFlags.on('progressionModels'))).map(([key,t])=>({key,label:t.label,days:t.days.length})),
+ settled,
+ /* Setup may say "saved" only after this: nothing is waiting, and the Sheet itself has the active program. */
+ async saved(){
+   await settled();
+   if(queue.length){clearTimeout(retryTimer);await flush();await settled()}
+   if(queue.length||!knownSheet())throw Error(lastFailure||'Your program has not reached Google yet.');
+   const rows=(await gfetch('/values/'+enc(q(T.prog)+'!A:Z'))).values||[];
+   if(!parseProg(rows)[PROGS.active]?.length)throw Error('Your program is not in the Sheet yet.');
+   if(!sessions.length)startWithTools();renderAll();
+ },
  async enroll(o){const isNew=!sessions.length,m=await applyTfcSetup(o);if(isNew&&!sessions.length)startWithTools();renderAll();return m},
  backLayer(){if(!$('#ovl').hidden){closeModal();return true}return false},
  openProgression(){

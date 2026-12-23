@@ -380,11 +380,52 @@ function showHome(initial){
    history.replaceState(null,'',location.pathname+location.hash);
    if(supportAllowed()){first='more';queueMicrotask(supportInbox)}
  }
- if(isNew()&&initial&&!location.hash)first='setup';
+ if((isNew()||unfinished())&&initial&&!location.hash)first='setup';
  const loaded=go(first);if(initial)launch(loaded);updatePill();offer();
 }
 /* ---- one short setup (flag: easySetup). Only for an account with no Sheet anywhere and nothing on this phone. ---- */
 const isNew=()=>ready&&on('easySetup')&&!link()&&!F.me()?.linked&&!pending().some(Boolean)&&!read('cpb-sessions')?.length&&!read('ct_meta_v1')?.lastSync;
+/* What the person chose in a setup that has not fully reached their Sheet. It survives closing the app and is
+   removed only after Google has everything. Age, height and sex are never part of it. */
+const SETUP='fitco-setup-v1';
+const unfinished=()=>{const s=ready&&on('easySetup')?read(SETUP):null;return s&&s.email===F.me()?.email?s:null};
+function setupLeft(){
+ const s=unfinished()||{},ct=permits('tracker'),fit=permits('fitness'),food=ct&&on('nutrition'),[meals,workouts]=pending();
+ return [
+   ct&&{label:food?'Google Sheet and daily targets':'Google Sheet',done:!!link()&&!!read('ct_meta_v1')?.lastSync&&!read('ct_setup_pending')&&(!meals||!!s.daysSet)},
+   fit&&{label:'Workout program',done:!!bridge('fitness')?.snapshot().known&&!workouts},
+   fit&&s.days&&{label:'Training days',done:!!s.daysSet&&!(food&&meals)}
+ ].filter(Boolean);
+}
+/* Safe to run again after any failure: each part is made once, then only its upload is repeated. */
+async function finishSetup(answers,say){
+ const ct=permits('tracker'),fit=permits('fitness'),food=ct&&on('nutrition');
+ if(!navigator.onLine)throw Error('Your phone is offline.');
+ if(!A.token())await A.signIn();
+ const email=F.me()?.email;
+ if(!email||answers.email&&answers.email!==email)throw Error('Sign in with the account you started with.');
+ const o={...answers,email};save(SETUP,o);
+ if(ct){
+   const t=await openEngine('tracker');
+   if(!link()||read('ct_setup_pending')||!read('ct_meta_v1')?.lastSync){
+     say('Making your private Google Sheet');
+     await t.enroll({name:o.name,mode:link()?'paste':'create',url:link(),phase:o.phase,weight:o.weight,goal:o.goal,kcal:o.kcal,protein:o.protein,fat:o.fat});
+   }
+ }
+ if(fit){
+   say('Adding your program');const f=await openEngine('fitness');
+   await f.settled();
+   if(!f.snapshot().known&&!pending()[1])await f.enroll({name:o.name,mode:link()?'paste':'create',url:link(),tpl:o.program});
+   await f.saved();
+ }
+ if(fit&&o.days&&!o.daysSet&&on('trainingDay')){say('Saving your training days');await setSchedule(o.days);o.daysSet=true;save(SETUP,o)}
+ if(ct&&(!await bridge('tracker').sync()||pending()[0]))throw Error('Google has not confirmed everything yet.');
+ if(food&&o.daysSet&&!Array.isArray(schedule()))throw Error('Your training days are not in the Sheet yet.');
+ const id=G.sheet(link()),wants=FitcoConsent.coach()&&!F.isAdmin();
+ let shared=F.sharedWithCoach(id);if(wants&&!shared)shared=await F.shareWithCoach(A.token(),id)==='ok';
+ ls.removeItem(SETUP);X.setupDone({shared,synced:true});
+ return {share:wants&&!shared,phoneDays:!!o.daysSet&&!food};
+}
 async function newPerson(){
  const ct=permits('tracker'),fit=permits('fitness'),profile=on('clientProfiles')&&!F.isAdmin()?F.profile():{};
  page.innerHTML='<p role="status">Getting ready…</p>';
@@ -395,24 +436,17 @@ async function newPerson(){
    coach:profile,limits:{min:CT_CONFIG.MIN_KCAL,warn:CT_CONFIG.WARN_KCAL},
    programs:engine?engine.programs().sort((a,b)=>rank(a.key)-rank(b.key)):[],
    consent:{html:FitcoConsent.boxes('new'),read:host=>FitcoConsent.read('new',host)},
-   async finish(o,say){
-     if(!A.token())await A.signIn();
-     if(ct&&!read('ct_meta_v1')?.lastSync){
-       say('Making your private Google Sheet');const t=await openEngine('tracker');
-       await t.enroll({name:o.name,mode:'create',url:'',phase:o.phase,weight:o.weight,goal:o.goal,kcal:o.kcal,protein:o.protein,fat:o.fat});
-     }
-     if(fit&&!bridge('fitness').snapshot().known){
-       say('Adding your program');const f=await openEngine('fitness');
-       await f.enroll({name:o.name,mode:link()?'paste':'create',url:link(),tpl:o.program});
-     }
-     if(o.days&&fit)try{say('Saving your training days');await setSchedule(o.days);await bridge('tracker')?.sync?.()}catch(e){X.error('Setup: training days not saved',e.message)}
-     X.setupDone({shared:F.sharedWithCoach(G.sheet(link())),synced:true});
-   },
+   finish:finishSetup,resume:unfinished(),left:setupLeft,here:()=>route==='setup',
+   connected:()=>navigator.onLine&&!!A.token(),
+   canChange:isNew,forget:()=>ls.removeItem(SETUP),
+   why:e=>!navigator.onLine?'Your phone is offline.':/^Setup (is )?saved/.test(e?.message||'')?'Part of it has not reached Google yet.':e?.code==='net'||/failed to fetch|load failed|network|abort|timed? ?out|too long/i.test(e?.message||'')?'Google could not be reached.':e?.message||'Google did not answer.',
    later:()=>go(keys.includes('today')?'today':'more'),
    existing:()=>go(ct?'ctSetup':'fitSetup'),
-   done(a){
+   done(a,{share,phoneDays}={}){
      updatePill();const food=ct&&on('nutrition');
-     page.innerHTML=head('All set','You’re ready, '+a.name)+'<p>Everything is saved in your own Google Sheet.</p>'+(food?act('logFood','Log your first food',true):'')+(fit?act('workout','See your first workout',!food):'')+(ct&&on('reminders')?act('notifications','Turn on reminders'):'')+act('today','Go to Today');
+     page.innerHTML=head('All set','You’re ready, '+a.name)+'<p>'+(phoneDays?'Your plan is saved in your own Google Sheet. Your training days are kept on this phone.':'Everything is saved in your own Google Sheet.')+'</p>'+
+       (share?'<p>Sharing with your coach did not finish. You can share your Sheet in settings.</p>':'')+
+       (food?act('logFood','Log your first food',true):'')+(fit?act('workout','See your first workout',!food):'')+(ct&&on('reminders')?act('notifications','Turn on reminders'):'')+act('today','Go to Today');
      page.scrollTop=0;
    }
  });
@@ -611,7 +645,9 @@ function today(){
  const ct=permits('tracker'),fit=permits('fitness'),day=bridge('tracker')?.snapshot().day,train=bridge('fitness')?.snapshot();
  const name=ls.getItem('fitco-name')||F.me().name?.split(' ')[0]||'';
  let h=head(new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),trainingWelcome()?(trainingWelcome()+(name?', '+name:'')):(name?'Hi, '+name:'Today'));
- if(isNew()){
+ if(unfinished()){
+   h+='<section class="box"><h2>Finish setting up</h2><p>Part of your setup has not reached your Google Sheet yet. Your answers are safe on this phone.</p>'+act('setup','Finish setup',true)+'</section>';
+ }else if(isNew()){
    h+='<section class="box"><h2>Set up The Fit Company</h2><p>A few questions, then your targets and first workout are ready.</p>'+act('setup','Get started',true)+'</section>';
  }else if(ct&&!read('ct_meta_v1')?.lastSync||fit&&!train?.known&&!train?.loading){
    h+='<section class="box"><h2>Get connected</h2><p>Use the same Sheet for food and training. Set up once or reconnect existing data.</p>'+(ct&&!read('ct_meta_v1')?.lastSync?act('ctSetup','Set up Tracker',true):'')+(fit&&!train?.known?act('fitSetup','Set up workouts'):'')+'</section>';
@@ -983,7 +1019,7 @@ async function go(k){
  }
  if(k==='logFood'){if(!permits('tracker')||!on('nutrition'))return go('more');if(frames.tracker)frames.tracker.introduced=true;await go('food');if(route==='food')bridge('tracker')?.logFood?.();return}
  if(k==='profile')return profile();
- if(k==='setup'&&!isNew())return go(keys[0]);
+ if(k==='setup'&&!isNew()&&!unfinished())return go(keys[0]);
  if(k==='diet'&&!canPhase())return go('more');
  if(k==='notifications'&&(!permits('tracker')||!on('reminders')))return go('more');
  if(essential()&&['program','ctAdmin','layout'].includes(k))return go('more');
@@ -1054,7 +1090,7 @@ async function go(k){
  const b=await openEngine(m);if(route!==k)return;
  if(!/Setup|Help|New|Tour/.test(k)&&
    (m==='tracker'?!read('ct_meta_v1')?.lastSync&&!pending()[0]:!b.snapshot().known&&!pending()[1])){
-   if(isNew())return go('setup');
+   if(isNew()||unfinished())return go('setup');
    panes.hidden=true;page.hidden=false;
    page.innerHTML=head('Welcome',m==='tracker'?'Set up Tracker':'Set up workouts')+'<p>Connect your Sheet before logging. If you already have one, use its link.</p>'+act(m==='tracker'?'ctSetup':'fitSetup','Get started',true)+act('retry','Check sync');
    return;

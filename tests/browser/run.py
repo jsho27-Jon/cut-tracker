@@ -379,6 +379,53 @@ def _(b):
     eq({r[1] for r in f.tabs['TFC Program'][1:] if len(r)>1 and r[1]}!=set(),True,'program saved')
     said=json.dumps(f.tabs);assert not any(x in said.lower() for x in('"age"','"height"','"sex"')),'body details were saved'
     g.click('[data-go=logFood]');p.wait(2500);assert food(g).locator('.sheet [type=search],.sheet input[placeholder^=Search]').first.is_visible(),'search is open';eq(p.err,[],'page errors')
+# ---- setup under a bad signal. It may say "saved" only when the Sheet has all of it, and there is only ever one Sheet.
+QUICK="{const r=window.setTimeout;window.setTimeout=(f,ms,...a)=>r(f,ms>400?ms/8:ms,...a)}"      # long retry waits run faster
+DONE='Everything is saved in your own Google Sheet';sheets=lambda f:sum(1 for x in f.log if x[0]=='POST' and x[1].endswith('/drive/v3/files'))
+def starter(b,f):
+    p=Phone(b,f,sheet=False);p.c.add_init_script(QUICK);p.pg.goto(B);p.wait(1800);g=p.pg;go=lambda:(g.click('.su button.primary'),p.wait(150));g.fill('[name=name]','Alex');g.check('#newAdult');go()
+    for k,v in dict(weight='185',target='170',age='34',feet='5',inches='9').items():g.fill(f'[name={k}]',v)
+    g.check('[name=sex][value=m]');g.check('[name=activity][value=light]');go();go();return p
+def tap(p):
+    """Finish setup or Try again, then wait for the answer."""
+    p.pg.locator('.su button.primary').first.click();p.pg.wait_for_function("()=>!FitSetup.busy()&&!document.querySelector('.su-list:not(.su-left)')",timeout=60000);p.wait(200);return p.pg.inner_text('#page')
+def missing(f):
+    s={r[0]:r[1] for r in f.tabs.get('CT_Settings',[]) if r};prog=[r for r in f.tabs.get('TFC Program',[])[1:] if len(r)>4 and r[4]]
+    return [k for k,ok in dict(goal=s.get('phase')=='cut',weight=s.get('start_weight')=='185',calories=s.get('cut_kcal')=='1940',days=s.get('training_days')=='1,2,4,5',program=len(prog)>5 and len({r[4] for r in prog})==len(prog)).items() if not ok]
+@test('UX-01 setup never says saved while the program is missing from the Sheet','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW),linked=False);p=starter(b,f);f.fail=lambda q,u,path:'abort' if 'TFC' in path+U.unquote(u.query)+(q.post_data or '') else None
+    for turn in('first try','second try'):
+        said=tap(p);assert 'Setup isn’t finished yet' in said and DONE not in said,turn+': '+said[:200]
+        assert re.search(r'Workout program\s*Not saved yet',said) and re.search(r'targets\s*Saved',said),said
+    eq(missing(f),['days','program'],'still out');f.fail=None;said=tap(p);assert DONE in said,said[:300];eq(missing(f),[],'in the Sheet when it said saved');eq(sheets(f),1,'Sheets made');eq(p.err,[],'page errors')
+@test('UX-01 setup never says saved while the training days are missing from the Sheet','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW),linked=False);p=starter(b,f);f.fail=lambda q,u,path:'abort' if '1,2,4,5' in (q.post_data or '') else None
+    said=tap(p);assert re.search(r'Workout program\s*Saved',said) and re.search(r'Training days\s*Not saved yet',said),said[:300];eq(missing(f),['days'])
+    f.fail=None;said=tap(p);assert DONE in said,said[:300];eq(missing(f),[],'in the Sheet when it said saved');eq(sheets(f),1,'Sheets made');eq(p.err,[],'page errors')
+@test('UX-01 a setup that lost signal continues after the app is closed and opened','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW),linked=False);p=starter(b,f);g=p.pg;f.fail=lambda q,u,path:'abort' if q.method!='GET' and 'sheets.' in u.netloc else None
+    said=tap(p);assert 'Setup isn’t finished yet' in said,said[:300];g.click('[data-later]');p.wait(900);assert 'Finish setting up' in g.inner_text('#page'),g.inner_text('#page')[:300]
+    g.goto('about:blank');f.fail=None;g.goto(B);p.wait(2500);said=g.inner_text('#page');assert 'Setup isn’t finished yet' in said or DONE in said,said[:300]
+    if DONE not in said:said=tap(p)
+    assert DONE in said,said[:300];eq(missing(f),[],'in the Sheet when it said saved');eq(sheets(f),1,'Sheets made');eq(g.evaluate("localStorage.getItem('fitco-setup-v1')"),None,'record removed');eq(p.err,[],'page errors')
+@test('UX-01 a lost reply from Google never makes a second Sheet','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW),linked=False);p=starter(b,f)
+    def fail(q,u,path):
+        if q.method=='POST' and path.endswith('/files'):fail.made+=1;return 'abort'
+    fail.made=0;f.fail=fail;said=tap(p);assert 'did not finish' in said,said[:300];said=tap(p);assert 'Wait two minutes' in said,said[:300];eq(fail.made,1,'asked once')
+    f.drive=True;said=tap(p);assert DONE in said,said[:300];eq(fail.made,1,'Sheets made');eq(missing(f),[]);eq(p.err,[],'page errors')
+@test('UX-01 food setup that stopped halfway is finished by trying again, on the short and the older form','fail','pass')
+def _(b):
+    f=Fake(flags=dict(NEW),linked=False);p=starter(b,f);g=p.pg;f.fail=lambda q,u,path:'abort' if q.method!='GET' and 'CT_Daily' in path else None
+    said=tap(p);assert 'Setup isn’t finished yet' in said,said[:300];eq(g.evaluate("!!JSON.parse(localStorage.ct_meta_v1).lastSync"),True,'part of it arrived')
+    f.fail=None;said=tap(p);assert DONE in said,said[:300];eq(missing(f),[]);eq(g.evaluate("localStorage.getItem('ct_setup_pending')"),None,'nothing left open');eq(p.err,[],'page errors');p.c.close()
+    f=Fake(flags={**NEW,'easySetup':False},linked=False);p=Phone(b,f,sheet=False);p.c.add_init_script(QUICK);p.pg.goto(B);p.wait(1500);g=p.pg;g.evaluate("FitcoShell.go('ctSetup')");p.wait(1500)
+    ask=lambda:g.evaluate("async()=>{try{return (await document.querySelector('iframe[src^=\"tracker\"]').contentWindow.TrackerBridge.enroll({name:'Alex',mode:'create',url:'',phase:'cut',weight:185,goal:170,kcal:1940,protein:170,fat:60})).status}catch(e){return e.message}}")
+    f.fail=lambda q,u,path:'abort' if 'sheets.' in u.netloc and q.method!='GET' else None;assert 'saved on this phone' in ask();f.fail=None;eq(ask(),'ok','second try');eq(sheets(f),1,'Sheets made')
 @test('UX-01 the invite form uses plain choices and switches the short setup on','fail','pass')
 def _(b):
     f=Fake(flags=dict(NEW));f.admin=True;p=Phone(b,f);g=p.pg;g.evaluate("FitcoShell.go('invite')");p.wait(700);g.fill('#fx-in','Sam');g.fill('#fx-ie','sam@example.com');g.locator('[data-grant]').first.check()

@@ -15,13 +15,14 @@ window.FitSetup = (() => {
   const number = 'inputmode="numeric" autocomplete="off" maxlength="6"', decimal = 'inputmode="decimal" autocomplete="off" maxlength="6"';
 
   /* ctx: name, modules {nutrition,weight,photos,workouts,days}, coach (values from the invite), limits, programs,
-     consent {html,read}, finish(answers,say), done(), later(), existing() */
+     consent {html,read}, finish(answers,say), done(), later(), existing(),
+     resume (the choices of a setup that stopped), left() (each part and whether Google has it), canChange(), forget(), connected(), here(), why(error) */
   function open(host,ctx) {
     const m = ctx.modules, coach = ctx.coach || {}, given = {kcal:+coach.kcal, protein:+coach.protein, fat:+coach.fat};
     const fromCoach = m.nutrition && given.kcal > 0 && given.protein > 0 && given.fat > 0;
     const a = {name:ctx.name || '', goal:['cut','maintenance','bulk'].includes(coach.phase) ? coach.phase : 'cut', sex:'', age:'', feet:'', inches:'', weight:'', target:'', activity:'', kcal:'', protein:'', fat:'',
       program:ctx.programs.some(p => p.key === coach.program) ? coach.program : ctx.programs[0]?.key || '', days:String(coach.training_days || '').split(',').map(x => x.trim()).filter(x => /^[0-6]$/.test(x)).map(Number)};
-    let at = 0, plan = null, changed = false, daysTouched = a.days.length > 0;
+    let settled = ctx.resume || null, at = 0, plan = null, changed = false, daysTouched = a.days.length > 0;
     const steps = ['you',(m.nutrition || m.weight) && 'goal',m.nutrition && 'targets',m.workouts && 'training'].filter(Boolean);
     const body = () => m.nutrition && !fromCoach;
     const usual = () => {const n = Math.min(6,Math.max(3,ctx.programs.find(p => p.key === a.program)?.days || 4));return USUAL[n]};
@@ -95,22 +96,43 @@ window.FitSetup = (() => {
       };
       if (focus) {host.scrollTop = 0;host.querySelector('h1').focus({preventScroll:true})}
     }
+    const answers = () => {
+      const t = m.nutrition ? FitTargets.review(a,ctx.limits) : {}, lb = x => Number(String(x).replace(',','.')) || null;
+      return {name:a.name,phase:a.goal,weight:lb(a.weight),goal:lb(a.goal === 'maintenance' ? a.weight : a.target),kcal:t.kcal ?? null,protein:t.protein ?? null,fat:t.fat ?? null,program:a.program,days:m.days ? a.days : null};
+    };
+    /* Once the Sheet exists the choices are settled. A setup that stops after that shows what is left, not the form. */
+    function paused(why = '') {
+      host.innerHTML = `<div class="su"><h1 tabindex="-1">Setup isn’t finished yet</h1><p role="alert">${esc(why)} Your answers are safe on this phone.</p>
+        <ul class="su-list su-left">${ctx.left().map(x => `<li${x.done ? ' class="done"' : ''}>${esc(x.label)}<small>${x.done ? 'Saved' : 'Not saved yet'}</small></li>`).join('')}</ul>
+        <p>Check your signal, then tap Try again. It continues where it stopped.</p>
+        <div class="su-go"><button class="primary" type="button" data-again>Try again</button></div>
+        <p class="su-links"><button type="button" data-later>Finish later</button>${ctx.canChange() ? '<button type="button" data-restart>Start over</button>' : ''}</p></div>`;
+      host.querySelector('.su').onclick = e => {
+        const b = e.target.closest('button');if (!b || running) return;
+        if ('again' in b.dataset) finish();
+        if ('later' in b.dataset) ctx.later();
+        if ('restart' in b.dataset) {ctx.forget();settled = null;at = 0;draw()}
+      };
+      host.scrollTop = 0;host.querySelector('h1').focus({preventScroll:true});
+    }
     async function finish() {
-      running = true;
+      running = true;const o = settled || answers();
       host.innerHTML = '<div class="su" aria-live="polite"><h1 tabindex="-1">Setting things up</h1><ul class="su-list"></ul><p>Keep the app open. This usually takes under a minute.</p></div>';
       host.querySelector('h1').focus({preventScroll:true});
       const list = host.querySelector('.su-list'), say = t => {list.querySelector('li:last-child')?.classList.add('done');if (t) list.insertAdjacentHTML('beforeend',`<li>${esc(t)}</li>`)};
-      const t = m.nutrition ? FitTargets.review(a,ctx.limits) : {};
       try {
-        await ctx.finish({name:a.name,phase:a.goal,weight:Number(String(a.weight).replace(',','.')) || null,goal:a.goal === 'maintenance' ? Number(String(a.weight).replace(',','.')) || null : Number(String(a.target).replace(',','.')) || null,
-          kcal:t.kcal ?? null,protein:t.protein ?? null,fat:t.fat ?? null,program:a.program,days:m.days ? a.days : null},say);
-        say('');running = false;ctx.done(a);
+        const result = await ctx.finish(o,say);
+        say('');running = false;if (ctx.here()) ctx.done(o,result);
       } catch (e) {
-        running = false;draw('Setup did not finish: '+(e?.message || e)+' Nothing is lost. Tap Finish setup to try again.',false);
+        running = false;if (!ctx.here()) return;
+        if (settled || !ctx.canChange()) {settled = o;paused(ctx.why(e));return}
+        draw('Setup did not finish: '+ctx.why(e)+' Nothing is lost. Tap Finish setup to try again.',false);
         host.querySelector('.su-error').scrollIntoView({block:'center'});
       }
     }
-    draw();
+    if (!settled) draw();
+    else if (ctx.connected() && ctx.left().every(x => x.done)) finish();
+    else paused();
   }
   return {open, busy:() => running};
 })();
