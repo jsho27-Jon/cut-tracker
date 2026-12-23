@@ -67,7 +67,7 @@ window.FitSetup = (() => {
       host.innerHTML = `<form class="su" novalidate><div class="su-top"><span>Step ${at+1} of ${steps.length}</span><progress max="${steps.length}" value="${at+1}" aria-label="Setup progress"></progress></div>
         ${view[step]()}<p class="su-error" role="alert">${esc(message)}</p>
         <div class="su-go">${at ? '<button type="button" data-back>Back</button>' : ''}<button class="primary" type="submit">${last ? 'Finish setup' : 'Next'}</button></div>
-        ${at ? '' : '<p class="su-links"><button type="button" data-existing>I already have a FitCo Sheet</button><button type="button" data-later>Not now</button></p>'}</form>`;
+        ${at ? '' : '<p class="su-links"><button type="button" data-existing>I already have a Sheet from this app</button><button type="button" data-later>Not now</button></p>'}</form>`;
       const form = host.querySelector('form');
       form.oninput = e => {
         keep(form);
@@ -83,14 +83,14 @@ window.FitSetup = (() => {
         if ('later' in b.dataset) ctx.later();
         if ('existing' in b.dataset) ctx.existing();
       };
-      form.onsubmit = e => {
+      form.onsubmit = async e => {
         e.preventDefault();if (running) return;keep(form);
         const wrong = problem(step);if (wrong) {const p = form.querySelector('.su-error');p.textContent = wrong;p.scrollIntoView({block:'center'});return}
         if (step === 'goal' && m.nutrition) {
           const next = fromCoach ? {...given,burn:0,notes:[]} : FitTargets.suggest(a,ctx.limits);
           if (!plan || JSON.stringify(next) !== JSON.stringify(plan)) {plan = next;changed = false;Object.assign(a,{kcal:String(next.kcal),protein:String(next.protein),fat:String(next.fat)})}
         }
-        if (step === 'targets' && FitTargets.review(a,ctx.limits).low && !confirm(`${Number(a.kcal).toLocaleString()} calories a day is low for most adults. Check with a doctor or dietitian before eating this little. Use this target anyway?`)) return;
+        if (step === 'targets' && FitTargets.review(a,ctx.limits).low && (!await FitcoExtras.ask('That is a low target',`${Number(a.kcal).toLocaleString()} calories a day is low for most adults. Check with a doctor or dietitian before eating this little.`,'Use this target') || running || !form.isConnected)) return;
         if (!last) {at++;draw();return}
         finish();
       };

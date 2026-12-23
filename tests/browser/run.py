@@ -1,15 +1,22 @@
 """Full-app regression tests in Chrome. Fake Google account, Sheet and server. Every other address is blocked.
    python3 tests/browser/run.py --app .
    Each test lists what should happen on the audited commit and after the patches."""
-import argparse,json,os,sys,copy
+import argparse,json,os,sys,copy,datetime
 from harness import *
 a=argparse.ArgumentParser();a.add_argument('--app',required=True);a.add_argument('--expect',choices=['base','patched'],default='patched');a.add_argument('--only',default='');a.add_argument('--shard',default='1/1',help='2/6 runs the second sixth of the tests');A=a.parse_args()
 SHARD,OF=map(int,A.shard.split('/'));assert 1<=SHARD<=OF,'--shard must look like 2/6'
 serve(A.app)
 FLAGS={'combined':True,'nutrition':True,'weight':True,'photos':True,'workouts':True,'progressionModels':True}
+# 3.0 turns these on for everyone. The tests start with them off, so both sides of each switch stay covered.
+EVERYONE=('easySetup','quickFood','effortTargets','groupCheckin','quickSettings','editHistory','roomyHistory','oneLook','settingsList','fewerSteps')
+FLAGS.update({k:False for k in EVERYONE})
 fit=lambda pg:[x for x in pg.frames if 'fitness.html' in x.url][0]
+def answers(s):
+    """In-app questions are answered like browser pop-ups: yes, unless the phone says no. What was asked is kept in .asked."""
+    s.pg.expose_binding('__asked',lambda src,t:(s.asked.append(t),'' if s.no else 'yes')[1])
+    s.pg.add_init_script("setInterval(async()=>{const q=document.querySelector('dialog.fx-ask[open]:not([data-seen])');if(!q||window.__hands)return;q.dataset.seen=1;q.close(await __asked(q.innerText))},120)")
 class Phone:
-    def __init__(s,b,f,**k):s.c=context(b,f,**k);s.c.set_default_timeout(6000);s.pg=s.c.new_page();s.err=[];s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]));s.no=False;s.asked=[];s.pg.on('dialog',lambda d:(s.asked.append(d.message),d.dismiss() if s.no else d.accept()));s.pg.goto(B);s.wait(5000)
+    def __init__(s,b,f,**k):s.c=context(b,f,**k);s.c.set_default_timeout(6000);s.pg=s.c.new_page();s.err=[];s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]));s.no=False;s.asked=[];s.pg.on('dialog',lambda d:(s.asked.append(d.message),d.dismiss() if s.no else d.accept()));answers(s);s.pg.goto(B);s.wait(5000)
     def wait(s,ms):s.pg.wait_for_timeout(ms)
     def js(s,code):return fit(s.pg).evaluate("c=>__t(c)",code)
     def reload(s):s.pg.reload();s.wait(5000)
@@ -175,7 +182,7 @@ def _(b):
     p.pg.evaluate("FitcoShell.go('workout')");p.wait(1500);p.log3(100);eq(p.js('[sessions.length,queue.length>0]'),[1,True]);eq(sheet(f)['workouts'],0,'nothing uploaded yet');f.fail=None;p.reload();p.wait(3000);eq(sheet(f)['workouts'],1,'uploaded once signal returned')
 @test('REL-05 a different Google account is still blocked','pass','pass')
 def _(b):
-    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);f.email='someone.else@example.com';p.pg.reload();p.pg.get_by_text('different FitCo account').first.wait_for(timeout=30000);p.wait(1500);assert p.pg.evaluate("document.querySelector('nav').hidden"),'open'
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);f.email='someone.else@example.com';p.pg.reload();p.pg.get_by_text('set up for a different account').first.wait_for(timeout=30000);p.wait(1500);assert p.pg.evaluate("document.querySelector('nav').hidden"),'open'
 @test('REL-06 a help pop-up left on Workout does not block syncing','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.show();p.js('FitcoExtras.whatsNew(true)');p.wait(500);p.pg.evaluate("FitcoShell.go('today')");p.wait(900);assert not p.pg.evaluate('FitcoShell.busy()'),'app still reports unsaved work'
@@ -426,12 +433,12 @@ def _(b):
     f=Fake(flags={**NEW,'easySetup':False},linked=False);p=Phone(b,f,sheet=False);p.c.add_init_script(QUICK);p.pg.goto(B);p.wait(1500);g=p.pg;g.evaluate("FitcoShell.go('ctSetup')");p.wait(1500)
     ask=lambda:g.evaluate("async()=>{try{return (await document.querySelector('iframe[src^=\"tracker\"]').contentWindow.TrackerBridge.enroll({name:'Alex',mode:'create',url:'',phase:'cut',weight:185,goal:170,kcal:1940,protein:170,fat:60})).status}catch(e){return e.message}}")
     f.fail=lambda q,u,path:'abort' if 'sheets.' in u.netloc and q.method!='GET' else None;assert 'saved on this phone' in ask();f.fail=None;eq(ask(),'ok','second try');eq(sheets(f),1,'Sheets made')
-@test('UX-01 the invite form uses plain choices and switches the short setup on','fail','pass')
+@test('UX-01 the invite form uses plain choices, and new people start with the still background','fail','pass')
 def _(b):
     f=Fake(flags=dict(NEW));f.admin=True;p=Phone(b,f);g=p.pg;g.evaluate("FitcoShell.go('invite')");p.wait(700);g.fill('#fx-in','Sam');g.fill('#fx-ie','sam@example.com');g.locator('[data-grant]').first.check()
     g.click('.fx-start summary');g.select_option('[data-profile=phase]','cut');[g.locator(f'[data-day="{d}"]').check(force=True) for d in(1,4)];g.fill('[data-profile=kcal]','900');g.click('#fx-go');p.wait(300);assert '1,200' in g.inner_text('#fx-out')
     g.fill('[data-profile=kcal]','2100');g.click('#fx-go');g.wait_for_selector('#fx-share');inv=[c[1] for c in f.calls if c[0]=='/admin/invite'];eq(len(inv),1);eq({k:v for k,v in inv[0]['profile'].items() if v},{'phase':'cut','kcal':'2100','training_days':'1,4'})
-    sent=[c[1] for c in f.calls if c[0]=='/admin/flag'];eq({(c['on'],c['email']) for c in sent},{(True,'sam@example.com')});assert {'easySetup','quickFood','effortTargets','groupCheckin','quickSettings'}<={c['key'] for c in sent},sent;eq(p.err,[],'page errors')
+    sent=[c[1] for c in f.calls if c[0]=='/admin/flag'];eq({(c['on'],c['email']) for c in sent},{(True,'sam@example.com')});eq([c['key'] for c in sent],['stillBackground'],'the rest is on for everyone');eq(p.err,[],'page errors')
 @test('UX-06 a saved food is logged from Today in four taps or fewer','fail','pass')
 def _(b):
     f=Fake(flags=dict(NEW));p=Eater(b,f);p.fsetup();p.fj("CT.createcustomfood({name:'Oats',p100:13,c100:68,f100:7,serving:50})");p.pg.evaluate("FitcoShell.go('today')");p.wait(1200)
@@ -614,6 +621,302 @@ def _(b):
     f=Fake(flags=dict(E8));p=Phone.__new__(Phone);p.c=context(b,f,w=320,h=640);p.c.set_default_timeout(6000);p.pg=p.c.new_page();p.err=[];p.no=False;p.asked=[];p.pg.on('dialog',lambda d:d.accept());p.pg.goto(B);p.wait(5000);p.setup('ul');lift(p,3);p.wait(600);x=history(p)
     x.locator('#past-add').click();p.wait(300);eq(x.evaluate(NAMELESS),[]);eq(x.evaluate("Math.max(0,document.documentElement.scrollWidth-innerWidth)"),0);eq(x.evaluate("[...document.querySelectorAll('#m-body input,#m-body button,#m-body select')].filter(e=>e.getBoundingClientRect().height<43.5||e.getBoundingClientRect().right>innerWidth).map(e=>e.outerHTML.slice(0,90))"),[])
     x.locator('#m-act [data-act=cancel]').click();p.show();p.wait(300);x.locator('#fit-date [data-browse=prev]').click();p.wait(400);x.locator('#fit-preview [data-past^=add]').click();p.wait(400);eq(x.locator('#pw-day').input_value(),p.js("(()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(+d)})()"),'opens on the day you were looking at')
+
+# ---- 2.9.0: one look, and a lighter first visit ----
+E9={**E8,'oneLook':True,'stillBackground':True}
+LOOK="""()=>{const vis=e=>e.checkVisibility({visibilityProperty:true})&&e.getBoundingClientRect().height>0,sizes={},main=new Set(),other=[];
+ for(const e of document.querySelectorAll('body *'))if(vis(e)&&!e.closest('svg,canvas,#splash')&&([...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())||/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)))sizes[getComputedStyle(e).fontSize]=(e.id||e.className||e.tagName)+': '+(e.textContent||'').trim().slice(0,30);
+ const food=document.documentElement.dataset.part==='food';for(const e of document.querySelectorAll('button.primary,.btn.pri,.save,.fx-b.pri'+(food?',.btn:not(.soft,.danger,.ghost,.sm)':'')))if(vis(e)&&!e.closest('.meal-actions,#cutCards,.admin-only')&&!e.matches('[data-act=takePhoto],[data-act=switchPhase]')){const c=getComputedStyle(e);main.add([c.backgroundColor,c.backgroundImage,c.color,c.borderTopLeftRadius,c.fontSize,c.fontWeight,c.textTransform].join(' | '));if(e.getBoundingClientRect().height<44)other.push(e.textContent.trim()+' is under 44 px tall')}
+ return {sizes,main:[...main],other}}"""
+def each(p,fn,routes=('today','food','workout','cut','more','history','fitAdmin','ctAdmin','diet','reports','program','prefs','sync')):
+    for route in routes:
+        p.pg.evaluate(f"FitcoShell.go('{route}')");p.wait(900)
+        for x in p.pg.frames:
+            if x==p.pg.main_frame or x.frame_element().is_visible():x.evaluate("()=>document.querySelectorAll('details').forEach(d=>d.open=true)")
+        p.wait(200)
+        for x in p.pg.frames:
+            if x==p.pg.main_frame or x.frame_element().is_visible():fn(route,x)
+        p.pg.evaluate("document.querySelector('#dialog').open&&document.querySelector('#close').click()")
+@test('UI-03 every screen uses at most eight text sizes and one main button, in light and dark','fail','pass')
+def _(b):
+    for theme in('light','dark'):
+        f=Fake(flags=dict(E9));p=Eater(b,f);p.setup('ul');p.fsetup();lift(p,2);p.pg.evaluate(f"localStorage.setItem('fitco-theme','{theme}')");p.reload();sizes,main={},{}
+        def look(route,x):
+            r=x.evaluate(LOOK);eq(r['other'],[],route)
+            for k,v in r['sizes'].items():sizes.setdefault(k,route+' '+v)
+            for k in r['main']:main.setdefault(k,route)
+        each(p,look);p.pg.evaluate("FitcoShell.go('food')");p.wait(900);p.fj("openAdd('lunch')");p.wait(400);look('Add food',food(p.pg));assert len(sizes)<=8,sizes;eq(len(main),1,f'{theme}: {main}');eq(p.err,[],'page errors');p.c.close()
+@test('UI-03 every pop-up has the same shape, title and close button','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E9));f.admin=True;p=Eater(b,f);p.setup('ul');p.fsetup();lift(p,2);g=p.pg;got=[]
+    read=lambda x,box,title:got.append(x.evaluate("([b,t])=>{const q=[...document.querySelectorAll(b)].filter(e=>e.checkVisibility()).pop(),c=getComputedStyle(q),h=getComputedStyle(q.querySelector(t));return [c.borderTopLeftRadius,c.backgroundColor,h.fontSize,h.fontWeight]}",[box,title]))
+    g.evaluate("FitcoShell.go('sync')");p.wait(700);read(g,'#dialog','h2');g.click('#close');g.evaluate("FitcoShell.go('invite')");p.wait(700);read(g,'.fx-card','h2');g.keyboard.press('Escape');p.wait(300);g.evaluate("document.querySelector('.fx-card')?.closest('dialog,.fx-ov,[role=dialog]')?.remove()")
+    g.evaluate("FitcoShell.go('food')");p.wait(900);p.fj("openAdd('lunch')");p.wait(400);read(food(g),'.sheet','.sheet-head h3');p.fj('closeSheet()');x=history(p);p.js("fitPast.editPast(sessions[0].id)");p.wait(400);read(x,'#ovl .modal','#m-title');eq(got[1:],got[:1]*3,'dialog, tool card, food sheet, workout window')
+@test('UI-03 the shared look fits small and large screens','fail','pass')
+def _(b):
+    for w in(320,1440):
+        f=Fake(flags=dict(E9));p=Eater(b,f,w=w,h=900);p.setup('ul');p.fsetup();lift(p,2)
+        each(p,lambda route,x:eq(x.evaluate("()=>[Math.max(0,document.documentElement.scrollWidth-innerWidth),[...document.querySelectorAll('button,.btn')].filter(e=>e.checkVisibility({visibilityProperty:true})&&e.scrollWidth>e.clientWidth+2).map(e=>e.textContent.trim().slice(0,30))]"),[0,[]],f'{route} at {w} px'));p.c.close()
+@test('PWA-02 a new person sees a still picture and downloads no video, and can turn motion on','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E9));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=p.c.new_page();p.err=[];size={};p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000);p.setup('ul') if False else None
+    assert not [u for u in size if u.endswith('.mp4')],size;assert [u for u in size if 'still0' in u],'no still picture';total=sum(size.values());assert total<2_600_000,(total,sorted(((n,u[-24:]) for u,n in size.items()),reverse=True)[:6])
+    p.pg.evaluate("(localStorage.setItem('tfc-view-'+FitcoFlags.me().email+'-motion','subtle'),location.reload())");p.wait(4000);assert [u for u in size if u.endswith('.mp4')],'motion can be switched on'
+
+@test('UX-09 food logged from Today is saved to today, even if Food was left on yesterday','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E9));p=Eater(b,f);p.setup('ul');p.fsetup();g=p.pg;p.fj("CT.createcustomfood({name:'Oats',p100:13,c100:68,f100:7,serving:50})");n=lambda d:p.fj(f"entriesFor(addDays(todayStr(),{d})).length")
+    for k,way in enumerate(('#page button.action:text-is("Log food")','#page button:has-text("Log your first food")')):
+        p.fj("(()=>{for(const e of entriesFor(todayStr()))CT.deleteentry(e.id)})()");g.evaluate("FitcoShell.go('food')");p.wait(700);p.fj("ACT.dayPrev()");p.wait(400);g.evaluate("FitcoShell.go('today')");p.wait(1000)
+        g.locator(way).first.click();p.wait(1200);eq(food(g).locator('.sheet').count(),1,'the search opens');eq('Yesterday' in food(g).locator('.sheet').inner_text(),False,'no other date named')
+        food(g).locator('.sheet :text("Oats")').first.click();p.wait(600);food(g).locator('#go').click();p.wait(700);eq((n(0),n(-1)),(1,0),way)
+    p.fj("ACT.dayPrev()");p.wait(400);p.fj("openAdd('lunch')");p.wait(400);assert 'Add to Lunch · Yesterday' in food(g).locator('.sheet').inner_text();food(g).locator('.sheet :text("Oats")').first.click();p.wait(600);assert 'Yesterday' in food(g).inner_text('#go'),food(g).inner_text('#go')
+    food(g).locator('#go').click();p.wait(700);eq((n(0),n(-1)),(1,1),'an earlier day can still be filled in');eq(p.err,[],'page errors')
+
+# ---- 2.91.0: the settings list ----
+E10={**E9,'settingsList':True}
+def settled(b,admin=False,flags=None,**k):
+    f=Fake(flags=dict(flags or E10));f.admin=admin;p=Eater(b,f,**k);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.setSchedule([1,2,4,5])");p.wait(1200);g.evaluate("FitcoShell.go('more')");p.wait(1200);return f,p,g
+seen=lambda g:g.evaluate("[...document.querySelectorAll('.st-row')].filter(e=>e.checkVisibility()).map(e=>e.querySelector('.st-name').textContent)")
+value=lambda g,row:g.inner_text(f'[data-row="{row}"] [data-value]')
+@test('UX-08 settings is one short list, each setting once, with its value','fail','pass')
+def _(b):
+    f,p,g=settled(b);rows=seen(g);eq(len(rows),len(set(rows)),'no setting twice');assert len(rows)<=20,rows;eq(g.locator('#page details').count(),0,'no folders')
+    eq([value(g,r) for r in('days','program','prefs','sync','sheet','notifications')],['Mon, Tue, Thu, Fri','Upper / Lower','System','Up to date','Connected','Off']);assert value(g,'diet').endswith(' kcal'),value(g,'diet')
+    assert not [r for r in rows if r in('Invite a client','People & features','Support inbox','Activity log')],'coach tools hidden from clients'
+    g.click('[data-row=prefs]');p.wait(500);g.select_option('#theme','light');eq(g.locator('#dialog [data-go]').count(),0,'appearance holds only appearance');g.click('#close');p.wait(500);eq(value(g,'prefs'),'Light','value follows the change')
+    g.click('.st-who');p.wait(400);g.fill('#first-name','Robin');g.keyboard.press('Escape');g.evaluate("FitcoShell.go('more')");p.wait(700);assert 'Robin' in g.inner_text('.st-who'),'name';eq(p.err,[],'page errors')
+@test('UX-08 every settings row opens something, and Back returns to the list','fail','pass')
+def _(b):
+    f,p,g=settled(b,admin=True);skip=('Sign out','Leave The Fit Company','Install the app','Check for updates','Check food and progress','Check workouts','Activity log','Support inbox');rows=[r for r in seen(g) if r not in skip];assert 'People & features' in rows,rows
+    for name in rows:
+        g.evaluate("FitcoShell.go('more')");p.wait(500);g.locator('.st-row',has=g.locator(f'.st-name:text-is("{name}")')).first.click();p.wait(1300)
+        now=g.evaluate("({pop:document.querySelector('#dialog').open||!!document.querySelector('.fx-card'),list:!!document.querySelector('#page .st-group')&&!document.querySelector('#page').hidden})");assert now['pop'] or not now['list'],name+' did nothing'
+        for _ in range(3):
+            if g.evaluate("!!document.querySelector('.fx-card')"):g.locator('.fx-x').first.click();p.wait(400)
+        if g.evaluate("document.querySelector('#dialog').open"):g.keyboard.press('Escape');p.wait(500);assert g.locator('#page .st-group').first.is_visible(),'back from '+name
+    eq(p.err,[],'page errors')
+@test('UX-08 settings search understands everyday words, and waiting changes show','fail','pass')
+def _(b):
+    f,p,g=settled(b)
+    for word,want in dict(macros='Daily targets',dark='Appearance',missed='Workout history',push='Reminders',library='Program and exercises',share='Google Sheet',bug='Report a problem').items():
+        g.fill('#search',word);p.wait(120);assert want in seen(g),(word,seen(g))
+    g.fill('#search','zzzz');p.wait(120);assert g.is_visible('.st-none') and not seen(g);g.fill('#search','');p.wait(120);assert 'Refresh access' not in seen(g) and 'Training days' in seen(g)
+    p.c.set_offline(True);p.fj("CT.upsertdaily(todayStr(),{weight:'184'})");p.wait(500);g.evaluate("FitcoShell.go('more')");p.wait(700);assert 'waiting' in value(g,'sync'),value(g,'sync');p.c.set_offline(False);p.wait(2500);p.fj("syncNow('retry')");p.wait(2500);g.evaluate("FitcoShell.go('more')");p.wait(700);eq(value(g,'sync'),'Up to date')
+    f.fail=lambda q,u,path:'abort' if q.method!='GET' and 'sheets.' in u.netloc else None;p.fj("CT.upsertdaily(todayStr(),{weight:'183'})");p.wait(600);g.evaluate("FitcoShell.go('more')");p.wait(500);assert re.fullmatch(r'\d+ waiting',value(g,'sync')),'online with Google down: '+value(g,'sync');eq(p.err,[],'page errors')
+@test('UX-08 help directions match the settings list, and switching it off brings back the folders','fail','pass')
+def _(b):
+    f,p,g=settled(b);g.evaluate("FitcoShell.go('wiki')");p.wait(900);assert 'false' not in g.evaluate("[...document.querySelectorAll('#wiki-results p')].map(e=>e.textContent)"),'a switched-off feature leaves no word behind';g.fill('#wiki-search','more');p.wait(300);said=' '.join(t for t in g.evaluate("[...document.querySelectorAll('#wiki-results p')].map(e=>e.textContent)") if not re.match(r'\d+\.\d+\.\d+ •',t));assert 'More →' in said and not re.search('Account settings|My plan|App settings|My profile',said),re.search('.{40}(Account settings|My plan|App settings|My profile).{20}',said);p.c.close()
+    f,p,g=settled(b,flags=E9);assert g.locator('#page .folder').count()>3 and g.locator('.st-row').count()==0,'folders are back'
+@test('UX-08 settings fits small and large screens with readable targets','fail','pass')
+def _(b):
+    for w in(320,412,1440):
+        f,p,g=settled(b,admin=True,w=w,h=900);eq(g.evaluate("()=>[Math.max(0,document.documentElement.scrollWidth-innerWidth),[...document.querySelectorAll('.st-row,.st-who')].filter(e=>e.checkVisibility()&&(e.scrollWidth>e.clientWidth+1||e.clientHeight<48)).map(e=>e.textContent)]"),[0,[]],f'{w} px')
+        eq(g.evaluate("[...document.querySelectorAll('.st-name')].filter(e=>getComputedStyle(e).textAlign!=='left').length"),0,'labels line up');p.c.close()
+
+# ---- 2.92.0: what broke, and fewer steps every day ----
+E11={**E10,'fewerSteps':True}
+class Coach(Fake):
+    """An admin with two people and one open report."""
+    admin=True
+    def handle(s,route):
+        q=route.request;u=U.urlsplit(q.url);now=int((time.time()+86400*SHIFT)*1000);mod={k:True for k in('combined','nutrition','weight','photos','workouts')}
+        who=lambda e,n,a:{'email':e,'name':n,'admin':a,'last':now-6e5,'apps':{},'flags':mod,'revision':1,'versions':{},'sheet':''}
+        give={'/admin/users':{'users':[who(s.email,'Coach',True),who('sam@example.com','Sam',False),who('riley@example.com','Riley',False)]},
+              '/admin/support':{'unresolved':1,'reports':[{'id':'r1','t':now-36e5,'note':'My protein shows 0.','email':'sam@example.com','status':'open','ua':'Phone','app':'tracker','version':'2'}]}}.get(u.path)
+        if u.netloc.startswith('fitco-push.') and q.method=='POST' and give:return route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','content-type':'application/json'},body=json.dumps({'ok':True,**give}))
+        return super().handle(route)
+def daily(b,flags=None,admin=False,cls=Fake,**k):
+    f=cls(flags=dict(flags or E11));f.admin=admin;p=Eater(b,f,**k);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.setSchedule([0,1,2,3,4,5,6])");p.wait(700);g.evaluate("FitcoShell.go('today')");p.wait(900);return f,p,g
+def back(p):p.pg.evaluate("history.back()");p.wait(600)
+route=lambda g:g.evaluate("document.documentElement.dataset.view")
+def enter(p,n):p.js("(()=>{let n=%d;for(const e of dayExercises()){const x=dd()[e.id]={};for(let i=0;i<setsFor(e)&&n>0;i++,n--)x['m'+i]={w:'100',r:'9'}}saveDraft();renderList();updateCount()})()"%n);p.wait(200)
+def weighed(p,rows):
+    """rows: days ago to weight."""
+    for d,w in rows:p.fj("CT.upsertdaily(addDays(todayStr(),%d),{weight:%s})"%(-d,w))
+@test('UX-10 the phone\'s Back closes an open note and nothing else','fail','pass')
+def _(b):
+    f,p,g=daily(b,admin=True);g.mouse.click(200,300);p.wait(300)
+    for what in('invite','report','install','leave'):
+        g.evaluate("FitcoShell.go('more')");p.wait(500);g.mouse.click(5,300);g.evaluate(f"FitcoShell.go('{what}')");p.wait(700);eq(g.locator('#fx').count(),1,what+' opens');back(p)
+        eq((g.locator('#fx').count(),route(g),g.evaluate("document.querySelector('#dialog').open")),(0,'more',False),what)
+    eq(p.err,[],'page errors')
+@test('UX-11 an open workout review never covers another screen, and the sets stay','fail','pass')
+def _(b):
+    f,p,g=daily(b);g.evaluate("FitcoShell.go('workout')");p.wait(700);enter(p,5);p.js("reviewFinish()");p.wait(300);eq(fit(g).locator('#ovl').is_visible(),True)
+    g.evaluate("FitcoShell.go('today')");p.wait(600);g.evaluate("FitcoShell.go('history')");p.wait(700);eq(fit(g).locator('#ovl').is_visible(),False,'History is not covered');g.evaluate("FitcoShell.go('workout')");p.wait(600);eq(p.js("collect().sets.length"),5,'sets kept');eq(p.err,[],'page errors')
+@test('UX-12 an error about one screen does not follow you to the next, and goes once it is fixed','fail','pass')
+def _(b):
+    f,p,g=daily(b);shows=lambda:food(g).locator('#banner').is_visible();bad=lambda:(g.evaluate("FitcoShell.go('cut')"),p.wait(600),food(g).locator('[data-act=saveWeigh]').click(),p.wait(300),eq(shows(),True,'the error shows'))
+    bad();g.evaluate("FitcoShell.go('food')");p.wait(600);eq(shows(),False,'gone on Food')
+    bad();food(g).fill('#wWeight','181');p.wait(200);eq(shows(),False,'gone once a weight is typed')
+    p.fj("showBanner('Sync paused.',()=>0)");g.evaluate("FitcoShell.go('food')");p.wait(600);eq(shows(),True,'a sync problem stays');eq(p.err,[],'page errors')
+@test('UX-13 Progress gives one verdict, from the same dates, and asks for a weigh-in when there is none','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'smartTargets':True,'checkinEvidence':False});day=lambda n:p.fj("addDays(todayStr(),%d)"%n)
+    p.fj("(()=>{for(const r of Object.values(T('Phases')))delete T('Phases')[r.id];putRec('Phases',{id:'p0',startDate:addDays(todayStr(),-60),phase:'cut'});CT.updatesettings({photo_anchor_date:addDays(todayStr(),-10),smart_done:''});for(let d=0;d<30;d++)CT.addentry({day:addDays(todayStr(),-d),meal:'lunch',grams:100,food:{id:'x',name:'X',p100:10,c100:10,f100:1}})})()")
+    # losing fast until ten days ago, then right on pace
+    weighed(p,[(d,190-(24-d)*.3 if d>10 else 185.8-(10-d)*.1) for d in range(24,-1,-1)]);g.evaluate("FitcoShell.go('cut')");p.wait(900);cards=lambda:[c for c in('smart','pace') if food(g).locator(f'[data-card={c}]').count()]
+    eq(cards(),['smart'],'one card');t=food(g).locator('[data-card=smart]').inner_text();assert p.fj("shortDate(todayStr())") in t,t;assert 'lost this week' not in food(g).locator('[data-card=avg]').inner_text()
+    p.fj("(CT.updatesettings({smart_done:lastCheckin(todayStr())}),render())");p.wait(300);eq(cards(),['pace'],'after an answer, only the pace');assert 'consider' not in food(g).locator('[data-card=pace]').inner_text(),'no second advice'
+    p.fj("(()=>{CT.updatesettings({smart_done:''});for(let d=0;d<12;d++)CT.deletedaily(addDays(todayStr(),-d));render()})()");p.wait(300);eq(cards(),['smart'])
+    eq(food(g).locator('[data-act=smartApply]').count(),0,'nothing to apply without a recent weigh-in');assert 'Weigh in this week' in food(g).locator('[data-card=smart]').inner_text();eq(p.err,[],'page errors')
+@test('UX-14 a workout under way keeps its place, and a finished one opens at the top','fail','pass')
+def _(b):
+    f,p,g=daily(b);g.evaluate("FitcoShell.go('workout')");p.wait(700);enter(p,6)
+    # A real scroll gesture. Chrome puts a scripted scroll back by itself, which hides the bug.
+    for via in('food','today','history'):
+        p.js("scrollTo(0,0)");p.wait(200);g.mouse.move(200,400);g.mouse.wheel(0,1400);p.wait(400);at=p.js("scrollY");assert at>900,at
+        g.evaluate("k=>FitcoShell.go(k)",via);p.wait(700);g.evaluate("FitcoShell.go('workout')");p.wait(900);assert abs(p.js("scrollY")-at)<50,(via,at,p.js("scrollY"))
+    p.js("save()");p.wait(900);g.evaluate("FitcoShell.go('today')");p.wait(600);g.evaluate("FitcoShell.go('workout')");p.wait(700);eq(p.js("scrollY"),0);eq(p.err,[],'page errors')
+@test('UX-15 the finished invitation scrolls into view, with Send invite on a short phone','fail','pass')
+def _(b):
+    f,p,g=daily(b,admin=True);g.set_viewport_size({'width':390,'height':640});g.evaluate("FitcoShell.go('invite')");p.wait(500);g.fill('#fx-in','Sam');g.fill('#fx-ie','sam@example.com');g.on('dialog',lambda d:d.accept());g.locator('#fx-go').click();g.wait_for_selector('#fx-share');p.wait(500)
+    r=g.evaluate("(r=>[r.top,r.bottom])(document.querySelector('#fx-share').getBoundingClientRect())");assert 0<=r[0] and r[1]<=640,r;eq(g.evaluate("document.activeElement.id"),'fx-out');eq(p.err,[],'page errors')
+@test('UX-16 with an expired sign-in, one tap on Today signs in and uploads','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'smartReminders':True});g.evaluate("localStorage.setItem('fitco_auth_token',JSON.stringify({t:'old',exp:Date.now()-864e5}))");p.fj("CT.upsertdaily(todayStr(),{weight:181})");p.reload();p.wait(1200)
+    card=g.locator('#page .box:has-text("Changes are waiting")');eq(card.locator('button.primary').inner_text(),'Sign in to upload');card.locator('button.primary').click();p.wait(4000);eq(card.count(),0,'the card is gone');eq([r[1] for r in f.tabs['CT_Daily'][1:] if r and r[0]],['181'],'uploaded')
+@test('UX-17 a finished workout shows every record, what comes next, and the way back','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'prCheers':True,'lastDone':True,'completedDayOnly':True});[lift(p,d,100) for d in(9,7,5,4)];g.evaluate("FitcoShell.go('workout')");p.wait(600);p.js("(()=>{fitDates.open();view=state.dayIdx;dayExercises().forEach(e=>{const x=dd()[e.id]={};for(let i=0;i<setsFor(e);i++)x['m'+i]={w:'120',r:String(e.hi)}});return save()})()");p.wait(1500)
+    box=fit(g).locator('#finished-today');n=p.js("PG[(state.dayIdx+PG.length-1)%PG.length].ex.length");eq(box.locator('.won li').count(),n,'one line per record');t=box.inner_text();assert 'Next workout' in t and p.js("PG[state.dayIdx].name") in t and 'Tomorrow' in t,t
+    assert all(fit(g).evaluate("[...document.querySelectorAll('#finished-today .won li')].map(e=>e.scrollWidth<=e.clientWidth)"));box.locator('text=Back to Today').click();p.wait(700);eq(route(g),'today');eq(p.err,[],'page errors')
+@test('UX-18 finishing asks the check-in first and ends with Save workout','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'adaptiveTraining':True});p.js("putSettings({...settings,vp:{...settings.vp,adaptive:true}})");g.set_viewport_size({'width':390,'height':740});g.evaluate("FitcoShell.go('workout')");p.wait(600);fill_sets(p);q=fit(g).locator('#ovl [data-group-ask]').first;b1=q.bounding_box();assert b1 and b1['y']+b1['height']<740,b1
+    eq(fit(g).locator('#ovl .fx-sets').get_attribute('open'),None,'sets are folded');btn=fit(g).locator('#m-act [data-act=fxfinish]');eq(btn.inner_text(),'Save workout');btn.click();p.wait(900);eq(p.js("mySessions().length"),1);eq(p.err,[],'page errors')
+@test('UX-19 weighing in from Today takes one tap and stays on Today','fail','pass')
+def _(b):
+    f,p,g=daily(b);w=lambda:p.fj("T('Daily')[todayStr()]?.weight??null");go=lambda:(g.evaluate("FitcoShell.go('weigh')"),p.wait(500))
+    p.fj("CT.deletedaily(todayStr())");go();eq((route(g),g.evaluate("document.activeElement.id")),('today','w-lb'));g.click('#weigh-here button');p.wait(300);assert 'weight' in g.inner_text('#w-msg');g.keyboard.type('5');g.click('#weigh-here button');p.wait(400);assert 'looks off' in g.inner_text('#w-msg');eq(w(),None,'a wrong number is not saved')
+    g.fill('#w-lb','181');g.focus('#weigh-here button');g.keyboard.press('Space');p.wait(900);eq(float(w()),181.0,'saved from the keyboard');go();g.fill('#w-lb','181.4');g.keyboard.press('Enter');p.wait(900);eq((route(g),g.evaluate("document.querySelector('#dialog').open"),float(w())),('today',False,181.4));go();eq(g.input_value('#w-lb'),'181.4','today can be corrected');yes=p.fj('addDays(todayStr(),-1)');g.fill('#w-day',yes);g.fill('#w-lb','182');g.keyboard.press('Enter');p.wait(800);eq((float(p.fj(f"T('Daily')['{yes}'].weight")),float(w())),(182.0,181.4),'an earlier day is saved to that day');go()
+    g.click('[data-go=weighFull]');p.wait(900);eq(route(g),'weigh');eq(food(g).locator('[data-draft="w.waist"]').is_visible(),True);p.wait(1500);assert [r for r in f.tabs['CT_Daily'][1:] if r and r[1]=='181.4'],'uploaded';eq(p.err,[],'page errors')
+@test('UX-20 History opens on the latest workout, ready to fix','fail','pass')
+def _(b):
+    f,p,g=daily(b);[lift(p,d) for d in(12,10,9,7,5,4,2)];history(p);h=fit(g).locator('#hist details').first;top=h.bounding_box()['y'];assert top<620,top;eq(fit(g).locator('#hist details').count(),5);h.locator('summary').click();p.wait(300);eq(h.locator('[data-past^=edit]').is_visible(),True)
+    fit(g).locator('#hist-more').click();p.wait(300);eq(fit(g).locator('#hist details').count(),7);eq(p.err,[],'page errors')
+@test('UX-21 Log food is ready to type, with repeats below','fail','pass')
+def _(b):
+    f,p,g=daily(b);p.fj("CT.createcustomfood({name:'Oats',p100:13,c100:68,f100:7,serving:50})");g.evaluate("FitcoShell.go('logFood')");p.wait(1200);w=food(g);eq(w.evaluate("document.activeElement.id"),'q');y=lambda q:w.locator(q).first.bounding_box()['y']
+    eq(w.locator('.sheet input,.sheet select').first.get_attribute('id'),'q','first on the page');assert y('#q')<y('.meal-shortcuts,#addMeal');g.keyboard.type('Oa');p.wait(500);assert w.locator('.sheet :text("Oats")').first.is_visible();w.select_option('#addMeal','snack');p.wait(200);assert 'Add to Snack' in w.locator('.sheet h3').inner_text();eq(p.err,[],'page errors')
+@test('UX-22 a food starts with the amount you had last time','fail','pass')
+def _(b):
+    f,p,g=daily(b);p.fj("(()=>{const r=CT.createcustomfood({name:'Chicken',p100:31,c100:0,f100:4,serving:100}),food=r.food||r;for(const [d,m,grams,unit] of [[3,'lunch',150,'g'],[1,'supper',187,'g']])CT.addentry({day:addDays(todayStr(),-d),meal:m,grams,unit,food})})()")
+    g.evaluate("FitcoShell.go('logFood')");p.wait(1000);food(g).locator('.sheet .res:has-text("Chicken")').first.click();p.wait(500);eq((food(g).input_value('#qty'),food(g).input_value('#unit')),('187','g'));food(g).locator('#go').click();p.wait(600);eq(p.fj("entriesFor(todayStr()).map(e=>+e.grams)"),[187]);eq(p.err,[],'page errors')
+@test('UX-23 a check mark fills in last time\'s reps for that set, or the low end once the weight goes up','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'swiftSets':True,'liftHistory':True,'tapSet':True});p.js("(setTools={...setTools,checks:1},ls.set('tfc-set-tools',setTools))");lift(p,9,100,'hi-1-i');[lift(p,d,100) for d in(8,6,5)];g.evaluate("FitcoShell.go('workout')");p.wait(700);eq(p.js("view"),0)
+    e=p.js("(e=>({id:e.id,lo:e.lo,hi:e.hi,w:targetW(e,0)}))(PG[0].ex[0])");eq(e['w'],100,'same weight again');reps=lambda i:fit(g).locator(f'input[data-ex="{e["id"]}"][data-k=m][data-i="{i}"][data-f=r]')
+    eq([reps(i).get_attribute('placeholder') for i in(0,1)],[str(e['hi']-1),str(e['hi']-2)]);fit(g).locator(f'[data-done="{e["id"]}"][data-slot="1"]').click();p.wait(400);eq(p.js(f"dd()['{e['id']}'].m1.r"),str(e['hi']-2))
+    p.js(f"(state.targets['{e['id']}'].w=state.targets['{e['id']}'].w.map(x=>x+5),renderList())");p.wait(200);eq(reps(0).get_attribute('placeholder'),str(e['lo']),'heavier than last time');eq(p.err,[],'page errors')
+@test('UX-24 Today shows a workout under way and continues it','fail','pass')
+def _(b):
+    f,p,g=daily(b);g.evaluate("FitcoShell.go('workout')");p.wait(600);enter(p,5);n=p.js("PG[view].ex.reduce((a,e)=>a+setsFor(e)+e.drops,0)");g.evaluate("FitcoShell.go('today')");p.wait(900);t=f'Continue workout · 5 of {n} sets'
+    assert t in g.inner_text('#day-plan'),g.inner_text('#day-plan');eq(g.locator('#training button').first.inner_text(),t);g.locator('#training button').first.click();p.wait(700);eq((route(g),p.js("collect().sets.length")),('workout',5));eq(p.err,[],'page errors')
+@test('UX-25 a report can be answered by email and opens that person','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'supportInbox':True,'peopleV2':True},cls=Coach,admin=True);g.evaluate("FitcoShell.go('support')");p.wait(900);g.locator('.support-list summary').first.click();p.wait(200);assert g.get_attribute('.support-list a[href^=mailto]','href').startswith('mailto:sam@example.com?subject=')
+    g.click('[data-their-page]');p.wait(900);eq([x for x in g.locator('.pp-person').evaluate_all("l=>l.filter(e=>!e.hidden).map(e=>e.innerText)") if 'sam@example.com' in x]!=[],True);eq(p.err,[],'page errors')
+@test('UX-26 Back from a person\'s page returns to the list, then to settings','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'peopleV2':True},cls=Coach,admin=True);g.locator('nav button',has_text='More').click();p.wait(700);g.locator('.st-row',has_text='People & features').click();p.wait(900);g.locator('[data-open="1"]').click();p.wait(400);eq(g.locator('.pp-list').is_visible(),False)
+    back(p);eq((g.locator('.pp-list').is_visible(),g.evaluate("document.activeElement.dataset.open")),(True,'1'),'the list');back(p);p.wait(400);eq((g.evaluate("document.querySelector('#dialog').open"),route(g)),(False,'more'),'then settings');eq(p.err,[],'page errors')
+@test('UX-27 a change that uploads normally never shows the waiting card, and switching off brings the old steps back','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'smartReminders':True});card=g.locator('#page .box:has-text("Changes are waiting")');g.evaluate("FitcoShell.go('weigh')");p.wait(400);g.fill('#w-lb','180');g.keyboard.press('Enter');p.wait(250);eq(card.count(),0);p.wait(1500);eq(card.count(),0)
+    f2,p2,g2=daily(b,flags=E10);g2.evaluate("FitcoShell.go('weigh')");p2.wait(900);eq(route(g2),'weigh','off: Weigh in opens Progress');eq(p2.err,[],'page errors')
+
+# ---- 3.0.0: one app ----
+SHOWN="""()=>{const all=(d,ox,oy)=>{const out=[];for(const e of d.querySelectorAll('body *')){if(e.children.length&&![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;if(e.checkVisibility({visibilityProperty:true})&&!['SCRIPT','STYLE','OPTION'].includes(e.tagName))out.push([...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join(' ').trim())}for(const i of d.querySelectorAll('iframe'))if(i.checkVisibility())out.push(...all(i.contentDocument));return out};return all(document).filter(Boolean)}"""
+FILLED="(()=>{const f=CT.createcustomfood({name:'Oats',p100:13,c100:68,f100:7,serving:50}),food=f.food||f;for(let d=20;d>=0;d--){const day=addDays(todayStr(),-d);CT.addentry({day,meal:'breakfast',grams:60+d,food});CT.upsertdaily(day,{weight:185-(20-d)*.1})}})()"
+def used(b,**k):
+    f,p,g=daily(b,**k);p.fj(FILLED);[lift(p,d) for d in(16,14,13,11,9,7,6,4,2)];g.evaluate("FitcoShell.go('today')");p.wait(900);return f,p,g
+@test('UX-28 every settings row opens a screen with the same name','fail','pass')
+def _(b):
+    f,p,g=daily(b,admin=True,cls=Coach);g.locator('nav button',has_text='More').click();p.wait(700);rows=[r for r in seen(g) if r not in('Sign out','Check for updates','Check food and progress','Check workouts')];bad=[]
+    for name in rows:
+        g.locator('.st-row',has=g.locator(f'.st-name:text-is("{name}")')).click();p.wait(900)
+        title=g.evaluate("(document.querySelector('.fx-card h2')||(document.querySelector('#dialog').open?document.querySelector('#dialog :is(h1,h2)'):document.querySelector('#screen'))).textContent.trim()")
+        if title!=name:bad.append((name,title))
+        x=g.locator('.fx-x');x.click() if x.count() else g.click('#close') if g.evaluate("document.querySelector('#dialog').open") else None;p.wait(300);g.locator('nav button',has_text='More').click();p.wait(500)
+    eq(bad,[]);assert len(rows)>15,rows;eq(p.err,[],'page errors')
+@test('UX-29 dates are written one way on every screen','fail','pass')
+def _(b):
+    f,p,g=used(b);bad=[];pat=re.compile(r"\d{4}-\d{2}-\d{2}|\b\d{1,2}/\d{1,2}(/\d{2,4})?\b(?! *(days|food|sets|reps))|T\d{2}:\d{2}|, "+str(datetime.date.today().year)+r"\b")
+    for k in('today','food','workout','cut','insights','trends','reports','history','diet','program','fitAdmin','ctAdmin','notifications','sync'):
+        g.evaluate(f"FitcoShell.go('{k}')");p.wait(900);bad+=[(k,t[:90]) for t in g.evaluate(SHOWN) if pat.search(t) and not re.fullmatch(r"\d+ ?/ ?\d+(\.\d+)?.*",t)]
+    eq(bad,[]);eq(p.err,[],'page errors')
+@test('UX-30 one title in one place, one side edge, and a tab is always lit','fail','pass')
+def _(b):
+    f,p,g=used(b);place=set();edges=set();p.fj("syncNow('x')");p.wait(3000)
+    for k in('food','workout','cut','trends','more','history','diet','program','fitAdmin','ctAdmin','notifications'):
+        g.evaluate(f"FitcoShell.go('{k}')");p.wait(900);place.add(tuple(g.evaluate("(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return [Math.round(r.left),Math.round(r.top+r.height/2),c.fontSize,c.fontWeight]})(document.querySelector('#screen'))")))
+        eq(g.locator('nav [aria-current=page]').count(),1,k+': one lit tab')
+        for fr in g.frames:
+            if fr!=g.main_frame and not fr.frame_element().is_visible():continue
+            edges|={tuple(x) for x in fr.evaluate("[...document.querySelectorAll('.box,.card,.panel,.ex,.analytics section,.st-group>div')].filter(e=>e.checkVisibility()&&!e.parentElement.closest('.box,.card,.panel,.ex')).map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[Math.round(r.left),Math.round(innerWidth-r.right)])")}
+    eq(len(place),1,place);eq(edges,{(16,16)});g.locator('nav button',has_text='More').click();p.wait(500);g.locator('.st-row',has_text='Daily targets').click();p.wait(800);eq(g.inner_text('nav [aria-current=page]').strip(),'More');eq(p.err,[],'page errors')
+@test('UX-31 every pop-up rests on the tabs, has an X, and the tabs still work','fail','pass')
+def _(b):
+    f,p,g=used(b);tabs=g.evaluate("document.querySelector('main').getBoundingClientRect().bottom");seen_=[]
+    def edge(fr,q,what):
+        r=fr.locator(q).bounding_box();seen_.append((what,round(r['x']),abs(r['y']+r['height']-tabs)<=3));assert fr.locator(q+' [aria-label=Close]').first.is_visible(),what
+    g.evaluate("FitcoShell.go('weigh')");p.wait(500);r=g.locator('#dialog').bounding_box();seen_.append(('dialog',round(r['x']),abs(r['y']+r['height']-tabs)<=3));eq(g.locator('#close').is_visible(),True)
+    x=g.locator('nav button',has_text='Food').bounding_box();g.mouse.click(x['x']+x['width']/2,x['y']+20);p.wait(900);eq((route(g),g.evaluate("document.querySelector('#dialog').open")),('food',False),'a tab works while a pop-up is open')
+    p.fj("(openAdd('lunch'),1)");p.wait(500);edge(food(g),'.sheet','food');p.fj('(closeAllSheets(),1)');g.evaluate("FitcoShell.go('report')");p.wait(500);edge(g,'.fx-card','note');g.fill('#fx-note','It froze');g.locator('nav button',has_text='Workout').click();p.wait(900);eq((g.locator('#fx').count(),route(g)),(0,'workout'))
+    g.evaluate("FitcoShell.go('report')");p.wait(400);eq(g.input_value('#fx-note'),'It froze','typed words are kept');g.locator('.fx-x').click();enter(p,3);p.js('reviewFinish()');p.wait(400);edge(fit(g),'#ovl .modal','workout');fit(g).locator('#m-x').click();p.wait(300);eq((fit(g).locator('#ovl').is_visible(),p.js('collect().sets.length')),(False,3))
+    eq({x[1:] for x in seen_},{(0,True)},seen_);eq(p.err,[],'page errors')
+@test('UX-32 one orange button on a screen, and removing things is never orange','fail','pass')
+def _(b):
+    f,p,g=used(b);ORANGE="[...document.querySelectorAll('button')].filter(e=>e.checkVisibility()&&/^(rgb\\(255, 160, 82\\))$/.test(getComputedStyle(e).backgroundColor)&&!e.closest('.disabled')).map(e=>e.textContent.trim())"
+    many={}
+    for k in('today','food','workout','cut','trends','reports','history','diet','program','notifications'):
+        g.evaluate(f"FitcoShell.go('{k}')");p.wait(800);n=[x for fr in g.frames if fr==g.main_frame or fr.frame_element().is_visible() for x in fr.evaluate(ORANGE)]
+        if len(n)>1:many[k]=n
+    eq(many,{});g.evaluate("FitcoShell.go('leave')");p.wait(500);eq([x for x in g.evaluate(ORANGE) if 'Remove' in x],[]);eq(p.err,[],'page errors')
+@test('UX-33 no builder words on any screen a client sees','fail','pass')
+def _(b):
+    f,p,g=used(b);pat=re.compile(r"\bmodules?\b|\bgrants?\b|valid reps|(?-i:\bHOLD\b)|browser quota|\bWiki\b|\bFitCo\b|\b1 drops\b|\boverrides?\b",re.I);bad=[]
+    for k in('today','food','workout','cut','insights','trends','reports','history','diet','program','progression','fitAdmin','ctAdmin','notifications','more','sync','wiki','leave','report'):
+        g.evaluate("document.querySelector('#fx')?.remove()");g.evaluate(f"FitcoShell.go('{k}')");p.wait(700)
+        for fr in g.frames:fr.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
+        p.wait(150);bad+=[(k,t[:100]) for t in g.evaluate(SHOWN) if pat.search(t)]
+    eq(bad,[]);eq(p.err,[],'page errors')
+@test('UX-34 the first set shows without scrolling on a short phone','fail','pass')
+def _(b):
+    f,p,g=daily(b);g.set_viewport_size({'width':390,'height':740});g.evaluate("FitcoShell.go('workout')");p.wait(900);fr=fit(g);low=fr.evaluate("Math.min(innerHeight,document.querySelector('#savebar').getBoundingClientRect().top)");r=fr.locator('#list .row').first.bounding_box();top=g.locator('iframe:visible').bounding_box()['y'];assert r['y']+r['height']<=top+low,(r,top,low)
+    enter(p,3);eq(fr.evaluate("Math.round(parseFloat(document.querySelector('#h-bar i').style.width))>0"),True);assert re.match(r'Week 1 of \d',fr.inner_text('#h-line'));eq(p.err,[],'page errors')
+@test('UX-35 each setting has one home: Food and Workout settings do not repeat it','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**E11,'adaptiveTraining':True});sect=lambda fr:[x.split('\n')[0] for x in fr.locator('summary:visible').all_inner_texts()]
+    g.evaluate("FitcoShell.go('ctAdmin')");p.wait(800);a=sect(food(g));assert a and not {'Phase','Targets','Reminders','Help'}&set(a),a;eq(len(a),len(set(a)),a);eq(food(g).locator('text=Sign out').count(),0)
+    g.evaluate("FitcoShell.go('fitAdmin')");p.wait(800);c=sect(fit(g));assert 'Progression' not in c and 'Your data' not in c and 'Programs' in c,c;g.evaluate("FitcoShell.go('progression')");p.wait(800);d=sect(fit(g));assert d[0]=='Progression' and 'Programs' not in d,d
+    g.evaluate("FitcoShell.go('today')");p.wait(300);g.evaluate("FitcoShell.go('fitAdmin')");p.wait(700);eq(sect(fit(g)),c,'back to all of it');eq(p.err,[],'page errors')
+@test('UX-36 a question is asked in the app: Cancel, Back and Escape mean no','fail','pass')
+def _(b):
+    f,p,g=daily(b);p.pg.evaluate("window.__hands=1");out=lambda:g.evaluate("!!localStorage.getItem('fitco_auth_token')")
+    for no in('cancel','back','escape'):
+        g.evaluate("FitcoShell.go('more')");p.wait(400);g.locator('[data-go=logout]').click();p.wait(400);eq(g.locator('.fx-ask').count(),1);g.locator('.fx-ask button:not([value=yes])').click() if no=='cancel' else back(p) if no=='back' else g.keyboard.press('Escape');p.wait(400);eq((g.locator('.fx-ask').count(),out(),route(g)),(0,True,'more'),no)
+    g.locator('[data-go=logout]').click();p.wait(400);g.locator('.fx-ask [value=yes]').click();p.wait(1200);eq(out(),False,'signed out');eq((g.locator('#screen').is_visible(),g.locator('#page h1').is_visible()),(False,True),'the sign-in screen has its own title');eq(p.err,[],'page errors')
+@test('UX-37 a client with no switches set gets all of 3.0, and an empty account reads kindly','fail','pass')
+def _(b):
+    f=Fake();p=Eater(b,f);p.setup('ul');p.fsetup();g=p.pg;eq([k for k in EVERYONE if not g.evaluate(f"FitcoFlags.on('{k}')")],[]);g.evaluate("FitcoShell.go('more')");p.wait(700);eq(g.locator('.st-row').count()>10,True)
+    history(p);eq(fit(g).locator('#v-history .panel:visible').count(),1);assert 'Finish your first one' in fit(g).inner_text('#hist');p.fj("CT.deletedaily(todayStr())");g.evaluate("FitcoShell.go('trends')");p.wait(900);assert 'Nothing here yet' in g.inner_text('#page'),g.inner_text('#page')[:200];eq(p.err,[],'page errors')
+@test('UX-38 every kind of day shows short pills on one row, with the detail in a line below','fail','pass')
+def _(b):
+    f,p,g=daily(b);names={'cut':'Cut','minicut':'Mini cut','maintenance':'Maintenance','bulk':None}
+    for width in(412,320):
+        g.set_viewport_size({'width':width,'height':915})
+        for phase in names:
+            for special in(False,True):
+                for train in(True,False):
+                    p.fj("(()=>{for(const r of Object.values(T('Phases')))delete T('Phases')[r.id];putRec('Phases',{id:'p0',startDate:addDays(todayStr(),-9),phase:'%s',kcal:'1735',proteinMin:'170',carbs:'140',fat:'55'});CT.updatesettings({maintenance_days:%s?todayStr():'',maintenance_kcal:'2200',training_days:%s?String(dow(todayStr())):String((dow(todayStr())+1)%%7)})})()"%(phase,str(special).lower(),str(train).lower()))
+                    g.evaluate("FitcoShell.go('today')");p.wait(150);g.evaluate("FitcoShell.go('food')");p.wait(250);p.fj('render()');w=food(g);pills=w.evaluate("[...document.querySelectorAll('.day-pills .badge')].map(e=>{const r=e.getBoundingClientRect();return [e.textContent.trim(),Math.round(r.top),Math.round(r.height),Math.round(r.right)]})");t=[x[0] for x in pills];why=(width,phase,special,train,pills)
+                    assert all(len(x)<=17 for x in t) and all(x[2]<=34 and x[3]<=width-16 for x in pills),why;assert t[-1]==('Training day' if train else 'Rest day'),why;eq('Maintenance day' in t,special and phase!='maintenance',why)
+                    if width==412:eq(len({x[1] for x in pills}),1,why)
+                    eq(w.locator('.day-note').count(),int(special and phase!='maintenance'),why)
+    eq(p.err,[],'page errors')
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch

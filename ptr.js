@@ -12,7 +12,7 @@
 html[data-quiet-touch] #fc-ptr{display:none!important}
 #fc-ptr svg{transition:transform .1s}
 #fc-ptr.go svg{animation:fcSpin .8s linear infinite}
-#fc-ptr-t{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));z-index:200;text-align:center;font:600 13px system-ui,sans-serif;color:#a9c25a;opacity:0;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#fc-ptr-t{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));z-index:200;text-align:center;font:600 var(--t13,13px) system-ui,sans-serif;color:#a9c25a;opacity:0;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 @keyframes fcSpin{to{transform:rotate(360deg)}}`;
   document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'fc-ptr'; el.setAttribute('aria-hidden', 'true');

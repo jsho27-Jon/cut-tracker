@@ -3,11 +3,11 @@
 .fk-pair [data-food="adjust"]{flex:3 1 55%;text-align:left;justify-content:start}
 .fk-choice{display:flex;gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--track);padding:8px 0}
 .fk-choice input{flex:none;width:22px;height:22px;accent-color:var(--olive)}
-.fk-compact{position:sticky;top:calc(68px + env(safe-area-inset-top));z-index:16;display:flex;gap:8px;justify-content:space-between;padding:12px;border-radius:16px;background:var(--sheet);font-size:15px;font-variant-numeric:tabular-nums}
+.fk-compact{position:sticky;top:calc(68px + env(safe-area-inset-top));z-index:16;display:flex;gap:8px;justify-content:space-between;padding:12px;border-radius:16px;background:var(--sheet);font-size:var(--t15,15px);font-variant-numeric:tabular-nums}
 #fkUndo{position:fixed;right:12px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:48;min-height:46px}
 .fk-image{display:block;width:100%;border:0;padding:0;border-radius:16px;cursor:zoom-in;background:#000;overflow:hidden}
 .fk-label{width:100%;max-height:22vh;object-fit:contain}
-.fk-warnings{color:var(--warn);font-size:15px;margin-top:8px;font-weight:600}
+.fk-warnings{color:var(--warn);font-size:var(--t15,15px);margin-top:8px;font-weight:600}
 .in.fk-missing{outline:2px solid var(--warn)}
 .fk-job{padding:16px 0;border-bottom:1px solid var(--track)}
 .fk-job b{display:block;overflow-wrap:anywhere;margin-bottom:6px}
@@ -15,22 +15,22 @@
 .kcal-big .muted strong,.macro .lbl .muted strong{color:var(--ink);font-size:1.08em}
 
 html[data-centered] :is(button,.btn,.badge,.chip,.pill,.icon-btn){text-align:center;justify-content:center;align-items:center}
-.phase-now{display:flex;gap:.5rem;align-items:baseline;margin-bottom:10px;color:var(--muted);font-size:14px}
-.phase-now strong{font-weight:800;font-size:19px;color:var(--ink)}.badge:empty{display:none}
+.phase-now{display:flex;gap:.5rem;align-items:baseline;margin-bottom:10px;color:var(--muted);font-size:var(--t14,14px)}
+.phase-now strong{font-weight:800;font-size:var(--t19,19px);color:var(--ink)}.badge:empty{display:none}
 .scan-options .pp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .scan-options .btn{margin:0;display:flex;justify-content:center;align-items:center}
 [data-pick][hidden]{display:none!important}
 .fk-job .row{gap:8px}.fk-job .btn{min-height:44px;flex:1 1 110px}
 .sig{margin:16px 0;border:1px solid var(--line);border-radius:20px;padding:16px;background:var(--card);overflow-wrap:anywhere}
 .sig small{display:block;opacity:.82}.sig-row{margin:18px 0}.sig-bars{display:flex;align-items:end;gap:3px;margin-top:9px;overflow-x:auto}
-.sig-bars span{display:grid;gap:4px;justify-items:center;min-width:34px;flex:1;font:600 12px/1.3 system-ui}
-.sig-bars i{width:65%;border-radius:4px 4px 0 0}.sig-bars small{font-size:11px;white-space:nowrap}
+.sig-bars span{display:grid;gap:4px;justify-items:center;min-width:34px;flex:1;font:600 var(--t12,12px)/1.3 system-ui}
+.sig-bars i{width:65%;border-radius:4px 4px 0 0}.sig-bars small{font-size:var(--t11,11px);white-space:nowrap}
 
 #enter-label,#open-inbox{margin-top:12px}
-#view>.card>details>summary{list-style-position:inside;cursor:pointer;min-height:44px;line-height:44px;font-size:17px;font-weight:700}
+#view>.card>details>summary{list-style-position:inside;cursor:pointer;min-height:44px;line-height:44px;font-size:var(--t17,17px);font-weight:700}
 html[data-centered] .fk-pair [data-food=adjust]{text-align:center;justify-content:center}
 
-.meal-title{flex:1;min-width:0}.meal-title h3{margin:0}.meal-totals{font:600 14px/1.5 system-ui;color:var(--ink-soft);margin:3px 0 8px;font-variant-numeric:tabular-nums}
+.meal-title{flex:1;min-width:0}.meal-title h3{margin:0}.meal-totals{font:600 var(--t14,14px)/1.5 system-ui;color:var(--ink-soft);margin:3px 0 8px;font-variant-numeric:tabular-nums}
 .phase-now.phase-pill:not(.badge){display:inline-flex;border:1px solid var(--glass-border);border-radius:99px;background:var(--glass-strong);padding:5px 13px;align-items:center;color:var(--ink)}
 .food-confirm{position:fixed;inset:0;margin:auto;padding:22px;width:min(90vw,360px);max-height:90dvh;text-align:center;color:var(--ink);background:var(--sheet);border:1px solid var(--glass-border);border-radius:22px;overflow-wrap:anywhere}
 .food-confirm::backdrop{background:#0009}.food-confirm form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.food-confirm h2{margin:0}
@@ -43,3 +43,7 @@ html[data-accent] .btn:not(.soft,.danger,.ghost,[disabled]){background:var(--pic
 .sig .sig-lift{display:flex;justify-content:space-between;gap:12px;align-items:center}
 .sig-lift span{overflow-wrap:anywhere;text-transform:capitalize}
 .sig-lift b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row.wrap.day-pills{gap:4px}.day-pills .badge{flex:none;margin:0;padding:4px 5px;white-space:nowrap;font-size:var(--t13,13px);line-height:1.35}.day-pills .phase-now{color:var(--ink)}.day-note{margin:8px 0 10px}
+/* A compact but fully readable pill size on phone-width screens. Keep wrapping
+   available at narrower widths or enlarged system text, never clip a label. */
+@media(max-width:440px){.day-pills .badge{font-size:var(--t12,12px);padding-inline:4px}}

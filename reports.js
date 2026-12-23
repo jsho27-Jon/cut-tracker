@@ -4,7 +4,7 @@ const A=FitAnalysis,{days,add,group,round,sum,avg}=A;
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const value=x=>x==null?'—':h(x);
 const many=(n,word)=>n.toLocaleString('en-US')+' '+word+(n===1?'':'s');
-const nice=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const nice=d=>FitDay.short(d);
 const options=(items,current)=>items.map(([id,label])=>`<option value="${h(id)}" ${id===current?'selected':''}>${h(label)}</option>`).join('');
 function section(title,body,note=''){
  return body?`<section class="box insight"><h2>${h(title)}</h2>${note?'<p class="fine">'+h(note)+'</p>':''}${body}</section>`:'';
@@ -14,6 +14,8 @@ function rows(headers,items,caption='All values'){
  if(!items.length)return '';
  return `<details class="values"><summary>${h(caption)} · ${items.length}</summary><div tabindex="0" class="scroll"><table><thead><tr>${headers.map(n=>'<th scope="col">'+h(n)+'</th>').join('')}</tr></thead><tbody>${items.map(row=>'<tr>'+row.map(x=>'<td>'+value(x)+'</td>').join('')+'</tr>').join('')}</tbody></table></div></details>`;
 }
+/* 1,482.9 kcal, 100%, 2.9% change */
+const say=(v,unit)=>round(v).toLocaleString('en-US')+(!unit?'':unit[0]==='%'?h(unit):' '+h(unit));
 function plot(title,unit,data,actual,guide,ref='Target',note='',daily=false){
  const a=data.map(x=>[x.date,actual(x),guide?.(x)]),values=a.flatMap(x=>x.slice(1)).filter(Number.isFinite);
  if(!a.some(x=>Number.isFinite(x[1])))return '';
@@ -33,15 +35,15 @@ function plot(title,unit,data,actual,guide,ref='Target',note='',daily=false){
  };
  const hasGuide=guide&&a.some(x=>Number.isFinite(x[2]));
  const latest=a.findLast(x=>Number.isFinite(x[1]));
- return section(title,`<div class="latest"><b>${round(latest[1])} ${h(unit)}</b><small>${nice(latest[0])}</small></div>
+ return section(title,`<div class="latest"><b>${say(latest[1],unit)}</b><small>${nice(latest[0])}</small></div>
  <svg role="img" aria-label="${h(title)}. Values in the table below." viewBox="0 0 300 112"><path d="M5 10H295M5 55H295M5 100H295" stroke="var(--line)"/>${hasGuide?trace(2):''}${trace(1)}</svg>
- <div class="axis"><small>${nice(first)}</small><small>${hasGuide?'┄ '+h(ref):'Range '+round(lo)+'–'+round(hi)}</small><small>${nice(last)}</small></div>
+ <div class="axis"><small>${nice(first)}</small><small>${hasGuide?'┄ '+h(ref):'Range '+say(lo)+'–'+say(hi)}</small><small>${nice(last)}</small></div>
  ${rows(['Date',unit||title,...(hasGuide?[ref]:[])],a.map(x=>x.slice(0,hasGuide?3:2))) }`,note);
 }
 function bars(title,items,unit,detail=''){
  const list=items.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);if(!list.length)return '';
  const total=sum(list.map(x=>x[1]));
- return section(title,list.map(([name,v])=>`<div class="breakdown"><div><span>${h(name)}</span><b>${round(v)} ${unit} · ${Math.round(100*v/total)}%</b></div><i style="width:${100*v/list[0][1]}%"></i></div>`).join(''),detail);
+ return section(title,list.map(([name,v])=>`<div class="breakdown"><div><span>${h(name)}</span><b>${say(v,unit)} · ${Math.round(100*v/total)}%</b></div><i style="width:${100*v/list[0][1]}%"></i></div>`).join(''),detail);
 }
 function calendar(r,training){
  const f=new Map(r.food.map(x=>[x.date,x])),s=group(r.sessions,x=>x.date),start=r.n>91?add(r.b,-90):r.a;
@@ -139,7 +141,7 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
    }
    if(tab==='pairs'){
     const split=[true,false].map(v=>{const a=r.food.filter(x=>r.days.includes(x.date)===v);return [v?'Workout':'No workout logged',a.length,avg(a.map(x=>x.kcal)),avg(a.map(x=>x.protein))]});
-    if(split.every(x=>x[1]))html+=section('Training and rest days',tiles(split.map(([label,n,v,p])=>({label,value:(v??'—')+' kcal',detail:(p??'—')+' g protein · '+n+' days'}))),'Logged days only. A missing workout could be an unlogged session.');
+    if(split.every(x=>x[1]))html+=section('Training and rest days',tiles(split.map(([label,n,v,p])=>({label,value:v==null?'—':say(v,'kcal'),detail:(p==null?'—':say(p,'g'))+' protein · '+n+' days'}))),'Logged days only. A missing workout could be an unlogged session.');
     html+=pick(r);
     const {rows:weeks,unit}=A.pairs(r,key);
     html+='<p class="fine">Compare the same main lift over full seven-day blocks ending on the last selected day. Easy sessions are excluded. Patterns show associations only.</p>';
@@ -163,9 +165,14 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
   let range;
   try{range=A.range(d,preset,from,to)}catch(e){q('.period-label').textContent='';out.innerHTML='<p role="alert">'+h(e.message)+'</p>';return}
   const {a,b}=range,r=A.period(d,a,b,on('comparePeriods')&&a>d.first);
-  q('.period-label').textContent=nice(a)+(a.slice(0,4)===b.slice(0,4)?'':', '+a.slice(0,4))+' – '+nice(b)+', '+b.slice(0,4);
+  q('.period-label').textContent=nice(a)+' – '+nice(b);
   let info=waiting?'<p class="fine">Includes local changes waiting for sync.</p>':'';
   if(on('coverageNotes'))info+='<p class="fine">'+[d.canFood&&r.food.length+'/'+r.n+' food days',d.canBody&&many(r.weights.length,'weigh-in'),d.canFit&&many(r.sessions.length,'workout')].filter(Boolean).join(' · ')+'. Averages use available entries, including partial days.</p>';
+  if(!r.food.length&&!r.weights.length&&!r.sessions.length){
+    const any=d.food.length||d.sessions.length||d.weights?.length;
+    out.innerHTML='<section class="box none-yet"><h2>'+(any?'Nothing in these dates':'Nothing here yet')+'</h2><p>'+(any?'Choose a longer range to see earlier entries.':'Log food, a weigh-in or a workout. Your '+(report?'reports':'trends')+' start with the first one.')+'</p></section>';
+    return;
+  }
   if(!report){
     const body=charts(r);
     out.innerHTML=info+(body||'<p>No matching entries yet. Try a longer range or log a new entry.</p>');

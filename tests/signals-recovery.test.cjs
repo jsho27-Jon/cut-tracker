@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{test}=require('node:test');
 const src=fs.readFileSync('fitness.html','utf8'),J=x=>JSON.parse(JSON.stringify(x));
 const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&j>i,'missing: '+a);return src.slice(i,j)};
-const box={window:{}};vm.runInNewContext(fs.readFileSync('signals.js','utf8'),box);const S=box.window.TrainingSignals;
+const box={window:{}};box.FitDay=(vm.runInNewContext(fs.readFileSync('days.js','utf8'),box),box.window.FitDay);vm.runInNewContext(fs.readFileSync('signals.js','utf8'),box);const S=box.window.TrainingSignals;
 const TODAY='2026-12-23',back=n=>new Date(Date.parse('2026-12-21T00:00:00Z')-n*7*864e5).toISOString().slice(0,10);   // Mondays
 const day=(n,sets,answers={},extra={})=>({day:back(n),easy:false,answers,sets:sets.flatMap(([ex,m,count])=>Array.from({length:count},(_,i)=>({ex,name:ex+' name',m,k:'m',i,w:100,r:8}))),...extra});
 const OK=[2,1,1,0],SORE=[2,1,1,2],HARD=[1,2,2,1];

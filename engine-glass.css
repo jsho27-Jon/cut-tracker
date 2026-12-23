@@ -54,7 +54,7 @@ html[data-embedded][data-glass] :is(h1,h2,h3,.meal-title h3,.qbar .btn,.kcal-big
   overflow-wrap:anywhere;
 }
 html[data-embedded][data-glass] :is(.card h2,.meal-title h3,.sheet-head h3,.panel h2,.day h3) {
-  font-size:20px;
+  font-size:var(--t20,20px);
   font-weight:680;
   line-height:1.18;
 }
@@ -137,7 +137,7 @@ html[data-embedded][data-polish240] :is(.card.glass,.panel,.modal,dialog.food-co
   padding:var(--ui-inset);
 }
 html[data-embedded][data-polish240] :is(.sheet-head h3,.meal-title h3,.panel h2,.card h2,.modal h2,.food-confirm h2) {
-  font-size:20px;
+  font-size:var(--t20,20px);
   font-weight:680;
   letter-spacing:-.03em;
   line-height:1.24;
@@ -161,7 +161,7 @@ html[data-embedded][data-polish240][data-space] :is(.m-act,.food-confirm form,.m
 html[data-embedded=fitness][data-polish240] :is(div,p).empty {
   text-wrap:pretty;
   line-height:1.5;
-  font-size:15px;
+  font-size:var(--t15,15px);
   border-radius:var(--ui-radius);
   padding:20px var(--ui-inset);
 }
@@ -194,11 +194,11 @@ html[data-embedded][data-shared-layout] :is(.panel,.card.glass,.modal,.sheet-bod
 html[data-embedded][data-shared-layout] :is(.panel,.card,.sheet,.modal,.ex) :is(h2,h3) {
  letter-spacing:-.025em;line-height:1.28;font-weight:680;overflow-wrap:anywhere;
 }
-html[data-embedded][data-shared-layout] :is(.meal-title,.sheet-head,.modal,.panel,.card) :is(h2,h3) {font-size:19px}
+html[data-embedded][data-shared-layout] :is(.meal-title,.sheet-head,.modal,.panel,.card) :is(h2,h3) {font-size:var(--t19,19px)}
 html[data-embedded][data-shared-layout] :is(.sheet,.modal) {scroll-padding-block:18px;overscroll-behavior:contain}
 html[data-embedded][data-shared-layout] :is(.sheet,.modal,.panel,.card) :is(input[type=search],select) {border-radius:13px}
 html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details:only-child>summary {
- display:flex;align-items:center;gap:10px;list-style:none;min-height:44px;font-size:16px;line-height:1.35;
+ display:flex;align-items:center;gap:10px;list-style:none;min-height:44px;font-size:var(--t16,16px);line-height:1.35;
  font-weight:620;cursor:pointer;color:inherit;letter-spacing:-.015em;
 }
 html[data-embedded][data-shared-layout] :is(#v-admin>.panel,.card)>details:only-child>summary::-webkit-details-marker {display:none}

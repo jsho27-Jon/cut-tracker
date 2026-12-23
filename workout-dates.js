@@ -5,7 +5,7 @@ window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,
  const today=()=>ymd(Date.now()),parse=s=>new Date(s+'T12:00:00');
  const move=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
  const weekday=s=>parse(s).getDay();
- const short=s=>parse(s).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+ const short=s=>FitDay(s);
  let selected='',train='',shown='',gesture=null,run=null,tick=0;
  const time=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
  const mountain=['Seated mountain','Sit tall on a stable chair with both feet flat. Rest your hands on your thighs. Relax your shoulders and breathe naturally.'];

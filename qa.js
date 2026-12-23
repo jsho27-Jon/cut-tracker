@@ -8,14 +8,14 @@
 
   /* 1.6.1: the panel sits above everything, and the app behind it is hidden while checks run, so the
      safe copy the checks change (like a test exercise at Sets 4) never shows through a modal. */
-  const css = `html.fc-qa-running body>*:not(#fc-qa){visibility:hidden!important}#fc-qa{position:fixed;inset:0;z-index:2147483000;background:#0b1d3a;color:#f2f5f5;overflow:auto;font:15px/1.4 system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
-#fc-qa h2{margin:0 0 4px;font:800 26px system-ui,sans-serif}#fc-qa .sub{margin:0 0 14px;color:#b3bcc6;font-size:13px}
+  const css = `html.fc-qa-running body>*:not(#fc-qa){visibility:hidden!important}#fc-qa{position:fixed;inset:0;z-index:2147483000;background:#0b1d3a;color:#f2f5f5;overflow:auto;font:var(--t15,15px)/1.4 system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+#fc-qa h2{margin:0 0 4px;font:800 var(--t26,26px) system-ui,sans-serif}#fc-qa .sub{margin:0 0 14px;color:#b3bcc6;font-size:var(--t13,13px)}
 #fc-qa .sum{display:flex;gap:10px;margin:0 0 14px;flex-wrap:wrap}#fc-qa .sum b{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1)}
 #fc-qa .sum .ok{color:#d3f48a}#fc-qa .sum .bad{color:#ff8a80}
-#fc-qa h3{margin:16px 0 6px;font:700 15px system-ui,sans-serif;color:#a9c25a}
+#fc-qa h3{margin:16px 0 6px;font:700 var(--t15,15px) system-ui,sans-serif;color:#a9c25a}
 #fc-qa .t{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
-#fc-qa .t .why{grid-column:2;color:#ff8a80;font-size:13px}#fc-qa .t small{color:#8f99a5}
-#fc-qa .fin{position:sticky;bottom:0;margin-top:18px;width:100%;min-height:52px;border:0;border-radius:16px;background:#ff8a2a;color:#000;font:800 17px system-ui,sans-serif}
+#fc-qa .t .why{grid-column:2;color:#ff8a80;font-size:var(--t13,13px)}#fc-qa .t small{color:#8f99a5}
+#fc-qa .fin{position:sticky;bottom:0;margin-top:18px;width:100%;min-height:52px;border:0;border-radius:16px;background:#ff8a2a;color:#000;font:800 var(--t17,17px) system-ui,sans-serif}
 #fc-qa .fin:disabled{opacity:.5}`;
 
   async function run(appName, version) {

@@ -13,13 +13,17 @@ window.FITCO_FEATURES = (() => {
   group('fitness','progressionModels Volume Climb and Power + Size',{def:false});
   group('fitness','progressionWizard Progression setup wizard');
   group('fitness','guidedProgressionV2 Guided progression setup',{def:false});
-  group('fitness','effortTargets Weekly effort targets and a lighter easy week',{def:false,adminDefault:true});
-  group('fitness','groupCheckin Shorter check-ins, by muscle',{def:false,adminDefault:true});
-  group('tracker','quickFood Log food opens the search',{def:false,adminDefault:true});
-  group('tracker','easySetup One short setup for new people',{def:false,adminDefault:true});
-  group('fitness','quickSettings Quick settings at the top of More',{def:false,adminDefault:true});
-  group('fitness','editHistory Fix or add past workouts',{def:false,adminDefault:true});
-  group('fitness','roomyHistory Room for years of history',{def:false,adminDefault:true});
+  group('fitness','effortTargets Weekly effort targets and a lighter easy week',{def:true});
+  group('fitness','groupCheckin Shorter check-ins, by muscle',{def:true});
+  group('tracker','quickFood Log food opens the search',{def:true});
+  group('tracker','easySetup One short setup for new people',{def:true});
+  group('fitness','quickSettings Quick settings at the top of More',{def:true});
+  group('fitness','editHistory Fix or add past workouts',{def:true});
+  group('app','settingsList One settings list',{def:true});
+  group('app','fewerSteps Fewer steps for daily tasks',{def:true});
+  group('app','oneLook One look for every screen',{def:true});
+  group('app','stillBackground Start with a still background',{def:false,adminDefault:false});
+  group('fitness','roomyHistory Room for years of history',{def:true});
   group('tracker','preferredLogin Preferred Google account');
   group('tracker','menuReturn Stable menu navigation');
   group('tracker','hideInstalledInstall Hide redundant install option');
@@ -64,10 +68,10 @@ supportAlerts Admin report notifications`,{def:false,adminDefault:true,safety:tr
 customWizard Guided custom program`);
   group('tracker', `
 combined Combined app
-nutrition Nutrition module
-weight Weight and waist module
-photos Progress photo module
-workouts Workout module`,{def:false,adminDefault:true,core:true});
+nutrition Food
+weight Weight and waist
+photos Progress photos
+workouts Workouts`,{def:false,adminDefault:true,core:true});
   group('tracker',`
 pauseEnhancements Pause optional enhancements
 compactMacros Compact food summary
@@ -312,6 +316,10 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
   "effortTargets": "Shows how many reps to stop short each week: 3, 2, 1, then 0. New programs also do about half the sets in the easy week. Existing programs keep their sets.",
   "groupCheckin": "Asks two questions per muscle at Finish instead of four per exercise. Reps left starts at the week's target and can be changed. Needs adaptive progression.",
+  "fewerSteps": "Weigh in without leaving Today, continue a workout from Today, type right after Log food, start with last time’s amounts and reps, and see new records and the next workout after finishing.",
+  "settingsList": "Shows More as one short settings list. Each setting has one row, with its current value on the right. Off returns to the folders.",
+  "oneLook": "Uses one set of buttons, text sizes, cards and pop-ups on every screen.",
+  "stillBackground": "Shows a still picture instead of a moving background until the person chooses otherwise. Saves up to 1.4 MB on the first visit.",
   "editHistory": "Adds Fix this workout, Delete and Add a missed workout to History. Next targets change only when it was that lift's latest workout.",
   "roomyHistory": "Packs older workouts and foods so years of history fit on the phone. Recent days and the Google Sheet do not change.",
   "quickSettings": "Shows Training days, Daily targets and Reminders at the top of More, one tap each.",

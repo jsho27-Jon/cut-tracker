@@ -35,12 +35,13 @@
     else localStorage.setItem(k, JSON.stringify(v));
   };
   const me = () => get(K_ME);
+  let closePerson = () => false, wanted = '';   // the person's page that is open in People & features
   // The server decides who is an admin and says so in /me. No email address decides anything in the app.
   const isAdmin = () => me()?.admin === true;
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(['inlineExerciseFeedback','compactExerciseCards','workoutClock','progressionModels','effortTargets','groupCheckin','quickFood','easySetup','quickSettings','editHistory','roomyHistory','hideInstalledInstall','notificationsMenu','guidedProgressionV2','progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalRecovery','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','wideAccent','newScenes','clearFinish','curatedScenes','sceneGauge','tabTop','essentialMode', 'dailyPlan', 'simpleMore', 'swiftSets', 'quickMeals', 'clearSignals', 'unifiedStyle', "fluidWater","ekgScenes","completedDayOnly","extraScenes","customWizard","systemTheme","macroSpacing","glassUI", "scenePicker", "sceneMotion", "liquidGauge", "macroBars", "shortPhase", "helpWiki", "workoutDates", "recoveryGuide",'phaseBadge','progressTabs','personalReports','csvReports','pdfReports','foodGraphs','bodyGraphs','goalTrend','trainingGraphs','pairedGraphs','weeklyReview','coverageNotes','comparePeriods','milestones','todayLayout','healthPanel','tidyMenu','liftHistory','prCheers','featurePresets','foodConfirm','mealMacros','overTargets','homePhase','phasePill','stableTabs','barcodeShortcut','controlSpacing','accentPicker','calorieColors','quietNext','liftGrid','approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','smoothLaunch','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
+  const canPause = new Set(['inlineExerciseFeedback','compactExerciseCards','workoutClock','progressionModels','effortTargets','groupCheckin','quickFood','easySetup','quickSettings','editHistory','roomyHistory','oneLook','settingsList','fewerSteps','stillBackground','hideInstalledInstall','notificationsMenu','guidedProgressionV2','progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalRecovery','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','wideAccent','newScenes','clearFinish','curatedScenes','sceneGauge','tabTop','essentialMode', 'dailyPlan', 'simpleMore', 'swiftSets', 'quickMeals', 'clearSignals', 'unifiedStyle', "fluidWater","ekgScenes","completedDayOnly","extraScenes","customWizard","systemTheme","macroSpacing","glassUI", "scenePicker", "sceneMotion", "liquidGauge", "macroBars", "shortPhase", "helpWiki", "workoutDates", "recoveryGuide",'phaseBadge','progressTabs','personalReports','csvReports','pdfReports','foodGraphs','bodyGraphs','goalTrend','trainingGraphs','pairedGraphs','weeklyReview','coverageNotes','comparePeriods','milestones','todayLayout','healthPanel','tidyMenu','liftHistory','prCheers','featurePresets','foodConfirm','mealMacros','overTargets','homePhase','phasePill','stableTabs','barcodeShortcut','controlSpacing','accentPicker','calorieColors','quietNext','liftGrid','approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','smoothLaunch','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
     'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
     'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','pushRepair','smartReminders','fastLaunch',
     'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting',
@@ -153,11 +154,11 @@
     } catch (e) { return 'error'; }
   }
   const sharedWithCoach = (sheetId) => !!sheetId && get(K_SH) === sheetId;
-  const shareHelp = `In Google Sheets, open your FitCo Sheet, tap Share, add ${COACH} as a Viewer.`;
+  const shareHelp = `In Google Sheets, open your Sheet, tap Share, add ${COACH} as a Viewer.`;
 
   /* The "People & features" card (admins only). host: an element; getToken: () => token | Promise<token> */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const when = (t) => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  const when = (t) => t ? FitDay.short(t) : '';
   // Keep the preset allowlist intentionally small. Never send a grants object or reset other overrides.
   const presets = [
     ['Compact meals','nutrition',{compactMacros:true,mealMacros:false,foodIdeas:false}],
@@ -190,10 +191,10 @@
     if (!document.getElementById('fc-ppl-css')) {
       const st = document.createElement('style'); st.id = 'fc-ppl-css';
       st.textContent = `.fc-ppl .who{padding:10px 0;border-top:1px solid rgba(127,140,160,.25)}.fc-ppl .who:first-child{border-top:0}
-.fc-ppl .nm{font-weight:700}.fc-ppl .sm{font-size:13px;opacity:.75}.fc-ppl a{color:inherit}
-.fc-ppl .fl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-size:14px}
-.fc-ppl select{font:inherit;font-size:14px;padding:6px 8px;border-radius:10px;background:transparent;color:inherit;border:1px solid rgba(127,140,160,.45)}
-.fc-ppl select option{color:#000}.fc-ppl .app{font-size:12px;opacity:.6;text-transform:uppercase;letter-spacing:.04em;margin-top:6px}`;
+.fc-ppl .nm{font-weight:700}.fc-ppl .sm{font-size:var(--t13,13px);opacity:.75}.fc-ppl a{color:inherit}
+.fc-ppl .fl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-size:var(--t14,14px)}
+.fc-ppl select{font:inherit;font-size:var(--t14,14px);padding:6px 8px;border-radius:10px;background:transparent;color:inherit;border:1px solid rgba(127,140,160,.45)}
+.fc-ppl select option{color:#000}.fc-ppl .app{font-size:var(--t12,12px);opacity:.6;text-transform:uppercase;letter-spacing:.04em;margin-top:6px}`;
       document.head.appendChild(st);
     }
     host.classList.add('fc-ppl'); host.innerHTML = '<p class="sm">Loading people…</p>';
@@ -204,7 +205,7 @@
     const tools=on('flagTools'), explain=on('flagHelp');
     const filter=tools?'<label>Find a person or feature<input type="search" data-fc-filter placeholder="Name, email or feature"></label>':'';
     const clock=status();
-    const checked=clock.at ? new Date(clock.at).toLocaleString() : 'Not checked';
+    const checked=clock.at ? FitDay.time(clock.at) : 'Not checked';
     const supported=u=>!!u.admin;
     const row=(u,f,i)=>{
       const v=u.flags[f.key],pref=baseValue(f,supported(u));
@@ -238,7 +239,7 @@
         const link=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u.sheet||'');
         return `<div class="pp-card"><div class="pp-top"><span class="nm">${esc(u.name||u.email)}</span>${supported(u)?'<span class="pp-badge">Admin</span>':''}<span class="pp-badge pp-rep" data-reports="${esc(u.email)}" hidden></span></div>
           <div class="sm">${esc(u.email)}</div>
-          <div class="pp-chips">${mods(u).map(m=>`<span>${esc(m)}</span>`).join('')||'<span>No modules yet</span>'}</div>
+          <div class="pp-chips">${mods(u).map(m=>`<span>${esc(m)}</span>`).join('')||'<span>Nothing switched on yet</span>'}</div>
           <div class="sm">${esc(seen(u))}</div><div class="sm">${esc(ver(u))}</div>
           ${open?(link?`<a class="pp-link" href="${esc(u.sheet)}" target="_blank" rel="noopener">Open their Sheet</a>`:'<div class="sm">No Sheet linked yet</div>'):`<button type="button" class="pp-open" data-open="${i}" aria-label="Open ${esc(u.name||u.email)}">Open settings ›</button>`}</div>`;
       };
@@ -251,29 +252,29 @@
       };
       host.innerHTML=`<style>
         .fc-ppl .pp-card{padding:14px;border:1px solid #8293a555;border-radius:16px;margin:10px 0;background:#8293a514}
-        .fc-ppl .pp-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fc-ppl .nm{font-size:17px}
-        .fc-ppl .pp-badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#8293a533}.fc-ppl .pp-rep{background:#c0392b;color:#fff}
-        .fc-ppl .pp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.fc-ppl .pp-chips span{font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid #8293a577}
-        .fc-ppl .pp-open,.fc-ppl .pp-back{width:100%;min-height:46px;margin-top:10px;border-radius:12px;border:1px solid #8293a577;background:#8293a51c;color:inherit;font:600 15px system-ui}
+        .fc-ppl .pp-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fc-ppl .nm{font-size:var(--t17,17px)}
+        .fc-ppl .pp-badge{font-size:var(--t12,12px);font-weight:700;padding:2px 9px;border-radius:999px;background:#8293a533}.fc-ppl .pp-rep{background:#c0392b;color:#fff}
+        .fc-ppl .pp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.fc-ppl .pp-chips span{font-size:var(--t13,13px);padding:3px 10px;border-radius:999px;border:1px solid #8293a577}
+        .fc-ppl .pp-open,.fc-ppl .pp-back{width:100%;min-height:46px;margin-top:10px;border-radius:12px;border:1px solid #8293a577;background:#8293a51c;color:inherit;font:600 var(--t15,15px) system-ui}
         .fc-ppl .pp-back{width:auto;padding:0 16px;margin:0 0 6px}.fc-ppl .pp-link{display:inline-block;margin-top:8px;font-weight:600}
         .fc-ppl [role=tablist]{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:8px 0;scrollbar-width:none}
-        .fc-ppl [role=tab]{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #8293a577;background:transparent;color:inherit;font:600 14px system-ui}
+        .fc-ppl [role=tab]{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #8293a577;background:transparent;color:inherit;font:600 var(--t14,14px) system-ui}
         .fc-ppl [role=tab][aria-selected=true]{background:var(--accent,#ffa052);border-color:transparent;color:#111}
         .fc-ppl .fl2{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-bottom:1px solid #8293a52e}
-        .fc-ppl .fl2-t{min-width:0}.fc-ppl .fl2 strong{display:block;font-size:15px}.fc-ppl .fl2 small{display:block;font-size:13px;line-height:1.4;opacity:.8;margin-top:2px}
-        .fc-ppl .pp-reset{margin-top:6px;padding:4px 0;border:0;background:none;color:inherit;font:600 13px system-ui;text-decoration:underline;opacity:.9}
+        .fc-ppl .fl2-t{min-width:0}.fc-ppl .fl2 strong{display:block;font-size:var(--t15,15px)}.fc-ppl .fl2 small{display:block;font-size:var(--t13,13px);line-height:1.4;opacity:.8;margin-top:2px}
+        .fc-ppl .pp-reset{margin-top:6px;padding:4px 0;border:0;background:none;color:inherit;font:600 var(--t13,13px) system-ui;text-decoration:underline;opacity:.9}
         .fc-ppl .pp-sw{flex:0 0 54px;width:54px;height:44px;padding:0;border-radius:999px;border:0;background:transparent;position:relative;margin:0}
         .fc-ppl .pp-sw:before{content:"";position:absolute;inset:6px 0;background:#8293a566;border-radius:999px;transition:background .18s}
         .fc-ppl .pp-sw span{position:absolute;top:calc(50% - 13px);left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 3px #0005}
         .fc-ppl .pp-sw[aria-checked=true]:before{background:#2e9e5b}.fc-ppl .pp-sw[aria-checked=true] span{transform:translateX(22px)}
         .fc-ppl .pp-sw:disabled{opacity:.5}
-        .fc-ppl .fl{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:3px 8px;padding:12px 0;border-bottom:1px solid #8293a52e}.fc-ppl .fl small{grid-column:1/-1;font-size:13px;opacity:.8}
-        .fc-ppl select{width:100%;min-height:44px;font-size:14px;border-radius:10px;background:transparent;color:inherit;border:1px solid #8293a577}.fc-ppl select option{color:#000}
-        .fc-ppl input[type=search]{width:100%;padding:12px;color:inherit;background:transparent;border:1px solid #8494a6;border-radius:12px;font-size:16px;margin:6px 0}
+        .fc-ppl .fl{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:3px 8px;padding:12px 0;border-bottom:1px solid #8293a52e}.fc-ppl .fl small{grid-column:1/-1;font-size:var(--t13,13px);opacity:.8}
+        .fc-ppl select{width:100%;min-height:44px;font-size:var(--t14,14px);border-radius:10px;background:transparent;color:inherit;border:1px solid #8293a577}.fc-ppl select option{color:#000}
+        .fc-ppl input[type=search]{width:100%;padding:12px;color:inherit;background:transparent;border:1px solid #8494a6;border-radius:12px;font-size:var(--t16,16px);margin:6px 0}
         .fc-ppl [hidden]{display:none!important}.fc-ppl .fc-msg:not(:empty){padding:10px;border:1px solid currentColor;border-radius:12px}
         .fc-ppl .fc-presets{margin:12px 0;padding:10px;border:1px solid #8293a555;border-radius:14px}.fc-ppl .fc-presets summary{padding:8px 0;font-weight:650}
         .fc-ppl [data-preset-choices]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}
-        .fc-ppl .fc-presets button{font:600 14px/1.3 system-ui;color:inherit;min-height:44px;border:1px solid #8293a577;border-radius:12px;background:#8293a51c;padding:8px}
+        .fc-ppl .fc-presets button{font:600 var(--t14,14px)/1.3 system-ui;color:inherit;min-height:44px;border:1px solid #8293a577;border-radius:12px;background:#8293a51c;padding:8px}
         </style>
         <div class="pp-list">${tools?`<p class="sm">This phone last refreshed ${esc(checked)}. ${esc(clock.error)}</p>`:''}
           ${users.length>3?'<input type="search" data-pp-find placeholder="Find a person" aria-label="Find a person">':''}
@@ -290,26 +291,26 @@
             <div role="tablist" aria-label="Setting groups">${tabs.map((x,j)=>`<button type="button" role="tab" id="pp-tab-${i}-${x.t}" aria-controls="pp-panel-${i}-${x.t}" aria-selected="${!j}" tabindex="${j?-1:0}" data-tab="${x.t}">${esc(x.label)}</button>`).join('')}</div>
             ${tabs.map((x,j)=>`<div class="group" role="tabpanel" id="pp-panel-${i}-${x.t}" aria-labelledby="pp-tab-${i}-${x.t}" data-panel="${x.t}" ${j?'hidden':''}>${x.rows}</div>`).join('')}
             <p class="sm">Each switch saves straight away. A switch shows what this person gets now; Reset goes back to the default.</p>
-            ${tools?'<button class="fx-b" data-reset-features>Reset new feature overrides</button>':''}</section>`;
+            ${tools?'<button class="fx-b" data-reset-features>Reset to the defaults</button>':''}</section>`;
         }).join('')}`;
       // Open report counts per person (first page of the support inbox).
       if(on('supportInbox'))(async()=>{try{const j=await post('/admin/support',{token:await getToken()});const n={};for(const r of j.reports||[])if((r.status||'open')!=='resolved')n[r.email]=(n[r.email]||0)+1;
         host.querySelectorAll('[data-reports]').forEach(b=>{const c=n[b.dataset.reports];if(c){b.hidden=false;b.textContent=c+' open report'+(c>1?'s':'')}})}catch(_){}})();
     } else
     host.innerHTML=`<style>.fc-ppl .fl{display:grid;grid-template-columns:minmax(0,1fr) 114px;gap:3px 8px;line-height:1.35;padding:10px 0;border-bottom:1px solid #8293a52e}
-      .fc-ppl .fl strong{font-size:14px;text-align:left}.fc-ppl .fl select{grid-column:2;grid-row:1}.fc-ppl .fl small:empty{display:none}
-      .fc-ppl .fl small{display:block;grid-column:1/-1;text-align:left;font-size:14px;line-height:1.42;opacity:.88}.fc-ppl select{width:100%;min-height:44px}
+      .fc-ppl .fl strong{font-size:var(--t14,14px);text-align:left}.fc-ppl .fl select{grid-column:2;grid-row:1}.fc-ppl .fl small:empty{display:none}
+      .fc-ppl .fl small{display:block;grid-column:1/-1;text-align:left;font-size:var(--t14,14px);line-height:1.42;opacity:.88}.fc-ppl select{width:100%;min-height:44px}
       .fc-ppl .who{overflow-wrap:anywhere}.fc-ppl .group summary{font-weight:650;padding:12px 0}
-      .fc-ppl [hidden]{display:none!important}.fc-ppl [data-fc-filter]{width:100%;padding:12px;color:inherit;background:transparent;border:1px solid #8494a6;border-radius:12px;font-size:16px}
+      .fc-ppl [hidden]{display:none!important}.fc-ppl [data-fc-filter]{width:100%;padding:12px;color:inherit;background:transparent;border:1px solid #8494a6;border-radius:12px;font-size:var(--t16,16px)}
       .fc-ppl .fc-msg:not(:empty){padding:10px;border:1px solid currentColor;border-radius:12px}
       .fc-ppl .fc-presets{margin:12px 0;padding:10px;border:1px solid #8293a555;border-radius:14px}
       .fc-ppl .fc-presets summary{padding:8px 0;font-weight:650}
       .fc-ppl [data-preset-choices]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}
-      .fc-ppl .fc-presets button{font:600 14px/1.3 system-ui;color:inherit;min-height:44px;border:1px solid #8293a577;border-radius:12px;background:#8293a51c;padding:8px}
-      .fc-ppl .fc-presets ul{padding-inline-start:20px;font-size:14px}
+      .fc-ppl .fc-presets button{font:600 var(--t14,14px)/1.3 system-ui;color:inherit;min-height:44px;border:1px solid #8293a577;border-radius:12px;background:#8293a51c;padding:8px}
+      .fc-ppl .fc-presets ul{padding-inline-start:20px;font-size:var(--t14,14px)}
       .fc-ppl .fc-presets [data-preset-save],.fc-ppl .fc-presets [data-preset-undo]{margin-top:8px;width:100%}
       .fc-ppl summary{cursor:pointer}.fc-ppl .group{border-top:1px solid #8293a53a}
-      .fc-ppl label{display:block}</style>${tools?`<p class="sm">This phone last refreshed ${esc(checked)}. ${esc(clock.error)}</p>${filter}<p class="sm">Each switch saves immediately. Default clears that override. Choose access first. Feature switches apply inside enabled modules.</p>`:''}
+      .fc-ppl label{display:block}</style>${tools?`<p class="sm">This phone last refreshed ${esc(checked)}. ${esc(clock.error)}</p>${filter}<p class="sm">Each switch saves immediately. Default returns it to normal. Choose access first. Feature switches apply inside enabled modules.</p>`:''}
        ${users.map((u,i)=>{
          u.flags ||= {};
          const link=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u.sheet||'');
@@ -321,7 +322,7 @@
              const rows=FEATURES.filter(f=>category(f)===title).map(f=>row(u,f,i)).join('')+(idx===1?legacyAI(u,i):'');
              return rows?`<details class="group" ${!tools||!idx?'open':''}><summary>${title}</summary>${rows}</details>`:'';
            }).join('')}
-           ${tools?'<button class="fx-b" data-reset-features>Reset new feature overrides</button>':''}</details>`;
+           ${tools?'<button class="fx-b" data-reset-features>Reset to the defaults</button>':''}</details>`;
        }).join('')}`;
     const undo=new Map();
     for(const person of host.querySelectorAll('[data-person]'))presetChoices(person,users[+person.dataset.person]);
@@ -368,7 +369,7 @@
       const save=box.querySelector('[data-preset-save]');
       if(!save)return;
       save.onclick=async()=>{
-        if(!presetAccess()||rev!==u.revision||!confirm(name+' for '+u.email+'? Save '+changes.length+' settings individually?'))return;
+        if(!presetAccess()||rev!==u.revision||!await FitcoExtras.ask(name,'Change '+changes.length+(changes.length===1?' setting':' settings')+' for '+u.email+'?','Change them')||!presetAccess()||rev!==u.revision)return;
         const editor=me().email;
         const controls=[...person.querySelectorAll('select,button')];
         controls.forEach(s=>s.disabled=true);
@@ -425,7 +426,7 @@
     async function update(control,reset) {
       const person=control.closest('[data-person]');
       const u=users[+person.dataset.person], msg=person.querySelector('.fc-msg');
-      if(reset&&!confirm('Clear new feature overrides for '+u.email+'? Module access and original settings stay in place.'))return;
+      if(reset&&!await FitcoExtras.ask('Reset to the defaults?','The newer features go back to normal for '+u.email+'. What they can use stays the same.','Reset'))return;
       const key=reset?'resetEnhancements':control.dataset.fcKey;
       const patch=reset?{on:true}:key==='aiMode'?{value:control.value}:{on:control.value===''?null:control.value==='1'};
       const controls=[...person.querySelectorAll('select,button')]; controls.forEach(s=>s.disabled=true);
@@ -448,6 +449,9 @@
     if(v2){
       const list=host.querySelector('.pp-list');
       const show=i=>{list.hidden=i!=null;host.querySelectorAll('.pp-person').forEach(p=>p.hidden=String(i)!==p.dataset.person);(host.closest('dialog')||document.scrollingElement).scrollTop=0;};
+      // The phone's Back leaves a person's page for the list first. A support report can ask for one person.
+      closePerson=()=>{if(!on('fewerSteps')||!host.isConnected||!list.hidden)return false;const i=host.querySelector('.pp-person:not([hidden])')?.dataset.person;show(null);list.querySelector('[data-open="'+i+'"]')?.focus();return true};
+      const asked=wanted?users.findIndex(u=>u.email===wanted):-1;wanted='';if(asked>=0)show(asked);
       host.addEventListener('click',e=>{
         const o=e.target.closest('[data-open]');if(o)return show(+o.dataset.open);
         if(e.target.closest('[data-back]'))return show(null);
@@ -482,6 +486,6 @@
     };
   }
 
-  window.FitcoFlags = { aiMode, AI_MODES, FEATURES, COACH, me, isAdmin, on, apply, refresh, signedOut, shareWithCoach, sharedWithCoach, shareHelp, renderPeople, worker, profile, status:()=>refreshFailure?{...status(),error:refreshFailure}:status() };
+  window.FitcoFlags = { aiMode, AI_MODES, FEATURES, COACH, me, isAdmin, on, apply, refresh, signedOut, shareWithCoach, sharedWithCoach, shareHelp, renderPeople, personBack:()=>closePerson(), wantPerson:email=>{wanted=email}, worker, profile, status:()=>refreshFailure?{...status(),error:refreshFailure}:status() };
   apply();
 })();

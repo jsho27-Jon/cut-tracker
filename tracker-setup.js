@@ -7,7 +7,7 @@ window.TrackerSetupFlow=(()=>{
   function problem(message){return new NetError(message,'guard');}
   async function verify(token,id){
     if(window.FITCO_QA)return;
-    if(!FitcoFlags.on('ctAccount')) throw problem('Tracker uploads are paused by the administrator.');
+    if(!FitcoFlags.on('ctAccount')) throw problem('Your coach has paused uploads for food and progress.');
     if(!token||!id)throw problem('Sign in and connect your own Sheet.');
     try{await window.FitcoGuard.check(token,id);}
     catch(e){throw problem(e.message||'Check the Google account and linked Sheet.');}
@@ -41,7 +41,7 @@ window.TrackerSetupFlow=(()=>{
       $('#suMode',w).value='paste'; $('#suPasteBox',w).classList.remove('hidden'); $('#suUrl',w).value=url;
     }
     const select=$('#suMode',w);
-    select.add(new Option('Reconnect existing Tracker data','restore'));
+    select.add(new Option('Reconnect my existing data','restore'));
     select.addEventListener('change',()=>{ $('#suPasteBox',w).classList.toggle('hidden',select.value==='create'); });
     if(ownSheet() && META.lastSync) select.value='restore';
   }
@@ -49,7 +49,7 @@ window.TrackerSetupFlow=(()=>{
     if(!FitcoFlags.on('ctSetup') || window.FITCO_QA){openSetup(false,name); return;}
     try{
       await auth();
-      if(!['nutrition','weight','photos'].some(module)) throw problem('Ask your coach to enable a Tracker module before setup.');
+      if(!['nutrition','weight','photos'].some(module)) throw problem('Ask your coach to turn on food, weight or photos first.');
       if(!$('#suGo')) openSetup(false,name);
     }catch(e){showBanner(e.message||'Sign in before setup.',()=>start(name));}
   }
@@ -78,7 +78,7 @@ window.TrackerSetupFlow=(()=>{
     parent.FitcoShell.enrolling=true;creating=true;
     try {
       const tok=await auth(), email=FitcoFlags.me().email;
-      if(!['nutrition','weight','photos'].some(module)) throw problem('Ask your coach to enable a module.');
+      if(!['nutrition','weight','photos'].some(module)) throw problem('Ask your coach to turn on food, weight or photos.');
       if(SYNC.pending)await SYNC.pending;
       let url=o.url, partial=loadJSON('ct_setup_pending');
       const again=partial?.email===email && !!ownSheet() && parseSheetId(partial.url)===SHEET_ID();   // this setup, interrupted earlier
@@ -98,7 +98,7 @@ window.TrackerSetupFlow=(()=>{
       const meta=await gfetch(SHEETS+id+'?fields=sheets(properties(title))');
       const titles=(meta.sheets||[]).map(x=>x.properties.title);
       const hasData=titles.includes(tabName('Settings'))||titles.includes(tabName('Daily'))||titles.includes(tabName('FoodEntries'));
-      if(!hasData&&o.mode==='restore') throw problem('No Tracker data found. Choose the existing Sheet link option to initialize Tracker.');
+      if(!hasData&&o.mode==='restore') throw problem('No food or progress data found in that Sheet. Check the link, or choose to use it as a new Sheet.');
       writeLS(LS_SHEET_URL,url);localStorage.setItem('fitco-sheet-url',url);nameSet(o.name);
       setupDone=false;SHEETMETA={};
       if(!hasData && !T('Settings').start_date) TrackerStore.batch(()=>configure(o));
