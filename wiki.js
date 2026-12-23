@@ -1,27 +1,35 @@
 // Offline help. Illustrations at the end are synthetic fixtures, never user records.
 window.FitWiki=(()=>{
  'use strict';
+ const SHORTER=[
+  ['More → Account → Install on this device','More → Install the app'],
+  ['More → Account settings → App settings → Progression or use My plan → Training program when available','More → Progression'],
+  ['More → Account settings → App settings → Nutrition, progress and reminders. If you have workouts only, use More → Reminder settings.','More → Reminders.'],
+  ['More → My plan → Training program → Progression','More → Progression'],['More → Coach tools → Support inbox','More → Support inbox'],
+  ['Check Invites and activity log for','Check Activity log for'],['Invites and activity log','Activity log'],['choose Sync now in More','choose Sync in More'],
+  ['Open App settings to choose','Open More → Appearance to choose'],['App settings','Appearance']
+ ];
  function open({host,on,admin,go,features=[]}){
   const tracker=FitcoShell.permits('tracker'),fit=FitcoShell.permits('fitness');
   const food=tracker&&on('nutrition'),body=tracker&&on('weight'),photos=tracker&&on('photos');
   const progress=on('progressTabs')&&(food||body||fit);
   const articles=[];
   function add(group,title,steps,links=[],photo){
-   articles.push({group,title,steps,links:links.filter(Boolean),photo});
+   articles.push({group,title,steps:steps.filter(Boolean),links:links.filter(Boolean),photo});   // a feature that is off leaves no step
   }
   add('Start here','Set up your phone',[
-   'Sign in with the Google account on your invitation. Check which modules your coach enabled. Use Refresh access in the sync panel if an expected tab is missing.',
+   'Sign in with the Google account on your invitation. Check what your coach turned on for you. Use Refresh access in the sync panel if an expected tab is missing.',
    'Use your existing Sheet link when reconnecting. If this is your first setup, create one Sheet and use the same link for both food and training. Wait for the first sync before logging.',
    'Open More → Account → Install on this device. On a shared device, check the account before adding an entry.'
-  ],[tracker&&['ctSetup','Tracker setup'],fit&&['fitSetup','Workout setup'],['install','Installation help']]);
+  ],[tracker&&['ctSetup','Food setup'],fit&&['fitSetup','Workout setup'],['install','Installation help']]);
   add('Start here','Change appearance and motion',[
    'System follows your device appearance. Your previous manual theme stays selected. Try Nebula Flight or Windblown Meadow in Background when available.',
    'Open App settings to choose a theme and accent. Appearance choices apply on this device. Available controls depend on your access.',
    'If moving backgrounds are enabled, choose a scene and try Subtle or Immersive. Choose Off for a still background. Your device’s reduced motion setting takes priority.'
   ],[['prefs','App settings']]);
-  if(tracker)add('Start here','Tracker tour and frequently asked questions',[
+  if(tracker)add('Start here','Food and progress tour and common questions',[
    'Replay the short walkthrough or open the full help for food, check-ins and setup.'
-  ],[['ctTour','Tracker tour'],['ctHelp','Food and progress help']]);
+  ],[['ctTour','Food and progress tour'],['ctHelp','Food and progress help']]);
   if(fit&&on('progressionWizard')&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Choose a progression method',[
    'Open More → My plan → Training program → Progression → Help me choose. Pick simple logging or feedback. Decide whether to schedule set increases or approve feedback adjustments.',
    'Review the proposal. Save progression applies it to the active program. Cancel leaves the existing method alone.'
@@ -33,9 +41,9 @@ window.FitWiki=(()=>{
   if(fit&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Automatic progression and recovery',[
    'Open More → Account settings → App settings → Progression or use My plan → Training program when available. Check the active program before changing its method.',
    'Standard uses the existing lift rules. Scheduled volume uses the saved set increases. Assisted needs approval. Automatic uses completed work and your answers to prepare next targets. Scheduled increases stay saved and do not stack on automatic lifts.',
-   'Report recovery, reps left on your last working set, pump and workload. At Finish check each proposed change. Override an adjustment before saving. Skipping feedback is not a signal to increase.',
+   'Report recovery, reps left on your last working set, pump and workload. At Finish check each proposed change. Change any of them before saving. Skipping feedback is not a signal to increase.',
    'Specialization prioritizes muscles in automatic mode. Easy weeks and specialty lifts retain their own rules. For bodyweight movements only a positive added load can progress automatically. No assisted-load conversion.',
-   'If a suggestion is missing, check your method, flags, eligibility and completed sets. Use the previous method to exit automatic mode. Undo last workout reverses the whole save. Sync before changing devices.'
+   'If a suggestion is missing, check your method, whether it is switched on, and your completed sets. Use the previous method to exit automatic mode. Undo last workout reverses the whole save. Sync before changing devices.'
   ]);
   if(fit)add('Start here','Workout tour and frequently asked questions',[
    'Replay the workout walkthrough or check the full training guide for exercise, program and progression details.'
@@ -104,7 +112,7 @@ window.FitWiki=(()=>{
    'Weekly volume adds load times reps, including drops. Check the first and last week for partial data before comparing.'
   ],[['trends','Open Trends']],['chart-training','Top main set and weekly volume with expandable values']);
   if(progress&&on('personalReports'))add('Progress','Save a PDF or CSV report',[
-   'After syncing, open Progress → Reports. Choose your dates, report type and exercise if required. Only enabled modules appear. No records for the dates? Widen the range and check again.',
+   'After syncing, open Progress → Reports. Choose your dates, report type and exercise if required. You see only what is switched on for you. No records for the dates? Widen the range and check again.',
    'Review the preview. Save PDF creates a printable report. Save CSV exports the full table for a spreadsheet. If downloads are enabled, look in your browser’s downloads. Keep personal copies private.'
   ],[['reports','Open Reports']],['reports','Combined progress report preview with Save PDF and Save CSV controls']);
   add('Troubleshooting','Sync failed or an entry is missing',[
@@ -145,25 +153,30 @@ window.FitWiki=(()=>{
    '2.1.3 • Meal macros, calorie colors, nutrition targets, barcode shortcut and accent options.',
    '2.1.2 • Recovery for expired phone notification subscriptions.',
    '2.1.1 • Updated app icon, launch greeting and feature explanations.'
-  ],[tracker&&['ctNew','Tracker changes'],fit&&['fitNew','Workout changes']]);
+  ],[tracker&&['ctNew','Food changes'],fit&&['fitNew','Workout changes']]);
   if(admin){
-   add('Admin','Invite someone and manage access',[
-    'In People & features, check the person’s email and current access. An invitation can replace existing module choices. Confirm the intended modules before sharing the private link.',
+   add('Admin','Invite a client and manage access',[
+    'In People & features, check the person’s email and current access. An invitation replaces the access they already have. Check the choices before you share the private link.',
     'If sign-in is in testing, check the Google test user list. Have the person sign in, connect the correct Sheet and confirm the first sync.',
-    'Feature overrides save individually. Check each change before applying a preset. After an interrupted save or conflict, reopen the account and verify which changes were saved.'
+    'Each switch saves on its own. Check each change before applying a preset. After an interrupted save or conflict, reopen the account and verify which changes were saved.'
    ],[['people','People & features'],['invite','Invite a client'],['logs','Invites and activity log']]);
    add('Admin','Run automated QA checks',[
     'Finish any active edit. Run the available checks one at a time. If a check fails, record its name, the build and the steps leading up to the failure. Review the activity log before changing settings.',
     'These checks run in isolation. Verify real device notifications, account access and sync separately. Check permissions and the isolated checks switch if a test is unavailable.'
-   ],[tracker&&on('isolatedChecks')&&['ctChecks','Run Tracker checks'],fit&&on('isolatedChecks')&&['fitChecks','Run Fitness checks'],['logs','Activity log']]);
+   ],[tracker&&on('isolatedChecks')&&['ctChecks','Check food and progress'],fit&&on('isolatedChecks')&&['fitChecks','Check workouts'],['logs','Activity log']]);
    for(const f of features){
     const defaults=f.adminDefault!==undefined?'Client '+(f.def?'on':'off')+' · Admin '+(f.adminDefault?'on':'off'):'Default '+(f.def?'on':'off');
     add('Feature flags',f.label,[f.description,defaults+' · '+f.key],[['people','People & features']]);
    }
    add('Feature flags','Food photo reader',['Gemini + manual allows shared reads. Manual only leaves typed entry available.','Default Gemini + manual · aiMode'],[['people','People & features']]);
   }
-  host.innerHTML='<div class="wiki"><button data-wiki-go="more">‹ More</button><h1>Help Center</h1><label for="wiki-search">Search the Wiki</label><input id="wiki-search" type="search" autocomplete="off" placeholder="Try sync, history or calories"><div class="wiki-topics" role="group" aria-label="Topics"></div><small role="status"></small><div id="wiki-results"></div></div>';
+  host.innerHTML='<div class="wiki"><button data-wiki-go="more">‹ More</button><h1>Help Center</h1><label for="wiki-search">Search the Help Center</label><input id="wiki-search" type="search" autocomplete="off" placeholder="Try sync, history or calories"><div class="wiki-topics" role="group" aria-label="Topics"></div><small role="status"></small><div id="wiki-results"></div></div>';
   const root=host.firstElementChild,search=root.querySelector('input'),results=root.querySelector('#wiki-results');
+  /* The settings list has no folders, so the directions are shorter. Old release notes stay as they were. */
+  if(on('settingsList')){
+   const say=t=>/^\d+\.\d+\.\d+ •/.test(t)?t:SHORTER.reduce((s,[a,b])=>s.replaceAll(a,b),t);
+   for(const a of articles){a.steps=a.steps.map(say);a.links=a.links.map(([k,l])=>[k,say(l)])}
+  }
   let topic='All';
   const make=(tag,parent,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
   const topics=['All',...new Set(articles.map(a=>a.group))].map(group=>{

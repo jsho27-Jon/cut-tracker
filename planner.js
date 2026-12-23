@@ -98,9 +98,9 @@ window.ProgramPreview=(()=>{
     const action=host.querySelector('.acts');
     if(FitcoFlags.on('approveProgram')){
       action.insertAdjacentHTML('afterbegin','<button class="btn pri" type="button" id="plan-save">Create reviewed program</button>');
-      $('#plan-save').onclick=()=>{
+      $('#plan-save').onclick=async()=>{
         const btn=$('#plan-save');if(btn.disabled)return;
-        if(!confirm('Create '+title+' as a separate program? Your active workout will stay the same.'))return;
+        if(!await FitcoExtras.ask('Create this program?',title+' is added as a separate program. Your current workout stays the same.','Create it')||btn.disabled||!btn.isConnected)return;
         btn.disabled=true;
         try{approve(days);close();$('#pg-msg').scrollIntoView({block:'center'})}
         catch(e){$('#pg-msg').textContent=e.message||'Save failed. Reopen the app.';btn.disabled=false}

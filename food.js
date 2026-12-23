@@ -94,7 +94,7 @@ window.FoodKit = (() => {
   }
   function repeat(el, adjust) {
     const e = T('FoodEntries')[el.dataset.id], f = e && T('Foods')[e.foodId];
-    if (!e || !f) return showBanner('This food changed. Reopen the food list.', null);
+    if (!e || !f) return showBanner('This food changed. Reopen the food list.', null,true);
     const p = {day:UI.day, meal:sheetMeal(el), grams:num(e.grams), unit:'g', food:f, clientRequestId:uid('quick')};
     if (adjust) return openAmount(f,p);
     tapAuth(); run('Logging…', () => withUndo(() => CT.addentry(p)), () => closeAllSheets());
@@ -233,7 +233,7 @@ window.FoodKit = (() => {
         const v = field.value.trim(), grams = field.dataset.k === 'grams';
         if (!v && (field.dataset.k === 'fiber' || grams)) continue;
         if (!v || !Number.isFinite(Number(v)) || Number(v) < 0 || (grams && Number(v) === 0)) {
-          showBanner('Check the highlighted value. Enter each main nutrient, using 0 for none.', null);
+          showBanner('Check the highlighted value. Enter each main nutrient, using 0 for none.', null,true);
           field.focus(); return false;
         }
       }
@@ -332,7 +332,7 @@ window.FoodKit = (() => {
   }
   function review(id) {
     const j = jobs()[id], p = j?.local ? j : T('FoodPhotos')[id];
-    if (!j?.result || !p || p.status === 'estimated' || !canRead()) return showBanner('This photo is no longer awaiting review.',null);
+    if (!j?.result || !p || p.status === 'estimated' || !canRead()) return showBanner('This photo is no longer awaiting review.',null,true);
     closeAllSheets();
     if (isLabel(p)) openLabelResult(j.result,j.name,j.brand,j.image || p.image,id,p.day);
     else openMealReview(id,j.result);

@@ -75,7 +75,7 @@ function exerciseRows(r,key){
 }
 function metric(label,value,prev,unit='',compare=true){
  const change=num(value)&&num(prev)?round(value-prev):null;
- return {label,value:num(value)?round(value).toLocaleString('en-US')+(unit?' '+unit:''):'—',detail:!compare?'':change===null?'No comparison':(change>0?'+':'')+change+(unit?' '+unit:'')+' vs prior'};
+ return {label,value:num(value)?round(value).toLocaleString('en-US')+(unit==='%'?'%':unit?' '+unit:''):'—',detail:!compare?'':change===null?'No comparison':(change>0?'+':'')+change+(unit==='%'?'%':unit?' '+unit:'')+' vs prior'};
 }
 function stats(r){
  const known=r.food.filter(x=>x.hit!==null);
@@ -111,7 +111,7 @@ function forecast(d,r){
  const last=avg(recent.map(x=>x.weight)),pace=(last-avg(early.map(x=>x.weight)))/3;
  if(last>=lo&&last<=hi)return goal+'Recent average is in range.';
  const gap=(last<lo?lo:hi)-last,weeks=gap/pace;
- return goal+round(Math.abs(gap))+' lb from range. '+(weeks>0&&weeks<=104&&Math.abs(pace)>=.1?'At this recent pace, roughly '+Math.ceil(weeks)+' weeks from '+end+'. This is a trend estimate.':'No reliable arrival estimate at this pace.');
+ return goal+round(Math.abs(gap))+' lb from range. '+(weeks>0&&weeks<=104&&Math.abs(pace)>=.1?'At this recent pace, roughly '+Math.ceil(weeks)+' weeks from '+(globalThis.FitDay?FitDay.short(end):end)+'. This is a trend estimate.':'No reliable arrival estimate at this pace.');
 }
 const table=(title,headers,rows)=>({title,headers,rows});
 const label={nutrition:'Nutrition summary',diary:'Food diary',body:'Weight and measurements',workouts:'Workout history',lifts:'Exercise progression',records:'Personal records',combined:'Combined progress'};
@@ -124,7 +124,7 @@ function types(d){
  return list;
 }
 function model(d,r,type,key,on){
- if(!types(d).includes(type))throw Error('This report is unavailable for your modules.');
+ if(!types(d).includes(type))throw Error('This report needs a feature that is not switched on for you.');
  const m=r.m,metrics=[],charts=[],tables=[],notes=[];
  const all=type==='combined',food=d.canFood&&(all||type==='nutrition'||type==='diary'),body=d.canBody&&(all||type==='body'),fit=d.canFit&&(all||['workouts','lifts','records'].includes(type));
  const compare=on('comparePeriods')&&r.a>d.first;

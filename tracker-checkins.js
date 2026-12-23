@@ -9,8 +9,8 @@ window.Checkins=(()=>{
   }
   async function compare(){
     const rows=T('PhotoCheckins'),dates=Object.keys(rows).sort().reverse();
-    if(dates.length<2)return showBanner('Add photos on two dates first.',null);
-    const opts=dates.map(d=>'<option>'+esc(d)+'</option>').join('');
+    if(dates.length<2)return showBanner('Add photos on two dates first.',null,true);
+    const opts=dates.map(d=>'<option value="'+esc(d)+'">'+esc(FitDay(d))+'</option>').join('');
     const w=openSheet('Compare photos','<select aria-label="Pose" class="in"><option>front</option><option>side</option><option>back</option></select><div class="grid2">'+[0,1].map(i=>'<div style="min-width:0;overflow:hidden"><select class="in" aria-label="Date '+(i+1)+'">'+opts+'</select><div style="overflow:hidden"><img width="100%" alt="No photo"></div></div>').join('')+'</div><label>Zoom both<input type="range" min="1" max="3" step=".1" value="1" style="width:100%"></label>');
     const [pose,left,right]=$$('select',w);left.selectedIndex=1;let generation=0;
     function paint(){
@@ -69,7 +69,7 @@ window.Checkins=(()=>{
         return;
       }
       pushLabel(!r.subscribed?'Reconnect needed':a?.ok?'Last push accepted':a?'Last push failed':'Registered · delivery unverified');
-      openSheet('Reminder delivery',!r.subscribed?'Reconnect notifications.':!a?'Subscribed. No recent attempts.':esc(new Date(a.at).toLocaleString()+' · '+(a.ok?'Accepted by push service':a.status?'Failed ('+a.status+')':'Could not contact the push service. Try a test again.')));
+      openSheet('Reminder delivery',!r.subscribed?'Reconnect notifications.':!a?'Subscribed. No recent attempts.':esc(FitDay.time(a.at)+' · '+(a.ok?'Accepted by push service':a.status?'Failed ('+a.status+')':'Could not contact the push service. Try a test again.')));
     });
   }
   return {decorate,prefs,silent};

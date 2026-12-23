@@ -39,29 +39,30 @@
   function css() {
     if (document.getElementById('fx-css')) return;
     const st = document.createElement('style'); st.id = 'fx-css';
-    st.textContent = `.fx{position:fixed;inset:0;z-index:180;background:rgba(3,10,24,.72);display:flex;align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.fx-card{width:min(560px,100%);max-height:92vh;overflow:auto;background:#0f2340;color:#eef3fb;border:1px solid rgba(255,255,255,.14);border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.4);font-size:16px;line-height:1.45}
+    st.textContent = `.fx-ask{position:fixed;inset:auto 0 var(--tabs,0px);margin:0 auto;width:min(560px,100%);max-width:100%;padding:0;border:0;background:none;color:inherit;overflow:visible}.fx-ask::backdrop{background:#040c18a6}
+.fx{position:fixed;inset:0;z-index:180;background:rgba(3,10,24,.72);display:flex;align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.fx-card{width:min(560px,100%);max-height:92vh;overflow:auto;background:#0f2340;color:#eef3fb;border:1px solid rgba(255,255,255,.14);border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.4);font-size:var(--t16,16px);line-height:1.45}
 html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rgba(0,0,0,.1)}[data-amoled] .fx-card{background:#0b0b0b}
-.fx-card h2{margin:0 0 8px;font-size:22px}.fx-card p{margin:8px 0}.fx-card .fx-m{opacity:.72;font-size:14px}
-.fx-card label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px;opacity:.85}
-.fx-card input,.fx-card textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border-radius:14px;border:1px solid rgba(127,140,160,.45);background:rgba(127,140,160,.12);color:inherit}
+.fx-card h2{margin:0 0 8px;font-size:var(--t22,22px)}.fx-card p{margin:8px 0}.fx-card .fx-m{opacity:.72;font-size:var(--t14,14px)}
+.fx-card label{display:block;font-size:var(--t14,14px);font-weight:600;margin:12px 0 6px;opacity:.85}
+.fx-card input,.fx-card textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:var(--t16,16px);padding:12px 14px;border-radius:14px;border:1px solid rgba(127,140,160,.45);background:rgba(127,140,160,.12);color:inherit}
 .fx-card textarea{min-height:110px;resize:vertical}
 .fx-card .fx-start select{width:100%;box-sizing:border-box}
 .fx-card .fx-days{border:0;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;min-width:0}
-.fx-card .fx-days legend{font-size:14px;font-weight:600;padding:0 0 6px}
+.fx-card .fx-days legend{font-size:var(--t14,14px);font-weight:600;padding:0 0 6px}
 .fx-card .fx-days label{position:relative;margin:0;opacity:1}
 .fx-card .fx-days input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
-.fx-card .fx-days span{display:grid;place-items:center;min-height:46px;border:1px solid rgba(127,140,160,.55);border-radius:12px;font-size:13px}
+.fx-card .fx-days span{display:grid;place-items:center;min-height:46px;border:1px solid rgba(127,140,160,.55);border-radius:12px;font-size:var(--t13,13px)}
 .fx-card .fx-days input:checked+span{background:#a04404;border-color:#a04404;color:#fff}
 .fx-card .fx-days input:focus-visible+span{outline:3px solid currentColor;outline-offset:2px}
-.fx-b{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:12px;border-radius:999px;border:1px solid rgba(127,140,160,.45);background:rgba(127,140,160,.14);color:inherit;font-family:inherit;font-weight:700;font-size:16px;line-height:1;cursor:pointer;text-decoration:none;box-sizing:border-box;padding:0 16px}
+.fx-b{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:12px;border-radius:999px;border:1px solid rgba(127,140,160,.45);background:rgba(127,140,160,.14);color:inherit;font-family:inherit;font-weight:700;font-size:var(--t16,16px);line-height:1;cursor:pointer;text-decoration:none;box-sizing:border-box;padding:0 16px}
 .fx-b.pri{background:linear-gradient(#ffb066,#f07c1e);color:#111;border-color:transparent}
-.fx-x{float:right;min-width:44px;min-height:44px;border-radius:999px;border:1px solid rgba(127,140,160,.45);background:transparent;color:inherit;font-size:20px;cursor:pointer}
+.fx-x{float:right;min-width:44px;min-height:44px;border-radius:999px;border:1px solid rgba(127,140,160,.45);background:transparent;color:inherit;font-size:var(--t20,20px);cursor:pointer}
 .fx-dots{display:flex;gap:6px;justify-content:center;margin:12px 0 0}.fx-dots i{width:8px;height:8px;border-radius:50%;background:rgba(127,140,160,.5)}.fx-dots i.on{background:#a9c25a}
 .fx-step{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.fx-step b.n{flex:0 0 30px;height:30px;border-radius:50%;background:#a9c25a;color:#10203a;display:flex;align-items:center;justify-content:center}
 .fx-faq details{border-top:1px solid rgba(127,140,160,.25);padding:10px 0}.fx-faq summary{font-weight:700;cursor:pointer;min-height:32px}
-.fx-log{font-size:13px;border-top:1px solid rgba(127,140,160,.25);padding:8px 0}.fx-log b{font-size:14px}.fx-log pre{white-space:pre-wrap;word-break:break-word;margin:4px 0 0;opacity:.75;font-size:12px}
-.fx-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:6px;background:rgba(127,140,160,.25)}.fx-tag.error{background:#7a2330;color:#fff}.fx-tag.report{background:#a9c25a;color:#10203a}`;
+.fx-log{font-size:var(--t13,13px);border-top:1px solid rgba(127,140,160,.25);padding:8px 0}.fx-log b{font-size:var(--t14,14px)}.fx-log pre{white-space:pre-wrap;word-break:break-word;margin:4px 0 0;opacity:.75;font-size:var(--t12,12px)}
+.fx-tag{display:inline-block;font-size:var(--t11,11px);font-weight:700;border-radius:999px;padding:1px 8px;margin-right:6px;background:rgba(127,140,160,.25)}.fx-tag.error{background:#7a2330;color:#fff}.fx-tag.report{background:#a9c25a;color:#10203a}`;
     document.head.appendChild(st);
   }
   function open(html, opts = {}) {
@@ -72,18 +73,34 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     o.addEventListener('click', (e) => { if (e.target === o && !opts.noX) close(); if (e.target.closest('.fx-x')) close(); });
     return o.querySelector('.fx-card');
   }
-  function close() { const o = document.getElementById('fx'); if (o) o.remove(); }
+  function close() { const o = document.getElementById('fx'); if (o) { draft = o.querySelector('#fx-note')?.value || ''; o.remove(); } }
+  /* A question inside the app instead of a browser pop-up. Resolves true or false. Back, Escape and a tap beside it mean no. */
+  function ask(title, text, yes, danger) {
+    css();
+    return new Promise((done) => {
+      const box = document.createElement('dialog'); box.className = 'fx-ask'; box.setAttribute('aria-labelledby', 'fx-ask-t');
+      box.innerHTML = `<form method="dialog" class="fx-card"><h2 id="fx-ask-t">${esc(title)}</h2><p>${esc(text)}</p><button class="fx-b ${danger ? 'danger' : 'pri'}" value="yes">${esc(yes)}</button><button class="fx-b" value="" autofocus>Cancel</button></form>`;
+      box.addEventListener('click', (e) => { if (e.target === box) box.close(''); });
+      box.onclose = () => { box.remove(); done(box.returnValue === 'yes'); };
+      document.body.append(box); box.showModal();
+    });
+  }
+  function closeAsk() { const q = document.querySelector('dialog.fx-ask[open]'); if (q) q.close(''); return !!q; }
+  /* The phone's Back button: close an open note first. One without an X is waiting for an answer, so Back leaves it open. */
+  function closeTop() { const o = document.getElementById('fx'); if (!o) return false; if (o.querySelector('.fx-x')) close(); return true; }
 
   /* ---------- Report a problem ---------- */
+  let draft='';
   function report() {
     const c = open(`<h2>Report a problem</h2><p class="fx-m">Tell us what happened and what you expected. Your coach gets this with the app version and the last few errors on this phone. No food, weight or workout data is sent.</p>
       <label for="fx-note">What happened?</label><textarea id="fx-note" maxlength="1000" placeholder="e.g. I tapped Save weigh-in and nothing happened"></textarea>
       <button class="fx-b pri" type="button" id="fx-send">Send</button><p class="fx-m" id="fx-msg" aria-live="polite"></p>`);
+    c.querySelector('#fx-note').value = draft;   // words typed before a tab was tapped are still here
     c.querySelector('#fx-send').addEventListener('click', async () => {
       const note = c.querySelector('#fx-note').value.trim(), m = c.querySelector('#fx-msg'); if (!note) { m.textContent = 'Write a few words first.'; return; }
-      m.textContent = 'Sending…'; const recent = lsGet('fitco-log', []).slice(0, 8).map((x) => `${new Date(x.t).toLocaleString()} ${x.app} ${x.v}: ${x.msg}`).join('\n');
+      m.textContent = 'Sending…'; const recent = lsGet('fitco-log', []).slice(0, 8).map((x) => `${FitDay.time(x.t)} ${x.app} ${x.v}: ${x.msg}`).join('\n');
       const ok = await send('report', note.slice(0, 120), recent, { note });
-      if (ok) { m.textContent = 'Sent ✓ Thanks. Your coach will take a look.'; setTimeout(close, 1400); } else m.textContent = "Couldn't send right now (no signal?). Try again in a moment.";
+      if (ok) { c.querySelector('#fx-note').value = ''; m.textContent = 'Sent ✓ Thanks. Your coach will take a look.'; setTimeout(close, 1400); } else m.textContent = "Couldn't send right now (no signal?). Try again in a moment.";
     });
   }
 
@@ -94,8 +111,8 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     ['Can I use it without signal?', 'Yes. Log as usual; it uploads later. Photo reading needs signal.'],
     ['How do I install it?', 'Android (Chrome): tap ⋮ then "Add to Home screen". iPhone (Safari): tap Share then "Add to Home Screen". Open it from the new icon from then on.'],
     ['How do I get the latest version?', 'Open More and check for updates. Close every app window and reopen to load an installed update. Pull down to sync your data.'],
-    ['Something looks wrong', 'Use More › Help & support › Report a problem. It sends your note and the app version to your coach.'],
-    ['How do I stop using the apps?', 'More › My profile › Leave FitCo. It clears this phone, turns off reminders and stops sharing with your coach. Your Google Sheet stays yours.']
+    ['Something looks wrong', 'Open More, then Report a problem. It sends your note and the app version to your coach.'],
+    ['How do I stop using the apps?', 'Open More and choose Leave, near the bottom. It clears this phone, turns off reminders and stops sharing with your coach. Your Google Sheet stays yours.']
   ];
   function help() {
     const items = [...(C.help || []), ...COMMON_FAQ];
@@ -140,7 +157,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   function leave(){
     if(window.FITCO_EMBED)return parent.FitcoShell.go('leave');
     if(!FitcoFlags.on('safeLeave'))return;
-    const box=open('<h2>Leave FitCo.</h2><p>Remove FitCo data from this browser, including local drafts, unsent label reviews and preferences. Your Sheet and Drive files stay in Google. Shared access for the coach will be removed for client accounts, and your records on our server will be deleted. Back up first.</p><button class="fx-b pri" id="fx-del">Remove from this browser</button><button id="fx-cancel" class="fx-b">Cancel</button><p role="status"></p>');
+    const box=open('<h2>Leave The Fit Company</h2><p>Remove your data from this browser, including drafts, photos waiting for review and preferences. Your Sheet and Drive files stay in Google. Shared access for the coach will be removed for client accounts, and your records on our server will be deleted. Back up first.</p><button class="fx-b danger" id="fx-del">Remove from this browser</button><button id="fx-cancel" class="fx-b">Cancel</button><p role="status"></p>');
     box.querySelector('#fx-cancel').onclick=close;
     box.querySelector('#fx-del').onclick=async e=>{
       if(window.FITCO_QA)return;
@@ -148,7 +165,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
       try{
         if(!token())throw Error('Sign in first to verify removal.');
         if(['ct_queue_v1','tfc-queue'].some(k=>lsGet(k,[]).length)||FitcoShell.busy())throw Error('Close editors and sync both apps first.');
-        if(!confirm('Permanently remove local FitCo data on this device?'))return;
+        if(!await ask('Remove your data?','Everything The Fit Company saved on this phone goes away. Your Google Sheet stays.','Remove it',true))return;
         const o=FitcoGuard.owner();if(await FitcoGuard.identity(token())!==o?.email)throw Error('Wrong Google account.');
         const reg=await navigator.serviceWorker?.getRegistration('/cut-tracker/'), sub=await reg?.pushManager?.getSubscription();
         if(sub){await request('/unsubscribe',{endpoint:sub.endpoint});if(!await sub.unsubscribe())throw Error('Check notification permissions and retry.')}
@@ -177,7 +194,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   window.addEventListener('appinstalled',()=>trackStep('installed'));
   async function install(){
     if(installEvt){const e=installEvt;installEvt=null;await e.prompt();return}
-    open('<h2>Install The Fit Company</h2><p>In Chrome, open the browser menu and look for Install app or Add to Home screen. In Safari on iPhone, use Share, then Add to Home Screen. If already installed, open the existing icon.</p>');
+    open('<h2>Install the app</h2><p>In Chrome, open the browser menu and look for Install app or Add to Home screen. In Safari on iPhone, use Share, then Add to Home Screen. If already installed, open the existing icon.</p>');
   }
   const supportCount=()=>request('/admin/support',{countOnly:true});
   function renderSupport(host,current,update){
@@ -185,7 +202,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     host.innerHTML=`<div class="support-top"><strong role="status"></strong><button type="button">Refresh</button></div>
       <div class="support-pref"></div><div class="support-list"></div>
       <button hidden class="support-next" type="button">Older reports</button>
-      <p><small>Reports from this update stay here for 30 days. For earlier reports, see <button type="button" data-go="logs">Invites and activity log</button></small></p>`;
+      <p><small>Reports from this update stay here for 30 days. For earlier reports, see <button type="button" data-go="logs">Activity log</button></small></p>`;
     const find=s=>host.querySelector(s),msg=find('[role=status]'),list=find('.support-list'),prefs=find('.support-pref');
     const refresh=find('.support-top button'),next=find('.support-next'),records=new Map();
     let unresolved=0,cursor;
@@ -225,12 +242,13 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
       records.set(r.id,r);
       const row=document.createElement('details');
       row.innerHTML=`<summary><span></span><strong>${esc((r.note||r.msg||'Report').slice(0,100))}</strong>
-         <small>${esc(r.email)} · ${new Date(r.t).toLocaleString()}</small></summary>
-         <p>${esc(r.note||r.msg)}</p>
+         <small>${esc(r.email)} · ${FitDay.time(r.t)}</small></summary>
+         <p>${esc(r.note||r.msg)}</p>${FitcoFlags.on('fewerSteps')&&/^[^\s@]+@[^\s@]+$/.test(r.email||'')?`<div class="pair"><a class="action" href="mailto:${encodeURIComponent(r.email).replace('%40','@')}?subject=${encodeURIComponent('Your report in The Fit Company')}">Email</a><button class="action" type="button" data-their-page>Open their page</button></div>`:''}
          <label>Status <select>${Object.entries(labels).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></label>
          <small role="status"></small>
          <details><summary>Diagnostics</summary><small>${esc(r.app)} · ${esc(r.version)}</small><p>${esc(r.ua)}</p><p>${esc(r.detail||'No recent errors recorded.')}</p></details>`;
-      const select=row.querySelector('select');
+      const select=row.querySelector('select'),page=row.querySelector('[data-their-page]');
+      if(page)page.onclick=()=>{FitcoFlags.wantPerson(r.email);FitcoShell.go('people')};
       const display=()=>{select.value=r.status;row.dataset.state=r.status;row.querySelector('summary span').textContent=labels[r.status]};
       display();
       select.onchange=()=>{
@@ -301,7 +319,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
         if(!separate)drawInvites(data,area,msg);
         for(const x of data.logs){
           const d=document.createElement('details');
-          d.innerHTML=`<summary>${x.resolved?'✓ ':''}${esc(x.kind)} · ${esc(x.msg)}</summary><p>${esc(x.email)} · ${esc(x.app)} ${esc(x.version)} · ${new Date(x.t).toLocaleString()}</p><p>${esc(x.detail)} ${esc(x.note)}</p>`;
+          d.innerHTML=`<summary>${x.resolved?'✓ ':''}${esc(x.kind)} · ${esc(x.msg)}</summary><p>${esc(x.email)} · ${esc(x.app)} ${esc(x.version)} · ${FitDay.time(x.t)}</p><p>${esc(x.detail)} ${esc(x.note)}</p>`;
           if(advanced&&!x.resolved&&x.kind!=='activity'){
             const b=document.createElement('button');b.textContent='Mark resolved';d.append(b);
             b.onclick=()=>request('/admin/log/resolve',{id:x.id}).then(()=>b.textContent='Resolved').catch(e=>msg.textContent=e.message)
@@ -316,7 +334,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
   const inviteLink = (code, app) => (APPS[app || 'tracker'].url) + '?invite=' + encodeURIComponent(code);
   /* Starting values a coach can choose. Every field can be left alone; setup then asks the person or suggests a number. */
-  const NEW_PERSON=['easySetup','quickFood','effortTargets','groupCheckin','quickSettings','editHistory','roomyHistory'];
+  const NEW_PERSON=['stillBackground'];
   function startingValues(){
     const pick=(k,label,options)=>'<label for="fx-p-'+k+'">'+label+'</label><select id="fx-p-'+k+'" data-profile="'+k+'">'+options.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select>';
     const number=(k,label)=>'<label for="fx-p-'+k+'">'+label+'</label><input id="fx-p-'+k+'" data-profile="'+k+'" type="number" inputmode="numeric" min="0" step="1" placeholder="Suggest for them">';
@@ -328,17 +346,17 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
       '<label for="fx-p-maintenance_days">Dates to eat at maintenance</label><input id="fx-p-maintenance_days" data-profile="maintenance_days" autocomplete="off" placeholder="2027-01-15, 2027-02-14"></details>';
   }
   function inviteForm() {
-    const c = open(`<h2>Invite someone</h2><p class="fx-m">They get a personal link that walks them through installing The Fit Company, signing in and setting up. The link works for 30 days.</p>
+    const c = open(`<h2>Invite a client</h2><p class="fx-m">They get a personal link that walks them through installing The Fit Company, signing in and setting up. The link works for 30 days.</p>
       <label for="fx-in">First name</label><input id="fx-in" maxlength="40" autocomplete="off">
       <label for="fx-ie">Their Gmail (the Google account they'll sign in with)</label><input id="fx-ie" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
       <button class="fx-b pri" type="button" id="fx-go">Make invite link</button><div id="fx-out" aria-live="polite"></div>`);
-    c.querySelector('#fx-go').insertAdjacentHTML('beforebegin',`<p>Choose access for this account. Existing grants will be replaced.</p>
+    c.querySelector('#fx-go').insertAdjacentHTML('beforebegin',`<p>Choose what they can use. This replaces any access they already have.</p>
     ${['combined','nutrition','weight','photos','workouts'].map(k=>'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" data-grant="'+k+'">'+esc(FitcoFlags.FEATURES.find(f=>f.key===k).label)+'</label>').join('')}
-    ${FitcoFlags.on('easySetup')?'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" id="fx-easy" checked>One short setup, effort targets and shorter check-ins</label>':''}
+    ${FitcoFlags.on('easySetup')?'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" id="fx-easy" checked>Start with a still background. It uses less data</label>':''}
     ${FitcoFlags.on('clientProfiles')?startingValues():''}`);
     c.querySelector('#fx-go').addEventListener('click', async () => {
       const name = c.querySelector('#fx-in').value.trim(), email = c.querySelector('#fx-ie').value.trim(), out = c.querySelector('#fx-out');
-      if(!c.querySelector('[data-grant]:checked')&&!confirm('This invite enables no modules. Continue?'))return;
+      if(!c.querySelector('[data-grant]:checked')&&!await ask('Nothing is switched on','This person will be able to sign in but see nothing yet.','Make the link anyway'))return;
       if(!email||!c.querySelector('#fx-ie').checkValidity()){out.textContent='Enter a valid email address.';return}
       if (!name) { out.innerHTML = '<p>Enter their first name.</p>'; return; }
       const submit=c.querySelector('#fx-go');
@@ -354,9 +372,9 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
         const dates=(profile.maintenance_days||'').split(',').map(x=>x.trim()).filter(Boolean);
         if(dates.some(x=>!/^\d{4}-\d{2}-\d{2}$/.test(x)||Number.isNaN(Date.parse(x)))){out.textContent='Write each maintenance date like 2027-01-15.';return}
         const {revision,grants}=await request('/admin/access',{email:target});
-        if(!Number.isInteger(revision))throw Error('Update the Worker before inviting clients.');
+        if(!Number.isInteger(revision))throw Error('The server needs an update before you can invite clients.');
         const differences=Object.keys(flags).filter(k=>!!grants[k]!==flags[k]);
-        if(revision&&differences.length&&!confirm('Replace access for '+target+'? Changes include '+differences.map(k=>k+(flags[k]?' on':' off')).join(', ')+'.')){
+        if(revision&&differences.length&&!await ask('Replace their access?',target+' already has access. Changes: '+differences.map(k=>k+(flags[k]?' on':' off')).join(', ')+'.','Replace access')){
           out.textContent='Cancelled. No access changed.';return;
         }
         out.textContent='Making the link…';
@@ -364,11 +382,12 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
         let easy='';
         if(c.querySelector('#fx-easy')?.checked)try{
           for(let i=0,at=j.revision;i<NEW_PERSON.length;i++)at=(await request('/admin/flag',{email:target,key:NEW_PERSON[i],on:true,revision:at})).revision;
-        }catch(e){easy='<p><b>The link works, but the short setup is not switched on.</b> Turn it on under More, People and features.</p>'}
+        }catch(e){easy='<p><b>The link works, but the still background is not switched on.</b> Turn it on under Settings, People & features.</p>'}
         const link = inviteLink(j.code), text = `Hi ${name}! Here's your invitation to The Fit Company. Open this link on your phone and follow the steps. ${link}`;
         out.innerHTML = easy+`<p><b>Step 1, before they sign in:</b> add ${esc(email || 'their Gmail')} as a Test user in Google Cloud (Google blocks their sign-in until you do).</p>
           <a class="fx-b" href="${TEST_USERS_URL}" target="_blank" rel="noopener">Open Google Cloud test users</a>
           <p><b>Step 2:</b> send them the link.</p><button class="fx-b pri" type="button" id="fx-share">Send invite…</button><p class="fx-m" style="word-break:break-all">${esc(link)}</p>`;
+        out.tabIndex=-1;out.focus({preventScroll:true});out.scrollIntoView({block:'start'});
         out.querySelector('#fx-share').addEventListener('click', async () => {
           try { if (navigator.share) await navigator.share({ title: 'The Fit Company', text, url: link }); else { await navigator.clipboard.writeText(text); out.querySelector('#fx-share').textContent = 'Copied. Paste it into a text or email.'; } } catch (e) {}
         });
@@ -387,5 +406,5 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     try { const prev = lsGet('fitco-ver-' + C.app, ''); if (prev !== C.version) { lsSet('fitco-ver-' + C.app, C.version); if (prev) setTimeout(() => activity(`Updated ${prev} → ${C.version}`), 4000); } } catch (e) {}
 
   }
-  window.FitcoExtras={init,error,activity,report,help,tour,whatsNew,leave,inviteForm,setupDone,renderLogs,supportCount,renderSupport,close,open,inviteLink,install,step:trackStep,trackStep};
+  window.FitcoExtras={init,error,activity,report,help,tour,whatsNew,leave,inviteForm,setupDone,renderLogs,supportCount,renderSupport,close,closeTop,ask,closeAsk,open,inviteLink,install,step:trackStep,trackStep};
 })();

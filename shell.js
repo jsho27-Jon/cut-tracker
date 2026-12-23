@@ -19,6 +19,15 @@ const head=(label,title)=>`<div class="eyebrow">${esc(label)}</div><h1>${esc(tit
 function modal(html){$('#content').innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
 $('#close').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>{if(!dialog.open)$('#support-inbox')?.remove()});
+/* Pop-ups rest on the tab bar, and the tabs still work while one is open (flag: oneLook). */
+const tabs=new ResizeObserver(()=>document.documentElement.style.setProperty('--tabs',Math.max(0,innerHeight-$('main').getBoundingClientRect().bottom)+'px'));
+tabs.observe(nav);tabs.observe($('main'));tabs.observe(document.documentElement);
+document.addEventListener('click',e=>{
+ if(!dialog.open||!on('oneLook')||!ready||!e.isTrusted||document.querySelector('.fx-ask')||dialog.contains(e.target)&&e.target!==dialog)return;
+ const at=b=>{const r=b.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom};
+ if(at(dialog))return;
+ const tab=[...nav.children].find(at);e.preventDefault();e.stopPropagation();dialog.close();tab?.click();
+},{capture:true});
 const warn=e=>modal('<h2>Check your connection</h2><p>'+esc(e.message||e.code||e)+'</p>');
 const accents={orange:['Original orange','#ffa052','#984810'],olive:['Brand olive','#c4ce69','#566410'],blue:['Ocean blue','#72baff','#135798'],emerald:['Emerald','#53d6a2','#00684c'],purple:['Purple','#c7a0ff','#6935a0'],teal:['Teal','#50d4d1','#006662'],crimson:['Crimson','#ff8399','#a12143']};
 const palette=()=>on('wideAccent')?{...accents,gold:['Gold','#ffd05e','#815200'],coral:['Coral','#ff9879','#ac3e22'],indigo:['Indigo','#a9abff','#4542a4'],rose:['Rose','#ff99bb','#aa2756'],ice:['Ice blue','#a4eafa','#12637a']}:accents;
@@ -37,7 +46,7 @@ const prefKey=k=>'tfc-view-'+F.me()?.email+'-'+k;
 const choice=(k,opts,def)=>Object.hasOwn(opts,ls.getItem(prefKey(k)))?ls.getItem(prefKey(k)):def;
 function look(){
  const scene=ready&&on('scenePicker')?choice('scene',availableScenes(),'pacific'):'classic';
- const motion=ready&&on('sceneMotion')?choice('motion',motionNames,F.isAdmin()?'immersive':'subtle'):'off';
+ const motion=ready&&on('sceneMotion')?choice('motion',motionNames,on('stillBackground')?'off':F.isAdmin()?'immersive':'subtle'):'off';
  return {scene,motion};
 }
 function blackHours(){
@@ -121,6 +130,7 @@ function styleSettings(){
   ['#theme'],['#accent'],['[data-look=scene]','scene sky cloud'],['[data-look=motion]'],['[data-look=meter]','gauge water chart'],['[data-pref="fitco-early"]','night schedule hours from until'],['.night-times','night schedule black background']]);
  group('Profile and launch','M12 3a4 4 0 1 0 .1 8A4 4 0 0 0 12 3 M4 21a8 7 0 0 1 16 0','#86519d',[
    ['#first-name'],['#first'],['[data-pref="fitco-greet-splash"]','greeting splash'],['details:has([data-welcome])','greetings']]);
+ if(on('settingsList')){panel.querySelector('#prefSearch').hidden=true;const [look,start]=panel.querySelectorAll('h3');look?.remove();start?.replaceChildren('Opening screen')}
  host.replaceChildren(host.querySelector('h2'),panel);
  $('#prefSearch').oninput=e=>{
    const q=e.target.value.trim().toLowerCase();let found=false;
@@ -152,6 +162,7 @@ function applyStyle(root){
  root.toggleAttribute('data-polish240',ready&&on('unifiedStyle'));
  root.toggleAttribute('data-essential',ready&&essential());
  const {scene,motion}=look();
+ root.toggleAttribute('data-one',on('oneLook'));
  root.toggleAttribute('data-macro-space',on('macroSpacing'));
  root.dataset.scene=scene;root.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'off':motion;
  root.toggleAttribute('data-glass',ready&&on('glassUI'));
@@ -189,7 +200,7 @@ function calorieColor(percent){
 const canPhase=()=>on('phaseShortcut')&&permits('tracker')&&on('nutrition')&&!essential();
 function phaseSummary(day){
  if(!on('homePhase')||!day?.phaseName||!read('ct_meta_v1')?.lastSync)return '';
- return '<div class="phase-tags">'+(canPhase()?'<button data-go="diet" aria-label="'+esc(day.phaseName)+' · Change phase and targets">'+esc(day.phaseName)+' ›</button>':'<span>'+esc(day.phaseName)+'</span>')+(day.targets.maintenanceDay?'<span>Maintenance day</span>':'')+'</div>';
+ return '<div class="phase-tags">'+(canPhase()?'<button data-go="diet" aria-label="'+esc(day.phaseName)+' · Change phase and targets">'+esc(day.phaseName)+' ›</button>':'<span>'+esc(day.phaseName)+'</span>')+(day.targets.maintenanceDay&&day.targets.phase!=='maintenance'?'<span>Maintenance day</span>':'')+'</div>';
 }
 const selectedTheme=()=>ls.getItem('fitco-theme')||(on('systemTheme')?'auto':'dark');
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(selectedTheme()==='auto')theme()});
@@ -258,7 +269,7 @@ function launch(firstPage){
 function startScreen(message=''){
  clearPath();
  reveal();
- ready=false;setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
+ ready=false;nameScreen('');setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
  $('#progressSwitch').hidden=true;panes.hidden=nav.hidden=true;page.hidden=false;
  page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" style="border-radius:20%" src="icon-192.png?v=8a1" alt=""><br><br>${head(fallback?'The Fit Company · Training':'The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per browser profile. Keep the same account for both apps.</small><p>${act('privacy','Privacy')}</p>`;
 }
@@ -269,18 +280,18 @@ async function welcome(){
  const j=await r.json();
  if(ready||code!==read('fitco-invite')||!page.querySelector('h1'))return;
  if(r.ok&&j.name)page.querySelector('h1').textContent='Welcome, '+j.name;
- if(r.ok)page.querySelector('p').textContent='Use your invited Gmail address. Set up your modules on the same Sheet, then choose Install on this device in More.';
+ if(r.ok)page.querySelector('p').textContent='Use your invited Gmail address. Set up food and workouts, then install the app from Settings.';
  else if(j.error)page.querySelector('p').textContent=j.error;
  }catch{}
 }
 function lockScreen(){
  reveal();
- page.innerHTML=head('The Fit Company','Already open')+'<p>Close the other FitCo window, including Fitness, then try again. Only one window can edit at a time.</p>'+act('reload','Try again');status.hidden=true;
+ page.innerHTML=head('The Fit Company','Already open')+'<p>Close the other window with The Fit Company, then try again. Only one window can edit at a time.</p>'+act('reload','Try again');status.hidden=true;
 }
 async function verify(t){
  const email=await G.identity(t),o=G.owner();
  const prior=o?.email||F.me()?.email;
- if(prior&&prior!==email){A.invalidate();throw Error('This device belongs to a different FitCo account. Sign in with the original account or use a separate browser profile.')}
+ if(prior&&prior!==email){A.invalidate();throw Error('This phone is set up for a different account. Sign in with the original account or use a separate browser profile.')}
  return email;
 }
 async function authenticate(options){
@@ -289,9 +300,9 @@ async function authenticate(options){
 async function connect(t){
  const email=await verify(t);
  const ids=[ls.getItem('fitco-sheet-url'),read('ct_sheet_url_v1'),read('cpb-sync')?.url,G.owner()?.id].map(G.sheet).filter(Boolean);
- if(new Set(ids).size>1)throw Error('Tracker and Fitness have different Sheet links. Uploads paused. Keep this browser intact and have your coach reconcile the links.');
+ if(new Set(ids).size>1)throw Error('Food and workouts point to two different Google Sheets, so uploads are paused. Do not clear this browser. Ask your coach to fix the link.');
  if(!G.owner()&&(ids.length||pending().some(Boolean)||read('cpb-sessions')?.length||Object.keys(read('ct_db_v1')?.tables?.Daily||{}).length)){
-   if(!confirm('Link the existing FitCo data on this device to '+email+'? Only continue if it is yours.'))throw Error('No data linked.');
+   if(!await X.ask('Is this your data?','This phone already has food or workouts on it. Continue only if they are yours. They will be linked to '+email+'.','Yes, it is mine'))throw Error('No data linked.');
  }
  const previous=F.me();
  await F.refresh(t,{app,sheet:link()});
@@ -493,19 +504,23 @@ async function setSchedule(days){
  if(!permits('fitness')||!on('trainingDay')||!Array.isArray(days)||!days.every(n=>Number.isInteger(n)&&n>=0&&n<=6))throw Error('Check the selected days.');
  if(permits('tracker')&&on('nutrition')){
    const t=await openEngine('tracker');
-   if(!read('ct_meta_v1')?.lastSync)throw Error('Connect Tracker and sync before changing training days.');
+   if(!read('ct_meta_v1')?.lastSync)throw Error('Connect your Google Sheet and sync before changing training days.');
    t.setTrainingDays(days);return;
  }else save('tfc-weekdays-'+F.me().email,days);
  notifyWorkouts();
 }
+/* Sets entered in the workout that is under way, or null. */
+const underWay=train=>{const [n,all]=String(on('fewerSteps')&&train?.done||'').split('/').map(Number);return n>0&&all?n+' of '+all+' sets':null};
 function trainingCard(train){
+ const going=underWay(train);
+ if(going)return '<section class="box" id="training"><div class="eyebrow">Training</div><h2>'+esc(train.title||train.next||'Workout')+'</h2><p>'+esc(going)+'</p><div class="pair">'+act('workout','Continue workout · '+going,true)+act('history','History')+'</div></section>';
  const last=on('lastDone')&&train?.last,done=last&&last.date===date();
  const days=on('trainingDay')?schedule():null,rest=Array.isArray(days)&&days.length>0&&!days.includes(new Date().getDay());
  const next=train?.next||train?.title||'Workouts';
  const title=done?last.name:rest?'Rest day':next;
  const line=done?'✓ Completed today · '+last.count+' sets':rest?'Next workout · '+next:train?.done?train.done+' sets entered':'Open your program to see the next set.';
  return '<section class="box" id="training"><div class="eyebrow">Training</div><h2>'+esc(title)+'</h2><p>'+esc(line)+'</p>'+
-   (last?'<small>Last done · '+esc(last.name)+' · '+esc(done?'Today':last.date)+'</small>':'')+
+   (last?'<small>Last done · '+esc(last.name)+' · '+esc(done?'Today':FitDay(last.date))+'</small>':'')+
    '<div class="pair">'+act(done||rest?'nextWorkout':'workout',done||rest?'Show next workout':'Open workout',!(on('quietNext')&&(done||rest)))+act('history','History')+'</div></section>';
 }
 // Only presentation preferences are stored here. Module grants always win.
@@ -626,12 +641,13 @@ function dailyPlan(day,train){
  if(ct&&(read('ct_meta_v1')?.lastSync||pending()[0])){
    const status=ct.planStatus();
    if(on('weight')&&status.weigh!=null)task('weigh','Weigh in',status.weigh);
-   if(on('nutrition')&&day?.day===d)task('food','Log your first food',status.food);
+   if(on('nutrition')&&day?.day===d)task(on('quickFood')?'logFood':'food','Log your first food',status.food);
    if(on('photos')&&status.photo!=null)task('photo','Progress photos',status.photo);
  }
  if(permits('fitness')&&train?.known&&!train.loading&&on('trainingDay')){
-   const done=train.last?.date===d,days=schedule();
-   if((done&&on('lastDone'))||(!done&&days?.includes(new Date().getDay())))task('workout',done?train.last.name:train.next||'Workout',done);
+   const done=train.last?.date===d,days=schedule(),going=underWay(train);
+   if(going)task('workout','Continue workout · '+going,false);
+   else if((done&&on('lastDone'))||(!done&&days?.includes(new Date().getDay())))task('workout',done?train.last.name:train.next||'Workout',done);
  }
  if(!rows.length)return '';
  const n=rows.filter(r=>r.done).length;
@@ -639,26 +655,56 @@ function dailyPlan(day,train){
  rows.map(r=>r.done?'<div class="plan-step done" data-done="'+r.key+'"><span aria-label="Complete">✓</span>'+esc(r.label)+'</div>':
  '<button class="plan-step" data-go="'+r.key+'"><span aria-hidden="true">○</span>'+esc(r.label)+'<b aria-hidden="true">›</b></button>').join('')+'</section>';
 }
+/* Changes that are still here after 20 seconds, or that cannot go anywhere right now. */
+let waitingFrom=0;
+function stuck(){
+ if(!pending().some(Boolean)){waitingFrom=0;return false}
+ waitingFrom||=Date.now();
+ return !on('fewerSteps')||!A.token()||!navigator.onLine||Date.now()-waitingFrom>20000;
+}
+/* Weigh in without leaving Today. Waist, body fat and past weigh-ins stay on Progress. */
+function weighHere(){
+ const d=date(),at=s=>read('ct_db_v1')?.tables?.Daily?.[s]?.weight||'';
+ modal('<h2>Weigh in</h2><form id="weigh-here"><label for="w-lb">Weight (lb)</label><input id="w-lb" inputmode="decimal" autocomplete="off" value="'+esc(at(d))+'"><label for="w-day">Date</label><input id="w-day" type="date" max="'+d+'" value="'+d+'"><p id="w-msg" role="alert"></p><button class="action primary">Save</button></form>'+act('weighFull','Add waist or body fat'));
+ const lb=$('#w-lb'),day=$('#w-day');lb.focus();lb.select();
+ day.onchange=()=>{lb.value=at(day.value)};
+ $('#weigh-here').oninput=()=>{$('#w-msg').textContent=''};
+ $('#weigh-here').onsubmit=async e=>{
+   e.preventDefault();
+   const save=e.submitter||$('#weigh-here button');save.disabled=true;
+   try{
+     const b=await openEngine('tracker');
+     if(!permits('tracker'))throw Error('Weigh-ins are paused.');
+     b.saveWeight(day.value,lb.value);announce('Weigh-in saved');dialog.close();if(route==='today')today();
+   }catch(err){if($('#w-msg'))$('#w-msg').textContent=err.message;save.disabled=false;lb.focus()}
+ };
+}
+/* One orange button on Today: signing in when something waits, then a workout under way, then food. */
+function leadAction(){
+ if(!on('oneLook'))return;
+ const all=[...page.querySelectorAll('.action.primary')],first=q=>all.find(b=>b.matches(q)),lead=first('[data-go=login]')||(underWay(bridge('fitness')?.snapshot())&&first('#training .action'))||all[0];
+ for(const b of all)if(b!==lead)b.classList.remove('primary');
+}
 let lastWater;
 function today(){
  let water;
  const cards={};
  const ct=permits('tracker'),fit=permits('fitness'),day=bridge('tracker')?.snapshot().day,train=bridge('fitness')?.snapshot();
  const name=ls.getItem('fitco-name')||F.me().name?.split(' ')[0]||'';
- let h=head(new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),trainingWelcome()?(trainingWelcome()+(name?', '+name:'')):(name?'Hi, '+name:'Today'));
+ let h=head(new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),trainingWelcome()?trainingWelcome().replace(/([?!.]*)$/,(name?', '+name:'')+'$1'):(name?'Hi, '+name:'Today'));
  if(unfinished()){
    h+='<section class="box"><h2>Finish setting up</h2><p>Part of your setup has not reached your Google Sheet yet. Your answers are safe on this phone.</p>'+act('setup','Finish setup',true)+'</section>';
  }else if(isNew()){
    h+='<section class="box"><h2>Set up The Fit Company</h2><p>A few questions, then your targets and first workout are ready.</p>'+act('setup','Get started',true)+'</section>';
  }else if(ct&&!read('ct_meta_v1')?.lastSync||fit&&!train?.known&&!train?.loading){
-   h+='<section class="box"><h2>Get connected</h2><p>Use the same Sheet for food and training. Set up once or reconnect existing data.</p>'+(ct&&!read('ct_meta_v1')?.lastSync?act('ctSetup','Set up Tracker',true):'')+(fit&&!train?.known?act('fitSetup','Set up workouts'):'')+'</section>';
+   h+='<section class="box"><h2>Get connected</h2><p>Use the same Sheet for food and training. Set up once or reconnect existing data.</p>'+(ct&&!read('ct_meta_v1')?.lastSync?act('ctSetup','Set up food and progress',true):'')+(fit&&!train?.known?act('fitSetup','Set up workouts'):'')+'</section>';
  }
  if(ct&&on('nutrition')){
    const k=day?.totals?.kcal||0,p=day?.totals?.protein||0,left=day?.remaining?.kcal;
    const target=left==null||!read('ct_meta_v1')?.lastSync?0:Math.max(k+left,day?.targets?.kcalHigh||0);
    const remaining=target-k;
 
-   cards.nutrition=`<section class="box hero"><div class="eyebrow">Nutrition</div>${phaseSummary(day)}<b>${Math.round(k).toLocaleString()}</b> kcal logged ${target>0?`<progress aria-label="Calories logged" ${on('calorieColors')?`class="calorie-meter" style="--fill:${calorieColor(k/target*100)}"`:''} max="${+target}" value="${Math.max(0,k)}"></progress>`:''}<small>${Math.round(p)} g protein ${target>0?' · '+Math.round(Math.abs(remaining))+' kcal '+(remaining<0?'over':'left'):''}</small>${targets(day)}${act(on('quickFood')?'logFood':'food','Log food')}</section>`;
+   cards.nutrition=`<section class="box hero"><div class="eyebrow">Nutrition</div>${phaseSummary(day)}<b>${Math.round(k).toLocaleString()}</b> kcal logged ${target>0?`<progress aria-label="Calories logged" ${on('calorieColors')?`class="calorie-meter" style="--fill:${calorieColor(k/target*100)}"`:''} max="${+target}" value="${Math.max(0,k)}"></progress>`:''}<small>${Math.round(p)} g protein ${target>0?' · '+Math.round(Math.abs(remaining))+' kcal '+(remaining<0?'over':'left'):''}</small>${targets(day)}${act(on('quickFood')?'logFood':'food','Log food',on('oneLook'))}</section>`;
  }
  if(ct&&cards.nutrition&&on('liquidGauge')&&meterKind()!=='bar'){
    const box=document.createElement('div');box.innerHTML=cards.nutrition;
@@ -668,7 +714,7 @@ function today(){
      const gauge=document.createElement('div');gauge.className='waterline';
      const fluid=on('fluidWater')&&meterKind()==='water';
      if(fluid)water={key:prefKey('meter')+new Date().toDateString(),percent};
-     gauge.innerHTML=meterKind()!=='water'?gauge242(meterKind(),logged,meter.max):`<div class="bubble${fluid?' fluid':''}" style="--level:${percent}%"><i>${fluid&&percent>0&&percent<100?surface():''}</i><b>${Math.round(logged).toLocaleString()}</b>kcal logged</div><div><strong>${Math.round(Math.abs(left))} kcal</strong><br>${left<0?'over':'remaining'}<br>of ${Math.round(meter.max).toLocaleString()} kcal</div>`;
+     gauge.innerHTML=meterKind()!=='water'?gauge242(meterKind(),logged,meter.max):`<div class="bubble${fluid?' fluid':''}" style="--level:${percent}%"><i>${fluid&&percent>0&&percent<100?surface():''}</i><b>${Math.round(logged).toLocaleString()}</b>kcal logged</div><div><strong>${Math.round(Math.abs(left)).toLocaleString()} kcal</strong><br>${left<0?'over':'remaining'}<br>of ${Math.round(meter.max).toLocaleString()} kcal</div>`;
      const old=box.querySelector('.hero>b');old.nextSibling.remove();old.replaceWith(gauge);
      meter.hidden=true;
      if(on('singleCalories')&&meter.max>0)box.querySelector('.targets>div:first-child')?.remove();
@@ -681,11 +727,12 @@ function today(){
    const w=read('ct_db_v1')?.tables?.Daily?.[date()]?.weight;
    cards.progress='<section class="box"><div class="eyebrow">Progress</div><div class="pair">'+(on('weight')?act('weigh',w?'Weight · '+w+' lb':'Weigh in'):'')+(on('photos')?act('photo','Take photos'):'')+'</div></section>';
  }
- if(on('smartReminders')&&read('fitco-dismiss')!==date()&&pending().some(Boolean)&&!frames.tracker?.contentWindow.Checkins?.silent())h+='<div class="box">Changes are waiting on this phone.'+act('sync','Review sync')+act('dismiss','Dismiss for today')+'</div>';
+ if(on('smartReminders')&&read('fitco-dismiss')!==date()&&stuck()&&!frames.tracker?.contentWindow.Checkins?.silent())h+='<div class="box">Changes are waiting on this phone.'+(A.token()?act('sync','Review sync'):act('login','Sign in to upload',true))+act('dismiss','Dismiss for today')+'</div>';
  cards.signals=signals(!progressModes().some(k=>k==='cut'||k==='insights'));
  // Preserve an expanded Signals graph when background refresh replaces the page.
  const expanded=page.querySelector('.sig details[open]')!=null;
  page.innerHTML=h+dailyPlan(day,train)+todayCards(cards);
+ leadAction();
  if(expanded)page.querySelector('.sig details')?.setAttribute('open','');
  if(water && lastWater?.key===water.key && document.documentElement.dataset.motion!=='off' &&
     !matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -752,6 +799,7 @@ function simpleMenu(groups,ct,fit){
    ['Help & support',help],coach].filter(Boolean);
 }
 function profile(){
+ if(on('settingsList'))return modal('<h2>Your profile</h2><label class="rule">First name<input id="first-name" maxlength="30" autocomplete="given-name" value="'+esc(ls.getItem('fitco-name'))+'"></label><p>Signed in as <b>'+esc(F.me().email)+'</b></p><p>Your food, weight and workouts are saved in a private Google Sheet in this account.</p>'+act('sync','Account and sync'));
  modal('<h2>My profile</h2><p>'+esc(F.me().name||'')+'</p><p>'+esc(F.me().email)+'</p><p>'+(essential()?'Essential':'Advanced')+' mode</p>'+act('sync','Account and sync')+act('prefs','Edit display settings'));
 }
 const menuGroups={
@@ -778,14 +826,74 @@ function quickSettings(ct,fit){
  const list=[fit&&on('trainingDay')&&['program','Training days'],canPhase()&&['diet','Daily targets'],ct&&on('reminders')?['notifications','Reminders']:onlyWorkoutAlerts()&&['workoutAlerts','Reminders']].filter(Boolean);
  return list.length?'<div class="quick-set" role="group" aria-label="Quick settings">'+list.map(([k,t])=>'<button data-go="'+k+'">'+t+'</button>').join('')+'</div>':'';
 }
+/* ---- settings page (flag: settingsList). Each setting has one row. Rows with hint:1 only show up in search. ---- */
+const installedHere=()=>window.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone===true;
+function settingsSections(){
+ const ct=permits('tracker'),fit=permits('fitness'),basic=essential(),food=ct&&on('nutrition');
+ return [
+  {title:'Your plan',rows:[
+    fit&&on('trainingDay')&&!basic&&{id:'days',go:on('oneLook')?'days':'program',icon:'calendar',label:'Training days',words:'schedule weekdays rest week'},
+    canPhase()&&{go:'diet',icon:'target',label:'Daily targets',words:'phase diet cut mini minicut maintenance lean bulk macros calories protein carbs fat goal'},
+    fit&&!basic&&{id:'program',go:'program',icon:'barbell',label:'Program and exercises',words:'workouts library swap template block'},
+    fit&&!basic&&on('adaptiveTraining')&&{go:'progression',icon:'rise',label:'Progression',words:'adaptive automatic assisted volume specialization sets feedback weight reps'},
+    ct&&on('reminders')?{go:'notifications',icon:'bell',label:'Reminders',words:'notifications push alerts time weigh-in photo missed quiet hours snooze'}:onlyWorkoutAlerts()&&{go:'workoutAlerts',icon:'bell',label:'Reminders',words:'notifications push alerts time missed'}]},
+  {title:'App',rows:[
+    {go:'prefs',icon:'half',label:'Appearance',words:'theme dark light color accent background motion gauge calorie display greeting welcome start screen black night'},
+    canArrange()&&{go:'layout',icon:'cards',label:'Customize Today',words:'cards order home screen arrange'},
+    ct&&!basic&&{go:'ctAdmin',icon:'fork',label:'Food settings',words:'nutrition progress photo reading custom foods bookings maintenance days data export'},
+    fit&&(!basic||hasWorkoutPrefs())&&{go:'fitAdmin',icon:'sliders',label:basic?'Workout preferences':'Workout settings',words:'timer rest checks vibration counter block target preferences'},
+    !(on('hideInstalledInstall')&&installedHere())&&{go:'install',icon:'phone',label:'Install the app',words:'home screen add download'}]},
+  {title:'Your data',rows:[
+    {go:'sync',icon:'cloud',label:'Sync',words:'sign in upload waiting offline storage diagnostics connection account'},
+    (ct||fit)&&{id:'sheet',go:ct?'ctSetup':'fitSetup',icon:'sheet',label:'Google Sheet',words:'connect link share coach reconnect set up drive'},
+    fit&&{go:'history',icon:'clock',label:'Workout history',words:'past fix delete missed log'},
+    {go:'privacy',icon:'shield',label:'Privacy',words:'policy delete data age'},
+    ct&&fit&&{go:'fitSetup',icon:'sheet',label:'Connect workouts',words:'google sheet reconnect set up',hint:1},
+    {go:'retry',icon:'cloud',label:'Sync now',words:'upload refresh',hint:1},{go:'refresh',icon:'update',label:'Refresh access',words:'coach enabled modules permission',hint:1}]},
+  {title:'Help',rows:[
+    on('helpWiki')&&{go:'wiki',icon:'help',label:'Help Center',words:'guide how to tour what is new questions'},
+    {go:'report',icon:'flag',label:'Report a problem',words:'bug support contact feedback broken'},
+    {go:'updates',icon:'update',label:'Check for updates',words:'version new release'},
+    ...[ct&&['ctNew','What’s new in food and progress'],fit&&['fitNew','What’s new in workouts'],ct&&['ctTour','Food and progress tour'],fit&&['fitTour','Workout tour'],ct&&['ctHelp','Food and progress help'],fit&&['fitHelp','Workout help']].filter(Boolean).map(([go,label])=>({go,label,icon:'help',hint:!/Help/.test(go)||on('helpWiki')?1:0}))]},
+  F.isAdmin()&&{title:'Coach tools',rows:[
+    {go:'invite',icon:'invite',label:'Invite a client',words:'new friend person link'},{go:'people',icon:'people',label:'People & features',words:'and clients access flags switches permissions'},
+    supportAllowed()&&{go:'support',icon:'inbox',label:'Support inbox',words:'reports problems'},{go:'logs',icon:'list',label:'Activity log',words:'invites errors history'},
+    ct&&{go:'ctChecks',icon:'check',label:'Check food and progress',words:'run tests qa tracker'},fit&&{go:'fitChecks',icon:'check',label:'Check workouts',words:'run tests qa fitness'}]},
+  {title:'',rows:[{go:'logout',icon:'out',label:'Sign out',tone:'danger',words:'log out account'},on('safeLeave')&&{go:'leave',icon:'leave',label:'Leave The Fit Company',tone:'danger',words:'delete remove account'}]}
+ ].filter(Boolean).map(s=>({...s,rows:s.rows.filter(Boolean)})).filter(s=>s.rows.length);
+}
+/* What each setting is right now. Anything unknown stays blank instead of guessing. */
+function settingsValues(){
+ const t=bridge('tracker'),f=bridge('fitness'),v={},short=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],known=!!read('ct_meta_v1')?.lastSync;
+ const days=on('trainingDay')&&(!on('nutrition')||known)?schedule():null;
+ if(Array.isArray(days))v.days=!days.length?'Not set':days.length===7?'Every day':days.length>4?days.length+' days a week':[1,2,3,4,5,6,0].filter(d=>days.includes(d)).map(d=>short[d]).join(', ');
+ const day=known?t?.snapshot().day:null;if(+day?.targets?.kcal)v.diet=(day.phaseName?day.phaseName+' · ':'')+Math.round(day.targets.kcal).toLocaleString()+' kcal';
+ const s=f?.snapshot();if(s?.known)v.program=s.program||'';
+ const r=t?.reminders?.();if(r)v.notifications=r.phone&&r.on?r.on+' on':'Off';
+ v.prefs={dark:'Dark',light:'Light',auto:'System',amoled:'Black'}[selectedTheme()]||'';
+ const n=pending().reduce((a,b)=>a+b),err=F.status().error||[t,f].some(b=>b?.snapshot()?.error);
+ v.sync=!navigator.onLine?(n?'Offline · '+n+' waiting':'Offline'):!A.token()?'Sign in':n?n+' waiting':err?'Check sync':'Up to date';
+ v.sheet=link()?'Connected':'Not connected';
+ return v;
+}
+function settingsPage(){
+ const ct=permits('tracker'),fit=permits('fitness');
+ page.innerHTML=FitSettings.html({name:ls.getItem('fitco-name')||F.me().name,email:F.me().email,version:APP_VERSION.split('+')[0],search:on('findSettings'),sections:settingsSections(),
+   notice:(!ct&&!fit?'<p>Ask your coach to turn on your features, then refresh access.</p>'+act('refresh','Refresh access',true):'')+(!combined()&&on('workouts')&&!fallback?'<a href="../tfc-app/">Open workouts</a>':fallback?'<a href="../cut-tracker/">Open food and progress</a>':'')});
+ FitSettings.wire(page);paintSettings();paintSupport();refreshSupport();
+ Promise.all(['tracker','fitness'].filter(permits).map(openEngine)).then(paintSettings).catch(()=>{});
+}
+const paintSettings=()=>{if(route==='more'&&page.querySelector('.st-group'))FitSettings.values(page,settingsValues())};
+dialog.addEventListener('close',paintSettings);
 function more(){
+ if(on('settingsList'))return settingsPage();
  const ct=permits('tracker'),fit=permits('fitness');
  let groups=[
  ['Account',[['sync',on('healthPanel')?'Sync, sign-in and diagnostics':'Sync and sign-in'],canArrange()&&['layout','Customize Today'],['refresh','Refresh access'],['prefs',on('oneSettings')?'App settings':'Theme, launch and navigation'],['install','Install on this device'],['updates','Check for updates']]],
- ct&&['Tracker',[['ctAdmin','Tracker settings · targets, reminders and data'],['ctSetup','Set up or reconnect Tracker'],['ctHelp','Food and progress help'],['ctTour','Tracker tour'],['ctNew','What’s new in Tracker']]],
- fit&&['Training',[['program','Program and exercise library'],['history','Workout history'],['fitAdmin','Workout settings · programs, rest and data'],['fitSetup','Set up or reconnect workouts'],['fitHelp','Workout help'],['fitTour','Workout tour'],['fitNew','What’s new in Fitness']]],
- F.isAdmin()&&['Coach tools',[['people','People & features'],['invite','Invite a client'],supportAllowed()&&['support','Support inbox'],['logs','Invites and activity log'],ct&&['ctChecks','Run Tracker checks'],fit&&['fitChecks','Run Fitness checks']]],
- ['Support',[['report','Report a problem'],['privacy','Privacy'],['logout','Sign out'],on('safeLeave')&&['leave','Leave FitCo.']]]
+ ct&&['Tracker',[['ctAdmin','Food settings · targets, reminders and data'],['ctSetup','Connect food and progress'],['ctHelp','Food and progress help'],['ctTour','Food and progress tour'],['ctNew','What’s new in food and progress']]],
+ fit&&['Training',[['program','Program and exercise library'],['history','Workout history'],['fitAdmin','Workout settings · programs, rest and data'],['fitSetup','Set up or reconnect workouts'],['fitHelp','Workout help'],['fitTour','Workout tour'],['fitNew','What’s new in workouts']]],
+ F.isAdmin()&&['Coach tools',[['people','People & features'],['invite','Invite a client'],supportAllowed()&&['support','Support inbox'],['logs','Invites and activity log'],ct&&['ctChecks','Check food and progress'],fit&&['fitChecks','Check workouts']]],
+ ['Support',[['report','Report a problem'],['privacy','Privacy'],['logout','Sign out'],on('safeLeave')&&['leave','Leave The Fit Company']]]
  ];
  // 2.3.3 alphaLists: sections and the items inside them read A to Z.
  const clean=simple();
@@ -809,8 +917,8 @@ function more(){
  }
  if(clean&&on('alphaLists'))for(const [,items] of groups)items.sort((a,b)=>(a?.[1]||'').localeCompare(b?.[1]||''));
  if(!clean&&on('alphaLists'))groups=groups.filter(Boolean).map(([t,items])=>[t,items.filter(Boolean).sort((a,b)=>a[1].localeCompare(b[1],undefined,{sensitivity:'base'}))]).sort((a,b)=>a[0].localeCompare(b[0]));
- page.innerHTML=head('The Fit Company · '+APP_VERSION,'More')+'<p>'+esc(F.me().email)+'</p>'+(!ct&&!fit?'<p>Ask your coach to enable your modules, then refresh access.</p>':'')+
- (!combined()&&on('workouts')&&!fallback?'<a href="../tfc-app/">Open Fitness</a>':fallback?'<a href="../cut-tracker/">Open Tracker</a>':'')+
+ page.innerHTML=head('The Fit Company · '+APP_VERSION,'More')+'<p>'+esc(F.me().email)+'</p>'+(!ct&&!fit?'<p>Ask your coach to turn on your features, then refresh access.</p>':'')+
+ (!combined()&&on('workouts')&&!fallback?'<a href="../tfc-app/">Open workouts</a>':fallback?'<a href="../cut-tracker/">Open food and progress</a>':'')+
  (!on('settingsHub')&&canPhase()?'<section class="diet-link">'+act('diet','Phase & targets  ›')+'</section>':'')+
  (!clean&&on('helpWiki')?act('wiki','Help Center'):'')+(!nestedAlerts&&clean&&ct&&on('reminders')?act('notifications','Notifications'):'')+(!nestedAlerts&&workoutAlerts?act('workoutAlerts','Reminder settings'):'')+(on('findSettings')?'<input type="search" style="width:100%" placeholder="Find settings or tools" aria-label="Find settings" id="search">':'')+
  (on('oneSettings')&&!on('menuReturn')?'<section class="box shortcuts">'+act('prefs','App settings')+act('retry','Sync now')+'</section>':'')+
@@ -823,7 +931,7 @@ function more(){
      alerts.classList.add('alert-row');
      alerts.insertAdjacentHTML('afterbegin',menuIcon('Notifications'));
    }
-   const labels={trainingMenu:'Progression, exercises and training days',diet:'Nutrition goals and macros',profile:'Account and display name',people:'Client access and feature flags'};
+   const labels={trainingMenu:'Progression, exercises and training days',diet:'Nutrition goals and macros',profile:'Account and display name',people:'Client access and features'};
    for(const b of page.querySelectorAll('.folder .action')){
      const detail=labels[b.dataset.go];
      if(!detail)continue;
@@ -877,6 +985,7 @@ function updatePill(){
    status.hidden=status.textContent==='Sync';
  }else status.hidden=false;
  status.classList.toggle('warn',!['Sync','Synced','Syncing…'].includes(status.textContent));
+ paintSettings();
 }
 // A local diagnostic read must never create a subscription or change notification permission.
 function inspectHealth(){
@@ -887,7 +996,7 @@ function inspectHealth(){
      const usage=await navigator.storage?.estimate?.();
      if(!Number.isFinite(usage?.usage)||!usage.quota)throw Error();
      const mb=n=>(n/1048576).toLocaleString(undefined,{maximumFractionDigits:1})+' MB';
-     space.textContent=mb(usage.usage)+' used of '+mb(usage.quota)+' estimated browser quota';
+     space.textContent=mb(usage.usage)+' used of '+mb(usage.quota)+' this browser allows';
    }catch{space.textContent='Estimate unavailable on this browser'}
  })();
  (async()=>{
@@ -912,7 +1021,7 @@ function inspectHealth(){
          if(!btn.isConnected||!dialog.open||!permits('tracker'))return;
          const result=await frames.tracker.contentWindow.pushFetch('/status',{endpoint:sub.endpoint});
          const a=result.lastAttempt;
-         push.textContent=!result.subscribed?'Reconnect needed in reminder settings':!a?'Registered · no recent attempts':(a.ok?'Accepted by push service':'Failed'+(a.status?' ('+a.status+')':''))+' · '+new Date(a.at).toLocaleString();
+         push.textContent=!result.subscribed?'Reconnect needed in reminder settings':!a?'Registered · no recent attempts':(a.ok?'Accepted by push service':'Failed'+(a.status?' ('+a.status+')':''))+' · '+FitDay.time(a.at);
        }catch{push.textContent='Could not check delivery. Reopen online and sign in.'}
      };
    }catch{push.textContent='Unable to verify this device'}
@@ -939,9 +1048,9 @@ function syncCenter(){
    for(const [i,m] of ['tracker','fitness'].entries()){
      if(!permits(m)&&!q[i])continue;
      const b=bridge(m)?.snapshot(),at=i?read('cpb-sync')?.lastAt:read('ct_meta_v1')?.lastSync;
-     h+='<div class="box"><b>'+(i?'Workouts':simple()?'Food and progress':'Tracker')+' · '+q[i]+' waiting</b><p>'+esc(!permits(m)?'Access paused. Contact your coach.':b?.error||(!A.token()?'Sign in to upload':at?'Last sync '+new Date(at).toLocaleString():'No confirmed sync yet'))+'</p></div>';
+     h+='<div class="box"><b>'+(i?'Workouts':simple()?'Food and progress':'Tracker')+' · '+q[i]+' waiting</b><p>'+esc(!permits(m)?'Access paused. Contact your coach.':b?.error||(!A.token()?'Sign in to upload':at?'Last sync '+FitDay.time(at):'No confirmed sync yet'))+'</p></div>';
    }
-   h+='<small>'+esc(s.error||'Access checked '+new Date(s.at).toLocaleString())+'</small>';
+   h+='<small>'+esc(s.error||'Access checked '+FitDay.time(s.at))+'</small>';
  }
  if(on('roomyHistory'))h+='<div class="box"><b>Data on this phone</b><p id="kept" role="status">Checking…</p></div>';
  if(on('releaseChecks')&&F.isAdmin())h+='<p>Build '+APP_VERSION+' · '+(on('healthPanel')?'':(reg?.active?'Offline files installed':'Offline files unconfirmed')+' · ')+(navigator.locks&&on('singleEditor')?'Single editor':'Check other windows')+'</p>';
@@ -959,15 +1068,16 @@ function syncCenter(){
 }
 const greetings=['Early morning','Good morning','Good afternoon','Good evening','Late night'];
 function prefs(){
+ const one=on('settingsList');
  const toggle=(k,l)=>`<label class="rule">${l}<input type="checkbox" data-pref="${k}" ${read(k)?'checked':''}></label>`;
- modal((on('oneSettings')?'<h2>App settings</h2><p>Applies across the app on this device.</p>':'<h2>Appearance</h2>')+'<label class="rule">Theme<select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">System</option><option value="amoled">AMOLED</option></select></label>'+
+ modal((one?'<h2>Appearance</h2><p>For this phone only.</p>':on('oneSettings')?'<h2>App settings</h2><p>Applies across the app on this device.</p>':'<h2>Appearance</h2>')+'<label class="rule">Theme<select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">System</option><option value="amoled">AMOLED</option></select></label>'+
  (on('accentPicker')?'<label class="rule">Accent color<select id="accent">'+Object.entries(palette()).map(([k,[name]])=>'<option value="'+k+'">'+name+'</option>').join('')+'</select></label>':'')+
  (essential()?'':visualPrefs())+(!essential()&&on('lowLight')?toggle('fitco-early','Black background · 9 PM to 6 AM'):'')+(!essential()&&on('fastLaunch')?toggle('fitco-greet-splash','Show welcome on launch')+'<label class="rule">Start on<select id="first">'+keys.map(k=>'<option value="'+k+'">'+routes[k][0]+'</option>').join('')+'</select></label>':''));
  if(on('oneSettings')){
-   $('#content').insertAdjacentHTML('beforeend','<label class="rule">First name<input id="first-name" maxlength="30" value="'+esc(ls.getItem('fitco-name'))+'"></label><details '+(essential()?'hidden':'')+'><summary>Welcome messages</summary>'+['3–7 am','7 am–noon','Noon–5 pm','5–10 pm','10 pm–3 am'].map((l,i)=>'<label class="rule">'+l+'<input data-welcome="'+i+'" maxlength="40" value="'+esc(read('fitco-greet')?.[i]||greetings[i])+'"></label>').join('')+'</details>'+
-     (permits('tracker')&&!essential()?act('ctAdmin','Nutrition, progress and reminders'):'')+(permits('fitness')&&(!essential()||hasWorkoutPrefs())?act('fitAdmin',essential()?'Workout preferences':'Program, training days and timer'):''));
+   $('#content').insertAdjacentHTML('beforeend',(one?'':'<label class="rule">First name<input id="first-name" maxlength="30" value="'+esc(ls.getItem('fitco-name'))+'"></label>')+'<details '+(essential()?'hidden':'')+'><summary>Welcome messages</summary>'+['3–7 am','7 am–noon','Noon–5 pm','5–10 pm','10 pm–3 am'].map((l,i)=>'<label class="rule">'+l+'<input data-welcome="'+i+'" maxlength="40" value="'+esc(read('fitco-greet')?.[i]||greetings[i])+'"></label>').join('')+'</details>'+
+     one?'':(permits('tracker')&&!essential()?act('ctAdmin','Nutrition, progress and reminders'):'')+(permits('fitness')&&(!essential()||hasWorkoutPrefs())?act('fitAdmin',essential()?'Workout preferences':'Program, training days and timer'):''));
  }
- if(on('phaseShortcut')){
+ if(on('phaseShortcut')&&!one){
    const links=(canPhase()?act('diet','Phase & targets'):'')+(on('reminders')&&permits('tracker')?act('notifications','Notifications'):'');
    const h=$('#content h2');
    if(links)h.insertAdjacentHTML('afterend','<div class="pref-links">'+links+'</div>');
@@ -977,7 +1087,7 @@ function prefs(){
      if(button){if(key==='ctAdmin')button.textContent='Nutrition and progress settings';host.insertBefore(button,host.querySelector('label.rule'))}
    }
  }
- if(!essential()&&permits('fitness')&&on('adaptiveTraining')&&on('oneSettings'))$('#content').insertAdjacentHTML('beforeend',act('progression','Progression'));
+ if(!one&&!essential()&&permits('fitness')&&on('adaptiveTraining')&&on('oneSettings'))$('#content').insertAdjacentHTML('beforeend',act('progression','Progression'));
  styleSettings();
  if($('#accent'))$('#accent').value=Object.hasOwn(palette(),ls.getItem('fitco-accent'))?ls.getItem('fitco-accent'):'orange';
  $('#theme').value=selectedTheme();
@@ -990,10 +1100,26 @@ dialog.onchange=e=>{
  if(t.id==='accent')ls.setItem('fitco-accent',t.value);
  if(t.id==='theme')ls.setItem('fitco-theme',t.value);if(t.id==='first')save('fitco-start',t.value);theme();
 };
-async function go(k){
+/* What each screen is called (flag: oneLook). The name sits in the header, so it is always in the same place and
+   matches the row or button that opened it. Today keeps the brand and says hello instead. */
+const SCREENS={food:'Food',workout:'Workout',cut:'Progress',weigh:'Progress',photo:'Progress',insights:'Progress',trends:'Progress',reports:'Progress',more:'Settings',
+ history:'Workout history',diet:'Daily targets',program:'Program and exercises',ctAdmin:'Food settings',fitAdmin:'Workout settings',notifications:'Reminders',workoutAlerts:'Reminders',
+ ctSetup:'Google Sheet',fitSetup:'Google Sheet',wiki:'Help Center'};
+let lit='';
+function nameScreen(k,name){
+ const title=on('oneLook')&&ready?name||(k==='fitAdmin'&&essential()?'Workout preferences':SCREENS[k])||'':'',spot=$('#screen');
+ spot.textContent=title;spot.hidden=!title;spot.toggleAttribute('data-long',title.length>12);document.documentElement.toggleAttribute('data-named',!!title);
+ // The tab you came from stays lit on the screens inside it.
+ const mine=['weigh','photo','reports','trends','insights'].includes(k)?'cut':k,has=x=>[...nav.children].some(b=>b.dataset.go===x);
+ if(has(mine))lit=mine;else if(!on('oneLook'))lit='';else if(!has(lit))lit='more';
+ for(const b of nav.children)b.dataset.go===lit?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
+}
+async function go(k,name){
  try{
  if(!k)return;
+ if(k==='days')return await go('program','Training days');
  if(k!=='workout'&&route==='workout')bridge('fitness')?.suspend?.();
+ if(routes[k]&&on('oneLook'))X.closeTop();
  if(routes[k]&&k!==route)for(const m in frames)frames[m].contentDocument?.querySelector('#fx[data-info]')?.remove();   // help left open on another tab
  dialog.close();
  if(k==='reload')return location.reload();
@@ -1004,8 +1130,8 @@ async function go(k){
  }
  if(k==='privacy')return await privacyPage();
  if(!ready)return;
- if(k==='logout'){if(confirm('Sign out of both apps on this device? Pending work stays here.')){await A.signOut();F.signedOut();startScreen()}return}
- if(k==='phase'){if(essential())return go('food');if(!permits('tracker')||!on('nutrition'))return go('more');await go('ctAdmin');if(route==='ctAdmin')bridge('tracker')?.reviewPhase?.();return}
+ if(k==='logout'){if(await X.ask('Sign out?','Anything not uploaded yet stays on this phone until you sign in again.','Sign out')){await A.signOut();F.signedOut();startScreen()}return}
+ if(k==='phase'){if(essential())return go('food');if(!permits('tracker')||!on('nutrition'))return go('more');if(on('settingsList')&&canPhase())return await go('diet');await go('ctAdmin');if(route==='ctAdmin')bridge('tracker')?.reviewPhase?.();return}
  if(k==='restore')return await restore();
  if(k==='privacy')return await privacyPage();
  if(k==='support')return supportInbox();
@@ -1026,7 +1152,7 @@ async function go(k){
  if(k==='trainingMenu')return trainingMenu();
  if(k==='progression'){
    if(!permits('fitness')||essential()||!on('adaptiveTraining'))return go('more');
-   await go('fitAdmin');
+   await go('fitAdmin','Progression');
    if(route==='fitAdmin'&&!frames.fitness?.hidden)bridge('fitness')?.openProgression?.();
    return;
  }
@@ -1052,11 +1178,13 @@ async function go(k){
  if(F.isAdmin()){
    if(k==='invite')return X.inviteForm();
    if(k==='people'||k==='logs'){
-     modal('<h2>'+(k==='people'?'People & features':'Activity')+'</h2><div id="tools"></div>');
+     modal('<h2>'+(k==='people'?'People & features':'Activity log')+'</h2><div id="tools"></div>');
      return await (k==='people'?F.renderPeople($('#tools'),()=>A.token()):X.renderLogs($('#tools')));
    }
    if(k.endsWith('Checks'))return runChecks(k==='ctChecks'?'tracker':'fitness');
  }
+ if(k==='weigh'&&on('fewerSteps')&&on('weight')&&permits('tracker')&&['today','cut','food'].includes(route))return weighHere();
+ if(k==='weighFull')k='weigh';
  if(k==='weigh'&&!on('weight')||k==='photo'&&!on('photos')||k==='food'&&!on('nutrition'))k=keys[0];
  if(['cut','reports','trends'].includes(k)&&!progressModes().includes(k))k=progressModes()[0]||'more';
  if(k==='demo'||k==='exitDemo')return go('more');
@@ -1078,7 +1206,7 @@ async function go(k){
  if(prev)pos[route]=prev.contentWindow.scrollY;
  if(before==='insights'||before==='reports'||before==='trends')page.replaceChildren();
  route=k;document.documentElement.dataset.view=k;progressHeader(k);
- for(const b of nav.children)b.toggleAttribute('aria-current',b.dataset.go===(['weigh','photo','reports','trends','insights'].includes(k)?'cut':k));
+ nameScreen(k,name);
  panes.hidden=!engine||k==='more';page.hidden=!panes.hidden;
  page.scrollTop=0;
  for(const el of Object.values(frames))el.hidden=true;
@@ -1104,8 +1232,8 @@ async function go(k){
  if(!/Setup|Help|New|Tour/.test(k)&&
    (m==='tracker'?!read('ct_meta_v1')?.lastSync&&!pending()[0]:!b.snapshot().known&&!pending()[1])){
    if(isNew()||unfinished())return go('setup');
-   panes.hidden=true;page.hidden=false;
-   page.innerHTML=head('Welcome',m==='tracker'?'Set up Tracker':'Set up workouts')+'<p>Connect your Sheet before logging. If you already have one, use its link.</p>'+act(m==='tracker'?'ctSetup':'fitSetup','Get started',true)+act('retry','Check sync');
+   panes.hidden=true;page.hidden=false;nameScreen('setup');
+   page.innerHTML=head('Welcome',m==='tracker'?'Set up food and progress':'Set up workouts')+'<p>Connect your Sheet before logging. If you already have one, use its link.</p>'+act(m==='tracker'?'ctSetup':'fitSetup','Get started',true)+act('retry','Check sync');
    return;
  }
  const el=frames[m],win=el.contentWindow;el.hidden=false;
@@ -1118,7 +1246,12 @@ async function go(k){
  const tab=k==='diet'?'diet':k==='notifications'?'notifications':k.endsWith('Admin')?'admin':m==='tracker'?(k==='food'?'food':'cut'):k==='history'?'history':k==='program'?'program':'workout';
  if((before!==k||k==='workout')&&!(on('menuReturn')&&k==='ctSetup'))b.show(tab);
  // Let the browser lay out a restored iframe before setting its scroll position.
- if(on('tabTop')){
+ const under=k==='workout'&&before!==k&&pos.workout>0&&parseInt(b.snapshot().done,10)>0;
+ if(under){
+   const at=pos.workout,back=()=>win.scrollTo({top:at,left:0,behavior:'instant'});
+   el.getBoundingClientRect();back();
+   requestAnimationFrame(()=>{if(route===k&&!el.hidden)back()});
+ }else if(on('tabTop')){
    el.getBoundingClientRect();
    win.scrollTo({top:0,left:0,behavior:'instant'});
    if(!['photo','weigh','ctAdmin'].includes(k))requestAnimationFrame(()=>{
@@ -1201,12 +1334,13 @@ for(const b of [headerBack,modalBack]){
  b.style.cssText='color:var(--accent);background:transparent;border:0;padding:8px 10px;font:inherit;min-height:44px;white-space:nowrap;cursor:pointer';
  b.onclick=()=>stepBack();
 }
+headerBack.setAttribute('aria-label','Back');
 $('#home').before(headerBack);$('#close').after(modalBack);
 function paintBack(){
  const active=ready&&on('menuFlow')&&trail.length>0;
  headerBack.hidden=!active||dialog.open;
  modalBack.hidden=!active||!dialog.open||!dialogKey;
- $('#home').style.display=headerBack.hidden?'':'none';
+ $('#home').style.display=headerBack.hidden||on('oneLook')?'':'none';
 }
 function clearPath(){trail.length=0;dialogKey='';paintBack()}
 function snapshotMenu(){
@@ -1219,7 +1353,7 @@ async function followMenu(button){
  const isTab=nav.contains(button)||$('#progressSwitch').contains(button)||keys.includes(key);
  if(isTab){clearPath();return go(key)}
  const prev=snapshotMenu();
- const nested=['prefs','profile','trainingMenu','progression','ctSetup','fitSetup','ctAdmin','fitAdmin','notifications','diet','history','wiki','program','sync','layout','people','logs','support','workoutAlerts','updates','ctChecks','fitChecks'];
+ const nested=['prefs','profile','trainingMenu','progression','ctSetup','fitSetup','ctAdmin','fitAdmin','notifications','diet','history','wiki','program','days','sync','layout','people','logs','support','workoutAlerts','updates','ctChecks','fitChecks'];
  if(nested.includes(key)&&prev.key&&prev.key!==key){
    trail.push(prev);if(trail.length>10)trail.shift();
  }
@@ -1231,6 +1365,7 @@ async function followMenu(button){
 }
 async function stepBack(skipInner=false){
  if(restoring||!on('menuFlow'))return;
+ if(dialog.open&&F.personBack())return;
  if(!dialog.open&&!skipInner){
    for(const [m,el] of Object.entries(frames)){
      if(el&&!el.hidden&&bridge(m)?.backLayer?.())return;
@@ -1302,13 +1437,13 @@ async function register(){
 /* New phone, existing account: bring everything back without hunting for a Sheet link. */
 const needsRestore=()=>ready&&navigator.onLine&&!!A.token()&&!!F.me()?.linked&&!G.sheet(link());
 function offerRestore(){
- if(needsRestore())modal('<div class="eyebrow">Welcome back</div><h2>Restore your data?</h2><p>Your account already has a FitCo Sheet with your food, weight and workouts. Bring it back to this phone in one tap.</p>'+act('restore','Restore my data',true)+act('ctSetup','Use a different Sheet'));
+ if(needsRestore())modal('<div class="eyebrow">Welcome back</div><h2>Restore your data?</h2><p>Your account already has a Google Sheet with your food, weight and workouts. Bring it back to this phone in one tap.</p>'+act('restore','Restore my data',true)+act('ctSetup','Use a different Sheet'));
 }
 async function restore(){
  modal('<h2>Restoring your data</h2><p role="status">Finding your Sheet…</p>');
  const t=A.token();let url=F.me()?.sheet||'';
  try{if(!G.sheet(url))url=await window.FitcoCore.findSheet(t)}catch(e){url=''}
- if(!G.sheet(url))return modal('<h2>We could not find your Sheet</h2><p>Open Google Drive, copy the link to your FitCo Sheet, then choose Reconnect existing data and paste it.</p>'+act('ctSetup','Paste my Sheet link',true)+act('report','Report a problem'));
+ if(!G.sheet(url))return modal('<h2>We could not find your Sheet</h2><p>Open Google Drive, copy the link to your Sheet, then choose Reconnect existing data and paste it.</p>'+act('ctSetup','Paste my Sheet link',true)+act('report','Report a problem'));
  await G.check(t,G.sheet(url));
  ls.setItem('fitco-sheet-url',url);save('ct_sheet_url_v1',url);
  if(!ls.getItem('fitco-name')&&F.me()?.name)ls.setItem('fitco-name',F.me().name.split(' ')[0]);
@@ -1379,6 +1514,8 @@ function closePrompt(){
 window.addEventListener('popstate',()=>{
  if(!backOn()||leaving||spare<1)return;
  spare--;
+ if(X.closeAsk()||!dialog.open&&X.closeTop())return;
+ if(dialog.open&&F.personBack())return;
  if(on('menuFlow')&&ready&&!$('#leave-now')){
    if(!dialog.open&&Object.entries(frames).some(([m,el])=>el&&!el.hidden&&bridge(m)?.backLayer?.()))return;
    if(trail.length&&(!dialog.open||dialogKey)){stepBack(true);return}

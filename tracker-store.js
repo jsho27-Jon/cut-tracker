@@ -54,7 +54,7 @@ window.TrackerStore = (() => {
   }
   function save(){
     if(level){dirty=true;return;}
-    if(stopped) throw new Error('Close other FitCo windows and reopen before making changes.');
+    if(stopped) throw new Error('Close the other window with this app, then reopen before making changes.');
     if(!FitcoFlags.on('ctSafeSave')){
       delete DB.older;delete DB.cut;delete DB.lost;packed=null;
       writeLS(LS_Q,QUEUE);writeLS(LS_DB,DB);writeLS(LS_META,META);for (const x of ['a','b']) localStorage.removeItem(slot(x));return;
@@ -62,7 +62,7 @@ window.TrackerStore = (() => {
     try {
       const old=JSON.parse(localStorage.getItem(LS_DB)||'{}');
       if (old.commit!==DB.commit || localStorage.getItem(key)) {
-        stopped=true; throw new Error('Data changed in another window. Reopen FitCo before saving again.');
+        stopped=true; throw new Error('Data changed in another window. Reopen the app before saving again.');
       }
       const id=uid('commit'), next=layout();
       if(next.raw!=null && next.raw===localStorage.getItem(slot(DB.older))) { next.older=DB.older; next.raw=null; }
@@ -78,7 +78,7 @@ window.TrackerStore = (() => {
       delete DB.lost;stale=false;for (const x of ['a','b']) if(x!==older) localStorage.removeItem(slot(x));
     } catch(e){
       if(!stopped) { try { restore(); const db=JSON.parse(localStorage.getItem(LS_DB)||'{}');for (const x of ['a','b']) if(x!==db.older) localStorage.removeItem(slot(x));resetMemory(); } catch(_){stopped=true;} }
-      const msg=stopped?'Close other FitCo windows and reopen to recover. This change could not be saved.':'Could not save on this phone. Check available space and retry.';
+      const msg=stopped?'Close the other window with this app, then reopen. This change could not be saved.':'Could not save on this phone. Check available space and retry.';
       showBanner(msg,null); throw new Error(msg);
     }
   }

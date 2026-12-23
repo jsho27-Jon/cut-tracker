@@ -1,0 +1,159 @@
+/* One look for the whole app (flag: oneLook). Loaded last in the shell, food and workout pages.
+   Eight text sizes, three kinds of button, one pop-up, one card. Change a value here and it changes everywhere.
+   Text sizes elsewhere are written var(--t15,15px): 15 px when the flag is off, the size below when it is on. */
+html[data-one]{
+  --t10:12px;--t11:12px;--t12:12px;--t12_5:12px;
+  --t13:14px;--t14:14px;
+  --t15:16px;--t16:16px;--t17:16px;
+  --t18:18px;--t19:18px;--t20:18px;
+  --t21:22px;--t22:22px;--t23:22px;--t24:22px;
+  --t26:28px;--t27:28px;--t28:28px;--t30:28px;
+  --t32:34px;--t33:34px;--t34:34px;--t38:34px;
+  --t43:46px;--t44:46px;--t48:46px;
+  --one-face:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --one-fill:var(--pick,#ffa052);--one-on:#14202f;--one-text:#f4f8ff;--one-sub:#b9c9dc;--one-line:#ffffff2b;--one-soft:#ffffff14;--one-tone:var(--accent,#ffac64);--one-pane:#102742;
+  --one-radius:14px;--one-card:18px;--one-pop:22px;
+  --cond:var(--one-face);--num:var(--one-face);--face:var(--one-face);--font:var(--one-face);--eg-face:var(--one-face);
+}
+html[data-one][data-theme=light]{--one-text:#10243a;--one-sub:#465c76;--one-line:#1234562b;--one-soft:#e6edf6;--one-tone:var(--accent,#a04404);--one-pane:#fff}
+html[data-one][data-amoled]{--one-pane:#0d0e10;--one-soft:#ffffff12}
+html[data-one] body{font-family:var(--one-face)}
+
+/* Sizes that grow with the screen elsewhere, on the same scale */
+html[data-one] nav button{font-size:12px!important}
+html[data-one] :is(#home,.waterline strong,.waterline .cal-summary strong,.waterline .cal-ring b,.waterline .cal-rise b,.analytics .metric-grid strong,.analytics .latest b){font-size:22px!important}
+html[data-one] #list .compact-ex .ex-h h3{font-size:18px!important}
+html[data-one] #page>h1{font-size:28px!important}
+html[data-one] :is(.hero h1,.kcal-big .n){font-size:34px!important}
+html[data-one] :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]){font-size:16px!important}
+html[data-one] .meal-shortcuts small{font-size:14px!important}
+
+/* Buttons: main, plain and small. Main is for the one thing a screen is for. */
+html[data-one] :is(button.primary,.fx-b.pri,.btn.pri,.save),
+html[data-one][data-part=food] .btn:not(.soft,.danger,.ghost){
+  background:var(--one-fill)!important;color:var(--one-on)!important;border:1px solid transparent!important;box-shadow:none!important;text-shadow:none!important
+}
+html[data-one] :is(button.primary,.fx-b,.btn,.save,.action):not(.sm,.icon-btn,.pw-row .btn,.day-buttons .btn,.folder *,.settings-hub *){
+  min-height:50px;border-radius:var(--one-radius)!important;font:700 var(--t16,16px)/1.25 var(--one-face)!important;letter-spacing:0!important;text-transform:none!important;padding:10px 16px
+}
+html[data-one] .btn.sm{min-height:44px;border-radius:12px!important;font:700 var(--t14,14px)/1.25 var(--one-face)!important;letter-spacing:0!important;text-transform:none!important}
+html[data-one] :is(.btn.soft,.btn.ghost,.fx-b:not(.pri)),
+html[data-one][data-part=workout] .btn:not(.pri,.warn),
+html[data-one] #page button.action:not(.primary,.folder *,.alert-row){
+  background:var(--one-soft)!important;color:var(--one-text)!important;border:1px solid var(--one-line)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+/* Repeated actions in a list are plain, so the one main action on the screen stands out. */
+html[data-one][data-part=food] .meal-actions .btn{background:var(--one-soft)!important;color:var(--one-text)!important;border:1px solid var(--one-line)!important}
+html[data-one] :is(.btn.warn,.btn.danger){background:none!important;color:var(--bad,#b3261e)!important;border:1px solid currentColor!important;box-shadow:none!important}
+html[data-one][data-theme=dark] :is(.btn.warn,.btn.danger){color:#ffb4a8!important}
+html[data-one] :is(button,.btn,.save):disabled{opacity:.5}
+
+html[data-one] :is(#page .exports button,#page .box>button:not(.action),.quick-set button,.phase-tags button,.su-go button){border-radius:var(--one-radius)!important;box-shadow:none!important}
+html[data-one] #page .exports button{min-height:50px;font:700 var(--t16,16px)/1.25 var(--one-face)!important}
+html[data-one] .quick-set button{background:var(--one-soft)!important;color:var(--one-text)!important;border:1px solid var(--one-line)!important}
+html[data-one] [data-customize]{margin-bottom:12px}
+
+html[data-one] .day-buttons .btn{border-radius:12px!important}
+html[data-one] .toggle-row{border-radius:var(--one-radius)!important}
+html[data-one] :is(.ib,[data-hf],[data-aday],.toggle-row){background:var(--one-soft)!important;border:1px solid var(--one-line)!important;box-shadow:none!important}
+
+/* Tags and number badges are flat */
+html[data-one] :is(.tag,.ex .num){background:color-mix(in srgb,var(--one-tone) 16%,var(--one-pane))!important;color:var(--one-tone)!important;border:1px solid color-mix(in srgb,var(--one-tone) 45%,transparent)!important;box-shadow:none!important;text-shadow:none!important}
+
+/* Fields */
+html[data-one] :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea):not(.day *,.d>input){border:1px solid var(--one-line)!important;border-radius:12px!important;box-shadow:none!important}
+
+/* A chosen option looks the same everywhere. */
+html[data-one] :is(.btn,.feedback-choices button,.quick-set button,.chip,.chip-btn,.ib,.seg button,[data-hf],[data-aday],#progressSwitch button)[aria-pressed=true],
+html[data-one] .fx-card .fx-days input:checked+span{
+  background:color-mix(in srgb,var(--one-tone) 18%,var(--one-pane))!important;color:var(--one-tone)!important;border:1px solid var(--one-tone)!important;box-shadow:none!important;font-weight:800
+}
+
+/* Cards */
+html[data-one] :is(.box,.card,.panel,.ex,.hero,.sig,.folder>details){border-radius:var(--one-card)!important}
+
+/* Numbers use the same lettering as everything else, with digits of equal width. */
+html[data-one] :is(.kcal-big .n,.hero b,.kpi b,.big,td.n,.v,#pct,.num,.lift-grid b,.compact-target,.compact-target *,.fx-guide,.last-set,.save-bar *,input[inputmode]){font-family:var(--one-face)!important;font-variant-numeric:tabular-nums}
+
+/* Pop-ups: the shell's dialog, tool cards, food sheets and workout windows. */
+html[data-one] :is(#dialog,.fx-card,.sheet,.ovl .modal){border-radius:var(--one-pop)!important;background:var(--one-pane)!important;color:var(--one-text);border:1px solid var(--one-line)!important}
+html[data-one] :is(.fx-card,.sheet){border-radius:var(--one-pop) var(--one-pop) 0 0!important}
+html[data-one] :is(#dialog h2,.fx-card>h2,.sheet-head h3,.ovl .modal>h2,#m-title){font:800 var(--t22,22px)/1.2 var(--one-face)!important;letter-spacing:-.01em!important}
+html[data-one] :is(#close,.fx-x,.sheet-head .icon-btn){width:44px;height:44px;min-height:44px;border-radius:50%!important;background:var(--one-soft)!important;color:var(--one-text)!important;border:1px solid var(--one-line)!important;box-shadow:none!important}
+
+/* ---- One app: 3.0 ---- */
+/* The screen's name sits in the header, in one place, and is not repeated below it. */
+html[data-one][data-named] #home :is(strong,.ar){display:none}
+html[data-one] header{gap:10px;padding-inline:16px;min-height:calc(56px + env(safe-area-inset-top))}
+html[data-one] #screen{flex:1 1 auto;min-width:0;margin:0;font:750 22px/1.15 var(--one-face);letter-spacing:-.02em;overflow-wrap:anywhere}
+html[data-one] #screen[data-long]:has(+#status.warn){font-size:18px}
+html[data-one] #home{flex:none}
+html[data-one] #status{flex:none;max-width:38%;min-height:40px;padding:3px 12px;line-height:1.2;font-size:14px}
+/* Next to a long name, normal sync news is a dot. Anything that needs you still shows in words. */
+html[data-one] #screen[data-long]+#status:not(.warn){font-size:0;width:12px;min-width:12px;min-height:12px;height:12px;padding:0;border:0;border-radius:50%;background:var(--good)!important;box-shadow:none}
+html[data-one] header .level-back{width:44px;padding:0!important;font-size:0!important;flex:none;margin:0 -8px 0 -12px}
+html[data-one] header .level-back:before{content:"";display:inline-block;width:11px;height:11px;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:rotate(45deg) translate(2px,-2px)}
+html[data-one][data-named] #page>:is(h1,.eyebrow:has(+h1)),html[data-one][data-named] #page>.wiki>h1,html[data-one][data-embedded] .vt{display:none}
+
+/* One side edge */
+html[data-one] #page{padding:16px 16px 36px!important}
+html[data-one][data-part=food] main{padding-inline:16px!important;padding-top:12px}
+html[data-one][data-part=workout] .wrap{padding-left:16px!important;padding-right:16px!important}
+html[data-one] #progressSwitch{width:min(calc(100% - 32px),618px)}
+html[data-one][data-named] .analytics h1{font-size:18px!important;margin:0}
+html[data-one]:has(header .level-back:not([hidden])) .wiki>[data-wiki-go=more]{display:none}
+
+/* One pop-up: it rests on the tabs, with the same edge, X and shade everywhere */
+html[data-one] #dialog{width:min(100%,600px);margin:auto auto var(--tabs,0px);max-height:calc(94dvh - var(--tabs,0px));padding:18px 16px 20px!important}
+html[data-one] #dialog::backdrop{inset:0 0 var(--tabs,0px);height:auto;background:#040c18a6;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+html[data-one]:not([data-embedded]) .fx{bottom:var(--tabs,0px)}
+html[data-one] :is(.fx,.sheet-backdrop,.ovl){background:#040c18a6!important;-webkit-backdrop-filter:blur(3px)!important;backdrop-filter:blur(3px)!important}
+html[data-one] :is(.fx-card,.sheet){width:min(100%,600px);max-width:600px;padding:18px 16px 20px!important;box-shadow:none!important}
+html[data-one] .sheet-head{padding:0 0 12px}html[data-one] .sheet-body{padding:0!important}
+html[data-one] .fx-card{max-height:calc(94dvh - var(--tabs,0px))!important}
+html[data-one] .ovl{place-items:end center!important;padding:0!important}
+html[data-one] .ovl .modal{width:min(100%,600px)!important;max-width:600px;margin:0!important;max-height:96%!important;border-radius:var(--one-pop) var(--one-pop) 0 0!important;padding:18px 16px 20px!important}
+.m-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.m-head h2{min-width:0;flex:1}
+.m-x{flex:none}.m-x[hidden]{display:none}
+html[data-one] .m-x{width:44px;height:44px;min-height:44px;border-radius:50%!important;background:var(--one-soft)!important;color:var(--one-text)!important;border:1px solid var(--one-line)!important;box-shadow:none!important;padding:0}
+html[data-one] dialog.food-confirm{width:min(100%,600px);max-width:600px;margin:auto auto 0;border-radius:var(--one-pop) var(--one-pop) 0 0!important;background:var(--one-pane)!important;border:1px solid var(--one-line)!important;padding:18px 16px 20px!important}
+html[data-one] dialog.food-confirm::backdrop{background:#040c18a6;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+
+/* One orange button on a screen. Red is for removing something. */
+html[data-one][data-part=food] :is([data-act=takePhoto],#cutCards .btn:not(.danger,.sm),[data-act=switchPhase],.sheet .btn[data-food=repeat],.admin-only .btn:not(.danger)){
+  background:var(--one-soft)!important;color:var(--one-text)!important;border:1px solid var(--one-line)!important;box-shadow:none!important}
+html[data-one] .fx-b.danger{background:none!important;color:var(--bad,#b3261e)!important;border:1px solid currentColor!important}
+html[data-one][data-theme=dark] .fx-b.danger{color:#ffb4a8!important}
+
+/* A slim workout header: name, week, progress */
+html[data-one][data-part=workout] .hero{display:block;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important;margin:12px 0 0;color:var(--one-text)}
+html[data-one][data-part=workout] .hero:is(:before,:after),html[data-one][data-part=workout] .hero :is(.eyebrow,.tag,.stats,.plate){display:none!important}
+html[data-one][data-part=workout] .hero h1{font-size:22px!important;margin:0!important;line-height:1.2}
+html[data-one] #h-line{display:block;margin:2px 0 8px;color:var(--one-sub);font-size:14px}
+html[data-one] #h-bar{display:block;height:6px;border-radius:6px;background:var(--one-soft);overflow:hidden}
+html[data-one] #h-bar i{display:block;height:100%;width:0;border-radius:6px;background:var(--one-tone);transition:width .3s}
+html[data-one] .fx-ask{width:min(100%,600px)}html[data-one] .fx-ask::backdrop{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+
+/* One chart style: your numbers in the accent color, targets and comparisons in dashed blue, flat bars, 12 px labels */
+html[data-one]{--chart:var(--one-tone);--chart2:#7cb9ff}html[data-one][data-theme=light]{--chart2:#185dab}
+html[data-one] .analytics{--series:var(--chart);--ref:var(--chart2)}
+html[data-one] :is(.sig-bars i,.bar i,.vtrack .ac){background:var(--chart)!important;box-shadow:none!important;border-radius:4px}
+html[data-one] .sig-bars i{border-radius:4px 4px 0 0}
+html[data-one] .vtrack .pl{background:var(--chart2)!important;box-shadow:none!important;border-radius:4px}
+html[data-one] .vtrack .fr{background:var(--one-text)!important}
+html[data-one] [data-card=volume] .legend span:nth-child(1) i{background:var(--chart2)!important}html[data-one] [data-card=volume] .legend span:nth-child(2) i{background:var(--chart)!important}html[data-one] [data-card=volume] .legend span:nth-child(3) i{background:var(--one-text)!important}
+html[data-one] .bar.hi i{background:var(--good,#5f9d3a)!important}
+html[data-one][data-part=food] svg text{font-size:11px}
+
+/* Empty screens show one friendly card */
+html[data-one] #v-history.none-yet>:not([data-card=sessions]){display:none!important}
+html[data-one] .none-yet .empty{background:none!important;border:0!important;box-shadow:none!important;text-align:left;padding:4px 0}
+
+/* The same field, focus ring and X in every pop-up */
+html[data-one][data-theme=light] :is(#dialog,.fx-card) :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){background:#fff}
+html[data-one] :focus-visible{outline-color:var(--chart2)!important}
+html[data-one] :is(#close,.fx-x,.m-x,.sheet-head .icon-btn){font:600 16px/1 var(--one-face)!important;padding:0!important}
+html[data-one] :is(#close,.fx-x){position:sticky!important;top:0;z-index:3;background:color-mix(in srgb,var(--one-text) 9%,var(--one-pane))!important}
+html[data-one] a.action{display:flex;align-items:center;justify-content:center;flex:1;margin:.5rem 0;text-decoration:none;color:var(--one-text)!important;background:var(--one-soft)!important;border:1px solid var(--one-line)!important}
+html[data-one] .fc-ppl [role=tab][aria-selected=true]{background:color-mix(in srgb,var(--one-tone) 18%,var(--one-pane))!important;color:var(--one-tone)!important;border-color:var(--one-tone)!important}
+html[data-one] .phase-tags{align-items:center;gap:6px}html[data-one] .phase-tags>*{white-space:nowrap}html[data-one] .day-pills .badge{border:1px solid var(--one-line)!important;box-shadow:none!important}

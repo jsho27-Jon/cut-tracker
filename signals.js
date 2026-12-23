@@ -115,10 +115,10 @@ window.TrainingSignals=(()=>{
    return example;
  }
  function html(data,full=false,suggest=false,clear=false,lead=null){
-   const intro='Signals needs three consecutive completed weeks with food logged on at least four days each and a weighted lift repeated every week.';
+   const intro='Signals compares your food and your lifts. It starts after three full weeks in a row with food logged on at least four days and one lift you repeat every week.';
    if(!data)return '<section class="sig"><h2>Signals</h2><p>'+intro+'</p></section>';
    const {points:p,lifts}=data, a=p[0],b=p.at(-1),delta=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
-   const date=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+   const date=d=>FitDay.short(d);
    let h='<section class="sig"><h2>Signals</h2><small>Weeks of '+date(a.date)+' – '+date(b.date)+' · '+lifts.length+' matched lift'+(lifts.length===1?'':'s')+'</small>'+
     '<p>Daily average on logged days <b>'+delta(b.kcal-a.kcal)+' kcal</b> and <b>'+delta(b.protein-a.protein)+' g protein</b>. Estimated strength <b>'+delta(b.index-100)+'%</b> over the same period.</p>';
    if(data.preview)h='<section class="sig"><h2>Signals · Preview</h2><p><strong>Repeated data, not a measured trend.</strong> These three columns repeat the same recent seven-day window ('+a.days+' food days and '+lifts.length+' weighted exercises). Strength is indexed to 100.</p><small>Replaced automatically after three comparable completed weeks. No history is saved.</small>';
@@ -133,7 +133,7 @@ window.TrainingSignals=(()=>{
    if(full||clear){
      for(const [k,name,color] of [['kcal','Calories per logged day','#f0a15b'],['protein','Protein per logged day (g)','#70b2e6'],['index','Strength index','#86bc63']]){
        const values=p.map(q=>q[k]),max=Math.max(...values,1);
-       h+='<div class="sig-row"><b>'+name+'</b><div class="sig-bars">'+p.map(q=>'<span><strong>'+q[k]+'</strong><i style="height:'+Math.round(q[k]*56/max)+'px;background:'+color+'"></i><small>'+q.date.slice(5).replace('-','/')+'</small></span>').join('')+'</div></div>';
+       h+='<div class="sig-row"><b>'+name+'</b><div class="sig-bars">'+p.map(q=>'<span><strong>'+q[k]+'</strong><i style="height:'+Math.round(q[k]*56/max)+'px;background:'+color+'"></i><small>'+FitDay.short(q.date)+'</small></span>').join('')+'</div></div>';
      }
      const safe=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
      h+='<details><summary>How this is calculated</summary><p>Each bar starts on Monday. Days logged per week, oldest first: '+p.map(q=>q.days).join(', ')+'. Missing days are excluded. Partial logs can lower averages.</p><p>Matched lifts: '+lifts.map(safe).join(', ')+'. For each lift, the first week is 100. Each week uses your best estimated max from weighted main sets of 1–15 reps, then averages the changes across lifts. Easy sessions and bodyweight exercises are excluded.</p></details>';
@@ -179,13 +179,13 @@ window.TrainingSignals=(()=>{
    const stats=plus&&insight(data,sessions);
    if(stats)return stats.lead;
    const [a,,c]=data.points.slice(-3);
-   return 'Estimated strength '+Math.round(100*(c.index-a.index)/a.index)+'% over three weeks.';
+   const moved=Math.round(100*(c.index-a.index)/a.index);return moved?'Estimated strength is '+(moved>0?'up ':'down ')+Math.abs(moved)+'% over three weeks.':'Estimated strength is about the same as three weeks ago.';
  }
  function deep(data,sessions,suggest){
    const x=insight(data,sessions);
    if(!x)return html(data,true,suggest,true);
    const {quality,coverage,weeks,logged,hard,lead,next}=x;
-   const date=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+   const date=d=>FitDay.short(d);
    const [a,,c]=data.points.slice(-3);
    const delta=n=>n>0?'+'+n:String(n);
    const safe=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -321,7 +321,7 @@ window.TrainingSignals=(()=>{
    const range=s=>(s.min===s.max?s.min:s.min+' to '+s.max)+(s.max===1?' set':' sets'),ready=p.muscles.filter(m=>m.low),waiting=p.muscles.filter(m=>!m.low);
    const said={more:'You reported soreness or too much work more often in your higher-set weeks.',fewer:'You reported soreness or too much work less often in your higher-set weeks.',none:'No clear link between sets and how you recovered.'};
    let h=head+'<p><b>'+p.flagged+' of '+p.answers+'</b> check-in'+(p.answers===1?'':'s')+' said still sore or too much work.</p>';
-   h+='<div class="sig-row"><b>Flagged check-ins by week</b><div class="sig-bars">'+p.weeks.map(w=>'<span><strong>'+(w.answers?w.flagged+'/'+w.answers:'–')+'</strong><i style="height:'+(w.answers?Math.round(w.flagged/w.answers*56):0)+'px;background:#f0a15b"></i><small>'+Number(w.from.slice(5,7))+'/'+Number(w.from.slice(8))+'</small></span>').join('')+'</div></div>';
+   h+='<div class="sig-row"><b>Flagged check-ins by week</b><div class="sig-bars">'+p.weeks.map(w=>'<span><strong>'+(w.answers?w.flagged+'/'+w.answers:'–')+'</strong><i style="height:'+(w.answers?Math.round(w.flagged/w.answers*56):0)+'px;background:#f0a15b"></i><small>'+FitDay.short(w.from)+'</small></span>').join('')+'</div></div>';
    h+=ready.map(m=>'<p><b>'+safe(m.name)+'</b><br>'+range(m.low)+' a week: '+m.low.flagged+' of '+m.low.answers+' flagged<br>'+range(m.high)+' a week: '+m.high.flagged+' of '+m.high.answers+' flagged<br><small>'+said[m.link]+'</small></p>').join('');
    if(p.lifts.length)h+='<p><b>Flagged at least half the time</b></p>'+p.lifts.map(l=>'<p class="sig-lift"><span>'+safe(l.name)+'</span><b>'+l.flagged+' of '+l.answers+'</b></p>').join('');
    if(waiting.length)h+='<details><summary>Still learning · '+waiting.length+'</summary><p>Comparing sets needs at least six answered weeks, with some lower and some higher.</p>'+waiting.map(m=>'<p class="sig-lift"><span>'+safe(m.name)+'</span><b>'+m.weeks+' week'+(m.weeks===1?'':'s')+'</b></p>').join('')+'</details>';

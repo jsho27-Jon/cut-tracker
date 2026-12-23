@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-part="workout">
 <head>
-<script src="guard.js"></script><script src="features.js"></script><script src="core.js"></script>
+<script src="guard.js"></script><script src="days.js"></script><script src="features.js"></script><script src="core.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Fit Company</title>
@@ -35,12 +35,12 @@ document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElemen
    LAYOUT: one 760px column, hero card, day chips, exercise cards, sticky save bar; Admin is a plain tab. */
 :root{color-scheme:dark;--bg:#000;--card:rgba(255,255,255,.07);--field:rgba(0,0,0,.28);--line:rgba(255,255,255,.14);--ink:#f2f5f5;--mute:#9aa3ad;--blue:#3d8bff;--blued:#1b4fae;--org:#ff8a2a;--lime:#d3f48a;--red:#ff6b5e}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--t16,16px)/1.5 var(--face,Barlow,system-ui,sans-serif);overflow-x:clip}
+h1,h2,h3{font-family:var(--num,"Barlow Condensed"),Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,th:focus-visible,tr:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 .wrap{max-width:760px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) 120px max(4vw,14px,env(safe-area-inset-left))}
-#sync{cursor:pointer;font:inherit;font-size:13px;color:inherit}
+#sync{cursor:pointer;font:inherit;font-size:var(--t13,13px);color:inherit}
 .mute{color:var(--mute)}
 .btn{min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
 .btn.pri{background:var(--org);border-color:var(--org);color:#000000}.btn.ghost{background:none}.btn.warn{color:var(--org);border-color:var(--org)}
@@ -61,7 +61,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <style>
 .fx-work-tools,.fx-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
 .fx-work-tools:empty,#record-types:empty{display:none}
-.fx-work-tools .btn,.fx-actions .btn,.fx-guide,.fx-work-tools select,#post-session button{min-height:44px;padding:8px 12px;font:600 14px/1.25 Barlow,system-ui,sans-serif}
+.fx-work-tools .btn,.fx-actions .btn,.fx-guide,.fx-work-tools select,#post-session button{min-height:44px;padding:8px 12px;font:600 var(--t14,14px)/1.25 var(--face,Barlow,system-ui,sans-serif)}
 .fx-work-tools [aria-pressed=true],.fx-commit[aria-pressed=true]{color:#10203a;background:#cce596;border-color:#cce596}
 .fx-work-tools select,.fx-swap select,.fx-swap input{color:var(--ink);background:var(--field);border-radius:12px;border:1px solid var(--line);width:100%;min-width:0;min-height:44px}
 .fx-guide{padding:0 4px;text-align:left;color:inherit;background:none;border:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
@@ -69,12 +69,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .fx-check .row,.fx-check .colh{grid-template-columns:minmax(48px,.85fr) minmax(60px,1fr) minmax(54px,1fr) 44px;gap:6px}
 .fx-check .rows{padding-inline:12px}
 .fx-check .colh{padding-inline:12px}
-.fx-commit{background:var(--field);color:var(--ink);font-size:21px;width:44px;height:44px;border:1px solid var(--line);border-radius:14px}
+.fx-commit{background:var(--field);color:var(--ink);font-size:var(--t21,21px);width:44px;height:44px;border:1px solid var(--line);border-radius:14px}
 .fx-steps{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;margin:6px 0 10px}
 .fx-steps .fx-pair{display:flex;align-items:center;border-radius:14px;border:1px solid var(--line);overflow:hidden}
-.fx-steps button{flex:1;min-height:44px;border:0;background:var(--field);font-size:20px;color:inherit}
-.fx-pair span{font-size:12px;font-weight:600;padding:0 4px}
-.fx-hint{margin:6px 12px;font-size:13px;color:var(--mute)}
+.fx-steps button{flex:1;min-height:44px;border:0;background:var(--field);font-size:var(--t20,20px);color:inherit}
+.fx-pair span{font-size:var(--t12,12px);font-weight:600;padding:0 4px}
+.fx-hint{margin:6px 12px;font-size:var(--t13,13px);color:var(--mute)}
 #savebar .in{flex-wrap:wrap;gap:7px}
 #savebar .in>div:first-child{flex:1 1 108px}
 #savebar #rest{order:-1;flex-basis:100%;min-width:0;justify-content:flex-end}
@@ -89,18 +89,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #post-session{display:flex;gap:8px;align-items:center;justify-content:space-between;max-width:760px;margin:auto}
 #work-end{height:96px}
 #post-session .pr-cheer{display:block;padding:6px 0;min-width:0;color:var(--lime);font-weight:700;overflow-wrap:anywhere}
-#post-session .pr-cheer small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-size:13px}
+#post-session .pr-cheer small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-size:var(--t13,13px)}
 #post-session button{flex:none}
 @media(prefers-reduced-motion:no-preference){#post-session .pr-cheer{animation:pr-rise .28s ease-out}}
 @keyframes pr-rise{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:none}}
 .fx-wave{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:14px}
-.fx-wave label{font-size:13px}.fx-wave input{width:100%;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--field);text-align:center;font-size:16px}
+.fx-wave label{font-size:var(--t13,13px)}.fx-wave input{width:100%;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--field);text-align:center;font-size:var(--t16,16px)}
 #record-types summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:700}
 .fx-best,.fx-review{display:grid;gap:4px;overflow-wrap:anywhere;border-top:1px solid var(--line);padding:10px 0}
 [data-feedback] summary{padding:12px 0;cursor:pointer;color:var(--lime)}
 [data-feedback] [hidden]{display:none!important}
 [data-feedback] .grid4{gap:10px}
-.fx-best small,.fx-review small{color:var(--mute);font-size:14px}
+.fx-best small,.fx-review small{color:var(--mute);font-size:var(--t14,14px)}
 #ovl{z-index:120}
 #ovl .modal{background:#10203a}
 [data-theme=light] #ovl .modal{background:#f5f8fc}
@@ -115,6 +115,12 @@ html[data-embedded].fc-polish .icon-btn{min-width:44px;min-height:44px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style><style>
 #v-workout.completed > :not(#finished-today):not(style){display:none!important}
+#finished-today h3{margin:16px 0 4px;font-size:var(--t16,16px)}
+#finished-today .won{list-style:none;margin:0;padding:0}
+#finished-today .won li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+#finished-today .won span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}#finished-today .won b{flex:none;white-space:nowrap}
+#finished-today .next-up{border-top:1px solid var(--line);padding-top:12px;margin:12px 0}#finished-today .next-up b{display:block;color:var(--ink);font-size:var(--t17,17px)}
+#finished-today #to-today{width:100%;margin-top:14px}
 body:has(#v-workout.completed:not([hidden])) #savebar > :not(#post-session){display:none}
 body:has(#v-workout.completed:not([hidden])) #savebar:has(#post-session[hidden]){display:none}
 #finished-today{margin:12px 0;padding:18px}#finished-today h2{margin-top:6px}
@@ -123,24 +129,24 @@ html[data-centered] :is(button,.pill,.btn,.tag,.ib){text-align:center;justify-co
 html[data-prefs] :is(label:has(#ap-theme),.grid4:has(#g-name),details:has([data-greet]):not(:has(#rt-on)),.old-prefs){display:none!important}   /* 2.3.3: never hide the wrapped Workout preferences group that holds the rest timer */
 </style><style>
 .day-buttons{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0}
-.day-buttons .btn{min-width:0;min-height:46px;padding:0;font-size:14px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
-@media(max-width:350px){.day-buttons{gap:3px}.day-buttons .btn{font-size:12.5px;letter-spacing:-.02em}}
+.day-buttons .btn{min-width:0;min-height:46px;padding:0;font-size:var(--t14,14px);white-space:nowrap;overflow-wrap:normal;word-break:normal}
+@media(max-width:350px){.day-buttons{gap:3px}.day-buttons .btn{font-size:var(--t12_5,12.5px);letter-spacing:-.02em}}
 .day-buttons .btn[aria-pressed=true]{background:var(--lime);color:#0b1d31}
 [data-theme=light] .day-buttons .btn[aria-pressed=true]{color:#fff}
-#v-admin>.panel>details>summary{min-height:44px;line-height:44px;font-size:17px;font-weight:700}
+#v-admin>.panel>details>summary{min-height:44px;line-height:44px;font-size:var(--t17,17px);font-weight:700}
 #plan-review{padding:12px;border:1px solid var(--line);border-radius:16px;margin-top:12px;overflow-wrap:anywhere}
 #plan-review summary{cursor:pointer;padding:14px 0;font-weight:bold;border-top:1px solid var(--line)}
 #plan-review summary span{color:var(--org)}
 .plan-row,.plan-bar{display:grid;gap:8px;align-items:center;grid-template-columns:minmax(0,1fr) 65px;margin:12px 0}
 .plan-row small{grid-column:1/-1}.plan-row label,.plan-row select,.plan-row input{min-width:0;width:100%}
-.plan-bar{grid-template-columns:1fr 1fr 34px;font-size:14px}.plan-bar meter{width:100%;accent-color:var(--lime)}
-.plan-totals{margin:16px 0}.plan-totals p{font-size:15px}
+.plan-bar{grid-template-columns:1fr 1fr 34px;font-size:var(--t14,14px)}.plan-bar meter{width:100%;accent-color:var(--lime)}
+.plan-totals{margin:16px 0}.plan-totals p{font-size:var(--t15,15px)}
 </style>
 <style>
 .tline.lift-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;padding:10px;gap:6px}
-.lift-grid>:is(span,button){background:var(--field);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px;border-radius:10px;padding:9px 3px;font:600 12px/1.25 system-ui;letter-spacing:.02em}
+.lift-grid>:is(span,button){background:var(--field);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px;border-radius:10px;padding:9px 3px;font:600 var(--t12,12px)/1.25 system-ui;letter-spacing:.02em}
 .lift-grid>:first-child{background:color-mix(in srgb,var(--pick,var(--lime)) 14%,transparent)}
-.tline.lift-grid b{font-size:13px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.tline.lift-grid b{font-size:var(--t13,13px);white-space:normal;overflow-wrap:anywhere;max-width:100%}
 html[data-space] :is(.pills,.fx-actions,.fx-work-tools,.actions,.btns){gap:10px;flex-wrap:wrap}
 html[data-space] .panel>.btn+.btn{margin-top:10px}
 html[data-accent] :is(.save,.btn.pri,.tag){background:var(--pick);color:#081829;box-shadow:none}
@@ -151,11 +157,12 @@ html[data-accent] :is(.save,.btn.pri,.tag){background:var(--pick);color:#081829;
 .pg-models button[aria-pressed="true"]{border:2px solid var(--accent,#ff9a4b);background:rgba(127,140,160,.14)}
 .pg-models button[aria-pressed="false"]{opacity:.83}
 .pg-models strong,.pg-models small{display:block}.pg-models small{margin-top:5px;line-height:1.4}
-.pg-step{font-size:13px;opacity:.84;margin-bottom:8px}.pg-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(116px,1fr))}
+.pg-step{font-size:var(--t13,13px);opacity:.84;margin-bottom:8px}.pg-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(116px,1fr))}
 .pg-grid[hidden],#p-volume-toggle[hidden],#p-volume-fields[hidden]{display:none!important}
 .pg-grid input,.pg-grid select{width:100%;min-width:0}.pg-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px}
 .pg-group label{display:flex;gap:8px;align-items:center;min-height:38px}.pg-summary dt{font-weight:700}.pg-summary dd{margin:0 0 10px}.pg-error{color:var(--warn,#ff9b80);min-height:1.2em}
-</style></head>
+</style><link rel="stylesheet" href="ui.css">
+</head>
 <body>
 <style>
 #splash{position:fixed;inset:0;z-index:100;background:#0b1d3a;transition:opacity .6s ease}
@@ -165,14 +172,14 @@ html[data-accent] :is(.save,.btn.pri,.tag){background:var(--pick);color:#081829;
 /* The logo inside the icon is 81% of the icon wide and sits 3.5% up and left of centre: start exactly on top of it, then settle to the centre. */
 #splash .sp-logo{width:min(53.5vw,243px);height:min(53.5vw,243px);border-radius:50%;background:#fff;box-shadow:0 0 0 10px rgba(255,255,255,.08),0 30px 80px rgba(61,139,255,.4);opacity:0;transform:translate(calc(-50% - min(2.3vw,10.5px)),calc(-50% - min(2.3vw,10.5px)));animation:spIn .45s .15s forwards,spMove .45s .6s forwards}
 @keyframes spMove{to{transform:translate(-50%,-50%)}}
-#splash p{position:absolute;left:0;right:0;top:calc(50% + min(27vw,122px) + 28px);margin:0;text-align:center;font:800 34px/1 "Barlow Condensed",sans-serif;color:#f2f5f5;opacity:0;animation:spIn .5s .35s forwards}
-#splash b{color:#a9c25a}#splash small{font:600 18px Barlow,sans-serif;color:#c4cbd3}
+#splash p{position:absolute;left:0;right:0;top:calc(50% + min(27vw,122px) + 28px);margin:0;text-align:center;font:800 var(--t34,34px)/1 var(--num,"Barlow Condensed"),sans-serif;color:#f2f5f5;opacity:0;animation:spIn .5s .35s forwards}
+#splash b{color:#a9c25a}#splash small{font:600 var(--t18,18px) var(--face,Barlow,sans-serif);color:#c4cbd3}
 @keyframes spIn{to{opacity:1}}
 #splash .sp-text{position:absolute;left:0;right:0;top:calc(50% + min(27vw,122px) + 26px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 24px}
 #splash .sp-text p{position:static}
 #splash .sp-greet{font-size:clamp(24px,7.4vw,32px);line-height:1.15}
-#splash .sp-brand{font-size:18px;font-weight:700;opacity:0;animation:spIn .5s .55s forwards}
-#splash .sp-brand small{font-size:14px}@keyframes spOut{to{opacity:0}}
+#splash .sp-brand{font-size:var(--t18,18px);font-weight:700;opacity:0;animation:spIn .5s .55s forwards}
+#splash .sp-brand small{font-size:var(--t14,14px)}@keyframes spOut{to{opacity:0}}
 #splash.out{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#splash .sp-icon{display:none}#splash .sp-logo,#splash p,#splash .sp-glow{animation:none;opacity:1}}
 </style>
@@ -182,9 +189,9 @@ html[data-accent] :is(.save,.btn.pri,.tag){background:var(--pick);color:#081829;
 
 <style>
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.brand{font:800 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.01em}.brand b{color:var(--blue)}
+.brand{font:800 var(--t22,22px)/1 var(--num,"Barlow Condensed"),sans-serif;letter-spacing:.01em}.brand b{color:var(--blue)}
 .pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.pill{font-size:12px;padding:3px 9px;min-height:28px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:var(--t12,12px);padding:3px 9px;min-height:28px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
 .pill.ok{color:var(--lime);border-color:currentColor}.pill.warn{color:var(--org);border-color:currentColor}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:4px 0 16px;overflow-x:auto}
 .tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;min-height:44px;font-weight:600;color:var(--mute)}
@@ -195,14 +202,14 @@ html[data-accent] :is(.save,.btn.pri,.tag){background:var(--pick);color:#081829;
 .menu{flex:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;padding:0}
 a.brand{flex:1;min-width:0;display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none}
 a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
-.bt{display:flex;flex-direction:column;min-width:0;overflow:hidden}.bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:800 20px/1 "Barlow Condensed",sans-serif}.bn small{font:600 12px Barlow,sans-serif;color:var(--mute)}
-.bs{font:600 12px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px}
+.bt{display:flex;flex-direction:column;min-width:0;overflow:hidden}.bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:800 var(--t20,20px)/1 var(--num,"Barlow Condensed"),sans-serif}.bn small{font:600 var(--t12,12px) var(--face,Barlow,sans-serif);color:var(--mute)}
+.bs{font:600 var(--t12,12px)/1.2 var(--face,Barlow,sans-serif);color:var(--mute);margin-top:3px}
 .drawer{position:absolute;top:54px;left:0;z-index:41;width:min(270px,80vw);padding:8px;border-radius:22px;display:grid;gap:4px}
 .drawer[hidden]{display:none}
-.drawer button{min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:14px;background:none;font:700 20px "Barlow Condensed",sans-serif;color:var(--ink)}
+.drawer button{min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:14px;background:none;font:700 var(--t20,20px) var(--num,"Barlow Condensed"),sans-serif;color:var(--ink)}
 .drawer button[aria-current=page]{background:rgba(169,194,90,.24)}
 .scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.4)}.scrim[hidden]{display:none}
-.vt{font-size:30px;margin:2px 0 14px}.vt[hidden]{display:none}
+.vt{font-size:var(--t30,30px);margin:2px 0 14px}.vt[hidden]{display:none}
 </style>
 <header class="top">
   <button class="menu" id="menu" type="button" aria-label="Menu (The Fit Company logo)" aria-expanded="false" aria-controls="drawer"><img src="icon-192.png?v=8a1" alt=""></button>
@@ -220,37 +227,39 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
 
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:16px;align-items:center;background:linear-gradient(135deg,var(--blued),#2a6ef0);border-radius:18px;padding:20px;color:#fff}
-.hero .eyebrow{font-size:14px;font-weight:600;opacity:.85}
+#v-admin .elsewhere{display:none}
+#h-line,#h-bar{display:none}
+.hero .eyebrow{font-size:var(--t14,14px);font-weight:600;opacity:.85}
 .hero h1{font-size:clamp(34px,8vw,48px);margin:4px 0 6px}
-.tag{display:inline-block;font-size:13px;font-weight:700;padding:3px 9px;border-radius:6px;background:var(--org);color:#000000}
+.tag{display:inline-block;font-size:var(--t13,13px);font-weight:700;padding:3px 9px;border-radius:6px;background:var(--org);color:#000000}
 .tag.easy{background:var(--lime)}
-.stats{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:14px;opacity:.9}
-.stats b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:var(--t14,14px);opacity:.9}
+.stats b{display:block;font:700 var(--t22,22px)/1.1 var(--num,"Barlow Condensed"),sans-serif}
 .plate{width:128px;height:128px}.pl-rim{fill:#000;opacity:.9}.pl-track{stroke:#1a2230}.pl-hub{fill:#0a0d12}#pct{fill:#f2f5f5}
 [data-theme=light] .pl-rim{fill:#fff;opacity:1}[data-theme=light] .pl-track{stroke:#dbe3ec}[data-theme=light] .pl-hub{fill:#fff}[data-theme=light] #pct{fill:#13233d}[data-theme=light] .plate{filter:drop-shadow(0 3px 8px rgba(20,40,70,.22))}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px}
 .chips button{flex:none;min-height:44px;padding:6px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:left;line-height:1.2}
-.chips button small{display:block;font-size:13px;color:var(--mute)}
+.chips button small{display:block;font-size:var(--t13,13px);color:var(--mute)}
 .chips button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
 .chips .next{color:var(--org);font-weight:700}
 #chips{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;overflow:visible}
-#chips .dp{flex:1 1 220px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
-#chips select{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 17px Barlow,sans-serif;padding:0 12px}
+#chips .dp{flex:1 1 220px;display:flex;flex-direction:column;gap:4px;font-size:var(--t13,13px);color:var(--mute)}
+#chips select{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 var(--t17,17px) var(--face,Barlow,sans-serif);padding:0 12px}
 #chips .btn{min-height:48px}
-.cue{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.cue{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:var(--t15,15px)}
 .cue.alert{border-color:var(--lime);color:var(--lime)}
 @media(max-width:480px){.hero{grid-template-columns:minmax(0,1fr) 92px;padding:16px}.plate{width:92px;height:92px}}
 </style>
 <style>
 .progbar{display:flex;align-items:center;gap:10px;margin:0 0 10px}
-.progbar label{font-size:13px;font-weight:600;color:var(--mute)}
-.progbar select{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 10px;font-size:16px;font-weight:600}
+.progbar label{font-size:var(--t13,13px);font-weight:600;color:var(--mute)}
+.progbar select{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 10px;font-size:var(--t16,16px);font-weight:600}
 .pgrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .pgrow:first-child{border-top:0}
-.pgrow .n{flex:1;min-width:0}.pgrow .n b{display:block;overflow-wrap:anywhere}.pgrow .n small{color:var(--mute);font-size:13px}
+.pgrow .n{flex:1;min-width:0}.pgrow .n b{display:block;overflow-wrap:anywhere}.pgrow .n small{color:var(--mute);font-size:var(--t13,13px)}
 </style>
 <style>
-#warnbar{position:sticky;top:8px;z-index:30;display:flex;gap:10px;align-items:center;margin:0 0 10px;padding:12px 14px;border-radius:14px;background:#7a2318;color:#fff;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#warnbar{position:sticky;top:8px;z-index:30;display:flex;gap:10px;align-items:center;margin:0 0 10px;padding:12px 14px;border-radius:14px;background:#7a2318;color:#fff;font-size:var(--t14,14px);font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #warnbar[hidden]{display:none}#warnbar span{flex:1}
 #warnbar button{flex:none;min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#7a2318;font-weight:800}
 #warnbar .x{background:transparent;color:#fff;padding:0 8px}
@@ -264,6 +273,7 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
     <div>
       <div class="eyebrow" id="h-eye">Block 1 · Cycle 1 · Week 1</div>
       <h1 id="h-title">Chest &amp; Back</h1>
+      <p id="h-line"></p>
       <span class="tag" id="h-tag">Build week</span>
       <div class="stats">
         <span><b id="h-sets">0 / 0</b>sets logged</span>
@@ -276,8 +286,9 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
       <circle cx="60" cy="60" r="46" class="pl-track" fill="none" stroke-width="9"/>
       <circle id="ring" cx="60" cy="60" r="46" fill="none" stroke="var(--lime)" stroke-width="9" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 60 60)" style="transition:stroke-dashoffset .4s"/>
       <circle class="pl-hub" cx="60" cy="60" r="30"/>
-      <text id="pct" x="60" y="66" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="18">0%</text>
+      <text id="pct" x="60" y="66" text-anchor="middle" style="font-family:var(--num,'Barlow Condensed')" font-weight="700" font-size="18">0%</text>
     </svg>
+    <div id="h-bar" aria-hidden="true"><i></i></div>
   </div>
   <div class="chips" id="chips"></div>
   <p class="cue" id="cue"></p>
@@ -285,29 +296,29 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
 <style>
 .ex{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:14px;overflow:hidden}
 .ex-h{display:flex;gap:12px;align-items:flex-start;padding:14px 16px 10px}
-.num{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:700 16px "Barlow Condensed";background:var(--org);color:#000000}
-.ex-h h3{font-size:21px}.ex-h .mg{font-size:14px;color:var(--mute)}
-.tline{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 16px;border-block:1px solid var(--line);font-size:14px;color:var(--mute)}
+.num{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:700 var(--t16,16px) var(--num,"Barlow Condensed");background:var(--org);color:#000000}
+.ex-h h3{font-size:var(--t21,21px)}.ex-h .mg{font-size:var(--t14,14px);color:var(--mute)}
+.tline{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 16px;border-block:1px solid var(--line);font-size:var(--t14,14px);color:var(--mute)}
 .tline b{color:var(--ink);white-space:nowrap}
 .rows{padding:6px 16px 4px}
 .row,.colh{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1fr) 30px;gap:8px;align-items:center}
 .row{padding:5px 0}
-.row .lab{font-weight:700;font-size:14px;line-height:1.15}
-.row .lab small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+.row .lab{font-weight:700;font-size:var(--t14,14px);line-height:1.15}
+.row .lab small{display:block;font-weight:500;color:var(--mute);font-size:var(--t12,12px)}
 .row.drop .lab{color:var(--mute)}
 #list .row{scroll-margin-block:92px 150px}
 #list .row[aria-current=step]{border-radius:12px;background:color-mix(in srgb,var(--accent,var(--lime)) 11%,transparent)}
 #list .row[aria-current=step] .lab{box-shadow:inset 3px 0 var(--accent,var(--lime));padding-left:8px}
-#list .row .last-set{font-size:12px;color:var(--ink);overflow-wrap:anywhere;margin-top:3px;font-variant-numeric:tabular-nums}
-.row input{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--field);font:600 17px Barlow;text-align:center}
+#list .row .last-set{font-size:var(--t12,12px);color:var(--ink);overflow-wrap:anywhere;margin-top:3px;font-variant-numeric:tabular-nums}
+.row input{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--field);font:600 var(--t17,17px) var(--face,Barlow);text-align:center}
 .row input::placeholder{color:var(--mute);font-weight:500}
 .dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);justify-self:center}
 .dot.on{background:var(--lime);border-color:var(--lime)}
-.note{padding:4px 16px 8px;font-size:13px;color:var(--mute)}
-.colh{font-size:12px;font-weight:700;color:var(--mute);padding:8px 16px 0;text-align:center}
+.note{padding:4px 16px 8px;font-size:var(--t13,13px);color:var(--mute)}
+.colh{font-size:var(--t12,12px);font-weight:700;color:var(--mute);padding:8px 16px 0;text-align:center}
 .nbox{padding:0 16px 14px}
-.nbox label{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
-.nbox textarea{width:100%;min-height:52px;resize:vertical;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:10px 12px;font-size:16px;line-height:1.4}
+.nbox label{display:flex;justify-content:space-between;font-size:var(--t13,13px);font-weight:600;color:var(--mute);margin-bottom:4px}
+.nbox textarea{width:100%;min-height:52px;resize:vertical;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:10px 12px;font-size:var(--t16,16px);line-height:1.4}
 </style>
   <div id="work-tools" class="fx-work-tools"></div>
   <section id="workout-clock" class="panel" data-flag="workoutClock" aria-label="Workout timer" hidden>
@@ -320,30 +331,30 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
 
 <style>
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
-.panel h2{font-size:24px;margin-bottom:6px}
-.panel .sub{margin:0 0 12px;font-size:14px;color:var(--mute)}
+.panel h2{font-size:var(--t24,24px);margin-bottom:6px}
+.panel .sub{margin:0 0 12px;font-size:var(--t14,14px);color:var(--mute)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.kpi b{display:block;font:700 30px/1.05 "Barlow Condensed";color:var(--lime)}.kpi span{font-size:13px;color:var(--mute)}
-.vrow{display:grid;grid-template-columns:92px minmax(0,1fr) 78px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.kpi b{display:block;font:700 var(--t30,30px)/1.05 var(--num,"Barlow Condensed");color:var(--lime)}.kpi span{font-size:var(--t13,13px);color:var(--mute)}
+.vrow{display:grid;grid-template-columns:92px minmax(0,1fr) 78px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:var(--t14,14px)}
 .vrow:first-of-type{border-top:0}
 .vtrack{position:relative;height:30px}
 .vtrack .band{position:absolute;top:0;bottom:0;left:33.33%;width:33.33%;background:rgba(61,139,255,.18);border-inline:1px dashed rgba(61,139,255,.7)}
 .vtrack .pl{position:absolute;left:0;top:4px;height:9px;border-radius:5px;background:var(--blue)}
 .vtrack .ac{position:absolute;left:0;top:17px;height:9px;border-radius:5px;background:var(--lime)}
 .vtrack .fr{position:absolute;top:1px;width:3px;height:28px;background:var(--org);border-radius:2px}
-.vnum{text-align:right;line-height:1.2}.vnum small{display:block;color:var(--mute);font-size:12px}
-.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.vnum{text-align:right;line-height:1.2}.vnum small{display:block;color:var(--mute);font-size:var(--t12,12px)}
+.chip{display:inline-block;font-size:var(--t12,12px);font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
 .chip.under{background:rgba(255,138,42,.18);color:var(--org)}.chip.in{background:rgba(211,244,138,.2);color:var(--lime)}.chip.over{background:rgba(255,107,94,.18);color:var(--red)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:var(--t13,13px);color:var(--mute);margin-top:10px}
 .legend i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:6px;vertical-align:middle}
-.palert{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
-.palert:first-of-type{border-top:0}.palert small{display:block;color:var(--mute);font-size:13px}
+.palert{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:var(--t15,15px)}
+.palert:first-of-type{border-top:0}.palert small{display:block;color:var(--mute);font-size:var(--t13,13px)}
 .fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.ctl select,.ctl input{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 10px;font-size:16px;color:var(--ink)}
+.ctl select,.ctl input{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 10px;font-size:var(--t16,16px);color:var(--ink)}
 .ctl select{flex:1 1 180px}.ctl input{flex:1 1 140px}
-table{width:100%;border-collapse:collapse;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:var(--t14,14px)}
 th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:700;color:var(--mute);padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
 th[aria-sort=ascending]::after{content:" ▲";color:var(--blue)}th[aria-sort=descending]::after{content:" ▼";color:var(--blue)}
 td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -353,9 +364,9 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
 .hist{background:var(--field);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
 .hist summary{list-style:none;padding:12px 14px;cursor:pointer;min-height:44px}
 .hist summary::-webkit-details-marker{display:none}
-.hist summary h3{font-size:19px}.hist summary small{color:var(--mute);font-size:13px}
+.hist summary h3{font-size:var(--t19,19px)}.hist summary small{color:var(--mute);font-size:var(--t13,13px)}
 .hist ul{list-style:none;margin:0;padding:0 14px 12px}
-.hist li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.hist li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:var(--t14,14px)}
 .hist li span:last-child{white-space:nowrap;font-weight:600}.hist li.d{color:var(--mute)}.hist li.nt{display:block;color:var(--mute);font-style:italic}
 .filt{display:flex;gap:8px;margin-bottom:12px}
 .filt button{min-height:44px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:none;font-weight:600}
@@ -407,7 +418,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
       <input type="date" id="lg-to" aria-label="To date">
     </div>
     <div class="scroll"><table id="lg-tab"></table></div>
-    <div class="ctl" style="margin-top:10px"><button class="btn" id="lg-more" hidden>Show more</button><span class="mute" id="lg-count" style="align-self:center;font-size:14px"></span></div>
+    <div class="ctl" style="margin-top:10px"><button class="btn" id="lg-more" hidden>Show more</button><span class="mute" id="lg-count" style="align-self:center;font-size:var(--t14,14px)"></span></div>
   </div>
   <div class="panel" data-card="sessions" data-title="Sessions">
     <h2>Sessions</h2>
@@ -417,17 +428,17 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
 </section>
 
 <style>
-.bar{display:grid;grid-template-columns:96px minmax(0,1fr) 34px;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.bar{display:grid;grid-template-columns:96px minmax(0,1fr) 34px;gap:10px;align-items:center;padding:5px 0;font-size:var(--t15,15px)}
 .bar i{display:block;height:14px;border-radius:7px;background:var(--blue)}
 .bar.hi i{background:var(--org)}.bar b{text-align:right}
 .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:14px}
 .day{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
-.day h3{font-size:22px}.day p{margin:2px 0 8px;font-size:14px;color:var(--mute)}
-.day ol{margin:0;padding-left:20px;font-size:15px}.day li{padding:2px 0}.day li span{color:var(--mute);white-space:nowrap}
+.day h3{font-size:var(--t22,22px)}.day p{margin:2px 0 8px;font-size:var(--t14,14px);color:var(--mute)}
+.day ol{margin:0;padding-left:20px;font-size:var(--t15,15px)}.day li{padding:2px 0}.day li span{color:var(--mute);white-space:nowrap}
 .panel ul{margin:0;padding-left:18px}.panel li{padding:3px 0}
 </style>
 <section id="v-program" hidden><div class="panel" id="weekdays" hidden></div>
-  <div class="panel"><h2>Hard sets per week</h2><div id="bars"></div><p class="mute" style="font-size:13px;margin:8px 0 0">Direct main sets; drop sets come on top. Orange marks the priority and specialized muscles.</p></div>
+  <div class="panel"><h2>Hard sets per week</h2><div id="bars"></div><p class="mute" style="font-size:var(--t13,13px);margin:8px 0 0">Direct main sets; drop sets come on top. Highlighted bars are your priority muscles.</p></div>
   <div class="days" id="days"></div>
   <div class="panel">
     <h2>How to run it</h2>
@@ -444,8 +455,8 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
 </section>
 
 <style>
-.fld{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
-.fld input,.fld select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 10px;font-size:16px;font-weight:500;color:var(--ink);width:100%}
+.fld{display:grid;gap:4px;font-size:var(--t13,13px);font-weight:600;color:var(--mute)}
+.fld input,.fld select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 10px;font-size:var(--t16,16px);font-weight:500;color:var(--ink);width:100%}
 .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:14px 12px;align-items:end}
 .grid4>.fld,.aex .g>.fld{align-content:end;min-width:0}
 .fld.full,.grid4>.fld:nth-last-child(1 of .fld:not(.full)):nth-child(odd of .fld:not(.full)),.aex .g>.fld:nth-last-child(1 of .fld:not(.wide)):nth-child(odd of .fld:not(.wide)){grid-column:1/-1}   /* a field left on its own gets the whole row */.fld{line-height:1.25}
@@ -455,16 +466,16 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
 .dsel button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#000000}
 .aex{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--field)}
 .aex-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:flex-start}
-.aex-h h3{font-size:19px;flex:1 1 220px;overflow-wrap:anywhere}
+.aex-h h3{font-size:var(--t19,19px);flex:1 1 220px;overflow-wrap:anywhere}
 .aex-b{display:flex;gap:6px;flex:none}
 .aex .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 12px;margin-top:10px;align-items:end}
 .aex .wide{grid-column:1/-1}
 .ib{min-width:44px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700}
 .ib.sw{color:var(--blue)}
-.trow{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
-.trow small{display:block;color:var(--mute);font-size:12px}
-.trow input{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);text-align:center;font-size:16px;width:100%}
-.msg{font-size:14px;color:var(--lime);min-height:20px;margin-top:8px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:var(--t15,15px)}
+.trow small{display:block;color:var(--mute);font-size:var(--t12,12px)}
+.trow input{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);text-align:center;font-size:var(--t16,16px);width:100%}
+.msg{font-size:var(--t14,14px);color:var(--lime);min-height:20px;margin-top:8px}
 .tog{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
 .tog input{width:22px;height:22px;accent-color:var(--org)}
 </style>
@@ -484,16 +495,16 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
       <label class="fld" style="grid-column:1/-1">Your first name (for the greeting when the app opens)<input id="g-name" maxlength="30" placeholder="e.g. Alex"></label>
     </div>
     <div class="acts"><button class="btn" id="cards-reset" type="button">Reset card layout</button><button class="btn admin-only" id="qa-run" type="button">Run checks</button></div>
-    <p class="mute admin-only" style="margin:6px 0 0;font-size:13px">Run checks tests every feature on a safe copy (your data and Sheet aren't touched), then restarts the app. Only you see this.</p>
-    <details style="margin-top:10px"><summary>Greeting wording</summary><div class="grid4" style="margin-top:8px"><label class="fld">3–7 am<input class="" data-greet="0" maxlength="40"></label><label class="fld">7 am–noon<input class="" data-greet="1" maxlength="40"></label><label class="fld">Noon–5 pm<input class="" data-greet="2" maxlength="40"></label><label class="fld">5–10 pm<input class="" data-greet="3" maxlength="40"></label><label class="fld">10 pm–3 am<input class="" data-greet="4" maxlength="40"></label></div><p class="mute" style="margin:6px 0 0;font-size:13px">Shared by both apps. Clear a box to go back to the original wording.</p></details>
-    <p class="mute" style="margin:8px 0 0;font-size:13px"><span class="old-prefs">Appearance, your name and the greetings apply to both apps on this phone.</span><span data-flag="restTimer"> The rest timer starts when you enter reps for a set and buzzes when it's time to go; it skips the gap before a drop set.</span><span data-flag="setChecks"> Set check marks: one tap fills in a set's weight and reps, starts the rest timer and moves to the next set.</span><span data-flag="setCounter"> The −/+ buttons appear under the set you're editing.</span> These are off until you turn them on.</p>
+    <p class="mute admin-only" style="margin:6px 0 0;font-size:var(--t13,13px)">Run checks tests every feature on a safe copy (your data and Sheet aren't touched), then restarts the app. Only you see this.</p>
+    <details style="margin-top:10px"><summary>Greeting wording</summary><div class="grid4" style="margin-top:8px"><label class="fld">3–7 am<input class="" data-greet="0" maxlength="40"></label><label class="fld">7 am–noon<input class="" data-greet="1" maxlength="40"></label><label class="fld">Noon–5 pm<input class="" data-greet="2" maxlength="40"></label><label class="fld">5–10 pm<input class="" data-greet="3" maxlength="40"></label><label class="fld">10 pm–3 am<input class="" data-greet="4" maxlength="40"></label></div><p class="mute" style="margin:6px 0 0;font-size:var(--t13,13px)">Shared by both apps. Clear a box to go back to the original wording.</p></details>
+    <p class="mute" style="margin:8px 0 0;font-size:var(--t13,13px)"><span class="old-prefs">Appearance, your name and the greetings apply to both apps on this phone.</span><span data-flag="restTimer"> The rest timer starts when you enter reps for a set and buzzes when it's time to go; it skips the gap before a drop set.</span><span data-flag="setChecks"> Set check marks: one tap fills in a set's weight and reps, starts the rest timer and moves to the next set.</span><span data-flag="setCounter"> The −/+ buttons appear under the set you're editing.</span> These are off until you turn them on.</p>
     <div class="msg" id="ap-msg"></div>
   </div>
   <div class="panel">
     <h2>Programs</h2><div id="setup-weekdays" hidden></div>
-    <p class="mute" style="margin:0 0 10px;font-size:14px">Each program keeps its own days, exercises, targets, block, week and log. Switching never deletes or changes another program.</p>
+    <p class="mute" style="margin:0 0 10px;font-size:var(--t14,14px)">Each program keeps its own days, exercises, targets, block, week and log. Switching never deletes or changes another program.</p>
     <div id="pg-list"></div>
-    <h3 style="font-size:19px;margin:16px 0 6px">New program</h3>
+    <h3 style="font-size:var(--t19,19px);margin:16px 0 6px">New program</h3>
     <div class="grid4">
       <label class="fld">Start from<select id="pg-tpl"><option value="pp">Push / Pull (4 days)</option><option value="ppl">Push / Pull / Legs (6-day rotation)</option><option value="pb">Powerbuilding (4 days)</option><option value="ul">Upper / Lower (4 days)</option><option value="fb4">Full Body (4 days)</option><option value="climb4" data-model>Volume Climb (4 days)</option><option value="ps5" data-model>Power + Size (5 days)</option><option value="w531">5/3/1 + Boring But Big (4 days)</option><option value="blank">Blank (my own days)</option></select></label>
       <label class="fld">Name<input id="pg-name" placeholder="Push / Pull"></label>
@@ -504,7 +515,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
   </div>
   <div class="panel">
     <h2>Block</h2>
-    <p class="mute" id="a-blockinfo" style="margin:0 0 10px;font-size:15px"></p>
+    <p class="mute" id="a-blockinfo" style="margin:0 0 10px;font-size:var(--t15,15px)"></p>
     <div class="grid4">
       <label class="fld full">Next workout<select id="a-day"></select></label>
       <label class="fld">Cycles per block<input id="a-cycles" type="number" inputmode="numeric" min="1" max="12"></label>
@@ -526,13 +537,13 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
       </div>
       <p class="mute" id="p-old">Feedback-based adds an optional check-in at Finish for straight sets at one weight. Approve each adjustment for the next build session. Skipping keeps standard progression. Easy weeks, specialty lifts and substitutions keep their own rules.</p>
     </div>
-    <p class="mute" style="margin:0 0 10px;font-size:14px">Standard double progression. When every main set hits the top of the rep range at one weight, the target goes up by the exercise's weight step.</p>
+    <p class="mute" style="margin:0 0 10px;font-size:var(--t14,14px)">Standard double progression. When every main set hits the top of the rep range at one weight, the target goes up by the exercise's weight step.</p>
     <div class="grid4">
       <label class="fld full">Goal<select id="p-goal"><option>Hypertrophy</option><option>Strength</option><option>Maintenance / cut</option><option>Custom</option></select></label>
       <label class="fld">Weekly sets, low<input id="p-min" type="number" inputmode="numeric" min="1"></label>
       <label class="fld">Weekly sets, high<input id="p-max" type="number" inputmode="numeric" min="1"></label>
     </div>
-    <p class="mute" style="margin:6px 0 14px;font-size:13px">The range drives the dashboard and the sheet. Presets are starting points; edit them freely.</p>
+    <p class="mute" style="margin:6px 0 14px;font-size:var(--t13,13px)">The range drives the dashboard and the sheet. Presets are starting points; edit them freely.</p>
     <label class="tog" id="p-volume-toggle"><input type="checkbox" id="p-on">Volume progression (add sets over time)</label>
     <input id="p-start" type="hidden">
     <div id="p-volume-fields"><div class="grid4">
@@ -542,7 +553,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
     </div>
     <div class="fld" style="margin-top:10px">Applies to exercises whose main muscle is:</div>
     <div id="p-musc" style="display:flex;flex-wrap:wrap;gap:4px 14px"></div>
-    <p class="mute" style="margin:8px 0 0;font-size:13px">Each exercise starts from its own Sets number (Workout settings › Exercises). Volume progression adds sets on top of it. Exercises whose muscle isn't ticked just keep their own Sets.</p>
+    <p class="mute" style="margin:8px 0 0;font-size:var(--t13,13px)">Each exercise starts from its own Sets number (Workout settings › Exercises). Volume progression adds sets on top of it. Exercises whose muscle isn't ticked just keep their own Sets.</p>
     <div class="fld" style="margin-top:10px">Preview, sets added per exercise</div>
     <div class="scroll" tabindex="0" role="region" aria-label="Sets added each week"><table id="p-prev"></table></div></div>
     <div class="acts"><button class="btn pri" id="p-save">Save progression</button></div>
@@ -550,20 +561,20 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
   </div>
   <div class="panel" data-flag="specialization">
     <h2>Specialization</h2>
-    <p id="sp-intro" class="mute" style="margin:0 0 10px;font-size:14px">Bring up one or two muscles. It only adds sets to exercises whose main muscle you pick; nothing is removed. Works in any program. Easy and deload weeks stay as they are.</p>
+    <p id="sp-intro" class="mute" style="margin:0 0 10px;font-size:var(--t14,14px)">Bring up one or two muscles. It only adds sets to exercises whose main muscle you pick; nothing is removed. Works in any program. Easy and deload weeks stay as they are.</p>
     <label class="tog"><input type="checkbox" id="sp-on">Specialization on</label>
     <div class="grid4">
       <label class="fld">Muscle 1<select id="sp-m1"></select></label>
       <label class="fld">Muscle 2 (optional)<select id="sp-m2"></select></label>
       <label class="fld">Extra sets per exercise<select id="sp-add"><option value="1">+1 set</option><option value="2">+2 sets</option></select></label>
     </div>
-    <p class="mute" id="sp-prev" style="margin:8px 0 0;font-size:13px"></p>
+    <p class="mute" id="sp-prev" style="margin:8px 0 0;font-size:var(--t13,13px)"></p>
     <div class="acts"><button class="btn pri" id="sp-save">Save specialization</button></div>
     <div class="msg" id="sp-msg"></div>
   </div>
   <div class="panel">
     <h2>Exercises</h2>
-    <p class="mute" style="margin:0 0 10px;font-size:14px">Swap, edit or reorder. Use 1 to 10 sets per exercise. Nothing changes until you save.</p>
+    <p class="mute" style="margin:0 0 10px;font-size:var(--t14,14px)">Swap, edit or reorder. Use 1 to 10 sets per exercise. Nothing changes until you save.</p>
     <div class="dsel" id="a-days"></div>
     <div class="grid4"><label class="fld">Day label<input id="a-dlabel" maxlength="6"></label><label class="fld">Day name<input id="a-dname"></label><label class="fld">Minutes<input id="a-dmins" type="number" inputmode="numeric"></label></div>
     <div id="a-ex"></div>
@@ -572,16 +583,16 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
   </div>
   <div class="panel">
     <h2>Targets</h2>
-    <p class="mute" style="margin:0;font-size:14px">Set a target weight by hand, or reset an exercise so it starts fresh.</p>
+    <p class="mute" style="margin:0;font-size:var(--t14,14px)">Set a target weight by hand, or reset an exercise so it starts fresh.</p>
     <div id="a-tg"></div>
     <div class="acts"><button class="btn pri" id="a-savetg">Save targets</button></div>
     <div class="msg" id="a-msg3"></div>
   </div>
   <div class="panel">
     <h2><span class="admin-only">Google Sheet</span><span class="user-only">Your data</span></h2>
-    <p class="mute user-only" style="margin:0 0 10px;font-size:14px">Everything you log is saved in your own Google Sheet. Saves made without signal wait on this phone and upload when you're back online.</p>
+    <p class="mute user-only" style="margin:0 0 10px;font-size:var(--t14,14px)">Everything you log is saved in your own Google Sheet. Saves made without signal wait on this phone and upload when you're back online.</p>
     <div class="user-only" id="u-coach"></div>
-    <p class="mute admin-only" style="margin:0 0 10px;font-size:14px">Everything you log is saved in your Google Sheet. The TFC tabs hold the data; <b>TFC Summary</b> is a readable overview of your sessions. No other tabs are touched. Saves made without signal wait on this phone and upload when you're back online.</p>
+    <p class="mute admin-only" style="margin:0 0 10px;font-size:var(--t14,14px)">Everything you log is saved in your Google Sheet. The TFC tabs hold the data; <b>TFC Summary</b> is a readable overview of your sessions. No other tabs are touched. Saves made without signal wait on this phone and upload when you're back online.</p>
     <div class="grid4 admin-only">
       <label class="fld" style="grid-column:1/-1">Sheet link<input id="g-url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
     </div>
@@ -598,11 +609,11 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
       <button class="btn ghost" id="g-signout">Sign out</button>
     </div>
     <div class="msg" id="g-msg"></div>
-    <p class="mute" id="g-ver" style="font-size:13px;margin:8px 0 0"></p>
+    <p class="mute" id="g-ver" style="font-size:var(--t13,13px);margin:8px 0 0"></p>
   </div>
   <div class="panel admin-only">
     <h2>People &amp; features</h2>
-    <p class="mute" style="margin:0 0 10px;font-size:14px">Everyone who has signed in. Turn features on or off for each person. "Default" means they get it unless it's still unfinished. Only you see this.</p>
+    <p class="mute" style="margin:0 0 10px;font-size:var(--t14,14px)">Everyone who has signed in. Turn features on or off for each person. "Default" means they get it unless it's still unfinished. Only you see this.</p>
     <div class="acts"><button class="btn pri" id="fx-invite" type="button">Invite someone…</button><button class="btn" id="fx-log" type="button">Log &amp; invites</button></div><div id="fx-logbox"></div>
     <div id="fc-people" style="margin-top:10px"><button class="btn" id="fc-load" type="button">Show people</button></div>
   </div>
@@ -618,22 +629,22 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
 <style>
 .bar-save{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
 .bar-save .in{max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.bar-save b{display:block}.bar-save small{color:var(--mute);font-size:13px}
-.save{min-height:48px;padding:10px 20px;border:0;border-radius:12px;background:var(--org);color:#000000;font:700 17px "Barlow Condensed";letter-spacing:.02em;white-space:nowrap}
+.bar-save b{display:block}.bar-save small{color:var(--mute);font-size:var(--t13,13px)}
+.save{min-height:48px;padding:10px 20px;border:0;border-radius:12px;background:var(--org);color:#000000;font:700 var(--t17,17px) var(--num,"Barlow Condensed");letter-spacing:.02em;white-space:nowrap}
 .save:disabled{opacity:.45;cursor:default}
 .rest{display:flex;align-items:center;gap:4px;flex:none}.rest[hidden]{display:none}
 .rest button{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 10px;line-height:1.1;text-align:center}
-.rest #rest-add b{display:block;font:800 22px/1 "Barlow Condensed",sans-serif}.rest #rest-add small{font-size:11px;color:var(--mute)}
+.rest #rest-add b{display:block;font:800 var(--t22,22px)/1 var(--num,"Barlow Condensed"),sans-serif}.rest #rest-add small{font-size:var(--t11,11px);color:var(--mute)}
 .rest.done #rest-add{background:var(--lime);color:#000;border-color:var(--lime)}.rest.done #rest-add small{color:#000}
 .rest .x{min-width:40px;padding:0}
-.prrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px;cursor:pointer}
-.prrow:first-child{border-top:0}.prrow small{display:block;color:var(--mute);font-size:13px}.prrow .v{text-align:right;font-weight:700;white-space:nowrap}
-.kpi .d{display:block;font-size:12px;font-weight:600}.kpi .d.up{color:var(--lime)}.kpi .d.dn{color:#ffb877}
+.prrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-top:1px solid var(--line);font-size:var(--t15,15px);cursor:pointer}
+.prrow:first-child{border-top:0}.prrow small{display:block;color:var(--mute);font-size:var(--t13,13px)}.prrow .v{text-align:right;font-weight:700;white-space:nowrap}
+.kpi .d{display:block;font-size:var(--t12,12px);font-weight:600}.kpi .d.up{color:var(--lime)}.kpi .d.dn{color:#ffb877}
 .spec{color:var(--lime);font-weight:700}
 .ovl{position:fixed;inset:0;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:16px;z-index:10}
 .ovl[hidden]{display:none}
 .modal{width:min(100%,460px);max-height:88vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
-.modal h2{font-size:26px;margin-bottom:8px}.modal p{margin:0 0 10px;color:var(--mute)}
+.modal h2{font-size:var(--t26,26px);margin-bottom:8px}.modal p{margin:0 0 10px;color:var(--mute)}
 .alts{display:grid;gap:8px;margin:10px 0}
 .alts button{min-height:46px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-weight:600}
 .alts button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
@@ -656,14 +667,14 @@ html[data-clear-finish] #m-act:has([data-act=fxpause]){
 }
 html[data-clear-finish] #m-act:has([data-act=fxpause]) button{
   min-width:0;min-height:48px;padding:7px 6px;white-space:normal;overflow-wrap:anywhere;
-  font:650 15px/1.22 system-ui,sans-serif;text-align:center
+  font:650 var(--t15,15px)/1.22 system-ui,sans-serif;text-align:center
 }
 html[data-clear-finish] #m-act [data-act=fxfinish]{grid-column:1/-1}
 html[data-clear-finish] #m-act:has([data-act=fxpause]) button:not(.pri),
 html[data-clear-finish] #post-session button{background:var(--eg-control,var(--field));color:var(--ink)}
 html[data-clear-finish] #savebar{background:var(--eg-solid,var(--bg));max-height:60vh;overflow:auto}
 html[data-clear-finish] #savebar .in>div:first-child{min-width:0;overflow-wrap:anywhere}
-html[data-clear-finish] #save{max-width:100%;white-space:normal;padding:10px 12px;font:700 15px/1.22 system-ui,sans-serif}
+html[data-clear-finish] #save{max-width:100%;white-space:normal;padding:10px 12px;font:700 var(--t15,15px)/1.22 system-ui,sans-serif}
 @media (max-height:330px) and (min-width:430px){
   html[data-clear-finish] #ovl:has([data-act=fxpause]) .modal{padding:8px 12px}
   html[data-clear-finish] #m-act:has([data-act=fxfinish]){grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -675,28 +686,28 @@ html[data-clear-finish] #save{max-width:100%;white-space:normal;padding:10px 12p
 /* The opt-in compact card only changes presentation. */
 #list .compact-ex .ex-h{display:grid;grid-template-columns:34px minmax(0,1fr) 44px;gap:8px;padding:12px 11px 7px}
 #list .compact-ex .ex-h h3{font-size:clamp(17px,5vw,21px);line-height:1.2;overflow-wrap:anywhere}
-#list .compact-ex .ex-h .mg{font-size:13px}
+#list .compact-ex .ex-h .mg{font-size:var(--t13,13px)}
 #list .compact-ex summary{list-style:none;cursor:pointer}
 #list .compact-ex summary::-webkit-details-marker{display:none}
-#list .compact-ex [data-card-menu-toggle]{grid-column:3;grid-row:1;min-height:44px;min-width:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:22px;line-height:1;color:var(--ink)}
+#list .compact-ex [data-card-menu-toggle]{grid-column:3;grid-row:1;min-height:44px;min-width:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:var(--t22,22px);line-height:1;color:var(--ink)}
 #list .compact-ex .compact-ex-menu{grid-column:1/-1;grid-row:2;padding:6px;margin:0;background:var(--field);border:1px solid var(--line);border-radius:10px}
 #list .compact-ex .compact-ex-menu[hidden]{display:none!important}
-#list .compact-ex .compact-menu-pr{padding:4px 7px;flex-basis:100%;font-size:13px;color:var(--mute)}
-#list .compact-ex .compact-target{display:grid;gap:2px;padding:0 12px 8px;font-size:14px;overflow-wrap:anywhere}
+#list .compact-ex .compact-menu-pr{padding:4px 7px;flex-basis:100%;font-size:var(--t13,13px);color:var(--mute)}
+#list .compact-ex .compact-target{display:grid;gap:2px;padding:0 12px 8px;font-size:var(--t14,14px);overflow-wrap:anywhere}
 #list .compact-ex .compact-target .fx-guide{justify-self:start;padding:0;min-height:44px}
-#list .compact-ex .compact-last{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+#list .compact-ex .compact-last{color:var(--mute);font-size:var(--t13,13px);font-variant-numeric:tabular-nums}
 #list .compact-ex .rows,#list .compact-ex .colh{padding-inline:11px}
 #list .compact-ex .row,#list .compact-ex .colh{grid-template-columns:minmax(45px,.83fr) minmax(54px,1fr) minmax(47px,.83fr) 44px;gap:6px}
 #list .compact-ex .row{padding:2px 0}
 #list .compact-ex .row input{height:44px;min-width:0}
-#list .compact-ex .row .lab{font-size:13px}
-#list .compact-ex .row .lab small{font-size:11px}
+#list .compact-ex .row .lab{font-size:var(--t13,13px)}
+#list .compact-ex .row .lab small{font-size:var(--t11,11px)}
 #list .compact-ex .row[aria-current=step] .lab{padding-left:5px}
-#list .compact-ex .compact-drops{display:flex;align-items:center;gap:8px;margin:7px 0 4px;color:var(--mute);font-size:12px;font-weight:700}
+#list .compact-ex .compact-drops{display:flex;align-items:center;gap:8px;margin:7px 0 4px;color:var(--mute);font-size:var(--t12,12px);font-weight:700}
 #list .compact-ex .compact-drops:after{content:'';height:1px;background:var(--line);flex:1}
 #list .compact-ex .compact-tools{display:flex;gap:7px;flex-wrap:wrap;align-items:flex-start;padding:8px 11px;border-top:1px solid var(--line)}
 #list .compact-ex .compact-tools .nbox{padding:6px 0 0}
-#list .compact-ex .compact-tools :is(.compact-notes summary,.compact-recovery,.btn){min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:6px 8px;color:var(--ink);font-size:13px}
+#list .compact-ex .compact-tools :is(.compact-notes summary,.compact-recovery,.btn){min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:6px 8px;color:var(--ink);font-size:var(--t13,13px)}
 #list .compact-ex .compact-notes{max-width:100%}
 #list .compact-ex .compact-notes[open]{flex-basis:100%}
 #list .compact-ex .compact-notes summary{display:inline-flex;align-items:center;gap:6px}
@@ -711,44 +722,44 @@ html[data-clear-finish] #save{max-width:100%;white-space:normal;padding:10px 12p
 /* Optional exercise check-in, shared by regular and compact cards. */
 #list .inline-feedback{margin:8px 12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
 #list .inline-feedback[hidden]{display:none!important}
-#list .inline-feedback summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;font-size:14px;font-weight:750}
+#list .inline-feedback summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;font-size:var(--t14,14px);font-weight:750}
 #list .inline-feedback summary::after{content:'▾';color:var(--mute)}
 #list .inline-feedback[open] summary::after{content:'▴'}
 #list .inline-feedback fieldset{padding:5px 0 8px;margin:0;border:0;min-width:0}
-#list .inline-feedback legend{font-size:13px;color:var(--mute);padding:3px 0;font-weight:700}
-.consent{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:15px;line-height:1.4}.consent input{width:24px;height:24px;flex:none;margin:0}.consent a{color:inherit;text-decoration:underline}
+#list .inline-feedback legend{font-size:var(--t13,13px);color:var(--mute);padding:3px 0;font-weight:700}
+.consent{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:var(--t15,15px);line-height:1.4}.consent input{width:24px;height:24px;flex:none;margin:0}.consent a{color:inherit;text-decoration:underline}
 :is(#list .inline-feedback,#list .model-check,.fx-group) .feedback-choices{display:flex;gap:6px;flex-wrap:wrap}
-#list .model-check{border:0;margin:4px 12px 10px;padding:0}#list .model-check legend{font-weight:700;font-size:14px;margin-bottom:6px}
-:is(#list .inline-feedback,#list .model-check,.fx-group) .feedback-choices button{border:1px solid var(--line);border-radius:10px;min-height:44px;padding:5px 10px;background:var(--field);color:var(--ink);font:inherit;font-size:13px;flex:1 1 auto}
+#list .model-check{border:0;margin:4px 12px 10px;padding:0}#list .model-check legend{font-weight:700;font-size:var(--t14,14px);margin-bottom:6px}
+:is(#list .inline-feedback,#list .model-check,.fx-group) .feedback-choices button{border:1px solid var(--line);border-radius:10px;min-height:44px;padding:5px 10px;background:var(--field);color:var(--ink);font:inherit;font-size:var(--t13,13px);flex:1 1 auto}
 :is(#list .inline-feedback,#list .model-check,.fx-group) .feedback-choices button[aria-pressed=true]{color:#fff;background:var(--olive,var(--accent));border-color:var(--oliveL,var(--accent));font-weight:800}
 /* Past workouts */
 .pw-acts{display:flex;gap:8px;padding:0 14px 14px;flex-wrap:wrap}
 .pw-acts .btn{flex:1 1 120px}
 .pw-lift{border-top:1px solid var(--line);padding:12px 0}
-.pw-lift h3{margin:0 0 6px;font-size:16px}
-.pw-row{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr) 46px;gap:8px;align-items:center;margin:0 0 6px;font-size:14px}
-.pw-row input{min-width:0;width:100%;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink);font:inherit;font-size:16px}
+.pw-lift h3{margin:0 0 6px;font-size:var(--t16,16px)}
+.pw-row{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr) 46px;gap:8px;align-items:center;margin:0 0 6px;font-size:var(--t14,14px)}
+.pw-row input{min-width:0;width:100%;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink);font:inherit;font-size:var(--t16,16px)}
 #m-title:focus{outline:none}
 .pw-row .btn{min-width:0;padding:0;min-height:44px}
 #pw-error:empty{display:none}#pw-error{color:var(--red,#ff9d9d);font-weight:700}
 #past-note{margin:0 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px}
 /* Short check-in at Finish */
-.fx-group{margin:14px 0 4px;border-top:1px solid var(--line)}
-.fx-group>summary{padding:14px 0;min-height:44px;font-weight:800;cursor:pointer}
+:is(.fx-group,.fx-sets){margin:14px 0 4px;border-top:1px solid var(--line)}
+:is(.fx-group,.fx-sets)>summary{padding:14px 0;min-height:44px;font-weight:800;cursor:pointer}
 .fx-group section{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:var(--field)}
-.fx-group section h3{margin:0 0 4px;font-size:16px}
+.fx-group section h3{margin:0 0 4px;font-size:var(--t16,16px)}
 .fx-group fieldset{border:0;padding:0;margin:0 0 10px;min-width:0}
-.fx-group legend{font-size:14px;color:var(--mute);padding:3px 0;font-weight:700}
+.fx-group legend{font-size:var(--t14,14px);color:var(--mute);padding:3px 0;font-weight:700}
 .fx-group [data-feedback]{border-top:1px solid var(--line);padding:8px 0 2px}
 .fx-left{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.fx-left span{min-width:0;font-weight:700;font-size:14px}
+.fx-left span{min-width:0;font-weight:700;font-size:var(--t14,14px)}
 .fx-left small{display:block;font-weight:400;color:var(--mute)}
 .fx-left select{flex:none;width:72px;min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--card,var(--field));color:var(--ink);font:inherit}
-.fx-group [data-feedback] p{margin:4px 0 8px;font-size:14px}
+.fx-group [data-feedback] p{margin:4px 0 8px;font-size:var(--t14,14px)}
 .fx-group [data-feedback] p:empty{display:none}
 #list .inline-feedback .feedback-choices button:focus-visible{outline:2px solid var(--accent,var(--lime));outline-offset:2px}
-#list .inline-feedback small{color:var(--mute);font-size:12px}
-#list .compact-ex>.compact-recovery{display:flex;align-items:center;gap:8px;margin:2px 12px 8px;padding:5px 8px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:13px}
+#list .inline-feedback small{color:var(--mute);font-size:var(--t12,12px)}
+#list .compact-ex>.compact-recovery{display:flex;align-items:center;gap:8px;margin:2px 12px 8px;padding:5px 8px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:var(--t13,13px)}
 #list .compact-ex>.compact-recovery select{flex:1;width:auto;min-width:0;min-height:34px;border:0;background:var(--field);font:inherit;color:var(--ink)}
 #list .compact-ex .inline-feedback summary{list-style:none}
 #list .compact-ex .inline-feedback summary::-webkit-details-marker{display:none}
@@ -761,7 +772,7 @@ html[data-clear-finish] #save{max-width:100%;white-space:normal;padding:10px 12p
     <button class="save" id="save" disabled>Finish workout</button>
   </div>
 </div>
-<div class="ovl" id="ovl" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title"><h2 id="m-title"></h2><div id="m-body"></div><div class="m-act" id="m-act"></div></div></div>
+<div class="ovl" id="ovl" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title"><div class="m-head"><h2 id="m-title"></h2><button type="button" class="icon-btn m-x" id="m-x" aria-label="Close" hidden>✕</button></div><div id="m-body"></div><div class="m-act" id="m-act"></div></div></div>
 
 <style>
 /* Liquid glass layer: last in the cascade so it styles every section above */
@@ -1185,12 +1196,16 @@ function customBuilder(scope){
     submit.hidden=!preview;
     if(!setup)submit.textContent='Create program';
   }
+  let sure=false;
   host.onclick=ev=>{
     const action=ev.target.closest('[data-build]')?.dataset.build;if(!action)return;
     ev.stopPropagation();read();
     const d=days[step-1];
     if(action==='day')days.push(day());
-    else if(action==='less'){if((days.at(-1).name||days.at(-1).ex.some(e=>e.name))&&!confirm('Remove the last day and its exercises?'))return;days.pop()}
+    else if(action==='less'){
+      if(!sure&&(days.at(-1).name||days.at(-1).ex.some(e=>e.name))){FitcoExtras.ask('Remove the last day?','Its exercises go with it.','Remove it',true).then(yes=>{if(!yes||!host.isConnected)return;sure=true;ev.target.closest('[data-build]').click();sure=false});return}
+      days.pop();
+    }
     else if(action==='add')d.ex.push(exercise());
     else if(action.startsWith('remove'))d.ex.splice(Number(action.slice(6)),1);
     else if(action==='back')step--;
@@ -1378,10 +1393,19 @@ function applyTheme(){let t='dark';try{t=localStorage.getItem('fitco-theme')||(w
   document.documentElement.dataset.theme=m;const mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=m==='light'?'#e9eef5':'#0b1d3a';if(chartData)paint()}
 try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyTheme)}catch(e){}
 function setDrawer(open){$('#drawer').hidden=!open;$('#scrim').hidden=!open;$('#menu').setAttribute('aria-expanded',String(open));if(open){const c=$('#drawer [aria-current=page]');if(c)c.focus()}}
-function showTab(t){tab=t;if(t!=='workout')stopAwake();document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-current',x.dataset.tab===t?'page':'false'));
+/* History opens on the workouts themselves. An order the person chose for these cards still wins. */
+function workoutsFirst(){
+  const host=$('#v-history'),log=host.querySelector('[data-card=sessions]');
+  if(!fitOpt('fewerSteps')||log.dataset.first)return;
+  log.dataset.first='1';histLimit=5;delete host.dataset.fcNat;host.querySelector('[data-card=week]').before(log);
+}
+function showTab(t){
+  /* A window belongs to the screen it was opened on. Sets and answers are already kept with the draft. */
+  if(t!==tab&&!$('#ovl').hidden)closeModal();
+  tab=t;delete $('#v-admin').dataset.only;if(t!=='workout')stopAwake();document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-current',x.dataset.tab===t?'page':'false'));
   ['workout','history','program','admin'].forEach(v=>$('#v-'+v).hidden=v!==tab);$('#savebar').hidden=tab!=='workout';undoArm=false;
   const vt=$('#vt');vt.hidden=t==='workout';vt.textContent={history:'History & PRs',program:'Program',admin:'Workout settings'}[t]||'';
-  if(tab==='workout')showCompleted();else fitDates?.render();if(tab==='program')scheduleOptions();if(tab==='history'){renderDash();window.FitcoCards&&FitcoCards.apply($('#v-history'),'tfc-history')}if(tab==='admin')renderAdmin()}
+  if(tab==='workout')showCompleted();else fitDates?.render();if(tab==='program')scheduleOptions();if(tab==='history'){workoutsFirst();renderDash();window.FitcoCards&&FitcoCards.apply($('#v-history'),'tfc-history')}if(tab==='admin')renderAdmin()}
 
 /* ---------- Workout ---------- */
 let viewedAfterSave='',fitDates;
@@ -1469,6 +1493,17 @@ function latestSession(){
   const s=mySessions().reduce((last,x)=>+x.ts>(+last?.ts||0)?x:last,null);
   return s?{id:s.id,name:s.dayName,date:ymd(+s.ts),count:s.sets?.length||0}:null;
 }
+/* Every record from that workout in full, then what comes next and when. */
+function nextDate(){
+  const days=parent.FitcoShell?.schedule?.();if(!days?.length)return '';
+  for(let i=1;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);if(days.includes(d.getDay()))return i===1?'Tomorrow':d.toLocaleDateString(undefined,{weekday:'long'})}
+  return '';
+}
+function sessionNews(s){
+  const ts=mySessions().find(x=>x.id===s.id)?.ts,won=fitOpt('prCheers')?prTimeline(mySessions()).events.filter(x=>x.ts===ts):[],next=PG[state.dayIdx],when=nextDate();
+  return (won.length?'<h3>★ '+(won.length===1?'New record':won.length+' new records')+'</h3><ul class="won">'+won.map(x=>'<li><span>'+esc(x.name)+'</span><b>'+(x.bw&&!x.w?'BW':(x.bw?'BW + ':'')+fmt(x.w)+' lb')+' × '+x.r+'</b></li>').join('')+'</ul>':'')+
+    (next?'<p class="next-up">Next workout<b>'+esc(next.name)+(when?' · '+esc(when):'')+'</b></p>':'');
+}
 function showCompleted(){
   const box=$('#finished-today'),s=latestSession();
   const done=fitOpt('lastDone')&&s?.date===ymd(Date.now());
@@ -1482,8 +1517,11 @@ function showCompleted(){
       rows.get(x.name).push((x.k==='d'?'Drop ':'')+(x.bw&&!+x.w?'BW':fmt(+x.w)+' lb')+' × '+x.r);
     }
     const recap='<details><summary>View completed sets</summary>'+[...rows].map(([name,sets])=>'<p><b>'+esc(name)+'</b><br>'+esc(sets.join(' · '))+'</p>').join('')+'</details>';
-    box.innerHTML='<div class="eyebrow">✓ Completed today</div><h2>'+esc(s.name)+'</h2><p>'+s.count+(s.count===1?' set':' sets')+' logged</p>'+recap+clockSavedPanel(mySessions().find(x=>x.id===s.id))+
-      (collapsed&&!isolated?'<button class="btn" id="view-next">Show next workout</button>':'');
+    const home=fitOpt('fewerSteps')&&!!parent.FitcoShell?.go;
+    box.innerHTML='<div class="eyebrow">✓ Completed today</div><h2>'+esc(s.name)+'</h2><p>'+s.count+(s.count===1?' set':' sets')+' logged</p>'+(home?sessionNews(s):'')+recap+clockSavedPanel(mySessions().find(x=>x.id===s.id))+
+      (collapsed&&!isolated?'<button class="btn" id="view-next">Show next workout</button>':'')+
+      (home?'<button class="btn pri" id="to-today">Back to Today</button>':'');
+    const out=$('#to-today');if(out)out.onclick=()=>parent.FitcoShell.go('today');
     $('#v-workout').classList.toggle('completed',collapsed);
   }else $('#v-workout').classList.remove('completed');
   fitDates?.render();paintWorkoutClock();
@@ -1494,6 +1532,7 @@ function renderHero(){
   $('#h-eye').textContent=`Block ${state.block} · Cycle ${state.cycle}/${state.blockCycles} · Week ${state.week}/${WEEKS()}`;
   $('#h-title').textContent=d.name;
   const tg=$('#h-tag');tg.textContent=isEasy()?(meta().template==='w531'?'Deload week':'Easy week'):'Build week';tg.className='tag'+(isEasy()?' easy':'');
+  $('#h-line').textContent=`Week ${state.week} of ${WEEKS()} · ${tg.textContent} · about ${estMin(d)} min`;
   $('#h-ex').textContent=d.ex.length;$('#h-min').textContent=`≈${estMin(d)} / ${d.mins}`;
   $('#chips').innerHTML=view!==state.dayIdx?`<button class="btn" data-day="${state.dayIdx}">↩ Back to next workout</button>`:'';$('#chips').hidden=view===state.dayIdx;
   const cue=$('#cue');cue.className='cue'+(blockDone()?' alert':'');queueMicrotask(()=>{cue.hidden=!cue.textContent.trim()});
@@ -1524,7 +1563,7 @@ function rowHTML(e,k,i,last,compact=false){
   if(k==='m'&&isTop(e))lab=i===0?`Top set<small>${lo}–${hi} reps</small>`:`Back-off ${i}<small>${boPct(e)}% × ${lo}–${hi}</small>`;
   if(k==='m'&&is531(e)){const w=wave(state.week)[i]||[0,0],plus=i===2&&!isEasy()?'+':'';rp=`${w[1]}${plus}`;lab=`Set ${i+1}<small>${Math.round(w[0]*100)}% × ${w[1]}${plus}</small>`}
   const al=`${esc(e.name)} ${k==='m'?'set':'drop'} ${i+1}`;
-  if(tap||(k==='m'&&(feedbackTarget(e)||modelLift(e))))rp=String(suggestReps(e,k,i));
+  if(tap||(k==='m'&&(feedbackTarget(e)||modelLift(e))))rp=String(suggestReps(e,k,i,last));
   if(compact&&!is531(e)&&!(k==='m'&&isTop(e)))lab=k==='m'?`Set ${i+1}`:`Drop ${i+1}`;
   if(compact&&!tap&&!feedbackTarget(e)&&!modelLift(e)&&!is531(e))rp='';
   if(last&&!compact)lab+='<small class="last-set">Last '+(last.bw&&!+last.w?'BW':fmt(+last.w))+' × '+Number(last.r)+'</small>';
@@ -1666,10 +1705,10 @@ function updateCount(tot){
   const d=PG[view];tot=tot??d.ex.reduce((a,e)=>a+setsFor(e)+e.drops,0);
   let n=0;const ids=new Set(dayExercises().map(e=>e.id));Object.entries(dd()).forEach(([id,x])=>{if(ids.has(id))Object.values(x).forEach(v=>{if(parseInt(v.r,10)>0)n++})});
   $('#h-sets').textContent=`${n} / ${tot}`;
-  const p=tot?Math.min(1,n/tot):0;$('#ring').setAttribute('stroke-dashoffset',String(289*(1-p)));$('#pct').textContent=Math.round(p*100)+'%';
+  const p=tot?Math.min(1,n/tot):0;$('#ring').setAttribute('stroke-dashoffset',String(289*(1-p)));$('#pct').textContent=Math.round(p*100)+'%';$('#h-bar i').style.width=p*100+'%';
   $('#s-count').textContent=`${n} of ${tot} sets entered`;
   $('#save').disabled=!n||saving||mode==='connecting';
-  if(!saving&&!syncing)$('#s-msg').textContent=mode==='connecting'?'Loading your log…':(n?`Saves ${d.label} · ${d.name}`:'Enter reps to log a set');
+  if(!saving&&!syncing)$('#s-msg').textContent=mode==='connecting'?'Loading your log…':(n?`Finish to save ${d.name}`:'Enter reps to log a set');
   if(fitOpt('inlineExerciseFeedback'))updateInlineFeedback();
 }
 function advance(s,di){const L=PG.length,n={...s,dayIdx:(di+1)%L};if(di===L-1){n.week=s.week+1;if(n.week>WEEKS()){n.week=1;n.cycle=s.cycle+1}}return n}
@@ -1859,7 +1898,7 @@ function renderDash(){
   $('#wk').innerHTML=[[a.n,a.n===1?'workout':'workouts',dl(a.n,b.n)],[a.sets,a.sets===1?'set':'sets',dl(a.sets,b.sets)],[kf(a.vol),'lb lifted (weight × reps)',dl(a.vol,b.vol,kf)],[a.prs,a.prs===1?'new PR':'new PRs',dl(a.prs,b.prs)]].map(([v,l,d])=>`<div class="kpi"><b>${v}</b><span>${l}</span>${d}</div>`).join('');
   renderRecords(list);
   const PRB=Object.values(prTimeline(mine).best).sort((x,y)=>y.ts-x.ts);
-  $('#prs').innerHTML=PRB.length?PRB.slice(0,30).map(p=>`<div class="prrow" data-prpick="${esc(p.ex)}" role="button" tabindex="0"><span>${esc((exOf(p.ex)||{}).name||p.name)}<small>${new Date(p.ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}${now-p.ts<7*DAY?' · <span class="chip in">New</span>':''}</small></span><span class="v">${fmt(p.w)} × ${p.r}<small>${p.bw&&!p.w?'reps':'e1RM '+fmt(p.v)+' lb'}</small></span></div>`).join(''):'<div class="empty">Log a session to start tracking personal records.</div>';
+  $('#prs').innerHTML=PRB.length?PRB.slice(0,30).map(p=>`<div class="prrow" data-prpick="${esc(p.ex)}" role="button" tabindex="0"><span>${esc((exOf(p.ex)||{}).name||p.name)}<small>${FitDay(p.ts)}${now-p.ts<7*DAY?' · <span class="chip in">New</span>':''}</small></span><span class="v">${fmt(p.w)} × ${p.r}<small>${p.bw&&!p.w?'reps':'e1RM '+fmt(p.v)+' lb'}</small></span></div>`).join(''):'<div class="empty">Log a session to start tracking personal records.</div>';
   $('#kpis').innerHTML=[[list.length,'sessions'],[main.length,'main sets'],[allSets.length-main.length,'drop sets'],[prs,'exercises at a new best'],[plats.length,'plateaus']].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
   /* volume */
   const plan=weeklyPlan(),lw=latestWeek(list),G=settings.goal,S=Math.max(30,Math.ceil(G.max*1.5));
@@ -1907,12 +1946,12 @@ function paint(){
   const vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),pad=(mx-mn)*.15||Math.max(1,mx*.05);
   const lo=Math.max(0,mn-pad),hi=mx+pad,t0=pts[0].ts,t1=pts[pts.length-1].ts,ts=t1-t0||1;
   const X=t=>P.l+(pts.length<2?iw/2:(t-t0)/ts*iw),Y=v=>P.t+ih-(v-lo)/(hi-lo)*ih;
-  let g='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" style="stroke:var(--grid)"/><text x="${P.l-6}" y="${(y+4).toFixed(1)}" text-anchor="end" style="fill:var(--mute)" font-size="12">${Math.round(v)}</text>`}
-  const ticks=W<520?2:4;for(let i=0;i<=ticks&&pts.length>1;i++){const t=t0+ts*i/ticks;g+=`<text x="${X(t).toFixed(1)}" y="${H-8}" text-anchor="${i===0?'start':i===ticks?'end':'middle'}" style="fill:var(--mute)" font-size="12">${new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`}
+  let g='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" style="stroke:var(--grid)"/><text x="${P.l-6}" y="${(y+4).toFixed(1)}" text-anchor="end" style="fill:var(--mute)" font-size="12">${hi-lo<4?v.toFixed(1):Math.round(v)}</text>`}
+  const ticks=W<520?2:4;for(let i=0;i<=ticks&&pts.length>1;i++){const t=t0+ts*i/ticks;g+=`<text x="${X(t).toFixed(1)}" y="${H-8}" text-anchor="${i===0?'start':i===ticks?'end':'middle'}" style="fill:var(--mute)" font-size="12">${FitDay.short(t)}</text>`}
   const line=pts.filter(p=>!p.easy).map(p=>`${X(p.ts).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
   const best=Math.max(...vs);
-  g+=`<polyline points="${line}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`;
-  g+=pts.map(p=>`<circle cx="${X(p.ts).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${p.v===best?6:4}" style="fill:${p.easy?'var(--grid)':p.v===best?'var(--lime)':'var(--blue)'};stroke:var(--bg)" stroke-width="2"><title>${esc(new Date(p.ts).toLocaleDateString())}: ${fmt(p.w)} × ${p.r} (${fmt(p.v)})</title></circle>`).join('');
+  g+=`<polyline points="${line}" fill="none" style="stroke:var(--chart,var(--blue))" stroke-width="2.5"/>`;
+  g+=pts.map(p=>`<circle cx="${X(p.ts).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${p.v===best?6:4}" style="fill:${p.easy?'var(--grid)':p.v===best?'var(--chart,var(--lime))':'var(--chart,var(--blue))'};stroke:var(--bg)" stroke-width="2"><title>${esc(FitDay(p.ts))}: ${fmt(p.w)} × ${p.r} (${fmt(p.v)})</title></circle>`).join('');
   const lp=pts[pts.length-1];g+=`<text x="${Math.min(W-P.r,X(lp.ts)).toFixed(1)}" y="${(Y(lp.v)-10).toFixed(1)}" text-anchor="end" style="fill:var(--ink)" font-size="12" font-weight="700">${fmt(lp.w)} × ${lp.r}</text>`;
   s.innerHTML=g;
 }
@@ -1929,17 +1968,18 @@ function renderLog(list){
   let fr=rows.filter(r=>(!mS.value||r.m===mS.value)&&(!eS.value||r.ex===eS.value)&&(!f||r.date>=f)&&(!t||r.date<=t));
   const k=lgSort.k,d=lgSort.d;fr.sort((a,b)=>{const va=a[k],vb=b[k];return (typeof va==='string'?va.localeCompare(vb):va-vb)*d||b.ts-a.ts});
   const cols=[['ts','Date'],['name','Exercise'],['set','Set'],['w','Lb'],['r','Reps'],['e','e1RM'],['cw','Week']];
-  $('#lg-tab').innerHTML=fr.length?`<thead><tr>${cols.map(([c,l])=>`<th tabindex="0" data-ls="${c}"${c===k?` aria-sort="${d>0?'ascending':'descending'}"`:''}${c==='cw'?' class="hide-sm"':''}>${l}</th>`).join('')}</tr></thead><tbody>${fr.slice(0,lgLimit).map(r=>`<tr${r.k==='d'?' class="mute"':''}><td style="white-space:nowrap">${r.date.slice(5)}</td><td>${esc(r.name)}</td><td>${r.set}</td><td class="n">${fmt(r.w)}</td><td class="n">${r.r}</td><td class="n">${fmt(r.e)}</td><td class="hide-sm" style="white-space:nowrap">${r.cw}</td></tr>`).join('')}</tbody>`
+  $('#lg-tab').innerHTML=fr.length?`<thead><tr>${cols.map(([c,l])=>`<th tabindex="0" data-ls="${c}"${c===k?` aria-sort="${d>0?'ascending':'descending'}"`:''}${c==='cw'?' class="hide-sm"':''}>${l}</th>`).join('')}</tr></thead><tbody>${fr.slice(0,lgLimit).map(r=>`<tr${r.k==='d'?' class="mute"':''}><td style="white-space:nowrap">${FitDay.short(r.date)}</td><td>${esc(r.name)}</td><td>${r.set}</td><td class="n">${fmt(r.w)}</td><td class="n">${r.r}</td><td class="n">${fmt(r.e)}</td><td class="hide-sm" style="white-space:nowrap">${r.cw}</td></tr>`).join('')}</tbody>`
     :'<tbody><tr><td class="empty">No sets match these filters.</td></tr></tbody>';
   $('#lg-more').hidden=fr.length<=lgLimit;$('#lg-count').textContent=fr.length?`${Math.min(lgLimit,fr.length)} of ${fr.length} sets`:'';
 }
 function renderSessions(){
+  $('#v-history').classList.toggle('none-yet',fitOpt('oneLook')&&!mySessions().length);
   const list=curSessions(),add=$('#past-add');if(add)add.hidden=!fitOpt('editHistory');
-  if(!list.length){$('#hist').innerHTML=`<div class="empty">${hf==='cur'?`No sessions in Block ${state.block} yet.`:'No sessions yet.'} Your saves show up here.</div>`;return}
+  if(!list.length){$('#hist').innerHTML=`<div class="empty">${mySessions().length?`No workouts in Block ${state.block} yet. Tap All blocks to see earlier ones.`:'No workouts yet. Finish your first one and it shows up here, with your records and charts.'}</div>`;return}
   $('#hist').innerHTML=list.slice(0,histLimit).map(s=>{
     const main=(s.sets||[]).filter(x=>x.k==='m').length,drops=(s.sets||[]).length-main,top=s===sessions[0]&&pidOf(s)===PROGS.active;
     const ns=Object.entries(s.notes||{}).map(([id,t])=>`<li class="nt">${esc((exOf(id)||{name:(s.sets.find(x=>x.ex===id)||{}).name||'Note'}).name)}: ${esc(t)}</li>`).join('');
-    return `<details class="hist"${top&&undoArm?' open':''}><summary><small>${esc(s.date)} · Block ${esc(s.block||1)} · Cycle ${esc(s.cycle)} · Week ${esc(s.week)}${s.easy?' · Easy':''}</small><h3>${esc(s.dayName)}</h3><small>${main} main sets${drops?` · ${drops} drops`:''}</small></summary>
+    return `<details class="hist"${top&&undoArm?' open':''}><summary><small>${esc(FitDay(+s.ts))} · Block ${esc(s.block||1)} · Cycle ${esc(s.cycle)} · Week ${esc(s.week)}${s.easy?' · Easy':''}</small><h3>${esc(s.dayName)}</h3><small>${main} ${main===1?'set':'sets'}${drops?` · ${drops} drop ${drops===1?'set':'sets'}`:''}</small></summary>
     <ul>${(s.sets||[]).map(x=>`<li class="${x.k==='d'?'d':''}"><span>${esc(x.name)} · ${x.k==='d'?'Drop':'Set'} ${Number(x.i)+1}</span><span>${esc(fmt(Number(x.w)))} × ${esc(x.r)}</span></li>`).join('')}${ns}</ul>
     ${clockSavedPanel(s)}
     ${fitOpt('editHistory')?`<div class="pw-acts"><button class="btn" data-past="edit:${esc(s.id)}">Fix this workout</button><button class="btn" data-past="delete:${esc(s.id)}">Delete</button></div>`:''}
@@ -1976,7 +2016,7 @@ function renderProgram(){
 
 /* ---------- Admin ---------- */
 function renderAdminBlock(){
-  $('#a-blockinfo').textContent=`Block ${state.block}, started ${new Date(state.blockStart||Date.now()).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}. Now on cycle ${state.cycle}, week ${state.week}.`;
+  $('#a-blockinfo').textContent=`Block ${state.block}, started ${FitDay(state.blockStart||Date.now())}. Now on cycle ${state.cycle}, week ${state.week}.`;
   $('#a-week').innerHTML=Array.from({length:WEEKS()},(_,i)=>`<option value="${i+1}">Week ${i+1}${i+1===DELOAD()?(meta().template==='w531'?' (deload)':' (easy)'):''}</option>`).join('');
   $('#a-cycles').value=state.blockCycles;$('#a-cycle').value=state.cycle;$('#a-week').value=String(state.week);
   $('#a-day').innerHTML=PG.map((d,i)=>`<option value="${i}"${i===state.dayIdx?' selected':''}>${esc(d.label)} · ${esc(d.name)}</option>`).join('');
@@ -2010,7 +2050,7 @@ function renderAdminEx(){
 }
 function renderAdminTg(){
   tgPending=tgPending||{targets:clone(state.targets),last:clone(state.last)};
-  $('#a-tg').innerHTML=PG.map(d=>`<h3 style="font-size:19px;margin:14px 0 4px">${esc(d.label)} · ${esc(d.name)}</h3>`+d.ex.map(e=>{
+  $('#a-tg').innerHTML=PG.map(d=>`<h3 style="font-size:var(--t19,19px);margin:14px 0 4px">${esc(d.label)} · ${esc(d.name)}</h3>`+d.ex.map(e=>{
     if(isWave(e)&&FitcoFlags.on('waveEditor'))return waveFields(e,tgPending.targets[e.id]);
     const t=tgPending.targets[e.id],w=is531(e)?(t&&t.tm?t.tm:''):(t&&t.w?t.w[0]:'');
     return `<div class="trow"><span>${esc(e.name)}${is531(e)?' · training max':''}<small>${tgPending.last[e.id]?'Last '+esc(tgPending.last[e.id]):'No history'}</small></span><input inputmode="decimal" aria-label="${esc(e.name)} ${is531(e)?'training max':'target weight'}" data-tw="${e.id}" placeholder="${is531(e)?'TM lb':'lb'}" value="${esc(w===''?'':fmt(w))}"><button class="btn ghost" data-tr="${e.id}">Reset</button></div>`}).join('')).join('');
@@ -2024,7 +2064,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Workout settings › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>(ls.get('cpb-sync')||{}).url||'';
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -2035,7 +2075,7 @@ function renderAdminSync(){
   $('#g-url').value=syncCfg.url||'';
   $('#g-signin').textContent=signedIn()?'Signed in ✓':'Sign in with Google';
   const gv=$('#g-ver');if(gv)gv.textContent=`App version ${self.TFC_VERSION||'?'} · sign-in: ${FA.mode==='broker'?'FitCo sign-in server':'Google pop-up (1 hour)'}${FA.lastError()==='expired'?' · Google ended the last sign-in (weekly in Testing mode)':''}`;
-  $('#g-msg').textContent=(queue.length?`${queue.length} change${queue.length>1?'s':''} saved on this phone, waiting to upload${signedIn()?'':' (sign in to upload)'}. `:'')+(syncCfg.lastAt?`Last upload ${new Date(syncCfg.lastAt).toLocaleString()}.`:'Nothing uploaded yet.')+(syncCfg.msg?' '+syncCfg.msg:'');
+  $('#g-msg').textContent=(queue.length?`${queue.length} change${queue.length>1?'s':''} saved on this phone, waiting to upload${signedIn()?'':' (sign in to upload)'}. `:'')+(syncCfg.lastAt?`Last upload ${FitDay.time(syncCfg.lastAt)}.`:'Nothing uploaded yet.')+(syncCfg.msg?' '+syncCfg.msg:'');
 }
 // Wizard choices are transient. Only the existing Save progression action writes settings.
 const canGuideProgression=()=>adaptiveAvailable()&&FitcoFlags.on('progressionWizard')&&workoutAccess()&&!FitcoFlags.on('essentialMode')&&!pausedAuto();
@@ -2223,6 +2263,12 @@ function greetSet(i,v){const g=greetGet();g[i]=String(v||'').trim()||GREET_DEF[i
 function nameGet(){try{return localStorage.getItem('fitco-name')||''}catch(e){return ''}}
 function nameSet(v){try{localStorage.setItem('fitco-name',String(v||'').trim().split(/\s+/)[0]||'')}catch(e){}}
 function renderAdminApp(){$('#g-name').value=nameGet();document.querySelectorAll('[data-greet]').forEach(x=>x.value=greetGet()[+x.dataset.greet]);let t='dark';try{t=localStorage.getItem('fitco-theme')||(window.FitcoFlags?.on('systemTheme')===false?'dark':'auto')}catch(e){}$('#ap-theme').value=t;$('#rt-on').value=String(+restCfg.on?1:0);$('#pf-touch').value=String(+setTools.touch?1:0);$('#pf-touch').disabled=!navigator.vibrate;$('#pf-checks').value=String(+setTools.checks?1:0);$('#pf-counter').value=String(+setTools.counter?1:0);$('#rt-comp').value=String(restCfg.comp);$('#rt-iso').value=String(restCfg.iso)}
+/* With one settings list, Progression has its own page, and the Sheet link and sign-in are not repeated here. */
+function onlyOnce(){
+  const list=!!window.FITCO_EMBED&&fitOpt('settingsList')&&fitOpt('oneSettings')&&!fitOpt('essentialMode'),only=$('#v-admin').dataset.only==='progression',own=$('#p-method').closest('.panel'),sheet=$('#g-url').closest('.panel');
+  if(!list)return;
+  for(const panel of document.querySelectorAll('#v-admin > .panel'))panel.classList.toggle('elsewhere',only?panel!==own:panel===own&&fitOpt('adaptiveTraining')||panel===sheet&&!FitcoFlags.isAdmin()&&!!parent.FitcoShell?.permits('tracker'));
+}
 function renderAdmin(){renderAdminProgs();renderAdminBlock();renderAdminProg();renderAdminSpec();renderAdminEx();renderAdminTg();renderAdminApp();renderAdminSync();scheduleOptions();
   if(window.FITCO_EMBED&&fitOpt('oneSettings'))for(const panel of document.querySelectorAll('#v-admin > .panel')){
     const title=panel.querySelector(':scope > h2');if(!title)continue;
@@ -2233,6 +2279,7 @@ function renderAdmin(){renderAdminProgs();renderAdminBlock();renderAdminProg();r
     title.remove();group.append(summary,...panel.childNodes);panel.append(group);
     if(prefs)panel.dataset.prefsPanel='1';
   }
+  onlyOnce();
   /* 2.3.4: Workout preferences holds the person's rest timer, check marks and −/+ choices; it shows while any of them is available. */
   const pp=document.querySelector('#v-admin > .panel[data-prefs-panel]');if(pp)pp.hidden=!['restTimer','setChecks','setCounter','swiftSets'].some(fitOpt);
 }
@@ -2335,7 +2382,7 @@ function signIn(){
   if(FA.mode==='broker'){setSync('Opening Google…','');FA.signIn();return new Promise(()=>{})}   /* leaves the page; comes back signed in */
   return FA.signIn().then(t=>{ls.set('tfc-hint',1);if(fitOn('fitSignEvents'))FitcoExtras.activity('Signed in');pill();return t}).catch(e=>Promise.reject({type:e.code||'signin',message:e.message}));
 }
-function signOut(){FA.signOut();FitcoFlags.signedOut();ls.set('tfc-hint',0);pill();renderAdminSync();$('#g-msg').textContent='Signed out of both FitCo apps. Your data stays in the sheet and on this phone.'}
+function signOut(){FA.signOut();FitcoFlags.signedOut();ls.set('tfc-hint',0);pill();renderAdminSync();$('#g-msg').textContent='Signed out. Your data stays in the sheet and on this phone.'}
 async function afterSignIn(){await flagsRefresh(true);if(!workoutAccess())return;if(queue.length)await flush();else await loadAll(false);renderAdminSync()}
 function withAuth(fn){if(signedIn())return fn();signIn().then(fn).catch(e=>say(authMsg(e),'warn'))}
 
@@ -2619,7 +2666,7 @@ function applyTfcSetupFromForm(){
   if(!signedIn())signIn().then(go).catch(e=>{$('#su-go').disabled=false;$('#su-msg').textContent=authMsg(e)});else go();
 }
 async function applyTfcSetup(o){
-  if(!window.FITCO_QA&&parent.FitcoShell?.enrolling)throw Error('Finish Tracker setup first.');
+  if(!window.FITCO_QA&&parent.FitcoShell?.enrolling)throw Error('Finish the food setup first.');
   if(window.FITCO_QA)return performWorkoutSetup(o);
   parent.FitcoShell.enrolling=true;
   try{return await performWorkoutSetup(o)}finally{parent.FitcoShell.enrolling=false}
@@ -2633,7 +2680,7 @@ async function performWorkoutSetup(o){
     if(bound && (o.mode==='create'||bound!==sheetId(url)))throw Error('Use the Sheet already linked to this account.');
     if(queue.length||flushing||loading)throw Error('Sync pending. Retry after it finishes.');
   }
-  if(!window.FITCO_QA&&o.mode==='create'&&ls.get('ct_setup_pending')?.url)throw Error('Finish Tracker setup first so both modules use one Sheet.');
+  if(!window.FITCO_QA&&o.mode==='create'&&ls.get('ct_setup_pending')?.url)throw Error('Finish the food setup first, so food and workouts use one Sheet.');
   if(o.mode==='create'&&ls.get('tfc-pending-url'))url=ls.get('tfc-pending-url');
   else if(o.mode==='create'){
     let tok=FA.token();if(!tok)tok=await FA.ensure();
@@ -2755,7 +2802,10 @@ function buildRows(){
   return R.map(pad);
 }
 /* ---------- Modal ---------- */
-function openModal(title,body,acts,ctx){modal=ctx||{};$('#m-title').textContent=title;$('#m-body').innerHTML=body;$('#m-act').innerHTML=acts.map(a=>`<button class="btn ${a.cls||''}" data-act="${a.id}">${esc(a.label)}</button>`).join('');$('#ovl').hidden=false;const f=$('#m-act button');if(f)f.focus()}
+function openModal(title,body,acts,ctx){modal=ctx||{};$('#m-title').textContent=title;$('#m-x').hidden=!(fitOpt('oneLook')&&acts.some(a=>a.id==='cancel'));$('#m-body').innerHTML=body;$('#m-act').innerHTML=acts.map(a=>`<button class="btn ${a.cls||''}" data-act="${a.id}">${esc(a.label)}</button>`).join('');$('#ovl').hidden=false;const f=$('#m-act button');if(f)f.focus()}
+/* Same way out as every other pop-up: the X, or a tap beside it. Only where Cancel is one of the choices. */
+$('#m-x').onclick=()=>$('#m-act [data-act=cancel]')?.click();
+$('#ovl').addEventListener('click',e=>{if(e.target===$('#ovl')&&!$('#m-x').hidden)$('#m-x').click()});
 function closeModal(){$('#ovl').hidden=true;modal=null}
 function openSwap(i){
   if(!edit)edit=clone(PG);const e=edit[aDay].ex[i];if(!e)return;
@@ -3036,10 +3086,14 @@ function dayExercises(){
     return {...e,id:s.id,name:s.name,bw:s.bw,p:'',lo:repLo(e),hi:repHi(e),original:e};
   });
 }
-function suggestReps(e,k,i){
+/* What a check mark fills in. A plan that names the reps wins. Otherwise it is what you did last time on that set,
+   unless the target weight has gone up since: then it starts again at the low end of the range. */
+function suggestReps(e,k,i,last){
   const m=k==='m'&&modelLift(e);if(m)return m.reps[Math.min(i,m.reps.length-1)];
   const plan=k==='m'&&feedbackTarget(e);if(plan)return plan.reps;
-  return k==='m'&&is531(e)?wave(state.week)[i][1]:Math.max(1,repLo(e));
+  if(k==='m'&&is531(e))return wave(state.week)[i][1];
+  if(fitOpt('fewerSteps')&&last&&+last.r>0&&!(k==='m'&&targetW(e,i)>+last.w))return +last.r;
+  return Math.max(1,repLo(e));
 }
 function rowProgress(e){
   const x=dd()[e.id]||{};
@@ -3168,7 +3222,7 @@ function commitSet(b){
     if(rest?.row===e.id+'-'+key)resetRestRow();
     r.value='';b.setAttribute('aria-pressed','false');updateCount();stepsFor(row);return;
   }
-  const weight=Number(w.value.trim()||w.placeholder),reps=Number(r.value.trim()||suggestReps(e,k,i));
+  const weight=Number(w.value.trim()||w.placeholder),reps=Number(r.value.trim()||suggestReps(e,k,i,lastLiftSlots().get(e.id)?.rows[k+i]));
   if(!Number.isFinite(weight)||weight<0||(!weight&&!e.bw)){
     $('#s-msg').textContent='Enter a valid weight first.';w.focus();return
   }
@@ -3332,7 +3386,7 @@ function groupMarkup(exercises){
   const groups=new Map();exercises.forEach((e,i)=>{const g=groupOf(e);if(!groups.has(g))groups.set(g,[]);groups.get(g).push([e,i])});
   const pick=(name,q,v)=>'<fieldset><legend>'+esc(q[1])+'</legend><div class="feedback-choices">'+q[2].map(([label,x])=>'<button type="button" data-group-ask="'+q[0]+'" data-group-value="'+x.join(',')+'" aria-label="'+esc(name+'. '+q[1]+' '+label)+'" aria-pressed="'+String(v===x.join(','))+'">'+esc(label)+'</button>').join('')+'</div></fieldset>';
   const hidden=v=>'<select tabindex="-1" aria-hidden="true"><option value=""></option>'+[0,1,2].map(n=>'<option value="'+n+'" '+(v===n?'selected':'')+'>'+n+'</option>').join('')+'</select>';
-  return '<details class="fx-group"'+(automatic()||exercises.some(e=>inlineAnswers(e).some(v=>v!=null))?' open':'')+'><summary>Quick check-in · '+groups.size*2+' taps'+(automatic()?'':' · optional')+'</summary>'+
+  return '<details class="fx-group"'+(fitOpt('fewerSteps')||automatic()||exercises.some(e=>inlineAnswers(e).some(v=>v!=null))?' open':'')+'><summary>Quick check-in · '+groups.size*2+' taps'+(automatic()?'':' · optional')+'</summary>'+
     '<p>'+(automatic()?'Sets your next targets. Skip a muscle to keep its targets the same.':'Answer for any muscle to see a suggested next target.')+'</p>'+
     [...groups].map(([name,list])=>{
       const first=inlineAnswers(list[0][0]);
@@ -3385,7 +3439,7 @@ function withDecisions(list){
 }
 function renderDecisions(){
   const names=new Map(PG.flatMap(d=>d.ex.map(e=>[e.id,e.name])));
-  $('#p-history div').innerHTML=decisionLog().map(item=>'<h3>'+esc(new Date(item.ts).toLocaleDateString())+'</h3>'+
+  $('#p-history div').innerHTML=decisionLog().map(item=>'<h3>'+esc(FitDay(item.ts))+'</h3>'+
     item.rows.map(row=>'<p><strong>'+esc(names.get(row.ex)||'Previous exercise')+'</strong> '+(row.w!=null?esc(fmt(row.w))+' lb · ':'')+esc(row.note)+'</p>').join('')).join('')||'<p>No saved decisions yet.</p>';
 }
 function adaptiveHistory(e,main){
@@ -3468,10 +3522,14 @@ function reviewFinish(){
   const line=(a,l)=>a.length?`<p>${l} · ${esc([...new Set(a)].join(', '))}</p>`:'';
   const sign=()=>JSON.stringify([dkey(PG[view]),state.dayIdx,collect().sets,dd(),state.week,state.cycle,state.block,settings,automatic(),fitOpt('inlineExerciseFeedback'),fitOpt('groupCheckin')]);
   let signature=sign();
-  openModal('Review workout',`<p>${esc(d.name)} · ${sets.length} entered · ${skipped} remaining</p>
-    ${line(errs,'Missing weights')}${line(invalid,'Check weight or reps')}${line(missing,'Weights without reps will be skipped')}${line(odd,'Review unusual weights')}
-    <p>All sets with valid reps will be saved, including manually typed sets. Next workout · ${esc(PG[(view+1)%PG.length].name)}</p>
-    ${rows}${fitOpt('groupCheckin')?groupMarkup(feedback):''}`,[{id:'cancel',label:'Return to workout'},{id:'fxpause',label:'Save for later'},...(!errs.length&&!invalid.length&&sets.length?[{id:'fxfinish',label:skipped||odd.length?'Finish anyway':'Finish workout',cls:'pri'}]:[])]);
+  const quick=fitOpt('fewerSteps'),warn=`${line(errs,'Missing weights')}${line(invalid,'Check weight or reps')}${line(missing,'Weights without reps will be skipped')}${line(odd,'Review unusual weights')}`;
+  openModal('Review workout',quick?`<p>${esc(d.name)} · ${sets.length} ${sets.length===1?'set':'sets'} done${skipped?` · ${skipped} left blank`:''}</p>${warn}
+    ${fitOpt('groupCheckin')?groupMarkup(feedback):''}
+    <details class="fx-sets"${fitOpt('groupCheckin')&&feedback.length?'':' open'}><summary>Your sets</summary>${rows}</details>
+    <p>Next workout · ${esc(PG[(view+1)%PG.length].name)}</p>`:`<p>${esc(d.name)} · ${sets.length} entered · ${skipped} remaining</p>
+    ${warn}
+    <p>Every set with reps is saved. Next workout · ${esc(PG[(view+1)%PG.length].name)}</p>
+    ${rows}${fitOpt('groupCheckin')?groupMarkup(feedback):''}`,[{id:'cancel',label:'Return to workout'},{id:'fxpause',label:'Save for later'},...(!errs.length&&!invalid.length&&sets.length?[{id:'fxfinish',label:quick?'Save workout':skipped||odd.length?'Finish anyway':'Finish workout',cls:'pri'}]:[])]);
   if(fitOpt('clearFinish')){
     $('#ovl .modal').scrollTop=0;$('#m-body').scrollTop=0;
   }
@@ -3575,7 +3633,7 @@ function showLiftHistory(index){
  const rows=reportSessions().filter(s=>s.programId===PROGS.active).reverse().flatMap(s=>{
    const matches=s.sets.filter(x=>x.id===e.id);if(!matches.length)return [];
    const labels=matches.map(x=>(x.drop?'Drop · ':'')+(x.bw?(x.w?'BW '+(x.w>0?'+':'')+fmt(x.w)+' lb':'BW'):fmt(x.w)+' lb')+' × '+x.r);
-   return ['<div class="fx-review"><strong>'+esc(s.date)+' · '+esc(s.name)+'</strong><small>'+esc(labels.join(' · '))+'</small></div>'];
+   return ['<div class="fx-review"><strong>'+esc(FitDay(s.date))+' · '+esc(s.name)+'</strong><small>'+esc(labels.join(' · '))+'</small></div>'];
  });
  const past=rows.length>8?'<details><summary>Earlier sessions ('+(rows.length-8)+')</summary>'+rows.slice(8).join('')+'</details>':'';
  openModal(e.name+' history','<p class="sub">'+esc(meta().name)+' · All blocks</p>'+
@@ -3589,7 +3647,7 @@ window.onFitSessionSaved=(d,id,newPRs=[])=>{
   const cheer=fitOpt('prCheers')&&newPRs.length>0,offerUndo=fitOpt('workoutUndo');
   if(!offerUndo&&!cheer)return;
   const undoable=()=>sessions[0]?.id===id&&sessions[0]?.prev&&pidOf(sessions[0])===PROGS.active;
-  host.innerHTML=(cheer?'<span class="pr-cheer">★ '+(newPRs.length===1?'New personal record':newPRs.length+' new personal records')+'<small>'+esc(newPRs.map(p=>p.t).join(' · '))+'</small></span>':'<span>Workout saved</span>')+
+  host.innerHTML=(cheer?'<span class="pr-cheer">★ '+(newPRs.length===1?'New personal record':newPRs.length+' new personal records')+''+(fitOpt('fewerSteps')&&parent.FitcoShell?.go?'':'<small>'+esc(newPRs.map(p=>p.t).join(' · '))+'</small>')+'</span>':'<span>Workout saved</span>')+
     (offerUndo?'<button type="button" class="btn">Undo save</button>':'');
   host.hidden=false;
   const label=host.firstElementChild;
@@ -3680,10 +3738,11 @@ window.FitnessBridge={
    if(!sessions.length)startWithTools();renderAll();
  },
  async enroll(o){const isNew=!sessions.length,m=await applyTfcSetup(o);if(isNew&&!sessions.length)startWithTools();renderAll();return m},
- backLayer(){if(!$('#ovl').hidden){closeModal();return true}return false},
+ backLayer(){if(FitcoExtras.closeAsk())return true;if(!$('#ovl').hidden){closeModal();return true}return false},
  openProgression(){
    if(tab!=='admin'||!workoutAccess()||!FitcoFlags.on('adaptiveTraining')||FitcoFlags.on('essentialMode'))return;
    const method=$('#p-method'),section=method.closest('details');
+   $('#v-admin').dataset.only='progression';onlyOnce();
    if(section)section.open=true;
    method.closest('.panel').scrollIntoView({block:'start'});
    method.focus({preventScroll:true});
@@ -3713,7 +3772,7 @@ window.FitnessBridge={
    if(!day||!workoutAccess())return null;
    return {name:day.name,exercises:day.ex.map(e=>e.name)};
  },
- snapshot:()=>({last:latestSession(),next:PG[state.dayIdx]?.name,title:PG[view]?.name,done:document.querySelector('#h-sets')?.textContent,total:PG[view]?.ex?.length,rest:rest?.end,error:lastFailure,loading,known:knownSheet()})};
+ snapshot:()=>({last:latestSession(),next:PG[state.dayIdx]?.name,title:PG[view]?.name,done:document.querySelector('#h-sets')?.textContent,total:PG[view]?.ex?.length,rest:rest?.end,error:lastFailure,loading,known:knownSheet(),program:PROGS.list[PROGS.active]?.name})};
 FA.onChange(()=>{pill();if(tab==='admin')renderAdminSync()});
 if(FA.lastError()&&FA.lastError()!=='expired')say(authMsg({type:FA.lastError()}),'warn');
 if(signedIn()&&!window.FITCO_QA)afterSignIn().catch(e=>handleErr(e,'Couldn’t load from your sheet.'));
@@ -3839,7 +3898,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.8.0+20261224'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'3.0.0+20261227'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));

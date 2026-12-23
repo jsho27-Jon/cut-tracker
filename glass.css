@@ -13,7 +13,7 @@ body{isolation:isolate}
 [data-glass] header{background:transparent;border:none;padding:calc(8px + env(safe-area-inset-top)) 15px 5px}
 [data-glass] #home{font-size:clamp(17px,5.1vw,22px);letter-spacing:-.65px}
 [data-glass] #page{padding:12px 13px 30px}
-[data-glass] #page>h1{letter-spacing:-1.35px;font-size:30px}
+[data-glass] #page>h1{letter-spacing:-1.35px;font-size:var(--t30,30px)}
 [data-glass] #page>.eyebrow{color:var(--text);margin:0 0 3px 2px}
 [data-glass] :is(.box,.box.hero,#progressSwitch,nav,dialog,.folder>details){background:linear-gradient(135deg,#ffffff14,transparent 60%,#ffffff08),var(--glass-pane);border:1px solid var(--rim);box-shadow:var(--shine);backdrop-filter:blur(20px) saturate(148%);-webkit-backdrop-filter:blur(20px) saturate(148%);border-radius:26px}
 [data-glass] dialog{background:color-mix(in srgb,var(--panel) 92%,transparent)}
@@ -27,20 +27,20 @@ html[data-glass] nav button{border-radius:30px;min-width:0;padding:6px 0;font-si
 html[data-glass] nav [aria-current]{background:color-mix(in srgb,var(--text) 13%,transparent);box-shadow:inset 0 1px 2px #ffffff60;color:var(--text)}
 [data-glass] .phase-tags{display:inline-flex;margin:0 0 5px;gap:4px;vertical-align:middle}
 [data-glass] .hero>.eyebrow{display:inline-block;margin-right:10px}
-.waterline{display:flex;align-items:center;justify-content:space-evenly;gap:12px;margin:6px 0 10px;line-height:1.35;font-size:14px}
+.waterline{display:flex;align-items:center;justify-content:space-evenly;gap:12px;margin:6px 0 10px;line-height:1.35;font-size:var(--t14,14px)}
 .waterline strong{font-size:clamp(21px,6vw,28px);color:var(--good);letter-spacing:-.8px}
-.bubble{position:relative;display:grid;place-content:center;min-width:102px;aspect-ratio:1;text-align:center;isolation:isolate;overflow:hidden;border-radius:50%;background:radial-gradient(ellipse at 31% 10%,#efffff55,transparent 32%),#07263e;color:white;border:1px solid #dcffffb0;box-shadow:inset 0 2px 3px #ffffff80,inset 0 -4px 11px #86ecff88,0 5px 15px #0003;text-shadow:0 1px 5px #001b22;font-size:12px}
+.bubble{position:relative;display:grid;place-content:center;min-width:102px;aspect-ratio:1;text-align:center;isolation:isolate;overflow:hidden;border-radius:50%;background:radial-gradient(ellipse at 31% 10%,#efffff55,transparent 32%),#07263e;color:white;border:1px solid #dcffffb0;box-shadow:inset 0 2px 3px #ffffff80,inset 0 -4px 11px #86ecff88,0 5px 15px #0003;text-shadow:0 1px 5px #001b22;font-size:var(--t12,12px)}
 .bubble i{position:absolute;bottom:0;width:100%;height:var(--level);z-index:-1;overflow:visible;background:linear-gradient(#1a9299,#005678 40%,#023555)}
 [data-scene=orbit] .bubble i{background:linear-gradient(#936ccc,#633dac 40%,#37166d)}
 .bubble i:before,.bubble i:after{content:"";position:absolute;background:#72f8ff66;top:-3px;left:-22%;width:145%;height:7px;border-radius:50%;box-shadow:0 1px 3px #fff5}
 .bubble i:after{transform:rotate(-5deg)}
 .bubble i[style]{max-height:100%}
-.hero .bubble b{font-size:27px}
+.hero .bubble b{font-size:var(--t27,27px)}
 .targets:has(.macroBar){display:block;margin:10px 0}
 .targets:has(.macroBar)>div{display:flex;align-items:center;gap:6px;padding:4px 2px}
 .targets:has(.macroBar)>div:not(.over){background:none}
-.targets:has(.macroBar) small{min-width:53px;margin:0;font-size:12px}
-.targets:has(.macroBar) strong{margin-left:auto;font-size:13px}
+.targets:has(.macroBar) small{min-width:53px;margin:0;font-size:var(--t12,12px)}
+.targets:has(.macroBar) strong{margin-left:auto;font-size:var(--t13,13px)}
 .macroBar{height:6px;flex:1;border-radius:10px;background:var(--line);overflow:hidden}
 .macroBar i{display:block;height:100%;background:var(--good);border-radius:inherit}
 .targets>div:nth-child(3) i i{background:#61bbec}
@@ -61,7 +61,7 @@ html[data-glass] nav [aria-current]{background:color-mix(in srgb,var(--text) 13%
 [data-macro-space] .targets:has(.macroBar){display:grid;grid-template-columns:max-content minmax(30px,1fr) max-content;gap:4px 12px;margin:14px 0}
 [data-macro-space] .targets:has(.macroBar)>div{display:grid;grid-template-columns:subgrid;grid-column:1/-1;gap:inherit;padding:7px 5px}
 [data-macro-space] .targets:has(.macroBar) strong{grid-column:3;text-align:right;font-variant-numeric:tabular-nums}
-[data-macro-space] .targets:has(.macroBar) small{min-width:0;font-size:13px}
+[data-macro-space] .targets:has(.macroBar) small{min-width:0;font-size:var(--t13,13px)}
 [data-macro-space] .macroBar{height:7px}
 @media(max-width:365px){
  [data-macro-space] .targets:has(.macroBar){grid-template-columns:1fr auto;row-gap:7px}
@@ -108,7 +108,7 @@ html[data-polish240] #page :is(.box:not(.shortcuts),.sig) {
   margin-block:var(--ui-gap);
 }
 html[data-polish240] :is(#page,#content) h2 {
-  font-size:20px;
+  font-size:var(--t20,20px);
   line-height:1.24;
   letter-spacing:-.03em;
   font-weight:680;
@@ -133,9 +133,9 @@ html[data-polish240] #dialog {
   padding-inline:var(--ui-inset);
   scroll-padding-block:16px;
 }
-html[data-polish240] #content .rule {min-height:44px;font-size:15px;line-height:1.4}
+html[data-polish240] #content .rule {min-height:44px;font-size:var(--t15,15px);line-height:1.4}
 html[data-polish240] #content .rule :is(select,input) {max-width:100%;min-width:0}
-html[data-polish240] #content .rule :is(select,input:not([type=checkbox])) {font-size:16px;border-radius:14px}
+html[data-polish240] #content .rule :is(select,input:not([type=checkbox])) {font-size:var(--t16,16px);border-radius:14px}
 html[data-polish240] #status[aria-busy=true] {box-shadow:inset 0 -3px currentColor}
 @media(prefers-reduced-motion:no-preference) {
   html[data-polish240]:is([data-motion=subtle],[data-motion=immersive]) :is(#dialog[open],#panes>iframe:not([hidden]),#page:not([hidden])) {
@@ -179,7 +179,7 @@ html[data-polish240] #status[aria-busy=true] {box-shadow:inset 0 -3px currentCol
 .waterline :is(.cal-summary,.cal-rise,.cal-ring){font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
 .waterline .cal-summary{flex:1;max-width:150px}
 .waterline .cal-summary strong{font-size:clamp(18px,5vw,23px)}
-.waterline :is(.cal-ring,.cal-rise){text-align:center;color:var(--accent);font-size:12px}
+.waterline :is(.cal-ring,.cal-rise){text-align:center;color:var(--accent);font-size:var(--t12,12px)}
 .waterline :is(.cal-ring,.cal-rise)>div{color:var(--text)}
 .waterline :is(.cal-ring,.cal-rise) b{font-size:clamp(20px,6vw,26px);display:block;line-height:1.15}
 .waterline .cal-ring{flex:0 0 min(46%,122px);aspect-ratio:1;position:relative;display:grid;place-items:center}
@@ -187,6 +187,6 @@ html[data-polish240] #status[aria-busy=true] {box-shadow:inset 0 -3px currentCol
 .waterline .cal-ring svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:8}
 .waterline .cal-rise{flex:0 0 49%;max-width:200px}
 .waterline .cal-rise svg{display:block;width:100%}
-.waterline .cal-rise small{display:block;color:var(--sub);font-size:12px;line-height:1.2}
+.waterline .cal-rise small{display:block;color:var(--sub);font-size:var(--t12,12px);line-height:1.2}
 .waterline .cal-over,.waterline .cal-over strong{color:#ff9094}
 [data-theme=light] .waterline .cal-over,[data-theme=light] .waterline .cal-over strong{color:#a12536}

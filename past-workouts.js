@@ -144,7 +144,7 @@ function openPast(title,head,save) {
 function editPast(id) {
   const s = A.sessions.find(x => x.id === id);if (!s || !pastOn()) return;
   pastForm = {lifts:pastLifts(s),fresh:false};
-  openPast('Fix this workout','<p>'+esc(s.dayName)+' · '+esc(s.date)+'</p>','Save changes');
+  openPast('Fix this workout','<p>'+esc(s.dayName)+' · '+esc(FitDay(+s.ts))+'</p>','Save changes');
   $('#m-act [data-act="pwsave"]').onclick = () => {
     readPast();const {sets,error} = pastSets();if (error) {$('#pw-error').textContent = error;return}
     const now = A.sessions.find(x => x.id === id);if (!now) {$('#pw-error').textContent = 'This workout changed on another device. Close this and open it again.';return}
@@ -157,7 +157,7 @@ function editPast(id) {
 }
 function deletePast(id) {
   const s = A.sessions.find(x => x.id === id);if (!s || !pastOn()) return;
-  openModal('Delete this workout?','<p>'+esc(s.dayName)+' · '+esc(s.date)+' · '+s.sets.length+(s.sets.length === 1 ? ' set' : ' sets')+'</p><p>It leaves your history, records and reports, and your Google Sheet. Your next workout stays the same. You cannot undo this.</p><p id="pw-error" role="alert"></p>',[{id:'cancel',label:'Keep it'},{id:'pwsave',label:'Delete workout',cls:'warn'}],{type:'past'});
+  openModal('Delete this workout?','<p>'+esc(s.dayName)+' · '+esc(FitDay(+s.ts))+' · '+s.sets.length+(s.sets.length === 1 ? ' set' : ' sets')+'</p><p>It leaves your history, records and reports, and your Google Sheet. Your next workout stays the same. You cannot undo this.</p><p id="pw-error" role="alert"></p>',[{id:'cancel',label:'Keep it'},{id:'pwsave',label:'Delete workout',cls:'warn'}],{type:'past'});
   $('#m-act [data-act="pwsave"]').onclick = () => {
     const now = A.sessions.find(x => x.id === id);if (!now) return closeModal();
     try {const made = changePast(now,null);closeModal();tellPast(pastReport(made,'Workout deleted.'))} catch (e) {$('#pw-error').textContent = e.message || 'Could not delete. Try again.'}
@@ -179,7 +179,7 @@ function addPast(day = '') {
     readPast();const {sets,error} = pastSets(), when = $('#pw-day').value, di = +$('#pw-which').value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(when) || when > yesterday || when < '2000-01-01') {$('#pw-error').textContent = 'Choose yesterday or an earlier day. To log today, open Workout.';return}
     if (error) {$('#pw-error').textContent = error;return}
-    const d = A.PG[di], after = A.PG[(di+1)%A.PG.length], label = new Date(pastDate(when)).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+    const d = A.PG[di], after = A.PG[(di+1)%A.PG.length], label = FitDay(+pastDate(when));
     const save = move => {
       const ts = pastDate(when), before = move ? null : mySessions().find(s => s.ts < ts), at = before || A.state;
       const next = {id:'s'+Date.now(),ts,date:label,program:A.PROGS.active,block:at.block || 1,cycle:at.cycle,week:at.week,easy:before ? !!before.easy : isEasy(),day:d.key,dayName:d.name,sets,notes:{}};
