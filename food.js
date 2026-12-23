@@ -48,35 +48,10 @@ window.FoodKit = (() => {
   const tables = ['FoodEntries', 'Bookings', 'FoodPhotos'];
   const stamp = row => row && JSON.stringify(Object.keys(row).sort().map(k => [k, String(row[k] ?? '')]));
   function withUndo(fn) {
-    if (on('foodConfirm') || !on('foodUndo')) return fn();
-    const before = tables.map(t => ({ ...T(t) })), id = SHEET_ID();
-    const result = fn(), changes = [];
-    tables.forEach((t, i) => {
-      const old = before[i], now = T(t);
-      for (const k of new Set([...Object.keys(old), ...Object.keys(now)])) {
-        if (old[k] !== now[k]) changes.push({ t, k, old:old[k], expected:stamp(now[k]) });
-      }
-    });
-    if (!changes.length || changes.some(c => c.t === 'FoodPhotos' && !c.old?.image)) return result;
-    const unchanged = () => id === SHEET_ID() && changes.every(c => stamp(T(c.t)[c.k]) === c.expected);
-    queueMicrotask(() => {
-      if (!unchanged()) return;
-      $('#fkUndo')?.remove();
-      const b = document.createElement('button'); b.id = 'fkUndo'; b.className = 'btn'; b.textContent = 'Undo food change';
-      document.body.appendChild(b); const timer = setTimeout(() => b.remove(), 9000);
-      b.onclick = () => {
-        clearTimeout(timer); b.remove();
-        run('Restoring…', () => {
-          if (!unchanged()) throw new Error('These rows have changed. Review them before making another edit.');
-          for (const c of changes) c.old ? putRec(c.t, c.old) : delRec(c.t, c.k);
-          return {message:'Food changes undone'};
-        });
-      };
-    });
-    return result;
+    return fn();
   }
   function quick(meal) {
-    if (!on('quickPortions')) return '';
+    
     const usage = new Map();
     const rows = Object.values(T('FoodEntries')).filter(e => e.meal === meal && e.day <= todayStr() &&
       e.day >= addDays(todayStr(), -60) && confirmed(e) && e.grams > 0 && T('Foods')[e.foodId]);
@@ -179,9 +154,8 @@ window.FoodKit = (() => {
       const score = Math.min(need,t.protein)*8 + Math.min(fiber,t.fiber)*4 - over('fat')*5 - over('carbs')*2 - Math.abs(budget-t.kcal)*0.15;
       ranked.push({score,t,items});
     }
-    const single=on('singleFood');
     portions.forEach((p,i) => {
-      offer([p]); if(single)return; for (let j=0;j<i;j++) if (p.food !== portions[j].food) offer([p,portions[j]]);
+      offer([p]); return;
     });
     const distinct = new Set();
     return ranked.sort((a,b)=>b.score-a.score).filter(p => {
@@ -190,16 +164,15 @@ window.FoodKit = (() => {
   }
   function openIdeas() {
     const day = UI.day, d = CT.getday(day), list = ideas(d);
-    const single=on('singleFood');
     const w = openSheet('What can I still eat?', !list.length ? '<p>No matching portions. Check your remaining calories or add foods to your library.</p>' :
       '<p>From your foods, based on what’s left for ' + shortDate(day) + '.</p><label class="f">Log to</label><select class="in" id="fkMeal">' + meals() + '</select>' +
       list.map(({items,t},i) => {
         const after = totals([d.totals,t]);
-        return '<section class="card glass" data-pick="'+i+'" '+(single&&i?'hidden':'')+'><b>' + items.map(p=>esc(p.food.name)+' · '+p.grams+' g').join('<br>') + '</b><p>' +
+        return '<section class="card glass" data-pick="'+i+'" '+(i?'hidden':'')+'><b>' + items.map(p=>esc(p.food.name)+' · '+p.grams+' g').join('<br>') + '</b><p>' +
           fmt(t.kcal)+' kcal · P '+fmt(t.protein)+' · C '+fmt(t.carbs)+' · F '+fmt(t.fat)+' · Fiber '+fmt(t.fiber)+'</p><p class="muted small">Day after adding · ' +
           fmt(after.kcal)+' kcal · P '+fmt(after.protein)+' · C '+fmt(after.carbs)+' · F '+fmt(after.fat)+' · Fiber '+fmt(after.fiber)+'</p>' +
           '<button class="btn big" data-idea="' + i + '">Log this option</button></section>';
-      }).join('')+(single&&list.length>1?'<button class="btn big soft" id="nextIdea">Another idea</button>':''));
+      }).join('')+(list.length>1?'<button class="btn big soft" id="nextIdea">Another idea</button>':''));
     let index=0;
     if($('#nextIdea',w))$('#nextIdea',w).onclick=()=>{
       index=(index+1)%list.length;w.querySelectorAll('[data-pick]').forEach(el=>el.hidden=+el.dataset.pick!==index);
@@ -215,7 +188,7 @@ window.FoodKit = (() => {
   // Keep source amounts stable across repeated edits. Each manually edited nutrient stays fixed.
   function scalePortion(e, items) {
     const input = e.target, row = input.closest('.ai-item');
-    if (!row || !on('portionScale')) return;
+    if (!row) return;
     const original = items[row.dataset.i];
     if (!original) return;
     if (input.dataset.k !== 'grams') { input.dataset.manual = '1'; return; }
@@ -226,7 +199,7 @@ window.FoodKit = (() => {
     }
   }
   function validMeal(w) {
-    if (!on('portionScale')) return true;
+    
     for (const row of $$('.ai-item',w)) {
       for (const field of $$('input[data-k]',row)) {
         if (field.dataset.k === 'name') continue;
@@ -254,7 +227,7 @@ window.FoodKit = (() => {
     return errors;
   }
   function labelPreview(w, f, read) {
-    if (!on('labelReview')) return;
+    if (!on('photoRead')) return;
     const img = document.createElement('img');
     img.alt = 'Nutrition label. Tap to enlarge.'; img.className = 'fk-label'; img.src = f.original;
     const b = document.createElement('button'); b.className = 'fk-image'; b.appendChild(img);
@@ -293,7 +266,7 @@ window.FoodKit = (() => {
       return { row, job, state };
     }).sort((a,b)=>String(b.row.createdAt).localeCompare(String(a.row.createdAt)));
   }
-  const background = () => on('photoInbox') && on('backgroundReads');
+  const background = () => on('backgroundReads');
   const canRead = () => on('scanBudget') && on('photoRead') && FitcoFlags.aiMode() === 'gemini' && aiBase();
   function inboxLabel() {
     const rows = pending(), n = rows.filter(x=>x.state === 'Review').length;
@@ -318,7 +291,7 @@ window.FoodKit = (() => {
     const box = $('#fkJobs'); if (box) box.innerHTML = inboxRows();
   }
   function inbox() {
-    if (!on('photoInbox')) return;
+    
     openSheet('Photo inbox','<div id="fkJobs">' + inboxRows() + '</div><p class="muted small">'+(on('resumeScans')?'Unsent scans resume when connected with this app open. Interrupted reads need a manual retry.':'Keep the app open during a scan.')+' Nothing is logged until you save.</p>');
   }
   function openLabelResult(x, name, brand, original, id, day) {
@@ -386,8 +359,8 @@ window.FoodKit = (() => {
         job={...job,stage:'sending'};
       }
       setJob(id,job);
-      if (label&&!resumed) {closeAllSheets();if(on('scanFlow'))inbox()}
-      if(!resumed&&(!label||!on('scanFlow')))toast('Reading in the background. See Photo inbox.', 'ok');
+      if (label&&!resumed) {closeAllSheets();inbox()}
+      if(!resumed&&!label)toast('Reading in the background. See Photo inbox.', 'ok');
       const x = await aiRead(label?'label':'meal',file,label ? [job.name,job.brand].filter(Boolean).join(' · ') : MEAL_NAME[job.meal]);
       if (key !== jobKey() || !jobs()[id]) return;
       if (!job.local && (!T('FoodPhotos')[id] || T('FoodPhotos')[id].status === 'estimated')) { setJob(id,null);return; }
@@ -409,7 +382,7 @@ window.FoodKit = (() => {
     if (!background() || !canRead()) return false;
     let local = !id || !!jobs()[id]?.local;
     const image = typeof file === 'string' ? file : await resizeToDataUrl(file,1100,0.8,100000);
-    if(!id&&on('scanFlow')){
+    if(!id){
       // Keep a sharp local copy for retries. The existing Sheet stores only a thumbnail.
       const rec=(await uploadLabelPhoto(typeof file==='string'?dataUrlToBlob(file):file,name,brand,day)).photo;
       id=rec.id;local=false;
@@ -434,7 +407,7 @@ window.FoodKit = (() => {
     }
   }
   async function jobAction(id, cmd) {
-    if (!on('photoInbox')) return;
+    
     const j = jobs()[id];
     if (cmd === 'open') { closeSheet(); openPhoto(id);return; }
     if (cmd === 'review') return review(id);
@@ -457,7 +430,7 @@ window.FoodKit = (() => {
     const kcal = remaining.kcal == null ? fmt(d.totals.kcal)+' kcal' : fmt(Math.abs(remaining.kcal))+' kcal '+(remaining.kcal<0?'over':'left');
     const p = remaining.proteinToFloor == null ? fmt(d.totals.protein)+' g protein' : fmt(Math.max(0,remaining.proteinToFloor))+' g protein left';
     let html = on('compactMacros') ? '<div class="fk-compact glass"><b>' + kcal + '</b><b>' + p + '</b></div>' : '';
-    const buttons = [on('foodIdeas') ? button('ideas','What can I eat?') : '',on('photoInbox') ? button('inbox',inboxLabel()) : ''].join('');
+    const buttons = [on('foodIdeas') ? button('ideas','What can I eat?') : '',button('inbox',inboxLabel())].join('');
     if (buttons) html += '<div class="fk-pair mt">' + buttons + '</div>';
     if (on('plannedMeals') && booked.length) {
       const current = UI.day <= todayStr();
@@ -471,12 +444,12 @@ window.FoodKit = (() => {
     const el = ev.target.closest('[data-food]'); if (!el) return;
     const cmd = el.dataset.food, job = el.closest('[data-job]');
     if (job) { jobAction(job.dataset.job, cmd).catch(e=>showBanner(e.message,null)); return; }
-    if (cmd === 'copy' && on('copyChoices')) { UI.openMenu = null;copyTo(el.dataset.meal); }
+    if (cmd === 'copy') { UI.openMenu = null;copyTo(el.dataset.meal); }
     if (cmd === 'ideas' && on('foodIdeas')) openIdeas();
     if (cmd === 'inbox') inbox();
     if (cmd === 'plan' && on('plannedMeals')) managePlan();
     if (cmd === 'confirm' && on('plannedMeals')) plan(UI.day, entriesFor(UI.day).map(e=>e.id));
-    if ((cmd === 'adjust' || cmd === 'repeat') && on('quickPortions')) repeat(el,cmd === 'adjust');
+    if (cmd === 'adjust' || cmd === 'repeat') repeat(el,cmd === 'adjust');
   });
   return { resume,wake,tools, eaten, confirmed, planTag, withUndo, quick, evidence, copyPlan, ideas,
     validMeal, scalePortion, labelPreview, labelWarnings, inbox, track, manualLabel, label, meal, finishLabel, forget, openLabelResult,

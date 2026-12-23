@@ -4,7 +4,7 @@ const src=fs.readFileSync('fitness.html','utf8'),J=x=>JSON.parse(JSON.stringify(
 const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&j>i,'missing: '+a);return src.slice(i,j)};
 const load=(code,ctx={},want)=>{const c=vm.createContext(ctx);vm.runInContext(code+';this.out='+want,c);return c.out};
 test('the feature is off by default and can be paused by an admin',()=>{
-  assert.match(fs.readFileSync('features.js','utf8'),/progressionModels Volume Climb and Power \+ Size',\{def:false\}/);
+  assert.equal((()=>{const w={};vm.runInNewContext(fs.readFileSync('features.js','utf8'),{window:w});return Object.fromEntries(w.FITCO_FEATURES.map(f=>[f.key,f]))})().progressionModels.def,false);
   assert.match(cut('const modelOf=','let modelMemo'),/FitcoFlags\.on\('progressionModels'\)/);
 });
 test('check-ins survive the Sheet, and older 19-column rows still load',()=>{

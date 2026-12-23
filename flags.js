@@ -1,13 +1,11 @@
-/* FitCo flags.js (1.5.9). Shared by both apps; same file in cut-tracker and tfc-app.
+/* Who is signed in, what they may use, and the switches.
    1. Who is signed in: asked from Google Drive with the app's own sign-in (no new permission needed).
-   2. Admin: Jonathan's accounts. Admin-only parts of the page carry class "admin-only" and are hidden
-      for everyone else. This only hides screens; anything that matters is checked again by the Worker.
-   3. Feature flags, per person, set by an admin from the "People & features" card. Stored in the
-      fitco-push Worker; each phone keeps a copy so the app works offline.
-      def:false disables a switch unless explicitly enabled. adminDefault overrides the default for admins.
-   4. Coach sharing: setup shares a new person's Sheet with the coach account, view only.
-   To add a flag: add a line to FEATURES, then hide the feature with data-flag="key" on its element or
-   FitcoFlags.on('key') in code, and add a Run checks check for it. */
+   2. Admins: the server says who is one. Parts of a page with the class "admin-only" are hidden for everyone else.
+      That only hides screens; anything that matters is checked again by the server.
+   3. Switches, per person, set by an admin in People & features and stored by the fitco-push server.
+      Each phone keeps a copy so the app works offline. The list and its help text are in features.js.
+      Hide a part of a page with data-flag="key", or ask FitcoFlags.on('key') in code.
+   4. Coach sharing: setup shares a new person's Sheet with the coach account, view only. */
 (function () {
   const COACH = 'fitco.jbs@gmail.com';
   const FEATURES = [
@@ -18,7 +16,7 @@
     { key: 'restTimer', app: 'fitness', label: 'Rest timer', def: true },
     { key: 'specialization', app: 'fitness', label: 'Specialization (extra sets)', def: true }
   ];
-  const MODULES = ['combined','nutrition','workouts','weight','photos'];
+  const MODULES = ['nutrition','workouts','weight','photos'];
   
   for (const f of window.FITCO_FEATURES || []) {
     if (!/^[a-zA-Z][\w-]{0,39}$/.test(f.key)) throw Error('Invalid feature key');
@@ -41,18 +39,16 @@
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(['inlineExerciseFeedback','compactExerciseCards','workoutClock','progressionModels','effortTargets','groupCheckin','quickFood','easySetup','quickSettings','editHistory','roomyHistory','oneLook','settingsList','fewerSteps','stillBackground','hideInstalledInstall','notificationsMenu','guidedProgressionV2','progressionWizard','preferredLogin','menuReturn','signalSpace','signalOutlook','workoutRotation','singleCalories','menuFlow','safeControls','sharedLayout','autonomousTraining','signalDepth','signalRecovery','signalLink','signalPreview','adaptiveTraining','phaseTrend','settingsHub','skyScene','trainingWelcome','blackSchedule','moreGauges','phaseShortcut','wideAccent','newScenes','clearFinish','curatedScenes','sceneGauge','tabTop','essentialMode', 'dailyPlan', 'simpleMore', 'swiftSets', 'quickMeals', 'clearSignals', 'unifiedStyle', "fluidWater","ekgScenes","completedDayOnly","extraScenes","customWizard","systemTheme","macroSpacing","glassUI", "scenePicker", "sceneMotion", "liquidGauge", "macroBars", "shortPhase", "helpWiki", "workoutDates", "recoveryGuide",'phaseBadge','progressTabs','personalReports','csvReports','pdfReports','foodGraphs','bodyGraphs','goalTrend','trainingGraphs','pairedGraphs','weeklyReview','coverageNotes','comparePeriods','milestones','todayLayout','healthPanel','tidyMenu','liftHistory','prCheers','featurePresets','foodConfirm','mealMacros','overTargets','homePhase','phasePill','stableTabs','barcodeShortcut','controlSpacing','accentPicker','calorieColors','quietNext','liftGrid','approveProgram','resumeScans','reminderRecovery','signalAdvice','programPreview','invitePages','oneSettings','centerLabels','smoothLaunch','slowWelcome','quietSync','phaseLabel','dayMotion','singleFood','scanFlow','homeTargets','signals','clearExercise','quietWorkout','lastDone','trainingDay','foodUndo','quickPortions','backgroundReads','labelLog','copyChoices','foodIdeas',
-    'compactMacros','focusMode','tapSet','finishReview','restPlus','fillEmpty','targetGuide','daySwap',
-    'recordTypes','plateauGuide','workoutUndo','guidedPhotos','comparePhotos','pushRepair','smartReminders','fastLaunch',
-    'today','polish','thumbNav','keepPlace','lowLight','gestures','findSettings','clientSummary','labelReview','portionScale','waveEditor','aiRouting',
-    'setChecks','setCounter','quietReview','peopleV2','alphaLists','smoothTaps','closeConfirm','backToToday','pressEffect']);
+  const canPause = new Set(`inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers focusMode quietWorkout daySwap recordTypes
+    plateauGuide setChecks setCounter workoutClock progressionModels guidedProgressionV2 approveProgram stillBackground signalDepth
+    signalRecovery signalPreview essentialMode compactMacros resumeScans signalAdvice signals gestures glassUI sceneMotion
+    personalReports csvReports pdfReports milestones mealMacros backgroundReads aiRouting foodIdeas guidedPhotos smartReminders`.split(/\s+/));
   const overrides = () => {
     const owner = get(K_OWNER);
     if (owner && owner !== me()?.email && !window.FITCO_SANDBOX) return {};
     return get(K_FL) || {};
   };
-  const blockedBy = {guidedProgressionV2:'progressionWizard',labelReview:'photoRead',labelLog:'photoRead',backgroundReads:'photoRead',
-    restPlus:'restTimer',setChecks:'tapSet',setCounter:'tapSet',quietReview:'finishReview',pushRepair:'reminders',smartReminders:'reminders',checkinEvidence:'smartTargets'};
+  const blockedBy = {backgroundReads:'photoRead',smartReminders:'reminders'};   // needs the other one
   function on(key) {
     const f = feature(key);
     if (!f) return false;
@@ -64,7 +60,7 @@
   const status = () => get(K_STATUS) || {at:0,error:''};
   function profile() {
     const p = get(K_PROFILE);
-    return p && p.owner && p.owner === me()?.email && on('clientProfiles') ? p.data || {} : {};
+    return p && p.owner && p.owner === me()?.email ? p.data || {} : {};
   }
   const AI_MODES = [['gemini','Gemini + manual'],['manual','Manual only']];
   // Never enable AI for people who previously opted out of Gemini.
@@ -100,7 +96,7 @@
     const invite = get('fitco-invite') || undefined;
     const current = () => n === epoch && (window.FITCO_SANDBOX || window.FITCO_QA_HOLD || !window.FitcoAuth?.token || token === window.FitcoAuth.token());
     try {
-      const j = await post('/me',{token,app:opt.app,sheet:opt.sheet,invite,version:self.APP_VERSION||''});
+      const j = await post('/me',{token,app:opt.app,sheet:opt.sheet,invite,version:(self.APP_VERSION||'').match(/^\d+\.\d+\.\d+/)?.[0]||''});
       if (!current()) return me();
       const email = String(j.email||'').trim().toLowerCase();
       if (!email || !j.flags || typeof j.flags !== 'object') throw Error('Incomplete account response');
@@ -166,14 +162,13 @@
     ['Quiet training','workouts',{quietWorkout:true,recordTypes:false,plateauGuide:false}],
     ['Guided training','workouts',{quietWorkout:false,recordTypes:true,plateauGuide:true}]
   ];
-  const presetAccess=()=>isAdmin() && on('featurePresets') && on('accessEdits');
   const activeModule=(u,key)=>u.flags[key]??!!u.admin;
   const allowedPresetKey=k=>canPause.has(k)&&feature(k)&&!feature(k).safety&&!feature(k).core&&!MODULES.includes(k);
   const rawFlag=(u,k)=>typeof u.flags[k]==='boolean'?u.flags[k]:null;
   const flagText=v=>v===null?'Default':v?'On':'Off';
   function presetPanel(u){
-    if(!presetAccess())return '';
-    return `<details class="fc-presets" data-flag="featurePresets"><summary>Feature presets</summary>
+    if(!isAdmin())return '';
+    return `<details class="fc-presets"><summary>Feature presets</summary>
       <p class="sm">Preview a group of optional settings for this person. Access and safety settings stay unchanged. Undo is available until the next edit or closing this list.</p>
       <div data-preset-choices></div><div data-preset-preview aria-live="polite"></div>
       <button type="button" data-preset-undo hidden>Undo saved changes</button></details>`;
@@ -202,8 +197,7 @@
     try { const token = await getToken(); users = (await post('/admin/users', { token })).users || []; }
     catch (e) { host.innerHTML = `<p class="sm">Couldn't load people: ${esc(e.message)}. Sign in, then try again.</p>`; return; }
     if (!users.length) { host.innerHTML = '<p class="sm">Nobody has signed in yet.</p>'; return; }
-    const tools=on('flagTools'), explain=on('flagHelp');
-    const filter=tools?'<label>Find a person or feature<input type="search" data-fc-filter placeholder="Name, email or feature"></label>':'';
+    const filter='<label>Find a person or feature<input type="search" data-fc-filter placeholder="Name, email or feature"></label>';
     const clock=status();
     const checked=clock.at ? FitDay.time(clock.at) : 'Not checked';
     const supported=u=>!!u.admin;
@@ -211,7 +205,7 @@
       const v=u.flags[f.key],pref=baseValue(f,supported(u));
       const id='flag-help-'+host.id+'-'+i+'-'+f.key;
       const why=blockedBy[f.key]?' Requires '+feature(blockedBy[f.key]).label+'.':'';
-      const detail=(explain||f.safety||f.core||['pauseEnhancements','reminders'].includes(f.key))?f.description:'';
+      const detail=f.description;
       return `<div class="fl" data-match="${esc(f.key)}"><strong>${esc(f.label)}</strong><small id="${esc(id)}">${esc(detail+why)}</small>
         <select aria-describedby="${esc(id)}" data-fc-email="${esc(u.email)}" data-fc-key="${esc(f.key)}" aria-label="${esc(f.label)} for ${esc(u.name||u.email)}"><option value=""${typeof v!=='boolean'?' selected':''}>Default ${pref?'on':'off'}</option><option value="1"${v===true?' selected':''}>On</option><option value="0"${v===false?' selected':''}>Off</option></select></div>`;
     };
@@ -219,20 +213,16 @@
     const groups=['Access','Nutrition','Workouts','Progress','Shared tools','Reliability'];
     const category = f => {
       if (MODULES.includes(f.key) || f.key==='essentialMode' || f.key==='pauseEnhancements') return 'Access';
-      if (/^(fit[A-Z]|ct[A-Z]|workerControls|aiRouting|safeLeave|flagTools|flagHelp|logTools|account|sync|guard|safe|qa|offline|integrity|accessEdits|scanBudget|sheetRecovery|photoReceipts|singleEditor|isolatedChecks|releaseChecks|reminderRecovery)/.test(f.key)) return 'Reliability';
-      if (/^(preferredLogin|menuReturn|hideInstalledInstall|notificationsMenu|workoutRotation|singleCalories|menuFlow|safeControls|sharedLayout|settingsHub|skyScene|trainingWelcome|blackSchedule|moreGauges|phaseShortcut|newScenes|wideAccent|tabTop|curatedScenes|sceneGauge|dailyPlan|simpleMore|unifiedStyle|clearSignals|fluidWater|ekgScenes|systemTheme|extraScenes|macroSpacing|supportInbox|supportAlerts|featurePresets|todayLayout|healthPanel|tidyMenu|oneSettings|stableTabs|controlSpacing|accentPicker|quietNext|centerLabels|today|fastLaunch|lowLight|gestures|polish|thumbNav|keepPlace|findSettings|invitePages|smoothLaunch|slowWelcome|quietSync|signals|clientProfiles|inviteTracking|smartReminders|pushRepair|reminders)/.test(f.key)) return 'Shared tools';
-      if (/^(signalSpace|signalOutlook|signalDepth|signalRecovery|signalLink|signalPreview|phaseTrend|progressTabs|personalReports|csvReports|pdfReports|foodGraphs|bodyGraphs|goalTrend|trainingGraphs|pairedGraphs|weeklyReview|coverageNotes|smartTargets|clientSummary|signalAdvice|checkinEvidence|guidedPhotos|comparePhotos)/.test(f.key)) return 'Progress';
+      if (/^(workerControls|aiRouting|scanBudget)$/.test(f.key)) return 'Reliability';
+      if (/^(supportInbox|supportAlerts|gestures|glassUI|sceneMotion|stillBackground|smartReminders|reminders)$/.test(f.key)) return 'Shared tools';
+      if (/^(signal\w*|signals|personalReports|csvReports|pdfReports|milestones|smartTargets|guidedPhotos)$/.test(f.key)) return 'Progress';
       if (f.app==='fitness') return 'Workouts';
       if (f.app==='tracker') return 'Nutrition';
       return 'Shared tools';
     };
-    const v2=on('peopleV2');
-    if(v2){
-      /* 2.3.3 Person pages: summary cards, one person at a time, tabs, on/off switches.
-         Same saves, revisions, presets and reset as the long list; only the layout differs. */
-      const TABS=[['Access','Access'],['Nutrition','Food'],['Workouts','Workout'],['Progress','Progress'],['Shared tools','Look & tools'],['Reliability','Admin & safety']];
-      const az=(a,b)=>on('alphaLists')?a.label.localeCompare(b.label,undefined,{sensitivity:'base'}):0;
-      const mods=u=>[['nutrition','Food'],['weight','Weight'],['photos','Photos'],['workouts','Workouts'],['combined','Combined app']].filter(([k])=>activeModule(u,k)).map(([,l])=>l);
+    const TABS=[['Access','Access'],['Nutrition','Food'],['Workouts','Workout'],['Progress','Progress'],['Shared tools','Look & tools'],['Reliability','Admin & safety']];
+      const az=(a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'});
+      const mods=u=>[['nutrition','Food'],['weight','Weight'],['photos','Photos'],['workouts','Workouts']].filter(([k])=>activeModule(u,k)).map(([,l])=>l);
       const ver=u=>['tracker','fitness'].map(a=>u.versions?.[a]?(a==='tracker'?'Tracker ':'Fitness ')+u.versions[a]:'').filter(Boolean).join(' · ')||'Version not reported yet';
       const seen=u=>['tracker','fitness'].map(a=>u.apps?.[a]?(a==='tracker'?'Tracker ':'Fitness ')+when(u.apps[a]):'').filter(Boolean).join(' · ')||(u.last?'Last seen '+when(u.last):'Invited, not signed in yet');
       const card=(u,i,open)=>{
@@ -276,7 +266,7 @@
         .fc-ppl [data-preset-choices]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}
         .fc-ppl .fc-presets button{font:600 var(--t14,14px)/1.3 system-ui;color:inherit;min-height:44px;border:1px solid #8293a577;border-radius:12px;background:#8293a51c;padding:8px}
         </style>
-        <div class="pp-list">${tools?`<p class="sm">This phone last refreshed ${esc(checked)}. ${esc(clock.error)}</p>`:''}
+        <div class="pp-list"><p class="sm">This phone last refreshed ${esc(checked)}. ${esc(clock.error)}</p>
           ${users.length>3?'<input type="search" data-pp-find placeholder="Find a person" aria-label="Find a person">':''}
           ${users.map((u,i)=>(u.flags||={},`<div data-card="${i}" data-name="${esc((u.name+' '+u.email).toLowerCase())}">${card(u,i,false)}</div>`)).join('')}</div>
         ${users.map((u,i)=>{
@@ -291,39 +281,11 @@
             <div role="tablist" aria-label="Setting groups">${tabs.map((x,j)=>`<button type="button" role="tab" id="pp-tab-${i}-${x.t}" aria-controls="pp-panel-${i}-${x.t}" aria-selected="${!j}" tabindex="${j?-1:0}" data-tab="${x.t}">${esc(x.label)}</button>`).join('')}</div>
             ${tabs.map((x,j)=>`<div class="group" role="tabpanel" id="pp-panel-${i}-${x.t}" aria-labelledby="pp-tab-${i}-${x.t}" data-panel="${x.t}" ${j?'hidden':''}>${x.rows}</div>`).join('')}
             <p class="sm">Each switch saves straight away. A switch shows what this person gets now; Reset goes back to the default.</p>
-            ${tools?'<button class="fx-b" data-reset-features>Reset to the defaults</button>':''}</section>`;
+            <button class="fx-b" data-reset-features>Reset to the defaults</button></section>`;
         }).join('')}`;
       // Open report counts per person (first page of the support inbox).
       if(on('supportInbox'))(async()=>{try{const j=await post('/admin/support',{token:await getToken()});const n={};for(const r of j.reports||[])if((r.status||'open')!=='resolved')n[r.email]=(n[r.email]||0)+1;
         host.querySelectorAll('[data-reports]').forEach(b=>{const c=n[b.dataset.reports];if(c){b.hidden=false;b.textContent=c+' open report'+(c>1?'s':'')}})}catch(_){}})();
-    } else
-    host.innerHTML=`<style>.fc-ppl .fl{display:grid;grid-template-columns:minmax(0,1fr) 114px;gap:3px 8px;line-height:1.35;padding:10px 0;border-bottom:1px solid #8293a52e}
-      .fc-ppl .fl strong{font-size:var(--t14,14px);text-align:left}.fc-ppl .fl select{grid-column:2;grid-row:1}.fc-ppl .fl small:empty{display:none}
-      .fc-ppl .fl small{display:block;grid-column:1/-1;text-align:left;font-size:var(--t14,14px);line-height:1.42;opacity:.88}.fc-ppl select{width:100%;min-height:44px}
-      .fc-ppl .who{overflow-wrap:anywhere}.fc-ppl .group summary{font-weight:650;padding:12px 0}
-      .fc-ppl [hidden]{display:none!important}.fc-ppl [data-fc-filter]{width:100%;padding:12px;color:inherit;background:transparent;border:1px solid #8494a6;border-radius:12px;font-size:var(--t16,16px)}
-      .fc-ppl .fc-msg:not(:empty){padding:10px;border:1px solid currentColor;border-radius:12px}
-      .fc-ppl .fc-presets{margin:12px 0;padding:10px;border:1px solid #8293a555;border-radius:14px}
-      .fc-ppl .fc-presets summary{padding:8px 0;font-weight:650}
-      .fc-ppl [data-preset-choices]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}
-      .fc-ppl .fc-presets button{font:600 var(--t14,14px)/1.3 system-ui;color:inherit;min-height:44px;border:1px solid #8293a577;border-radius:12px;background:#8293a51c;padding:8px}
-      .fc-ppl .fc-presets ul{padding-inline-start:20px;font-size:var(--t14,14px)}
-      .fc-ppl .fc-presets [data-preset-save],.fc-ppl .fc-presets [data-preset-undo]{margin-top:8px;width:100%}
-      .fc-ppl summary{cursor:pointer}.fc-ppl .group{border-top:1px solid #8293a53a}
-      .fc-ppl label{display:block}</style>${tools?`<p class="sm">This phone last refreshed ${esc(checked)}. ${esc(clock.error)}</p>${filter}<p class="sm">Each switch saves immediately. Default returns it to normal. Choose access first. Feature switches apply inside enabled modules.</p>`:''}
-       ${users.map((u,i)=>{
-         u.flags ||= {};
-         const link=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u.sheet||'');
-         return `<details class="who" data-person="${i}"><summary><span class="nm">${esc(u.name||u.email)}</span>${supported(u)?' · admin':''}<div class="sm">${esc(u.email)} · ${u.last?'last seen '+when(u.last):'invited'}</div></summary>
-           ${link?`<p><a href="${esc(u.sheet)}" target="_blank" rel="noopener">Open client Sheet</a></p>`:''}
-           <p class="sm fc-msg" aria-live="polite"></p>
-           ${presetPanel(u)}
-           ${groups.map((title,idx)=>{
-             const rows=FEATURES.filter(f=>category(f)===title).map(f=>row(u,f,i)).join('')+(idx===1?legacyAI(u,i):'');
-             return rows?`<details class="group" ${!tools||!idx?'open':''}><summary>${title}</summary>${rows}</details>`:'';
-           }).join('')}
-           ${tools?'<button class="fx-b" data-reset-features>Reset to the defaults</button>':''}</details>`;
-       }).join('')}`;
     const undo=new Map();
     for(const person of host.querySelectorAll('[data-person]'))presetChoices(person,users[+person.dataset.person]);
     const find=host.querySelector('[data-fc-filter]');
@@ -352,7 +314,7 @@
       presetChoices(person,u);
     }
     function preview(person,u,index){
-      if(!presetAccess()||u.flags.pauseEnhancements||!Number.isSafeInteger(u.revision))return;
+      if(!isAdmin()||u.flags.pauseEnhancements||!Number.isSafeInteger(u.revision))return;
       const restoring=index===null;
       const data=restoring?undo.get(u):presets[index];
       if(!data)return;
@@ -369,7 +331,7 @@
       const save=box.querySelector('[data-preset-save]');
       if(!save)return;
       save.onclick=async()=>{
-        if(!presetAccess()||rev!==u.revision||!await FitcoExtras.ask(name,'Change '+changes.length+(changes.length===1?' setting':' settings')+' for '+u.email+'?','Change them')||!presetAccess()||rev!==u.revision)return;
+        if(!isAdmin()||rev!==u.revision||!await FitcoExtras.ask(name,'Change '+changes.length+(changes.length===1?' setting':' settings')+' for '+u.email+'?','Change them')||!isAdmin()||rev!==u.revision)return;
         const editor=me().email;
         const controls=[...person.querySelectorAll('select,button')];
         controls.forEach(s=>s.disabled=true);
@@ -381,7 +343,7 @@
             // The Worker stores one revisioned record per person. Pace writes to the same KV key.
             if(u.lastWrite)await new Promise(resolve=>setTimeout(resolve,Math.max(0,u.lastWrite+1150-Date.now())));
             const token=await getToken();
-            if(!token||!presetAccess()||me()?.email!==editor||!person.isConnected||host.closest('dialog:not([open])'))throw Error('Reopen People & features to continue.');
+            if(!token||!isAdmin()||me()?.email!==editor||!person.isConnected||host.closest('dialog:not([open])'))throw Error('Reopen People & features to continue.');
             const before=rawFlag(u,key);
             const j=await post('/admin/flag',{token,email:u.email,revision:u.revision,key,on:value});
             if(!j.flags||j.revision!==u.revision+1||(j.flags[key]??null)!==value)throw Error('Unexpected server reply.');
@@ -446,11 +408,10 @@
       }
     }
     host.onchange=e=>{if(e.target.matches('select[data-fc-key]'))update(e.target,false);};
-    if(v2){
-      const list=host.querySelector('.pp-list');
+    const list=host.querySelector('.pp-list');
       const show=i=>{list.hidden=i!=null;host.querySelectorAll('.pp-person').forEach(p=>p.hidden=String(i)!==p.dataset.person);(host.closest('dialog')||document.scrollingElement).scrollTop=0;};
       // The phone's Back leaves a person's page for the list first. A support report can ask for one person.
-      closePerson=()=>{if(!on('fewerSteps')||!host.isConnected||!list.hidden)return false;const i=host.querySelector('.pp-person:not([hidden])')?.dataset.person;show(null);list.querySelector('[data-open="'+i+'"]')?.focus();return true};
+      closePerson=()=>{if(!host.isConnected||!list.hidden)return false;const i=host.querySelector('.pp-person:not([hidden])')?.dataset.person;show(null);list.querySelector('[data-open="'+i+'"]')?.focus();return true};
       const asked=wanted?users.findIndex(u=>u.email===wanted):-1;wanted='';if(asked>=0)show(asked);
       host.addEventListener('click',e=>{
         const o=e.target.closest('[data-open]');if(o)return show(+o.dataset.open);
@@ -476,7 +437,6 @@
           });
         }
       });
-    }
     host.onclick=e=>{
       const b=e.target.closest('[data-reset-features],[data-preset],[data-preset-undo]');
       if(!b||b.disabled)return;

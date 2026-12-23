@@ -60,11 +60,11 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
  const d=A.dataset(source,today);
  const choices=A.types(d);
  const panels=[];
- if(on('weeklyReview')||on('milestones'))panels.push(['overview','Overview']);
- if(d.canFood&&on('foodGraphs'))panels.push(['food','Food']);
- if(d.canBody&&on('bodyGraphs'))panels.push(['body','Body']);
- if(d.canFit&&on('trainingGraphs'))panels.push(['training','Training']);
- if(d.canFit&&d.canFood&&on('pairedGraphs'))panels.push(['pairs','Compare']);
+ panels.push(['overview','Overview']);
+ if(d.canFood)panels.push(['food','Food']);
+ if(d.canBody)panels.push(['body','Body']);
+ if(d.canFit)panels.push(['training','Training']);
+ if(d.canFit&&d.canFood)panels.push(['pairs','Compare']);
  let tab=panels[0]?.[0],kind=choices[0],key='',preset='30',from=add(today,-29),to=today;
  const report=mode==='reports';
  const view=document.createElement('div');view.className='analytics';host.replaceChildren(view);
@@ -84,14 +84,12 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
  }
  function overview(r){
    let html='';
-   const week=A.period(d,add(r.b,-6),r.b,on('comparePeriods')),m=week.m;
-   if(on('weeklyReview')){
-    const items=[];
+   const week=A.period(d,add(r.b,-6),r.b,true),m=week.m;
+   const items=[];
     if(d.canFood)items.push(m('food','Food days'),m('kcal','Avg calories','kcal'),m('protein','Avg protein','g'));
     if(d.canFit)items.push(m('sessions','Workouts'),m('sets','Sets'));
     if(d.canBody)items.push(m('weight','Avg weight','lb'));
-    html+=section('Weekly scorecard',tiles(items),nice(week.a)+' – '+nice(week.b)+(on('comparePeriods')?' · vs preceding 7 days':'')+'. Dashes mean no records.');
-   }
+    html+=section('Weekly scorecard',tiles(items),nice(week.a)+' – '+nice(week.b)+' · vs preceding 7 days. Dashes mean no records.');
    if(on('milestones')){
     const moments=[];
     function addMoment(date,title){if(date&&date>=r.a&&date<=r.b)moments.push([date,title])}
@@ -120,7 +118,7 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
    }
    if(tab==='body'&&r.body.length){
      html+=plot('Body weight','lb',r.weights,x=>x.weight,x=>x.mean,'7-day mean','Averages use available readings in the trailing seven days.');
-     const estimate=on('goalTrend')&&A.forecast(d,r);
+     const estimate=A.forecast(d,r);
      if(estimate)html+=section('Goal progress','<p>'+h(estimate)+'</p>');
      html+=plot('Waist','in',r.body,x=>x.waist)+plot('Body fat','%',r.body,x=>x.bodyFat);
      const phases=Array.from(group(r.weights,x=>d.targets[x.date]?.phaseStart+' '+d.targets[x.date]?.phase),([k,v])=>[d.targets[v[0].date]?.phase,v[0].date,v.at(-1).date,v.length>1?round(v.at(-1).weight-v[0].weight):null]);
@@ -164,10 +162,10 @@ function mount(host,{source,on,allowed,mode,today,waiting,demo=false}){
   for(const btn of view.querySelectorAll('[data-panel]'))btn.setAttribute('aria-pressed',btn.dataset.panel===tab);
   let range;
   try{range=A.range(d,preset,from,to)}catch(e){q('.period-label').textContent='';out.innerHTML='<p role="alert">'+h(e.message)+'</p>';return}
-  const {a,b}=range,r=A.period(d,a,b,on('comparePeriods')&&a>d.first);
+  const {a,b}=range,r=A.period(d,a,b,a>d.first);
   q('.period-label').textContent=nice(a)+' – '+nice(b);
   let info=waiting?'<p class="fine">Includes local changes waiting for sync.</p>':'';
-  if(on('coverageNotes'))info+='<p class="fine">'+[d.canFood&&r.food.length+'/'+r.n+' food days',d.canBody&&many(r.weights.length,'weigh-in'),d.canFit&&many(r.sessions.length,'workout')].filter(Boolean).join(' · ')+'. Averages use available entries, including partial days.</p>';
+  info+='<p class="fine">'+[d.canFood&&r.food.length+'/'+r.n+' food days',d.canBody&&many(r.weights.length,'weigh-in'),d.canFit&&many(r.sessions.length,'workout')].filter(Boolean).join(' · ')+'. Averages use available entries, including partial days.</p>';
   if(!r.food.length&&!r.weights.length&&!r.sessions.length){
     const any=d.food.length||d.sessions.length||d.weights?.length;
     out.innerHTML='<section class="box none-yet"><h2>'+(any?'Nothing in these dates':'Nothing here yet')+'</h2><p>'+(any?'Choose a longer range to see earlier entries.':'Log food, a weigh-in or a workout. Your '+(report?'reports':'trends')+' start with the first one.')+'</p></section>';

@@ -37,7 +37,7 @@ html[data-quiet-touch] #fc-ptr{display:none!important}
   addEventListener('touchend', async () => {
     if (y0 == null) return; y0 = null;
     if (d < TRIGGER || busy) { hide(); return; }
-    if(window.FITCO_EMBED&&FitcoFlags.on('quietSync')){
+    if(window.FITCO_EMBED){
       busy=true;hide();try{await parent.FitcoShell.refreshQuiet()}finally{busy=false}return
     }
     if(window.FITCO_EMBED){hide();if(!parent.FitcoShell.busy())parent.FitcoShell.go('retry');return;}

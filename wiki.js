@@ -1,18 +1,10 @@
 // Offline help. Illustrations at the end are synthetic fixtures, never user records.
 window.FitWiki=(()=>{
  'use strict';
- const SHORTER=[
-  ['More → Account → Install on this device','More → Install the app'],
-  ['More → Account settings → App settings → Progression or use My plan → Training program when available','More → Progression'],
-  ['More → Account settings → App settings → Nutrition, progress and reminders. If you have workouts only, use More → Reminder settings.','More → Reminders.'],
-  ['More → My plan → Training program → Progression','More → Progression'],['More → Coach tools → Support inbox','More → Support inbox'],
-  ['Check Invites and activity log for','Check Activity log for'],['Invites and activity log','Activity log'],['choose Sync now in More','choose Sync in More'],
-  ['Open App settings to choose','Open More → Appearance to choose'],['App settings','Appearance']
- ];
  function open({host,on,admin,go,features=[]}){
   const tracker=FitcoShell.permits('tracker'),fit=FitcoShell.permits('fitness');
   const food=tracker&&on('nutrition'),body=tracker&&on('weight'),photos=tracker&&on('photos');
-  const progress=on('progressTabs')&&(food||body||fit);
+  const progress=food||body||fit;
   const articles=[];
   function add(group,title,steps,links=[],photo){
    articles.push({group,title,steps:steps.filter(Boolean),links:links.filter(Boolean),photo});   // a feature that is off leaves no step
@@ -20,26 +12,26 @@ window.FitWiki=(()=>{
   add('Start here','Set up your phone',[
    'Sign in with the Google account on your invitation. Check what your coach turned on for you. Use Refresh access in the sync panel if an expected tab is missing.',
    'Use your existing Sheet link when reconnecting. If this is your first setup, create one Sheet and use the same link for both food and training. Wait for the first sync before logging.',
-   'Open More → Account → Install on this device. On a shared device, check the account before adding an entry.'
+   'Open More → Install the app. On a shared device, check the account before adding an entry.'
   ],[tracker&&['ctSetup','Food setup'],fit&&['fitSetup','Workout setup'],['install','Installation help']]);
   add('Start here','Change appearance and motion',[
    'System follows your device appearance. Your previous manual theme stays selected. Try Nebula Flight or Windblown Meadow in Background when available.',
-   'Open App settings to choose a theme and accent. Appearance choices apply on this device. Available controls depend on your access.',
+   'Open More → Appearance to choose a theme and accent. Appearance choices apply on this device. Available controls depend on your access.',
    'If moving backgrounds are enabled, choose a scene and try Subtle or Immersive. Choose Off for a still background. Your device’s reduced motion setting takes priority.'
-  ],[['prefs','App settings']]);
+  ],[['prefs','Appearance']]);
   if(tracker)add('Start here','Food and progress tour and common questions',[
    'Replay the short walkthrough or open the full help for food, check-ins and setup.'
   ],[['ctTour','Food and progress tour'],['ctHelp','Food and progress help']]);
-  if(fit&&on('progressionWizard')&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Choose a progression method',[
-   'Open More → My plan → Training program → Progression → Help me choose. Pick simple logging or feedback. Decide whether to schedule set increases or approve feedback adjustments.',
+  if(fit&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Choose a progression method',[
+   'Open More → Progression → Help me choose. Pick simple logging or feedback. Decide whether to schedule set increases or approve feedback adjustments.',
    'Review the proposal. Save progression applies it to the active program. Cancel leaves the existing method alone.'
   ]);
-  if(on('preferredLogin'))add('Troubleshooting','Repeated Google sign-in',[
+  add('Troubleshooting','Repeated Google sign-in',[
    'When the remembered account matches this installation, sign-in can suggest it. Google may still require confirmation. Use Choose Google account to select manually.',
    'Reconnect with the original Google account. Do not clear storage or switch accounts while you have unsynced work.'
   ]);
   if(fit&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Automatic progression and recovery',[
-   'Open More → Account settings → App settings → Progression or use My plan → Training program when available. Check the active program before changing its method.',
+   'Open More → Progression. Check the active program before changing its method.',
    'Standard uses the existing lift rules. Scheduled volume uses the saved set increases. Assisted needs approval. Automatic uses completed work and your answers to prepare next targets. Scheduled increases stay saved and do not stack on automatic lifts.',
    'Report recovery, reps left on your last working set, pump and workload. At Finish check each proposed change. Change any of them before saving. Skipping feedback is not a signal to increase.',
    'Specialization prioritizes muscles in automatic mode. Easy weeks and specialty lifts retain their own rules. For bodyweight movements only a positive added load can progress automatically. No assisted-load conversion.',
@@ -66,7 +58,7 @@ window.FitWiki=(()=>{
     'Clear all affects the unsaved entries on one exercise. Use Undo immediately if you cleared it by mistake.',
     'Tap Finish workout and review any missing sets. Check workout history after saving. Previewing a routine does not complete it.'
    ],[['workout','Open Workout'],['history','Workout history']]);
-   if(on('effortTargets'))add('Workout','How hard should I push?',[
+   add('Workout','How hard should I push?',[
     'Each exercise shows how many reps to stop short. The number drops through the build weeks: 3, 2, 1, then 0. Stopping 2 reps short means you could have done 2 more with good form.',
     'At 0, stop as soon as you cannot do another clean rep. Use safeties or a spotter for barbell presses and squats.',
     'In the easy week, stop at least 4 reps short. Programs started in version 2.7 or later also do about half the sets.'
@@ -76,16 +68,16 @@ window.FitWiki=(()=>{
     'Reps left starts at the number your week called for. Change it for any exercise that was easier or harder.',
     'The app shows the next target before you finish. Uncheck one to keep your current target.'
    ],[['workout','Open Workout']]);
-   if(on('editHistory'))add('Workout','Fix, delete or add a past workout',[
+   add('Workout','Fix, delete or add a past workout',[
     'Open Workout history and tap a workout. Choose Fix this workout to change weights, reps or sets. Records and Reports update at once.',
     'To log a day you missed, choose Add a missed workout. Pick the date and workout, fill in what you did, and say whether your program should move on.',
     'Your next target changes only when that was the lift\u2019s latest workout. A target you set by hand stays.',
     'Delete removes a workout from every phone and from your Google Sheet. Your next workout stays the same.'
    ],[['history','Workout history']]);
-   if(on('workoutDates'))add('Workout','Browse workout dates',[
+   add('Workout','Browse workout dates',[
     'Swipe across the workout or use the arrows. Tap the date to pick a day. Future previews are read-only. Return to Today before entering sets.',
     'Train today lets you choose a workout on a scheduled rest day. Your rotation advances when you save.',
-    on('recoveryGuide')&&'On a rest day choose the 5-minute stretch or 10-minute beginner yoga. Pause and resume the timer as needed. Recovery sessions do not advance the program.'
+    'On a rest day choose the 5-minute stretch or 10-minute beginner yoga. Pause and resume the timer as needed. Recovery sessions do not advance the program.'
    ].filter(Boolean),[['workout','Browse Workout']]);
    add('Workout','Why is today a rest day?',[
     'Training weekdays control which dates are training days. The rotation controls which routine comes next. Check the training days in program settings if these look wrong.',
@@ -97,7 +89,7 @@ window.FitWiki=(()=>{
    body&&'Use the weight and measurement fields for your readings. A seven-day mean uses only the weights you actually logged.',
    photos&&'For a progress photo, confirm the angle and date. Wait for Drive sync to finish before switching phones.'
   ].filter(Boolean),[['cut','Open check-ins']]);
-  if(progress&&food&&on('foodGraphs'))add('Progress','Read the calorie and protein graphs',[
+  if(progress&&food)add('Progress','Read the calorie and protein graphs',[
    'In Trends → Food, choose a time range. The solid line shows intake. The dotted line shows the calorie ceiling or protein minimum. Expand All values for exact numbers.',
    'An incomplete day can lower the average. A missing day leaves a gap. Check meal entries before changing your targets.'
   ],[['trends','Open Trends']],['chart-food','Calorie and protein charts with dashed target lines']);
@@ -107,7 +99,7 @@ window.FitWiki=(()=>{
    on('signalDepth')&&'Expanded Signals compares working sets, retained recovery answers and matched lifts. Coverage reflects logged days and lift count. It cannot tell you what caused a change.',
    on('signalRecovery')&&'Your recovery patterns compares your own check-in answers with your weekly sets for each muscle. Your answers are saved with each workout. It needs at least six answered weeks per muscle and never changes your program.'
   ]);
-  if(progress&&fit&&on('trainingGraphs'))add('Progress','Compare strength and volume',[
+  if(progress&&fit)add('Progress','Compare strength and volume',[
    'In Trends → Training, select the exercise and program. Top main set uses the highest load and then reps to break ties. For an unweighted bodyweight exercise, compare reps.',
    'Weekly volume adds load times reps, including drops. Check the first and last week for partial data before comparing.'
   ],[['trends','Open Trends']],['chart-training','Top main set and weekly volume with expandable values']);
@@ -116,27 +108,27 @@ window.FitWiki=(()=>{
    'Review the preview. Save PDF creates a printable report. Save CSV exports the full table for a spreadsheet. If downloads are enabled, look in your browser’s downloads. Keep personal copies private.'
   ],[['reports','Open Reports']],['reports','Combined progress report preview with Save PDF and Save CSV controls']);
   add('Troubleshooting','Sync failed or an entry is missing',[
-   'Check your Google account, connection, selected date and waiting counts. If signed out, sign in again with the same account. Pull down to refresh or choose Sync now in More.',
+   'Check your Google account, connection, selected date and waiting counts. If signed out, sign in again with the same account. Pull down to refresh or choose Sync in More.',
    'If a save was interrupted, check the log or history before entering it again. Keep this browser profile while uploads are waiting. Clearing storage or uninstalling can erase unsent entries.',
    'If the issue persists, report the app version, exact message, time and last action. Leave out personal information, photos and Sheet links.'
   ],[['sync','Check sync'],['report','Report a problem']]);
   if(on('reminders')&&(food||fit||body||photos))add('Start here','Choose phone reminders',[
-   'In the main app, open More → Account settings → App settings → Nutrition, progress and reminders. If you have workouts only, use More → Reminder settings. Allow notifications and send a test.',
+   'In the main app, open More → Reminders. Allow notifications and send a test.',
    (body||photos)&&'Choose your weigh-in days or progress photo schedule and set the local time.',
    fit&&'Missed workout checks the previous scheduled day at 8 AM by default. Sync after training so your phone can report it.',
    food&&'Upcoming phase sends a notice at 6 PM by default on the day before a saved phase change. Open the notice to review the new calories. Save any changes yourself.',
    'You can enable each available type and adjust its time. If you change phones, check these settings again.'
-  ].filter(Boolean),[['prefs','App settings']]);
+  ].filter(Boolean),[['prefs','Appearance']]);
   if(on('reminders')&&(body||photos||food||fit))add('Troubleshooting','Notifications missing or delayed',[
    'Check phone and browser permission, the reminder schedule, time zone, quiet hours and snooze. A completed check-in may suppress its reminder.',
    'Open the app online and sign in. In reminder settings, use Send a test and Check delivery. If a subscription has expired, reconnect on this phone. A delivery service accepting a message does not guarantee it appeared on the screen.'
-  ],[['prefs','App settings'],['sync','Check sync']]);
+  ],[['prefs','Appearance'],['sync','Check sync']]);
   add('Troubleshooting','Tabs disappeared or an update is waiting',[
    'Close any open dialog and dismiss the keyboard. Tap the app name to reopen navigation. Check your access and ask your coach about bottom navigation if the tabs stay hidden.',
    'Finish active edits and sync. Close all copies of the app, reopen online and check the version in More. Keep local storage intact.'
   ],[['updates','Check for updates'],['sync','Check sync']]);
-  if(fit&&on('customWizard'))add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
-  if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Coach tools → Support inbox. Review the report and mark it In progress or Resolved. Check Invites and activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
+  if(fit)add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
+  if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Support inbox. Review the report and mark it In progress or Resolved. Check Activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
   add('What’s new','Release history',[
    '2.5.2 • Look under More → Account settings for App settings and Sync now. Signals has its own page in Progress. Use Help me choose in Progression to review methods before saving.',
    '2.5.1 • Search starts at the top of More. Back moves one menu level. Return to Food to resume an edited quantity or custom food on this device. The separate demo is retired.',
@@ -159,11 +151,11 @@ window.FitWiki=(()=>{
     'In People & features, check the person’s email and current access. An invitation replaces the access they already have. Check the choices before you share the private link.',
     'If sign-in is in testing, check the Google test user list. Have the person sign in, connect the correct Sheet and confirm the first sync.',
     'Each switch saves on its own. Check each change before applying a preset. After an interrupted save or conflict, reopen the account and verify which changes were saved.'
-   ],[['people','People & features'],['invite','Invite a client'],['logs','Invites and activity log']]);
+   ],[['people','People & features'],['invite','Invite a client'],['logs','Activity log']]);
    add('Admin','Run automated QA checks',[
     'Finish any active edit. Run the available checks one at a time. If a check fails, record its name, the build and the steps leading up to the failure. Review the activity log before changing settings.',
     'These checks run in isolation. Verify real device notifications, account access and sync separately. Check permissions and the isolated checks switch if a test is unavailable.'
-   ],[tracker&&on('isolatedChecks')&&['ctChecks','Check food and progress'],fit&&on('isolatedChecks')&&['fitChecks','Check workouts'],['logs','Activity log']]);
+   ],[tracker&&['ctChecks','Check food and progress'],fit&&['fitChecks','Check workouts'],['logs','Activity log']]);
    for(const f of features){
     const defaults=f.adminDefault!==undefined?'Client '+(f.def?'on':'off')+' · Admin '+(f.adminDefault?'on':'off'):'Default '+(f.def?'on':'off');
     add('Feature flags',f.label,[f.description,defaults+' · '+f.key],[['people','People & features']]);
@@ -172,11 +164,6 @@ window.FitWiki=(()=>{
   }
   host.innerHTML='<div class="wiki"><button data-wiki-go="more">‹ More</button><h1>Help Center</h1><label for="wiki-search">Search the Help Center</label><input id="wiki-search" type="search" autocomplete="off" placeholder="Try sync, history or calories"><div class="wiki-topics" role="group" aria-label="Topics"></div><small role="status"></small><div id="wiki-results"></div></div>';
   const root=host.firstElementChild,search=root.querySelector('input'),results=root.querySelector('#wiki-results');
-  /* The settings list has no folders, so the directions are shorter. Old release notes stay as they were. */
-  if(on('settingsList')){
-   const say=t=>/^\d+\.\d+\.\d+ •/.test(t)?t:SHORTER.reduce((s,[a,b])=>s.replaceAll(a,b),t);
-   for(const a of articles){a.steps=a.steps.map(say);a.links=a.links.map(([k,l])=>[k,say(l)])}
-  }
   let topic='All';
   const make=(tag,parent,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
   const topics=['All',...new Set(articles.map(a=>a.group))].map(group=>{
