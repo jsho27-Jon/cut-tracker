@@ -1,0 +1,114 @@
+"""Isolated FitCo harness: static server + in-memory fake Google Sheets/Drive/push worker. Everything else is blocked."""
+import http.server,os,threading,functools,json,re,time,urllib.parse as U,sys
+from playwright.sync_api import sync_playwright
+PORT=int(os.environ.get('FITCO_TEST_PORT','8765'));B=f'http://127.0.0.1:{PORT}/';SID='FAKE-SHEET-ID-FOR-TESTS-ONLY-C';ROOT=None
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*a):pass
+    def do_GET(self):                      # adds a test hook to the copy sent to the browser. Files on disk are not changed
+        n=self.path.split('?')[0].lstrip('/')
+        if n not in('fitness.html','tracker.html'):return super().do_GET()
+        import os;d=open(os.path.join(self.directory,n),encoding='utf-8').read();a="\nwindow.TrackerBridge={" if n=='tracker.html' else "\naddEventListener('pagehide',persistEdits);\n"
+        assert d.count(a)==1;d=d.replace(a,"\nwindow.__t=c=>eval(c);"+a).encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
+class Srv(http.server.ThreadingHTTPServer): allow_reuse_address=True
+def serve(root=ROOT,port=PORT):
+    s=Srv(('127.0.0.1',port),functools.partial(H,directory=root));threading.Thread(target=s.serve_forever,daemon=True).start();return s
+def col(c):
+    n=0
+    for x in c:n=n*26+ord(x)-64
+    return n-1
+def rng(r):
+    m=re.match(r"^'?(.*?)'?!(.*)$",r)
+    if not m:return r.strip("'"),0,None,0,None
+    t,a=m[1],m[2];p=a.split(':');f=re.match(r'([A-Z]*)(\d*)',p[0]);e=re.match(r'([A-Z]*)(\d*)',p[1]) if len(p)>1 else f
+    return t,int(f[2] or 1)-1,(int(e[2])-1 if e[2] else None),(col(f[1]) if f[1] else 0),(col(e[1]) if e[1] else None)
+class Fake:
+    def __init__(s,email='beta.tester@example.com',flags=None,linked=True,revision=1):
+        s.email=email;s.tabs={};s.ids={};s.log=[];s.blocked=set();s.fail=None;s.delay=0;s.linked=linked
+        s.flags={'combined':True,'nutrition':True,'weight':True,'photos':True,'workouts':True} if flags is None else flags
+    def add(s,t):s.tabs.setdefault(t,[]);s.ids.setdefault(t,len(s.ids)+1);return {'addSheet':{'properties':{'title':t,'sheetId':s.ids[t]}}}
+    def get(s,r):
+        t,r0,r1,c0,c1=rng(r)
+        if t not in s.tabs:return None
+        rows=s.tabs[t][r0:(r1+1 if r1 is not None else None)]
+        out=[row[c0:(c1+1 if c1 is not None else None)] for row in rows]
+        while out and not any(v not in('',None) for v in out[-1]):out.pop()
+        return out
+    def put(s,r,vals):
+        t,r0,_,c0,_=rng(r);g=s.tabs[t]
+        for i,row in enumerate(vals):
+            while len(g)<=r0+i:g.append([])
+            while len(g[r0+i])<c0+len(row):g[r0+i].append('')
+            for j,v in enumerate(row):
+                if v is not None:g[r0+i][c0+j]=v
+    def handle(s,route):
+        q=route.request;u=q.url
+        if u.startswith((B,'blob:','data:')):return route.continue_()
+        p=U.urlsplit(u);qs=U.parse_qs(p.query);path=U.unquote(p.path);cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
+        ok=lambda o,c=200:route.fulfill(status=c,headers={**cors,'content-type':'application/json'},body=json.dumps(o))
+        if q.method=='GET' and path.endswith('/permissions'):return ok({'permissions':[]})
+        if q.method=='OPTIONS':return route.fulfill(status=204,headers=cors)
+        if p.netloc=='accounts.google.com':
+            return route.fulfill(content_type='text/javascript',body="window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken(){setTimeout(()=>o.callback({access_token:'synthetic-'+Math.random().toString(36).slice(2),expires_in:3600}),50)}}),revoke:(t,f)=>f&&f()}}};")
+        if p.netloc.startswith('fonts.'):return route.abort()
+        s.log.append((q.method,p.netloc+path,time.time()))
+        if s.delay:time.sleep(s.delay)
+        if s.fail:
+            f=s.fail(q,p,path)
+            if f=='abort':return route.abort()
+            if f:return ok({'error':'This request could not finish. Try again shortly.'} if 'fitco-push' in p.netloc else {'error':{'message':'synthetic failure'}},f)
+        if p.netloc=='www.googleapis.com':
+            if path.endswith('/about'):return ok({'user':{'emailAddress':s.email,'displayName':'Beta Tester'}})
+            if path.endswith('/files') and q.method=='POST':return ok({'id':SID})
+            if path.endswith('/files'):return ok({'files':[{'id':SID,'ownedByMe':True}] if getattr(s,'drive',False) and 'fitcoSetup' in U.unquote_plus(p.query) else []})
+            return ok({'id':'perm1'})
+        if p.netloc.startswith('fitco-push.'):
+            if path=='/me':return ok({'ok':True,'email':s.email,'name':'Beta Tester','flags':s.flags,'revision':1,'admin':False,'linked':s.linked,'sheet':getattr(s,'sheet',''),'profile':None})
+            if path=='/leave':s.left=getattr(s,'left',0)+1;return ok({'ok':True,'more':True,'cursor':'c'} if s.left==1 else {'ok':True})
+            return ok({'ok':True})
+        if p.netloc=='sheets.googleapis.com':
+            rest=path.split('/spreadsheets/')[1];m=re.match(r'[\w-]+(.*)$',rest,re.S);a=m[1];b=json.loads(q.post_data or '{}') if q.method!='GET' else {}
+            if a=='' :return ok({'spreadsheetId':SID,'sheets':[{'properties':{'title':t,'sheetId':s.ids[t]}} for t in s.tabs]})
+            if a==':batchUpdate':
+                rep=[]
+                for r in b['requests']:
+                    if 'addSheet' in r:rep.append(s.add(r['addSheet']['properties']['title']))
+                    elif 'deleteDimension' in r:
+                        d=r['deleteDimension']['range'];t=[k for k,v in s.ids.items() if v==d['sheetId']][0];del s.tabs[t][d['startIndex']:d['endIndex']];rep.append({})
+                    else:rep.append({})
+                return ok({'replies':rep})
+            if a=='/values:batchGet':
+                v=[(r,s.get(r)) for r in qs['ranges']]
+                if any(x is None for _,x in v):return ok({'error':{'message':'Unable to parse range'}},400)
+                return ok({'valueRanges':[{'range':r,**({'values':x} if x else {})} for r,x in v]})
+            if a=='/values:batchUpdate':
+                for d in b['data']:s.put(d['range'],d['values'])
+                return ok({})
+            if a=='/values:batchClear':
+                for r in b['ranges']:
+                    t,r0,r1,c0,c1=rng(r);del s.tabs[t][r0:]
+                return ok({})
+            r=a[len('/values/'):]
+            if r.endswith(':append'):
+                t=rng(r[:-7])[0];g=s.tabs[t];n=next((i for i,x in enumerate(g) if i and not any(c not in('',None) for c in x)),len(g));g[n:n]=b['values'];return ok({})
+            if q.method=='PUT':s.put(r,b['values']);return ok({})
+            v=s.get(r);return ok({'error':{'message':'Unable to parse range'}},400) if v is None else ok({'values':v} if v else {})
+        if 'openfoodfacts' in p.netloc:
+            P=getattr(s,'foods',None) or [{'code':'0012345678905','product_name':'Greek Yogurt Plain','brands':'Chobani','serving_size':'170 g (3/4 cup)','serving_quantity':170,'nutriments':{'proteins_100g':10,'carbohydrates_100g':3.5,'fat_100g':0,'fiber_100g':0,'energy-kcal_100g':54}},{'code':'0012345678906','product_name':'Lager Beer','brands':'Example','serving_size':'355 ml','serving_quantity':355,'nutriments':{'proteins_100g':0.5,'carbohydrates_100g':3.6,'fat_100g':0,'energy-kcal_100g':43}},{'code':'0012345678907','product_name':'Protein Bar','brands':'Example','nutriments':{'proteins_100g':20,'energy-kcal_100g':500}}]
+            return ok({'products':P,'status':1,'product':P[0]})
+        s.blocked.add(p.scheme+'://'+p.netloc);return route.abort()
+def seed(email,sheet=True):
+    o={'fitco_auth_token':{'t':'synthetic-token','exp':(time.time()+3500)*1000},'fitco_auth_consented':1}
+    if sheet:o['fitco-owner-v2']={'email':email,'id':SID}
+    js=''.join(f"localStorage.getItem({json.dumps(k)})??localStorage.setItem({json.dumps(k)},{json.dumps(json.dumps(v))});" for k,v in o.items())
+    if sheet:js+=f"localStorage.getItem('fitco-sheet-url')??localStorage.setItem('fitco-sheet-url','https://docs.google.com/spreadsheets/d/{SID}/edit');"
+    return "if(location.origin==='"+B[:-1]+"'&&!location.search.includes('checks')&&!sessionStorage.seeded){sessionStorage.seeded=1;"+js+"}"
+def context(b,fake,w=412,h=915,sheet=True,auth=True,**k):
+    k.setdefault('service_workers','block')
+    c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2 if w<900 else 1,is_mobile=w<900,has_touch=w<1100,timezone_id='America/Chicago',**k)
+    c.route('**/*',fake.handle)
+    if auth:c.add_init_script(seed(fake.email,sheet))
+    return c
+def launch(p):
+    import os
+    exe=os.environ.get('CHROME') or next((x for x in ('/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') if os.path.exists(x)),None)
+    return p.chromium.launch(executable_path=exe,args=['--no-sandbox'])

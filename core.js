@@ -5,7 +5,7 @@ window.FitcoCore = (()=>{
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
     return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
   }
-  async function createSheet(token,name){
+  async function createSheet(token,name,findOnly=false){
     const root=window.FITCO_EMBED?parent:window;
     const email=await root.FitcoGuard.identity(token);
     const marker=await digest('fitco-setup-v1:'+email), key='fitco-create-'+marker;
@@ -21,13 +21,17 @@ window.FitcoCore = (()=>{
       if(!r.ok)throw Error('Drive could not confirm setup. Check Drive and retry. '+r.status);
       const j=await r.json();check();return j;
     }
-    async function create(){
-      const mimeType='application/vnd.google-apps.spreadsheet';
+    const mimeType='application/vnd.google-apps.spreadsheet';
+    async function search(){
       const q="trashed=false and mimeType='"+mimeType+"' and appProperties has { key='fitcoSetup' and value='"+marker+"' }";
       const result=await api('?'+new URLSearchParams({q,fields:'nextPageToken,incompleteSearch,files(id,ownedByMe)',pageSize:2}));
       const files=result.files||[];
       if(result.nextPageToken||result.incompleteSearch||files.length>1||files.some(f=>!f.ownedByMe))throw Error('Check Drive and paste the correct Sheet link.');
-      let id=files[0]?.id;
+      return files[0]?.id;
+    }
+    if(findOnly){const id=await search();return id?'https://docs.google.com/spreadsheets/d/'+id+'/edit':''}
+    async function create(){
+      let id=await search();
       if(!id){
         if(FitcoFlags.me()?.linked)throw Error('This account already has a Sheet. Paste its link instead of creating another.');
         if(localStorage.getItem(key))throw Error('A previous setup may still be finishing. Retry shortly or paste the Sheet link from Drive.');
@@ -41,7 +45,9 @@ window.FitcoCore = (()=>{
     }
     return navigator.locks? navigator.locks.request(key,create):create();
   }
-  return Object.freeze({createSheet,digest});
+  /* The Sheet this account set up before, or ''. Never creates anything. */
+  const findSheet=token=>createSheet(token,'',true);
+  return Object.freeze({createSheet,findSheet,digest});
 })();
 
 /* 2.3.3 · Shared polish for the shell and both engines (each switch is a feature flag):
@@ -94,12 +100,44 @@ window.FitcoPolish = (() => {
       (document.head || document.documentElement).appendChild(st);
     } else if (st) st.remove();
   }
+  /* Screen readers: connect each visible label to the field beside it. */
+  function nameFields(root) {
+    (root || document).querySelectorAll('label.f:not([for])').forEach((label, i) => {
+      const box = label.nextElementSibling, field = box?.matches?.('input,select,textarea') ? box : box?.querySelector?.('input:not([type=hidden]),select,textarea');
+      if (!field || label.contains(field)) return;
+      if (!field.id) field.id = 'field-' + Date.now().toString(36) + '-' + i;
+      label.htmlFor = field.id;
+    });
+  }
+  const nameSoon = new MutationObserver(() => { if (nameSoon.wait) return; nameSoon.wait = true; requestAnimationFrame(() => { nameSoon.wait = false; nameFields(); }); });
   function apply() {
+    nameFields(); nameSoon.observe(document.documentElement, { childList: true, subtree: true });
     taps(); press();
     if (on('alphaLists')) { sortAll(); observer.observe(document.documentElement, { childList: true, subtree: true }); }
     else observer.disconnect();
   }
   const start = () => { apply(); addEventListener('fitco-flags', apply); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start);
-  return Object.freeze({ apply, sortSelect, sortable, sortAll });
+  return Object.freeze({ apply, nameFields, sortSelect, sortable, sortAll });
+})();
+
+/* What this person agreed to, kept per account on this device. Nothing is shared or sent before a clear yes. */
+window.FitcoConsent=(()=>{
+  const K='fitco-consent',who=()=>window.FitcoFlags?.me()?.email||'';
+  const get=()=>{try{const x=JSON.parse(localStorage.getItem(K));return x?.email===who()?x:{}}catch{return {}}};
+  const save=x=>localStorage.setItem(K,JSON.stringify({...get(),...x,email:who(),at:Date.now()}));
+  const boxes=p=>'<label class="consent"><input type="checkbox" id="'+p+'Adult"'+(get().adult?' checked':'')+'> <span>I am 18 or older and I have read the <a href="privacy.html" target="_blank" rel="noopener">privacy page</a>.</span></label>'+
+    (window.FitcoFlags?.isAdmin()?'':'<label class="consent"><input type="checkbox" id="'+p+'Coach"'+(get().coach?' checked':'')+'> <span>Optional: share my Sheet with my coach. They can see my weight, measurements, food and workouts, but cannot change them.</span></label>');
+  /* Returns a message if something is missing, otherwise saves the choices. */
+  function read(p,root=document){
+    if(window.FITCO_QA)return '';
+    if(!root.querySelector('#'+p+'Adult')?.checked)return 'Confirm you are 18 or older and have read the privacy page.';
+    save({adult:1,coach:root.querySelector('#'+p+'Coach')?.checked?1:0});return '';
+  }
+  async function photo(ask){
+    if(window.FITCO_QA||get().photo)return true;
+    const ok=await ask('Send this photo to Google Gemini?','Gemini reads the photo and sends back the numbers. Google may keep it, use it to improve its products, and have people review it. Do not send photos of people, names or documents. You can always enter the numbers yourself. Your choice is remembered on this phone.','Send photo',false);
+    if(ok)save({photo:1});return ok;
+  }
+  return Object.freeze({get,save,boxes,read,photo,coach:()=>!!get().coach});
 })();

@@ -10,7 +10,9 @@ window.FITCO_FEATURES = (() => {
   group('fitness','compactExerciseCards Compact workout cards',{def:true});
   group('fitness','inlineExerciseFeedback Exercise check-ins during workout',{def:true});
   group('fitness','workoutClock Workout duration timer',{def:false});
+  group('fitness','progressionModels Volume Climb and Power + Size',{def:false});
   group('fitness','progressionWizard Progression setup wizard');
+  group('fitness','guidedProgressionV2 Guided progression setup',{def:false});
   group('tracker','preferredLogin Preferred Google account');
   group('tracker','menuReturn Stable menu navigation');
   group('tracker','hideInstalledInstall Hide redundant install option');
@@ -20,6 +22,7 @@ window.FITCO_FEATURES = (() => {
   group('tracker','workoutRotation Workout greeting choices');
   group('tracker','singleCalories One calorie total');
   group('tracker','signalDepth Expanded Signals',{def:false,adminDefault:true});
+  group('tracker','signalRecovery Recovery patterns in Signals',{def:false,adminDefault:true});
   group('tracker','signalLink Compact Today insight');
   group('tracker','signalPreview Personal Signals preview',{def:false,adminDefault:true});
   group('tracker','essentialMode Essential mode',{def:false});
@@ -300,10 +303,12 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "safeControls": "Lets long actions wrap and keeps buttons reachable in narrow screens and dialogs.",
   "sharedLayout": "Uses grouped settings-style rows, spacing and controls across More, admin, dialogs, food and workouts. Includes the training program shortcut in My plan. Module permissions stay unchanged.",
   "adaptiveTraining": "Offers an optional feedback-based progression method in workout settings. Existing progression stays selected until you switch.",
+  "guidedProgressionV2": "Shows all four existing progression methods and a step-by-step unsaved settings review. No change to progression calculations. Requires the existing progression wizard.",
   "progressionWizard": "Adds Help me choose to Progression. Reviews a suggested training method before you save. Requires progression access.",
   "preferredLogin": "Use the verified account as a hint on sign-in. Google controls when authorization is required. Signing out clears the preference.",
   "inlineExerciseFeedback": "For feedback-based progression, log recovery before the exercise and reps left, pump and workload right after its main sets. Finish only asks for unanswered feedback; skipping still holds targets as before.",
   "compactExerciseCards": "Shows Target and Last once, groups drop sets, and moves secondary actions into More. Recovery and Notes stay available. Does not change workout saves, targets, or progression.",
+  "progressionModels": "Adds the Volume Climb and Power + Size progression models and their two programs. Turning it off returns lifts to standard progression at their last targets.",
   "workoutClock": "Optional stopwatch for today’s workout. Saves elapsed time in workout history on this device. Does not change the rest countdown, training rotation or Sheets sync.",
   "hideInstalledInstall": "Hides Install on this device when FitCo is opened from its installed app icon. Keeps install help in browser mode.",
   "menuReturn": "Nests App settings and Sync now inside More and keeps the menu behind connection panels. Back restores the previous menu without opening Progress.",
@@ -312,6 +317,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   "signalOutlook": "Adds local forward-looking checks to Expanded Signals. Uses available logs and does not change targets.",
   "workoutRotation": "Choose which times use workout greetings on scheduled days and rotate custom messages. Other greetings stay intact.",
   "singleCalories": "Hides the duplicate Calories row when a gauge already shows the total and target. Other macros stay visible.",
+  "signalRecovery": "Adds personal recovery patterns to Signals. Compares each person's own check-in answers with their weekly sets. Needs Signals and saved check-ins. Shows patterns only and never changes a program.",
   "signalDepth": "Private beta for deeper weekly comparisons. Uses logged nutrition, repeated weighted lifts, main sets and retained recovery answers. Requires Signals and both modules. No billing or automatic plan changes.",
   "signalLink": "Shows one short insight on Today and links to the full graphs in Progress when Check-ins is available. Does not remove exports or lift comparisons.",
   "signalPreview": "Only the primary admin can see this. Repeats the last seven days in three labeled preview columns until Signals has real comparisons. No records are written.",

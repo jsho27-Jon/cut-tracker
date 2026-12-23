@@ -49,7 +49,7 @@ html[data-centered] button,html[data-centered] button.action{text-align:center;a
 html[data-centered] button.action:after{display:none}
 .folder details{padding:12px 15px;margin:8px 0}.folder summary{line-height:2}
 .shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px}
-.shortcuts button.action{margin:0}.sig{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
+.shortcuts button.action{margin:0}.sig-bars small{font-size:11px;white-space:nowrap}.sig{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
 .sig p{margin:8px 0}.sig-bars{display:flex;gap:4px;align-items:end;overflow:auto;margin:10px 0}.sig-bars span{display:grid;justify-items:center;flex:1;min-width:34px;font-size:12px}.sig-bars i{width:75%}
 .targets{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
 .targets div{background:var(--bg);padding:8px 11px;border-radius:12px}.targets strong{font-size:14px}

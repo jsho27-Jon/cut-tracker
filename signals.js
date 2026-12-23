@@ -271,5 +271,61 @@ window.TrainingSignals=(()=>{
      '<small>Repeated examples cannot establish a trend. The first strength estimate is indexed to 100.</small>';
    return html(result,true,false,false,lead);
  }
- return {series,html,advice,preview,insight,summary,deep,outlook,example};
+ // Recovery patterns for one person, from their own answers only. Plain counts, so every number can be checked.
+ // An answer is "flagged" when it says still sore, or too much workload. A missing answer is never counted as recovered.
+ function patterns(today,sessions){
+   const now=Date.parse(today+'T00:00:00Z');
+   if(!Number.isFinite(now))return null;
+   const end=now-((new Date(now).getUTCDay()+6)%7)*DAY,LOOK=26;
+   const weeks=Array.from({length:LOOK},(_,i)=>({from:key(end-(LOOK-i)*7*DAY),answers:0,flagged:0,muscles:new Map()}));
+   const lifts=new Map();
+   for(const s of sessions||[]){
+     const i=LOOK+Math.floor((Date.parse(s.day+'T00:00:00Z')-end)/(7*DAY)),w=weeks[i];
+     if(!w||s.easy)continue;   // finished weeks only. Easy weeks are meant to feel easy
+     const muscle=name=>{if(!w.muscles.has(name))w.muscles.set(name,{sets:0,answers:0,flagged:0});return w.muscles.get(name)};
+     const about=new Map();
+     for(const x of s.sets||[])if(x.k==='m'&&+x.r>0&&x.m){muscle(x.m).sets++;about.set(x.ex,x)}
+     const count=(name,bad)=>{const m=muscle(name);for(const o of [w,m]){o.answers++;if(bad)o.flagged++}};
+     for(const [ex,a] of Object.entries(s.answers||{})){
+       const x=about.get(ex);if(!x||!Array.isArray(a)||a.length!==4||!a.every(Number.isInteger))continue;
+       const bad=a[2]===2||a[3]===2,l=lifts.get(ex)||{name:x.name,answers:0,flagged:0};
+       count(x.m,bad);l.name=x.name;l.answers++;if(bad)l.flagged++;lifts.set(ex,l);
+     }
+     for(const [name,v] of Object.entries(s.checkin||{}))if(v>=1&&v<=4&&w.muscles.has(name))count(name,+v===4);
+   }
+   const share=o=>o.answers?o.flagged/o.answers:0,total=list=>list.reduce((a,m)=>({answers:a.answers+m.answers,flagged:a.flagged+m.flagged}),{answers:0,flagged:0});
+   const muscles=[];
+   for(const name of new Set(weeks.flatMap(w=>[...w.muscles.keys()]))){
+     const list=weeks.map(w=>w.muscles.get(name)).filter(m=>m?.answers&&m.sets);
+     // Split this person's own weeks into fewer and more sets, as evenly as possible. Need 3 weeks and 4 answers each side.
+     let best=null;
+     for(const cut of new Set(list.map(m=>m.sets))){
+       const low=list.filter(m=>m.sets<=cut),high=list.filter(m=>m.sets>cut);
+       if(low.length<3||high.length<3||total(low).answers<4||total(high).answers<4)continue;
+       const gap=Math.abs(low.length-high.length);if(!best||gap<best.gap)best={gap,low,high};
+     }
+     if(!best){if(list.length)muscles.push({name,weeks:list.length});continue}
+     const side=l=>({min:Math.min(...l.map(m=>m.sets)),max:Math.max(...l.map(m=>m.sets)),...total(l)}),low=side(best.low),high=side(best.high),diff=share(high)-share(low);
+     muscles.push({name,weeks:list.length,low,high,link:diff>=.25?'more':diff<=-.25?'fewer':'none'});
+   }
+   const all=total(weeks);
+   return {...all,weeks:weeks.slice(-8).map(w=>({from:w.from,answers:w.answers,flagged:w.flagged})),answered:weeks.filter(w=>w.answers).length,
+     muscles:muscles.sort((a,b)=>Number(!!b.low)-Number(!!a.low)||b.weeks-a.weeks||a.name.localeCompare(b.name)),
+     lifts:[...lifts.values()].filter(l=>l.answers>=4&&share(l)>=.5).sort((a,b)=>share(b)-share(a)||b.answers-a.answers).slice(0,3)};
+ }
+ function recovery(today,sessions){
+   const p=patterns(today,sessions);if(!p)return '';
+   const safe=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+   const head='<section class="sig" id="signal-recovery"><h2>Your recovery patterns</h2>',foot='<small>From your own answers over the last 26 finished weeks. Other things can cause a pattern, such as sleep or food. Your program stays the same.</small></section>';
+   if(!p.answers)return head+'<p>No check-in answers in a finished week yet. Answer the recovery questions with your workouts and your patterns will build here. If you never see the questions, your progression setting may not use them.</p></section>';
+   const range=s=>(s.min===s.max?s.min:s.min+' to '+s.max)+(s.max===1?' set':' sets'),ready=p.muscles.filter(m=>m.low),waiting=p.muscles.filter(m=>!m.low);
+   const said={more:'You reported soreness or too much work more often in your higher-set weeks.',fewer:'You reported soreness or too much work less often in your higher-set weeks.',none:'No clear link between sets and how you recovered.'};
+   let h=head+'<p><b>'+p.flagged+' of '+p.answers+'</b> check-in'+(p.answers===1?'':'s')+' said still sore or too much work.</p>';
+   h+='<div class="sig-row"><b>Flagged check-ins by week</b><div class="sig-bars">'+p.weeks.map(w=>'<span><strong>'+(w.answers?w.flagged+'/'+w.answers:'–')+'</strong><i style="height:'+(w.answers?Math.round(w.flagged/w.answers*56):0)+'px;background:#f0a15b"></i><small>'+Number(w.from.slice(5,7))+'/'+Number(w.from.slice(8))+'</small></span>').join('')+'</div></div>';
+   h+=ready.map(m=>'<p><b>'+safe(m.name)+'</b><br>'+range(m.low)+' a week: '+m.low.flagged+' of '+m.low.answers+' flagged<br>'+range(m.high)+' a week: '+m.high.flagged+' of '+m.high.answers+' flagged<br><small>'+said[m.link]+'</small></p>').join('');
+   if(p.lifts.length)h+='<p><b>Flagged at least half the time</b></p>'+p.lifts.map(l=>'<p class="sig-lift"><span>'+safe(l.name)+'</span><b>'+l.flagged+' of '+l.answers+'</b></p>').join('');
+   if(waiting.length)h+='<details><summary>Still learning · '+waiting.length+'</summary><p>Comparing sets needs at least six answered weeks, with some lower and some higher.</p>'+waiting.map(m=>'<p class="sig-lift"><span>'+safe(m.name)+'</span><b>'+m.weeks+' week'+(m.weeks===1?'':'s')+'</b></p>').join('')+'</details>';
+   return h+foot;
+ }
+ return {series,html,advice,preview,insight,summary,deep,outlook,example,patterns,recovery};
 })();

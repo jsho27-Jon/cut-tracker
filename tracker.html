@@ -13,9 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png?v=8a1">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=8a1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="fonts.css" rel="stylesheet">
 <script>/* Theme: shared by both FitCo apps on this phone (same site). Follow system unless overridden. */
 (function(){var t='dark';try{t=localStorage.getItem('fitco-theme')||(window.FitcoFlags?.on('systemTheme')===false?'dark':'auto')}catch(e){}
 var m=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(t==='light'?'light':'dark');
@@ -31,7 +29,8 @@ document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElemen
 <script src="tracker-store.js"></script>
 <script src="tracker-checkins.js"></script>
 <script src="tracker-setup.js"></script>
-<style>
+<style>.sheet:focus{outline:none}.consent{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:15px;line-height:1.4}.consent input{width:24px;height:24px;flex:none;margin:0}.consent a{color:inherit;text-decoration:underline}
+
 :root{
   --blue:#2f6fb3; --blue-deep:#183a6b; --olive:#6b7f2a; --olive-deep:#3d4a17; --olive-soft:#a3b45a;
   --ink:#13210f; --ink-soft:#43523a; --bg1:#d9e6f5; --bg2:#e3e9cc;
@@ -62,7 +61,7 @@ header.top{position:sticky;top:0;z-index:20;padding:calc(10px + env(safe-area-in
 /* Compact sync status: small, one short word or two, full detail in its tooltip and in Admin. */
 .toprow .pill{font-size:12px;padding:4px 10px;min-height:30px;max-width:30vw;box-shadow:none;flex:none}
 .toprow .icon-btn{width:38px;height:38px;font-size:18px}
-.pill{border:none;border-radius:999px;font:600 14px var(--font);padding:9px 14px;min-height:40px;cursor:pointer;
+.pill{border:none;border-radius:999px;font:600 14px var(--font);padding:9px 14px;min-height:44px;cursor:pointer;
   color:var(--ink);background:var(--glass-strong);border:1px solid var(--glass-border);box-shadow:var(--shadow);white-space:nowrap;max-width:62vw;overflow:hidden;text-overflow:ellipsis}
 .pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:#fff;background:var(--bad)}
 .icon-btn{border:none;background:var(--glass-strong);border:1px solid var(--glass-border);color:var(--ink);width:44px;height:44px;border-radius:50%;
@@ -84,7 +83,7 @@ main{padding:4px 14px 30px;max-width:640px;margin:0 auto}
 .btn.big{min-height:56px;font-size:17px;width:100%}
 .btn.soft{background:var(--glass-strong);color:var(--ink);border:1px solid rgba(47,111,179,.25);box-shadow:none}
 .btn.danger{background:var(--bad)}
-.btn.sm{min-height:40px;padding:0 14px;font-size:14px}
+.btn.sm{min-height:44px;padding:0 14px;font-size:14px}
 .btn:disabled{opacity:.5}
 .datebar{display:flex;align-items:center;gap:8px;padding:6px;border-radius:999px}
 .datebar .d{flex:1;text-align:center;font-weight:600;line-height:1.15;position:relative}
@@ -160,7 +159,7 @@ input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--blue);box-sh
 .grid2 label.f{margin-top:12px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.chip{border:1px solid var(--glass-border);background:var(--glass-strong);color:var(--ink);border-radius:999px;min-height:40px;min-width:48px;padding:0 12px;font:600 15px var(--font);cursor:pointer}
+.chip{border:1px solid var(--glass-border);background:var(--glass-strong);color:var(--ink);border-radius:999px;min-height:44px;min-width:48px;padding:0 12px;font:600 15px var(--font);cursor:pointer}
 .chip.on{background:linear-gradient(135deg,var(--blue),var(--olive));color:#fff;border-color:transparent}
 .preview{margin-top:12px;padding:12px;border-radius:14px;background:rgba(47,111,179,.1);font-weight:600}
 .sheet-wrap{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center}
@@ -406,13 +405,13 @@ const SCHEMA = {
   Settings: { key: 'key', cols: ['key', 'value'] },
   Phases: { key: 'id', cols: ['id', 'phase', 'startDate', 'kcal', 'kcalHigh', 'proteinMin', 'proteinMax', 'carbs', 'fat', 'note'] },
   Daily: { key: 'date', cols: ['date', 'weight', 'waist', 'bodyFat', 'updatedAt'] },
-  FoodEntries: { key: 'id', cols: ['id', 'day', 'meal', 'foodId', 'name', 'brand', 'grams', 'servings', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'canned', 'photoId', 'bookingId', 'clientRequestId', 'createdAt', 'updatedAt'] },
+  FoodEntries: { key: 'id', cols: ['id', 'day', 'meal', 'foodId', 'name', 'brand', 'grams', 'servings', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'canned', 'photoId', 'bookingId', 'clientRequestId', 'createdAt', 'updatedAt', 'kcal100'] },
   Foods: { key: 'id', cols: ['id', 'name', 'brand', 'barcode', 'p100', 'c100', 'f100', 'fib100', 'kcal100', 'servingLabel', 'servingGrams', 'favorite', 'custom', 'canned', 'source', 'lastUsed', 'createdAt', 'updatedAt'] },
   FoodPhotos: { key: 'id', cols: ['id', 'day', 'meal', 'status', 'entryId', 'requestedAt', 'createdAt', 'image', 'note'], lazy: 'image' },
   Workouts: { key: 'date', cols: ['date', 'completed', 'mainSetsDone', 'dropsSkipped', 'session'] },
   AnchorLifts: { key: 'id', cols: ['id', 'name', 'weight', 'reps', 'date'] },
   PhotoCheckins: { key: 'date', cols: ['date', 'frontUrl', 'sideUrl', 'backUrl', 'frontId', 'sideId', 'backId', 'updatedAt'] },
-  Bookings: { key: 'id', cols: ['id', 'foodId', 'name', 'brand', 'meal', 'grams', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'canned', 'startDate', 'endDate', 'days', 'skipDates', 'createdAt'] },
+  Bookings: { key: 'id', cols: ['id', 'foodId', 'name', 'brand', 'meal', 'grams', 'unit', 'servingLabel', 'servingGrams', 'p100', 'c100', 'f100', 'fib100', 'canned', 'startDate', 'endDate', 'days', 'skipDates', 'createdAt', 'kcal100'] },
   Checklist: { key: 'date', cols: ['date', 'creatine'] }
 };
 const DATE_KEYED = new Set(['Daily', 'Workouts', 'PhotoCheckins', 'Checklist']);
@@ -430,6 +429,9 @@ const DEFAULTS = {
   fiber_g: '30',
   rem_weigh_on: '1', rem_weigh_time: '07:00', rem_weigh_days: '0,1,2,3,4,5,6', rem_photo_on: '1', rem_photo_time: '08:00', rem_skip_done: '1'
 };
+/* The defaults above include the owner's own body and targets. Nobody else ever sees or inherits these. */
+const PERSONAL = new Set(['start_weight', 'start_bodyfat', 'goal_low', 'goal_high', 'training_days', 'maintenance_days',
+  ...['cut', 'maintenance', 'bulk', 'minicut'].flatMap((p) => ['kcal', 'kcal_high', 'protein_min', 'protein_max', 'carbs', 'fat'].map((k) => p + '_' + k))]);
 const LS_DB = 'ct_db_v1', LS_Q = 'ct_queue_v1', LS_META = 'ct_meta_v1', LS_DRAFT = 'ct_drafts_v1';
 const reminderOnly=!!window.FITCO_EMBED&&new URLSearchParams(location.search).get('reminders')==='1';
 const reminderOwner=FitcoFlags.me()?.email;
@@ -467,7 +469,7 @@ function isSynced(tab, key) { return !!(META.synced[tab] && META.synced[tab][key
 function setSynced(tab, key, v) { META.synced[tab] = META.synced[tab] || {}; if (v) META.synced[tab][key] = 1; else delete META.synced[tab][key]; }
 
 function S(key) { const r = T('Settings')[key];
-  if(!r && !window.FITCO_QA && !FitcoFlags.isAdmin() && ownSheet() && FitcoFlags.on('clientProfiles') && ['start_weight','start_bodyfat','goal_low','goal_high','maintenance_days','training_days'].includes(key))return key==='training_days'?'none':'';
+  if(PERSONAL.has(key) && !window.FITCO_QA && !FitcoFlags.isAdmin()){const own=r&&r.value!=null?String(r.value):'';return own||(key==='training_days'?'none':'')}
    return r && r.value !== '' && r.value != null ? String(r.value) : (DEFAULTS[key] ?? ''); }
 function SN(key) { return num(S(key)); }
 
@@ -500,14 +502,12 @@ function pendingKeys(tab) { return new Set(QUEUE.filter((q) => q.tab === tab).ma
    Broker mode: the FitCo Worker keeps the refresh token; FitcoAuth.ensure() fetches a fresh 1-hour
    access token with a plain request (no pop-up, no tap), so refresh / reopen / background never sign
    him out. The upload queue is untouched: if sign-in is ever needed, changes wait on the phone. */
-const CONFIGURED = !!(CFG.GOOGLE_CLIENT_ID && !/PASTE/.test(CFG.GOOGLE_CLIENT_ID) && CFG.SHEET_URL && !/PASTE/.test(CFG.SHEET_URL));
-/* Per-user sheet: a link saved on this phone (Admin › Google Sheet) wins; otherwise the sheet in
-   config.js. That is how one install serves a second person with their own sheet. */
+const CONFIGURED = !!(CFG.GOOGLE_CLIENT_ID && !/PASTE/.test(CFG.GOOGLE_CLIENT_ID));
+/* The link of this person's own Sheet, saved on this phone. There is no default Sheet. */
 const LS_SHEET_URL = 'ct_sheet_url_v1';
 function sharedSheet() { try { return (localStorage.getItem('fitco-sheet-url') || '').trim(); } catch (e) { return ''; } }
 function ownSheet() { const u = loadJSON(LS_SHEET_URL); return (typeof u === 'string' && u.trim()) ? u.trim() : sharedSheet(); }
-/* This phone's own sheet (set in Admin or by "Set up for a new person"), shared with the Fitness app; else config.js. */
-function sheetUrl() { return ownSheet() || (CFG.SHEET_URL || ''); }
+function sheetUrl() { return ownSheet(); }
 function parseSheetId(u) { const m = String(u || '').match(/\/d\/([a-zA-Z0-9-_]+)/); return m ? m[1] : (/^[a-zA-Z0-9-_]{20,}$/.test(String(u || '').trim()) ? String(u).trim() : ''); }
 function SHEET_ID() { return parseSheetId(sheetUrl()); }
 const FA = window.FitcoAuth;
@@ -584,11 +584,18 @@ async function ensureSetup() {
 }
 function toCell(v) { if (v === true) return 'TRUE'; if (v === false) return 'FALSE'; if (v == null) return ''; return typeof v === 'number' ? String(r1(v * 10) / 10) : String(v); }
 function rowFor(tab, rec) { return SHEETMETA[tab].headers.map((h) => (SCHEMA[tab].cols.includes(h) ? toCell(rec[h]) : null)); }
-async function keyMap(tab) {
-  const hi = SHEETMETA[tab].headers.indexOf(SCHEMA[tab].key); const L = colL(hi);
+const keyText = (tab, v) => (DATE_KEYED.has(tab) ? normDate(v) : String(v ?? ''));
+const keyAt = (tab) => SHEETMETA[tab].headers.indexOf(SCHEMA[tab].key);
+const lastCol = (tab) => colL(SHEETMETA[tab].headers.length - 1);
+/* The ID in every row, top to bottom. The first one is row 2. */
+async function keyCells(tab) {
+  const L = colL(keyAt(tab));
   const r = await gfetch(SHEETS + SHEET_ID() + '/values/' + encodeURIComponent(`${q(tab)}!${L}2:${L}`), {}, 10000);
-  const map = {}; (r.values || []).forEach((row, i) => { const k = DATE_KEYED.has(tab) ? normDate(row[0]) : String(row[0] ?? ''); if (k && !map[k]) map[k] = i + 2; });
-  return map;
+  return (r.values || []).map((row) => keyText(tab, row[0]) || '');
+}
+async function readRanges(tab, ranges) {
+  const r = await gfetch(SHEETS + SHEET_ID() + '/values:batchGet?valueRenderOption=FORMATTED_VALUE&' + ranges.map((x) => 'ranges=' + encodeURIComponent(`${q(tab)}!${x}`)).join('&'), {}, 12000);
+  return ranges.map((x, i) => (r.valueRanges[i] || {}).values || []);
 }
 // All FoodPhotos writes pass through here, even old offline and batch jobs.
 async function sheetRow(tab, rec, existing){
@@ -603,24 +610,91 @@ async function sheetRow(tab, rec, existing){
   if(row.some(v=>String(v??'').length>50000))throw Error('Photo details exceed the cell limit. Review this entry.');
   return row;
 }
-async function sheetUpsert(tab, rec) {
-  const key = keyOf(tab, rec); const map = await keyMap(tab); const row = await sheetRow(tab,rec,map[key]>0);
-  const last = colL(SHEETMETA[tab].headers.length - 1);
-  if (map[key]) {
-    await gfetch(SHEETS + SHEET_ID() + '/values/' + encodeURIComponent(`${q(tab)}!A${map[key]}:${last}${map[key]}`) + '?valueInputOption=RAW',
-      { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [row] }) });
-  } else {
-    await gfetch(SHEETS + SHEET_ID() + '/values/' + encodeURIComponent(`${q(tab)}!A1:${last}1`) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [row.map((c) => (c == null ? '' : c))] }) });
+/* ---- changing rows safely ----
+   Google Sheets can only write to a row number. If an older app version removes a row at that moment, every row
+   below it moves up and the write lands on the next entry. So each change copies the rows around it, writes, looks
+   again, and puts back any entry it hit. The copy stays on this phone until that is done, so closing the app
+   halfway loses nothing. Rows are emptied, never removed, so this version never moves anyone else's rows. */
+const LS_RESCUE = 'ct_rescue_v1', NEAR = 12;
+function emptyRow(tab) {
+  const heads = SHEETMETA[tab].headers, at = keyAt(tab), mark = heads.findIndex((h, i) => i !== at && SCHEMA[tab].cols.includes(h));
+  return heads.map((h, i) => (!SCHEMA[tab].cols.includes(h) ? null : i === mark ? '(removed)' : ''));
+}
+async function addSheetRows(tab, rows) {
+  await gfetch(SHEETS + SHEET_ID() + '/values/' + encodeURIComponent(`${q(tab)}!A1:${lastCol(tab)}1`) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: rows.map((row) => row.map((c) => (c == null ? '' : c))) }) }, 30000);
+}
+async function rowsAround(tab, at) {
+  const spans = [];
+  for (const n of [...at].sort((a, b) => a - b)) { const s = spans[spans.length - 1]; if (s && n <= s[1] + 1) s[1] = n + NEAR; else spans.push([n, n + NEAR]); }
+  if (spans.length > 25) spans.splice(0, spans.length, [spans[0][0], spans[spans.length - 1][1]]);
+  const got = await readRanges(tab, spans.map(([a, b]) => `A${a}:${lastCol(tab)}${b}`));
+  return got.flatMap((rows, i) => rows.map((row, n) => [spans[i][0] + n, row]));
+}
+/* Compares the Sheet with the copy, puts back what was hit, and says whether every change landed on its own row. */
+async function checkRows({ tab, near, wrote }) {
+  const heads = SHEETMETA[tab].headers, at = keyAt(tab), K = colL(at), M = colL(emptyRow(tab).indexOf('(removed)'));
+  const [ids, marks] = await readRanges(tab, [`${K}2:${K}`, `${M}2:${M}`]), after = ids.map((row) => keyText(tab, row[0]) || '');
+  const rows = new Map(), before = new Map(), lost = new Map(), ours = new Set(wrote.map((w) => w[0])); let landed = true;
+  after.forEach((k, i) => { if (k) rows.set(k, [...(rows.get(k) || []), i + 2]); });
+  for (const [n, row] of near) { const k = keyText(tab, row[at]); if (k) before.set(n, k); }
+  const stayed = (n) => before.has(n) && (rows.get(before.get(n)) || [])[0] === n, alive = (n) => before.has(n) && rows.has(before.get(n));
+  /* An emptied row shows another device removed that entry, unless the emptied row could be one of ours or an older one that moved. */
+  const mark = emptyRow(tab).indexOf('(removed)'), clear = wrote.every((w) => w[2]) && !near.some(([, row]) => row[mark] === '(removed)' && !row[at]);
+  for (const [key, row, kept] of wrote) {
+    const copies = rows.get(key) || [], old = kept ? copies.slice(0, -1) : copies;           // our entry's earlier copy, if it moved up
+    if (kept ? copies.length !== 1 || copies[0] !== row : copies.length) landed = false;
+    for (let n = row + 1; n <= row + NEAR; n++) {
+      const k = before.get(n); if (!k || rows.has(k) || ours.has(k)) continue;               // only entries that went missing
+      if (old.length) { if (kept && n !== row + copies[copies.length - 1] - old[0]) continue; }
+      else {
+        let below = n + 1; while (below <= n + NEAR && !alive(below)) below++;
+        let between = false; for (let m = row + 1; m < n; m++) between = between || stayed(m);
+        if (between || stayed(below)) continue;                                             // nothing moved at our row: removed on purpose elsewhere
+        if (clear && !alive(below) && String((marks[n - 2] || [])[0] ?? '') === '(removed)') continue;
+      }
+      lost.set(k, near.find((x) => x[0] === n)[1]);
+    }
   }
+  if (lost.size) await addSheetRows(tab, [...lost.values()].map((row) => heads.map((h, i) => row[i] ?? '')));
+  return landed;
 }
-async function sheetDelete(tab, key) {
-  const map = await keyMap(tab); const r = map[key];
-  if (!r) return 'already-gone';
-  await gfetch(SHEETS + SHEET_ID() + ':batchUpdate', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId: SHEETMETA[tab].sheetId, dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }] }) });
-  return 'deleted';
+async function finishRescue() {
+  const job = loadJSON(LS_RESCUE); if (!job) return;
+  if (job.sheet === SHEET_ID() && SCHEMA[job.tab]) await checkRows(job);
+  localStorage.removeItem(LS_RESCUE);
 }
+/* entries: ID → the record to save, or null to remove it. Says whether any of them was already in the Sheet. */
+async function changeRows(tab, entries) {
+  await finishRescue();
+  let found = false;
+  for (let turn = 0; turn < 5; turn++) {
+    if (turn) await sleep(150 * turn + Math.random() * 300);
+    const at = new Map(), writes = [];
+    (await keyCells(tab)).forEach((k, i) => { if (entries.has(k)) at.set(k, [...(at.get(k) || []), i + 2]); });
+    for (const [k, list] of at) for (const n of list) {                                     // a second copy of one entry is emptied
+      const rec = n === list[list.length - 1] ? entries.get(k) : null;
+      writes.push({ key: k, row: n, kept: !!rec, values: rec ? await sheetRow(tab, rec, true) : emptyRow(tab) });
+    }
+    if (writes.length) {
+      found = true;
+      const near = await rowsAround(tab, writes.map((w) => w.row)), now = new Map(near);
+      if (writes.some((w) => keyText(tab, (now.get(w.row) || [])[keyAt(tab)]) !== w.key)) continue;   // rows moved since we looked
+      const job = { sheet: SHEET_ID(), tab, near, wrote: writes.map((w) => [w.key, w.row, w.kept]) };
+      try { localStorage.setItem(LS_RESCUE, JSON.stringify(job)); } catch (e) {}
+      await gfetch(SHEETS + SHEET_ID() + '/values:batchUpdate', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ valueInputOption: 'RAW', data: writes.map((w) => ({ range: `${q(tab)}!A${w.row}:${lastCol(tab)}${w.row}`, values: [w.values] })) }) }, 30000);
+      const landed = await checkRows(job); localStorage.removeItem(LS_RESCUE);
+      if (!landed) continue;
+    }
+    const fresh = []; for (const [k, rec] of entries) if (rec && !at.has(k)) fresh.push(await sheetRow(tab, rec, false));
+    if (fresh.length) await addSheetRows(tab, fresh);
+    return found;
+  }
+  throw new NetError('Another device was saving at the same moment. This will retry.', 'server');
+}
+const sheetUpsert = (tab, rec) => changeRows(tab, new Map([[keyOf(tab, rec), rec]]));
+const sheetDelete = async (tab, key) => (await changeRows(tab, new Map([[key, null]])) ? 'deleted' : 'already-gone');
 async function sheetReadAll(light) {
   const tabs = Object.keys(SCHEMA); const ranges = []; const plan = [];
   for (const t of tabs) {
@@ -659,10 +733,10 @@ async function sheetReadAll(light) {
 }
 async function fetchPhotoImage(id) {
   await ensureSetup();
-  const map = await keyMap('FoodPhotos'); const r = map[id]; if (!r) return null;
-  const L = colL(SHEETMETA.FoodPhotos.headers.indexOf('image'));
-  const res = await gfetch(SHEETS + SHEET_ID() + '/values/' + encodeURIComponent(`${q('FoodPhotos')}!${L}${r}`), {}, 12000);
-  return ((res.values || [[]])[0] || [])[0] || null;
+  const r = (await keyCells('FoodPhotos')).lastIndexOf(id) + 2; if (r < 2) return null;
+  const K = colL(keyAt('FoodPhotos')), L = colL(SHEETMETA.FoodPhotos.headers.indexOf('image'));
+  const [own, image] = await readRanges('FoodPhotos', [`${K}${r}`, `${L}${r}`]);
+  return (own[0] || [])[0] === id ? (image[0] || [])[0] || null : null;
 }
 /* Drive (progress photos) */
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
@@ -760,7 +834,7 @@ async function performOp(op) {
   if (op.kind === 'drive-delete') return driveDelete(op.fileId);
   return 'unknown';
 }
-/* Several upserts to one tab go up together: one id-column read, one batchUpdate, one append.
+/* Several upserts to one tab go up together.
    Collection stops at a delete on the same tab, so order of delete → re-create is kept. */
 function takeBatch(first) {
   if (first.kind !== 'upsert') return [first];
@@ -774,17 +848,8 @@ function takeBatch(first) {
 }
 async function performBatch(ops) {
   await ensureSetup();
-  const tab = ops[0].tab; const map = await keyMap(tab); const last = colL(SHEETMETA[tab].headers.length - 1);
-  const updates = [], appends = [];
-  for (const op of ops) {
-    const rec = T(tab)[op.key]; if (!rec) continue;
-    const row = await sheetRow(tab,rec,map[op.key]>0);
-    if (map[op.key] > 0) updates.push({ range: `${q(tab)}!A${map[op.key]}:${last}${map[op.key]}`, values: [row] });
-    else if (map[op.key] !== -1) { appends.push(row.map((c) => (c == null ? '' : c))); map[op.key] = -1; }
-  }
-  if (updates.length) await gfetch(SHEETS + SHEET_ID() + '/values:batchUpdate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valueInputOption: 'RAW', data: updates }) }, 30000);
-  if (appends.length) await gfetch(SHEETS + SHEET_ID() + '/values/' + encodeURIComponent(`${q(tab)}!A1:${last}1`) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: appends }) }, 30000);
+  const tab = ops[0].tab, entries = new Map(ops.filter((op) => T(tab)[op.key]).map((op) => [op.key, T(tab)[op.key]]));
+  if (entries.size) await changeRows(tab, entries);
   for (const op of ops) if (T(tab)[op.key]) setSynced(tab, op.key, true);
 }
 async function flush() {
@@ -898,11 +963,23 @@ function kcalPer100(p, c, f, fib) {
   const fiber = Math.min(fb, c);                                       // guard bad labels (fiber > carbs)
   return 4 * p + 4 * (c - fiber) + 9 * f + 2 * fiber;                  // fiber-adjusted
 }
+/* Calories printed on the label win over calories worked out from macros. That matters for alcohol, sugar alcohols and
+   listings with missing nutrients. Older foods have no printed value, so their numbers do not change. */
+function listedKcal(x) { const k = num(x?.kcal100), c = kcalPer100(x?.p100, x?.c100, x?.f100, x?.fib100); return k != null && k >= 0 && k <= 900 && Math.abs(k - c) > .06 ? k : null; }
+function foodKcal(x) { return listedKcal(x) ?? kcalPer100(x.p100, x.c100, x.f100, x.fib100); }
+function foodWarnings(x) {
+  const out = [], names = { p100: 'protein', c100: 'carbs', f100: 'fat' }, gone = (x.missing || []).map((k) => names[k]);
+  if (gone.length) out.push(`This listing has no ${gone.join(' or ')} value. Check the label.`);
+  const k = listedKcal(x), c = kcalPer100(x.p100, x.c100, x.f100, x.fib100);
+  if (k != null && Math.abs(k - c) > Math.max(15, k * .2)) out.push(`Listed at ${fmt(k)} kcal per 100 g, but its macros add up to ${fmt(c)}. Using the listed calories.`);
+  if (k == null && gone.length) out.push('Calories may be too low.');
+  return out;
+}
 function recompute(e) {
   const g = num(e.grams) || 0, k = g / 100;
   e.protein = r1((num(e.p100) || 0) * k); e.carbs = r1((num(e.c100) || 0) * k); e.fat = r1((num(e.f100) || 0) * k);
   e.fiber = num(e.fib100) == null ? '' : r1(num(e.fib100) * k);
-  e.kcal = r1(kcalPer100(e.p100, e.c100, e.f100, e.fib100) * k);
+  e.kcal = r1(foodKcal(e) * k);
   const sg = num(e.servingGrams); e.servings = sg ? r1((g / sg) * 100) / 100 : '';
   return e;
 }
@@ -1037,11 +1114,12 @@ function miniCutCheck(ph, ws, anchor) {
 function entriesFor(day, meal) { return Object.values(T('FoodEntries')).filter((e) => e.day === day && (!meal || e.meal === meal)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))); }
 function photosFor(day, meal) { return Object.values(T('FoodPhotos')).filter((p) => p.day === day && (!meal || p.meal === meal)); }
 function totals(list) { const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }; for (const e of list) for (const k of Object.keys(t)) t[k] += num(e[k]) || 0; return t; }
-function snapshotFrom(food) { return { foodId: food.id || '', name: food.name, brand: food.brand || brandOf(food), servingLabel: food.servingLabel || '', servingGrams: food.servingGrams || '', p100: food.p100, c100: food.c100, f100: food.f100, fib100: food.fib100 ?? '', canned: !!bool(food.canned) }; }
+function snapshotFrom(food) { return { foodId: food.id || '', name: food.name, brand: food.brand || brandOf(food), servingLabel: food.servingLabel || '', servingGrams: food.servingGrams || '', p100: food.p100, c100: food.c100, f100: food.f100, fib100: food.fib100 ?? '', kcal100: listedKcal(food) ?? '', canned: !!bool(food.canned) }; }
 function saveFoodToLibrary(food) {
   const id = food.id || (food.barcode ? 'off_' + food.barcode : uid('f'));
   const existing = T('Foods')[id];
-  const rec = Object.assign({}, existing || {}, food, { id, kcal100: r1(kcalPer100(food.p100, food.c100, food.f100, food.fib100)), updatedAt: nowIso() });
+  const rec = Object.assign({}, existing || {}, food, { id, kcal100: r1(foodKcal(food)), updatedAt: nowIso() });
+  delete rec.missing;
   rec.createdAt = rec.createdAt || nowIso();
   if (existing) { rec.favorite = existing.favorite; rec.custom = existing.custom; }
   return putRec('Foods', rec);
@@ -1083,7 +1161,7 @@ const CT = {
     if (ch.grams != null) { const g = num(ch.grams); if (!(g > 0)) throw new Error('Enter an amount above zero.'); n.grams = r1(g); }
     if (ch.unit != null) n.unit = ch.unit;
     if (ch.meal && MEAL_NAME[ch.meal]) n.meal = ch.meal;
-    for (const k of ['p100', 'c100', 'f100', 'fib100']) if (ch[k] !== undefined) n[k] = ch[k];
+    for (const k of ['p100', 'c100', 'f100', 'fib100', 'kcal100']) if (ch[k] !== undefined) n[k] = ch[k];
     n.updatedAt = nowIso(); recompute(n); putRec('FoodEntries', n);
     return { status: 'ok', entry: n, message: 'Saved ✓' };
   },
@@ -1226,7 +1304,7 @@ const CT = {
     if (start <= b.startDate) delRec('Bookings', b.id); else putRec('Bookings', Object.assign({}, b, { endDate: addDays(start, -1) }));
     const rec = Object.assign({ id: uid('bk'), meal: b.meal, grams: num(src.grams), unit: src.unit || '', startDate: start, endDate: b.endDate, days: b.days || 'all',
       skipDates: src.day >= start && src.day <= b.endDate ? src.day : '', createdAt: nowIso() },
-      snapshotFrom({ id: src.foodId, name: src.name, brand: brandOf(src), servingLabel: src.servingLabel, servingGrams: src.servingGrams, p100: src.p100, c100: src.c100, f100: src.f100, fib100: src.fib100, canned: src.canned }));
+      snapshotFrom({ id: src.foodId, name: src.name, brand: brandOf(src), servingLabel: src.servingLabel, servingGrams: src.servingGrams, p100: src.p100, c100: src.c100, f100: src.f100, fib100: src.fib100, kcal100: src.kcal100, canned: src.canned }));
     putRec('Bookings', rec); materializeAll();
     return { status: 'ok', booking: rec, removed, message: `Swapped ${b.name} → ${rec.name} (${amountText(rec)}) from ${shortDate(start)} ✓` };
   },
@@ -1243,7 +1321,7 @@ const CT = {
         const rec = {}; for (const c of SCHEMA[t].cols) if (raw[c] !== undefined && raw[c] !== null) rec[c] = raw[c];
         for (const c of ['day', 'date', 'startDate', 'endDate']) if (rec[c]) rec[c] = normDate(rec[c]);
         if (t === 'FoodEntries') { if (!MEAL_NAME[rec.meal] || !(num(rec.grams) > 0)) { skipped++; continue; } recompute(rec); }
-        if (t === 'Foods') rec.kcal100 = r1(kcalPer100(rec.p100, rec.c100, rec.f100, rec.fib100));
+        if (t === 'Foods') rec.kcal100 = r1(foodKcal(rec));
         if (t === 'FoodPhotos' && rec.image && rec.image.length > 45000) rec.image = await resizeToDataUrl(dataUrlToBlob(rec.image), 320, 0.6, 45000);
         const key = keyOf(t, rec); if (!key) { skipped++; continue; }
         if (DATE_KEYED.has(t)) rec[SCHEMA[t].key] = key;
@@ -1294,7 +1372,7 @@ function materializeBookings(day) {
     if (!bookingApplies(b, day)) continue;
     const id = `bk_${b.id}_${day}`; if (T('FoodEntries')[id]) continue;
     const e = { id, day, meal: b.meal, foodId: b.foodId, name: b.name, brand: brandOf(b), grams: num(b.grams), unit: b.unit || '', servingLabel: b.servingLabel || '', servingGrams: b.servingGrams || '',
-      p100: b.p100, c100: b.c100, f100: b.f100, fib100: b.fib100 ?? '', canned: b.canned, photoId: '', bookingId: b.id, clientRequestId: id, createdAt: nowIso(), updatedAt: nowIso() };
+      p100: b.p100, c100: b.c100, f100: b.f100, fib100: b.fib100 ?? '', kcal100: b.kcal100 ?? '', canned: b.canned, photoId: '', bookingId: b.id, clientRequestId: id, createdAt: nowIso(), updatedAt: nowIso() };
     recompute(e); T('FoodEntries')[id] = e; enqueue({ kind: 'upsert', tab: 'FoodEntries', key: id }); made++;
   }
   if (made) persist();
@@ -1312,7 +1390,10 @@ function skipBookingDate(bookingId, day) {
 function offToFood(p) {
   const n = p.nutriments || {}; const code = String(p.code || p._id || '');
   const p100 = num(n.proteins_100g), c100 = num(n.carbohydrates_100g), f100 = num(n.fat_100g);
-  if (p100 == null && c100 == null && f100 == null) return null;
+  let kcal = num(n['energy-kcal_100g']) ?? (num(n['energy-kj_100g'] ?? n.energy_100g) != null ? r1(num(n['energy-kj_100g'] ?? n.energy_100g) / 4.184) : null);
+  if (!(kcal > 0 && kcal <= 900) && !(kcal === 0 && kcalPer100(p100, c100, f100) < 5)) kcal = null;      // not believable: work it out instead
+  if (p100 == null && c100 == null && f100 == null && kcal == null) return null;
+  const missing = Object.entries({ p100, c100, f100 }).filter(([, v]) => v == null).map(([k]) => k);
   let servingLabel = '', servingGrams = '';
   if (p.serving_size) {
     const label = String(p.serving_size).replace(/\(.*?\)/g, '').trim(); const gq = num(p.serving_quantity);
@@ -1321,7 +1402,7 @@ function offToFood(p) {
     if (!servingLabel) servingGrams = '';
   }
   return { id: code ? 'off_' + code : uid('f'), source: 'off', barcode: code, name: (p.product_name || p.generic_name || 'Unnamed product').trim(), brand: (p.brands || '').split(',')[0].trim(),
-    p100: p100 ?? 0, c100: c100 ?? 0, f100: f100 ?? 0, fib100: num(n.fiber_100g) ?? '', servingLabel, servingGrams, canned: false };
+    p100: p100 ?? 0, c100: c100 ?? 0, f100: f100 ?? 0, fib100: num(n.fiber_100g) ?? '', kcal100: kcal ?? '', ...(missing.length ? { missing } : {}), servingLabel, servingGrams, canned: false };
 }
 async function offFetch(url) {
   let last;
@@ -1367,7 +1448,7 @@ async function startScanner(video, onCode) {
       tick(); return;
     } catch (e) { /* fall through to ZXing */ }
   }
-  await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+  await loadScript('zxing.min.js');
   if(state.stopped)return;
   const reader = new ZXing.BrowserMultiFormatReader(); state.zx = reader;
   reader.decodeFromVideoElementContinuously(video, (res) => { if (res && !state.stopped) onCode(res.getText()); });
@@ -1411,6 +1492,7 @@ function aiRead(...args){return FoodKit.track(()=>realAiRead(...args))}
 async function realAiRead(kind, fileOrUrl, hint) {
   if (!FitcoFlags.on('scanBudget') || !FitcoFlags.on('photoRead') || FitcoFlags.aiMode() === 'manual') { const e = new Error('Photo reading is off.'); e.notSetUp = true; throw e; }
   if (!aiBase()) { const e = new Error('Photo reading isn\'t set up yet.'); e.notSetUp = true; throw e; }
+  if (!(await FitcoConsent.photo(confirmBox))) throw new Error('Photo not sent. You can enter the numbers yourself.');
   const image = typeof fileOrUrl === 'string' ? fileOrUrl : await resizeToDataUrl(fileOrUrl, 1280, 0.8, 1400000);
   const r = await withTimeout((signal) => fetch(aiBase() + '/read-photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token:FA.token(),kind, image, hint: String(hint || '').slice(0, 120) }), signal }), 120000);   // 1.6.1: the Worker gives up at ~80 s; this used to cut it off at 60
   const j = await r.json().catch(() => ({}));
@@ -1557,7 +1639,7 @@ function render() {
   else if (UI.tab === 'cut') { v.innerHTML = fatalHtml() + title('Progress') + `<div class="checkin-btns"><button class="btn big" data-act="goWeighin">Weigh in</button><button class="btn big" data-act="takePhoto">Take photo</button></div>` + remindersHtml() + `<div id="cutCards">${viewCut()}</div>`; if(TrackerSetupFlow.module('photos'))hydrateCheckinThumbs(); }
   else if(UI.tab==='diet')v.innerHTML=fatalHtml()+(FitcoFlags.on('phaseShortcut')&&FitcoFlags.on('nutrition')&&!FitcoFlags.on('essentialMode')?title('Phase &amp; targets')+phasePanels(currentPhase()):'Open Food to review your current plan.');
   else if(UI.tab==='notifications')v.innerHTML=fatalHtml()+title('Notifications')+remindersAdminHtml();
-  else v.innerHTML = fatalHtml() + title('Admin') + viewAdmin();
+  else v.innerHTML = fatalHtml() + title(FitcoFlags.isAdmin() ? 'Admin' : 'Food settings') + viewAdmin();
   Checkins.decorate(v);
   if(UI.tab==='cut'&&window.FITCO_EMBED&&!(FitcoFlags.on('signalSpace')&&FitcoFlags.on('progressTabs'))&&FitcoFlags.on('signals')){
     $('#cutCards').insertAdjacentHTML('beforebegin',parent.FitcoShell.signals(true));
@@ -1645,8 +1727,8 @@ function viewCut() {
   h += `<section class="card glass chart" data-card="trend" data-title="Weight trend"><h2>Weight trend</h2>${chartSvg()}</section>`;
   const wd = DRAFTS['w.date'] || todayStr();
   h += `<section class="card glass" id="weighin" data-card="weighin" data-title="Weigh-in"><h2>Weigh-in</h2><p class="muted small">Weigh daily, fasted. Waist at the navel, weekly.</p>
-    <div class="grid2"><div><label class="f">Date</label><input class="in" type="date" data-draft="w.date" value="${wd}"></div><div class="full"><label class="f">Weight (lb)</label><input class="in" inputmode="decimal" data-draft="w.weight" id="wWeight" placeholder="159.0"></div></div>
-    <div class="grid2"><div><label class="f">Waist (in, optional)</label><input class="in" inputmode="decimal" data-draft="w.waist" placeholder="30.5"></div><div><label class="f">Body fat % (optional)</label><input class="in" inputmode="decimal" data-draft="w.bf" placeholder="13"></div></div>
+    <div class="grid2"><div><label class="f">Date</label><input class="in" type="date" data-draft="w.date" value="${wd}"></div><div class="full"><label class="f">Weight (lb)</label><input class="in" inputmode="decimal" data-draft="w.weight" id="wWeight" placeholder=""></div></div>
+    <div class="grid2"><div><label class="f">Waist (in, optional)</label><input class="in" inputmode="decimal" data-draft="w.waist" placeholder="Optional"></div><div><label class="f">Body fat % (optional)</label><input class="in" inputmode="decimal" data-draft="w.bf" placeholder=""></div></div>
     <button class="btn big mt" data-act="saveWeigh">Save weigh-in</button>
     <div class="mt">${weights().slice(-10).reverse().map((w) => `<div class="list-row"><div class="grow"><b>${r1(w.w)} lb${w.waist != null ? ` · ${r1(w.waist)} in` : ''}${w.bf != null ? ` · ${r1(w.bf)}%` : ''}</b><span class="muted small">${longDate(w.date)}</span></div><button class="btn soft sm" data-act="delWeigh" data-date="${w.date}">Delete</button></div>`).join('') || '<p class="muted">No weigh-ins yet.</p>'}</div></section>`;
   h += `<section class="card glass" data-card="plan" data-title="Plan"><h2>Plan</h2>${planSummary()}</section>`;
@@ -1799,7 +1881,7 @@ function phasePanels(cur){
 function viewAdmin() {
   const failed = QUEUE.filter((o) => o.failed); const pend = CT.listpendingfoodphotos(); const bks = CT.listbookings(); const cf = CT.listcustomfoods();
   const cur = currentPhase();
-  let h = `<section class="card glass mt"><h2>Admin</h2>
+  let h = `<section class="card glass mt"><h2>${FitcoFlags.isAdmin() ? 'Admin' : 'Food settings'}</h2>
     <div class="kv"><span>App version</span><b id="verText">${esc(APP_VERSION)}</b></div>
     <div class="kv"><span>Last sync</span><b>${META.lastSync ? new Date(META.lastSync).toLocaleString() : 'never'}</b></div>
     <div class="kv"><span>Waiting to upload</span><b>${QUEUE.length}</b></div>
@@ -1825,7 +1907,7 @@ function viewAdmin() {
   h += `<section class="card glass"><h2>Bookings (${bks.length})</h2><p class="muted small">Book a food from its amount screen (“Book this on a schedule”). Unbooking removes future days only.</p>
     ${bks.map((b) => `<div class="list-row"><div class="grow"><b>${esc(b.name)} · ${esc(amountText(b))}</b><span class="muted small">${brandOf(b) ? esc(brandOf(b)) + ' · ' : ''}${MEAL_NAME[b.meal]} · ${shortDate(b.startDate)}–${shortDate(b.endDate)} · ${b.days === 'all' ? 'every day' : b.days === 'training' ? 'training days' : b.days === 'rest' ? 'rest days' : 'days ' + esc(b.days)}</span></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn soft sm" data-act="swapBooking" data-id="${b.id}">Swap food</button><button class="btn soft sm" data-act="unbook" data-id="${b.id}">Unbook</button></div></div>`).join('') || '<p class="muted">No bookings.</p>'}</section>`;
   h += `<section class="card glass"><h2>Custom foods (${cf.length})</h2><button class="btn sm" data-act="newCustom">+ New custom food</button>
-    ${cf.map((f) => `<div class="list-row"><div class="grow"><b>${esc(f.name)}</b><span class="muted small">per 100 g: ${fmt(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)}${f.servingLabel ? ` · ${esc(f.servingLabel)} = ${esc(f.servingGrams)} g` : ''}</span></div><button class="btn soft sm" data-act="editCustom" data-id="${f.id}">Edit</button></div>`).join('')}</section>`;
+    ${cf.map((f) => `<div class="list-row"><div class="grow"><b>${esc(f.name)}</b><span class="muted small">per 100 g: ${fmt(foodKcal(f))} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)}${f.servingLabel ? ` · ${esc(f.servingLabel)} = ${esc(f.servingGrams)} g` : ''}</span></div><button class="btn soft sm" data-act="editCustom" data-id="${f.id}">Edit</button></div>`).join('')}</section>`;
   h += `<section class="card glass"><h2>Your data</h2><p class="muted small">Export everything (entries, foods, settings, bookings…) as JSON.</p>
     <div class="row wrap"><button class="btn sm" data-act="exportJson">Download JSON</button><button class="btn soft sm" data-act="copyJson">Copy JSON</button><label class="btn soft sm" style="display:inline-flex;align-items:center">Import JSON<input type="file" accept="application/json,.json" class="hidden" data-act-change="importJson"></label></div></section>`;
   return h;
@@ -1839,6 +1921,11 @@ function viewAdmin() {
    taken from carbs. Nothing changes until you tap Apply. Cut / mini cut use the stall_slow / stall_fast
    pace settings; bulk aims for 0.25–0.5 lb/week gained; maintenance holds within ±0.5 lb/week. */
 function lastCheckin(d) { const r = remSettings().photo; if (!r.anchor) return null; let n = daysBetween(r.anchor, d); if (n < 0) return null; return addDays(r.anchor, n - (n % r.every)); }
+const MIN_KCAL = Number(CFG.MIN_KCAL) > 0 ? Number(CFG.MIN_KCAL) : 1200, WARN_KCAL = Math.max(MIN_KCAL, Number(CFG.WARN_KCAL) || 1500);
+/* Whole grams can land 2 kcal either side of the number a person typed, so compare in steps of 5. */
+const kcalUnder = (k, limit) => k != null && Math.round(k / 5) * 5 < limit;
+const kcalBlocked = (...all) => all.some((k) => kcalUnder(k, MIN_KCAL)) ? `The lowest target you can save is ${fmt(MIN_KCAL)} kcal a day. If you think you need less, talk with a doctor or dietitian.` : '';
+const lowKcal = (k) => kcalUnder(k, WARN_KCAL) && !confirm(`${fmt(k)} kcal a day is low for most adults. Check with a doctor or dietitian before eating this little. Use this target anyway?`);
 function smartSuggestion() {
   const today = todayStr(), ci = lastCheckin(today); if (!ci || S('smart_done') === ci) return null;
   const s = computeStats(), ph = s.phase, t = settingsTargets(ph.phase);
@@ -1867,6 +1954,8 @@ function smartSuggestion() {
     else why = `Your weight is steady (${r1(-lossWk)} lb/week). Hold.`;
   }
   let newCarbs = Math.max(50, Math.round((t.carbs + change / 4) / 5) * 5);
+  /* Never suggest a cut below the warning level (config.js, WARN_KCAL). */
+  if (change < 0 && kcalUnder(macroKcal(t.proteinMin, newCarbs, t.fat), WARN_KCAL)) { change = 0; newCarbs = t.carbs; why += ` A cut would go below ${fmt(WARN_KCAL)} kcal a day, so none is suggested. For a lower target, talk with a doctor or dietitian.`; }
   if (change && newCarbs === t.carbs) { change = 0; why += ' Carbs are already at the 50 g floor, so no carb change is suggested.'; }
   return { ...base, change, why, newCarbs, newKcal: macroKcal(t.proteinMin, newCarbs, t.fat) };
 }
@@ -1950,9 +2039,13 @@ function openSheet(title, body, onMount) {
     }
     w.addEventListener('input', () => { w.dataset.edited='1'; });
   }
-  document.body.appendChild(w); SHEETSTACK.push(w); addTodayBtns(w); if (onMount) onMount(w); return w;
+  w.opener = document.activeElement; $('.sheet', w).tabIndex = -1; $('.sheet', w).setAttribute('aria-modal', 'true');
+  document.body.appendChild(w); SHEETSTACK.push(w); addTodayBtns(w); if (onMount) onMount(w);
+  if (!w.contains(document.activeElement)) $('.sheet', w).focus({ preventScroll: true });
+  return w;
 }
-function closeSheet() { const w = SHEETSTACK.pop(); if (w) w.remove(); if (!SHEETSTACK.some((s) => s.querySelector('video'))) stopScanner(); if (UI.pendingRender && !SHEETSTACK.length) softRender(); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && SHEETSTACK.length && !document.querySelector('dialog[open]')) { e.preventDefault(); closeSheet(); } });
+function closeSheet() { const w = SHEETSTACK.pop(); if (w) { w.remove(); if (w.opener?.isConnected) w.opener.focus({ preventScroll: true }); } if (!SHEETSTACK.some((s) => s.querySelector('video'))) stopScanner(); if (UI.pendingRender && !SHEETSTACK.length) softRender(); }
 function closeAllSheets() { while (SHEETSTACK.length) closeSheet(); }
 // Tab changes dismiss transient choices. Retain edited amount/custom forms only
 // in the active frame, scoped to their original person, Sheet and food date.
@@ -2155,20 +2248,24 @@ function openAdd(meal) {
   if(!quick)setTimeout(() => input.focus(), 250);
 }
 let STASH = {}; function stash(list) { for (const f of list) STASH[f.id] = f; }
-function resList(list) { return list.map((f) => `<div class="res" data-act="pickFood" data-id="${esc(f.id)}"><div class="grow"><b>${esc(f.name)}</b><span class="muted small">${esc(f.brand || '')}${f.brand ? ' · ' : ''}${fmt(kcalPer100(f.p100, f.c100, f.f100, f.fib100))} kcal/100 g · P ${r1(f.p100)}${bool(f.custom) ? ' · custom' : ''}</span></div>${T('Foods')[f.id] ? `<button class="star" data-act="fav" data-id="${esc(f.id)}" aria-label="Favorite">${bool(f.favorite) ? '★' : '☆'}</button>` : ''}</div>`).join(''); }
+function resList(list) { return list.map((f) => `<div class="res" data-act="pickFood" data-id="${esc(f.id)}"><div class="grow"><b>${esc(f.name)}</b><span class="muted small">${esc(f.brand || '')}${f.brand ? ' · ' : ''}${foodWarnings(f).length ? '⚠ ' : ''}${fmt(foodKcal(f))} kcal/100 g · P ${r1(f.p100)}${bool(f.custom) ? ' · custom' : ''}</span></div>${T('Foods')[f.id] ? `<button class="star" data-act="fav" data-id="${esc(f.id)}" aria-label="Favorite">${bool(f.favorite) ? '★' : '☆'}</button>` : ''}</div>`).join(''); }
 function resSection(title, list) { stash(list); return `<div class="res-sec">${title}</div>` + (list.length ? resList(list) : '<p class="muted small">No matches in your foods.</p>'); }
 function renderQuick(w) { const qf = CT.listquickfoods(); $('#results', w).innerHTML = FoodKit.quick(w.dataset.meal)+(qf.favorites.length ? resSection('Favorites', qf.favorites) : '') + (qf.recent.length ? resSection('Recent', qf.recent) : '') + resSection('My custom foods', qf.custom); }
 function sheetMeal(el) { const w = el.closest('.sheet-wrap'); return (w && w.dataset.meal) || 'breakfast'; }
 
 /* Amount panel – add (with optional booking) or edit an existing entry. No calorie field anywhere. */
 function openAmount(src, opts) {
+  /* A serving such as "355 ml" starts at 355, not at 1 ml. */
+  const wholeServing = (unit) => { const s = parseServing(src.servingLabel); return src.servingLabel && unit === s.unit && /^(ml|milliliter|millilitre|cl|l|liter|litre)$/.test(unit) ? s.qty : 1; };
   const isEdit = !!opts.entry; const e = opts.entry; const units = unitOptions(src);
   const defUnit = (e && e.unit && units.find((u) => u.unit === e.unit)) || units[0];
-  const initQty = e ? (num(e.grams) / defUnit.gPer) : opts.grams>0 ? opts.grams/defUnit.gPer : 1;
+  const initQty = e ? (num(e.grams) / defUnit.gPer) : opts.grams>0 ? opts.grams/defUnit.gPer : wholeServing(defUnit.unit);
+  const chipBase = () => wholeServing($('#unit', w)?.value);
   const crid = uid('cr'); // generated once per panel: retries reuse it, so a log can never double up
-  const per = `per 100 g: ${fmt(kcalPer100(src.p100, src.c100, src.f100, src.fib100))} kcal · P ${r1(src.p100)} · C ${r1(src.c100)} · F ${r1(src.f100)}${num(src.fib100) != null ? ` · fiber ${r1(src.fib100)}` : ''}`;
+  const per = `per 100 g: ${fmt(foodKcal(src))} kcal · P ${r1(src.p100)} · C ${r1(src.c100)} · F ${r1(src.f100)}${num(src.fib100) != null ? ` · fiber ${r1(src.fib100)}` : ''}`;
   const brand = brandOf(src);
   const body = `${brand ? `<p style="margin:0 0 4px;font-weight:600">${esc(brand)}</p>` : ''}<p class="muted small">${per}</p>
+    ${foodWarnings(src).map((x) => `<p class="badge warn" role="note">${esc(x)}</p>`).join('')}
     ${bool(src.canned) ? '<p class="badge warn">Canned – log the drained amount</p>' : ''}
     <div class="grid2"><div><label class="f">Amount</label><input class="in" id="qty" inputmode="decimal" value="${fmtQty(initQty)}"></div>
     <div><label class="f">Unit</label><select class="in" id="unit">${units.map((u) => `<option value="${esc(u.unit)}" ${u.unit === defUnit.unit ? 'selected' : ''}>${esc(u.unit)}</option>`).join('')}</select></div></div>
@@ -2176,7 +2273,7 @@ function openAmount(src, opts) {
     ${!src.servingLabel ? `<p class="muted small">Tip: give this food a serving (e.g. “1 cup” = 240 g) to log it in cups, spoons or pieces.</p>` : ''}
     <div class="preview" id="pv"></div>
     <label class="f">Meal</label><select class="in" id="meal">${MEALS.map(([k, n]) => `<option value="${k}" ${k === opts.meal ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    ${isEdit ? `<details class="mt"><summary>Edit macros per 100 g</summary><div class="grid2"><div><label class="f">Protein</label><input class="in" inputmode="decimal" id="mp" value="${esc(src.p100)}"></div><div><label class="f">Carbs</label><input class="in" inputmode="decimal" id="mc" value="${esc(src.c100)}"></div><div><label class="f">Fat</label><input class="in" inputmode="decimal" id="mf" value="${esc(src.f100)}"></div><div><label class="f">Fiber (optional)</label><input class="in" inputmode="decimal" id="mfb" value="${esc(src.fib100 ?? '')}"></div></div><p class="muted small">Calories are always computed from these.</p></details>`
+    ${isEdit ? `<details class="mt"><summary>Edit macros per 100 g</summary><div class="grid2"><div><label class="f">Protein</label><input class="in" inputmode="decimal" id="mp" value="${esc(src.p100)}"></div><div><label class="f">Carbs</label><input class="in" inputmode="decimal" id="mc" value="${esc(src.c100)}"></div><div><label class="f">Fat</label><input class="in" inputmode="decimal" id="mf" value="${esc(src.f100)}"></div><div><label class="f">Fiber (optional)</label><input class="in" inputmode="decimal" id="mfb" value="${esc(src.fib100 ?? '')}"></div><div><label class="f" for="mk">Calories (optional)</label><input class="in" inputmode="decimal" id="mk" placeholder="Worked out" value="${esc(listedKcal(src) ?? '')}"></div></div><p class="muted small">Leave Calories empty to work them out from the macros.</p></details>`
     : `<details class="mt" id="bookBox"><summary>Book this on a schedule</summary><div class="grid2"><div><label class="f">From</label><input class="in" type="date" id="bkStart" value="${opts.day}"></div><div><label class="f">Through</label><input class="in" type="date" id="bkEnd" value="${addDays(opts.day, 6)}"></div></div>
       <label class="f">Days</label><select class="in" id="bkDays"><option value="all">Every day</option><option value="training">Training days</option><option value="rest">Rest days</option></select></details>`}
     <button class="btn big mt" id="go">${isEdit ? 'Save' : `Log to ${MEAL_NAME[opts.meal]}`}</button>
@@ -2185,18 +2282,18 @@ function openAmount(src, opts) {
   const w = openSheet(src.name, body);
   const qtyEl = $('#qty', w), unitEl = $('#unit', w), mealEl = $('#meal', w);
   const grams = () => { const qv = parseQty(qtyEl.value); const u = units.find((x) => x.unit === unitEl.value); return qv && u ? qv * u.gPer : null; };
-  const macros = () => isEdit ? { p100: num($('#mp', w).value) ?? 0, c100: num($('#mc', w).value) ?? 0, f100: num($('#mf', w).value) ?? 0, fib100: $('#mfb', w).value === '' ? '' : num($('#mfb', w).value) } : src;
+  const macros = () => isEdit ? { p100: num($('#mp', w).value) ?? 0, c100: num($('#mc', w).value) ?? 0, f100: num($('#mf', w).value) ?? 0, fib100: $('#mfb', w).value === '' ? '' : num($('#mfb', w).value), kcal100: num($('#mk', w).value) ?? '' } : src;
   const upd = () => { const g = grams(); const m = macros(); if (!g) { $('#pv', w).textContent = 'Enter an amount (e.g. 1/2, 1 1/2, 0.75)'; return; }
-    const k = g / 100; $('#pv', w).textContent = `≈ ${fmt(kcalPer100(m.p100, m.c100, m.f100, m.fib100) * k)} kcal · P ${r1(m.p100 * k)} · C ${r1(m.c100 * k)} · F ${r1(m.f100 * k)}`; };
+    const k = g / 100; $('#pv', w).textContent = `≈ ${fmt(foodKcal(m) * k)} kcal · P ${r1(m.p100 * k)} · C ${r1(m.c100 * k)} · F ${r1(m.f100 * k)}`; };
   w.addEventListener('input', upd); w.addEventListener('change', upd); upd();
-  $$('[data-q]', w).forEach((b) => b.addEventListener('click', () => { qtyEl.value = b.dataset.q; upd(); }));
+  $$('[data-q]', w).forEach((b) => b.addEventListener('click', () => { qtyEl.value = chipBase() === 1 ? b.dataset.q : fmtQty(parseQty(b.dataset.q) * chipBase()); upd(); }));
   if (!isEdit) mealEl.addEventListener('change', () => { $('#go', w).textContent = `Log to ${MEAL_NAME[mealEl.value]}`; });
   const bookBox = $('#bookBox', w); if (bookBox) bookBox.addEventListener('toggle', () => { $('#go', w).textContent = bookBox.open ? 'Book it' : `Log to ${MEAL_NAME[mealEl.value]}`; });
   $('#go', w).addEventListener('click', () => {
     tapAuth(); const g = grams(); const unit = unitEl.value, meal = mealEl.value;
     if (isEdit) {
       const m = macros();
-      run('Saving…', () => CT.updateentry(e.id, { grams: g, unit, meal, p100: m.p100, c100: m.c100, f100: m.f100, fib100: m.fib100 }), () => closeAllSheets());
+      run('Saving…', () => CT.updateentry(e.id, { grams: g, unit, meal, p100: m.p100, c100: m.c100, f100: m.f100, fib100: m.fib100, kcal100: m.kcal100 }), () => closeAllSheets());
     } else if (bookBox && bookBox.open) {
       const b = { food: src, meal, grams: g, unit, startDate: $('#bkStart', w).value, endDate: $('#bkEnd', w).value, days: $('#bkDays', w).value };
       run('Booking…', () => CT.addbooking(b), () => closeAllSheets());
@@ -2206,14 +2303,14 @@ function openAmount(src, opts) {
     }
   });
   const sc = $('#saveCustom', w);
-  if (sc) sc.addEventListener('click', () => { const m = macros(); openCustom(null, customPrefill(Object.assign({}, src, { p100: m.p100, c100: m.c100, f100: m.f100, fib100: m.fib100 }), grams())); });
+  if (sc) sc.addEventListener('click', () => { const m = macros(); openCustom(null, customPrefill(Object.assign({}, src, { p100: m.p100, c100: m.c100, f100: m.f100, fib100: m.fib100, kcal100: m.kcal100 }), grams())); });
   const del = $('#del', w); if (del) del.addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete entry?', `Delete ${e.name} from ${MEAL_NAME[e.meal]}?`, 'Delete', true)) run('Deleting…', () => FoodKit.withUndo(()=>CT.deleteentry(e.id)), () => closeAllSheets()); });
 }
 /* Prefill for "Save as custom food" from a logged entry or a search result: per-100 g macros as
    logged, plus the serving it was logged with (or the logged portion, e.g. a photo estimate). */
 function customPrefill(src, grams) {
   const r2 = (v) => (num(v) == null ? '' : Math.round(num(v) * 100) / 100);
-  const out = { name: String(src.name || '').trim(), brand: src.brand || '', p100: r2(src.p100), c100: r2(src.c100), f100: r2(src.f100), fib100: r2(src.fib100), canned: bool(src.canned) };
+  const out = { name: String(src.name || '').trim(), brand: src.brand || '', p100: r2(src.p100), c100: r2(src.c100), f100: r2(src.f100), fib100: r2(src.fib100), kcal100: listedKcal(src) ?? '', canned: bool(src.canned) };
   if (src.servingLabel && num(src.servingGrams)) { out.servingLabel = src.servingLabel; out.servingGrams = num(src.servingGrams); }
   else if (num(grams) > 0) { out.servingLabel = '1 portion'; out.servingGrams = r1(num(grams)); }
   return out;
@@ -2224,16 +2321,16 @@ function openCustom(food, prefill) {
     <label class="f">Brand (optional)</label><input class="in" id="cb" value="${esc(f.brand || '')}">
     <div class="grid2"><div><label class="f">Serving label (optional)</label><input class="in" id="csl" placeholder="1 stick, 1/2 cup" value="${esc(f.servingLabel || '')}"></div><div><label class="f">Serving weight (g)</label><input class="in" inputmode="decimal" id="csg" value="${esc(f.servingGrams || '')}"></div></div>
     <label class="f">Macros are per</label><div class="chips"><button class="chip on" data-basis="100">100 g</button><button class="chip" data-basis="serving">1 serving</button></div>
-    <div class="grid2"><div><label class="f">Protein (g)</label><input class="in" inputmode="decimal" id="cp" value="${esc(f.p100 ?? '')}"></div><div><label class="f">Carbs (g)</label><input class="in" inputmode="decimal" id="cc" value="${esc(f.c100 ?? '')}"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="decimal" id="cf" value="${esc(f.f100 ?? '')}"></div><div><label class="f">Fiber (g, optional)</label><input class="in" inputmode="decimal" id="cfb" value="${esc(f.fib100 ?? '')}"></div></div>
+    <div class="grid2"><div><label class="f">Protein (g)</label><input class="in" inputmode="decimal" id="cp" value="${esc(f.p100 ?? '')}"></div><div><label class="f">Carbs (g)</label><input class="in" inputmode="decimal" id="cc" value="${esc(f.c100 ?? '')}"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="decimal" id="cf" value="${esc(f.f100 ?? '')}"></div><div><label class="f">Fiber (g, optional)</label><input class="in" inputmode="decimal" id="cfb" value="${esc(f.fib100 ?? '')}"></div><div><label class="f" for="ck">Calories (optional)</label><input class="in" inputmode="decimal" id="ck" placeholder="Worked out" value="${esc(num(f.printed) ?? listedKcal(f) ?? '')}"></div></div>
     <label class="row mt" style="gap:8px"><input type="checkbox" id="ccan" ${bool(f.canned) ? 'checked' : ''} style="width:22px;height:22px"> Canned (always logged drained)</label>
     <div class="preview" id="cpv"></div>
     <button class="btn big mt" id="csave">${isEdit ? 'Save changes' : 'Save custom food'}</button>
     ${isEdit ? `<p class="muted small">Editing never changes entries you already logged.</p><button class="btn danger big mt" id="cdel">Delete custom food</button>` : ''}`;
   const w = openSheet(isEdit ? 'Edit custom food' : prefill ? 'Save as custom food' : 'New custom food', body); let basis = '100';
   const read = () => { const sg = num($('#csg', w).value); const k = basis === 'serving' ? (sg ? 100 / sg : null) : 1; const g = (id) => { const v = num($(id, w).value); return v == null || k == null ? null : r1(v * k * 100) / 100; };
-    return { name: $('#cn', w).value.trim(), brand: $('#cb', w).value.trim(), servingLabel: $('#csl', w).value.trim(), servingGrams: sg ?? '', p100: g('#cp'), c100: g('#cc'), f100: g('#cf'), fib100: $('#cfb', w).value === '' ? '' : g('#cfb'), canned: $('#ccan', w).checked }; };
+    return { name: $('#cn', w).value.trim(), brand: $('#cb', w).value.trim(), servingLabel: $('#csl', w).value.trim(), servingGrams: sg ?? '', p100: g('#cp'), c100: g('#cc'), f100: g('#cf'), fib100: $('#cfb', w).value === '' ? '' : g('#cfb'), kcal100: $('#ck', w).value === '' ? '' : g('#ck') ?? '', canned: $('#ccan', w).checked }; };
   const upd = () => { const x = read(); if (basis === 'serving' && !num($('#csg', w).value)) { $('#cpv', w).textContent = 'Enter the serving weight in grams to use per-serving macros.'; return; }
-    $('#cpv', w).textContent = x.p100 == null || x.c100 == null || x.f100 == null ? 'Calories are computed from protein, carbs and fat.' : `${fmt(kcalPer100(x.p100, x.c100, x.f100, x.fib100))} kcal per 100 g${x.servingGrams ? ` · ${fmt(kcalPer100(x.p100, x.c100, x.f100, x.fib100) * x.servingGrams / 100)} kcal per ${x.servingLabel || 'serving'}` : ''} (computed)`; };
+    $('#cpv', w).textContent = x.p100 == null || x.c100 == null || x.f100 == null ? 'Enter protein, carbs and fat. Add the label calories if you have them.' : `${fmt(foodKcal(x))} kcal per 100 g${x.servingGrams ? ` · ${fmt(foodKcal(x) * x.servingGrams / 100)} kcal per ${x.servingLabel || 'serving'}` : ''}${listedKcal(x) == null ? ' (worked out)' : ''}`; };
   w.addEventListener('input', upd); upd();
   $$('[data-basis]', w).forEach((b) => b.addEventListener('click', () => { basis = b.dataset.basis; $$('[data-basis]', w).forEach((x) => x.classList.toggle('on', x === b)); upd(); }));
   if (f.basis === 'serving') { const sb = $('[data-basis="serving"]', w); if (sb) sb.click(); }   /* label numbers are per serving */
@@ -2644,7 +2741,7 @@ function openSetup(auto,inviteName='') {
     <div class="grid2"><div><label class="f">Current weight (lb)</label><input class="in" id="suW" inputmode="decimal"></div><div><label class="f">Goal weight (lb)</label><input class="in" id="suG" inputmode="decimal"></div></div>
     <div class="grid2"><div><label class="f">Calories / day</label><input class="in" id="suK" inputmode="numeric" value="${esc(t.kcal ?? '')}"></div><div><label class="f">Protein (g)</label><input class="in" id="suP" inputmode="numeric" value="${esc(t.proteinMin ?? '')}"></div></div>
     <div class="grid2"><div><label class="f">Fat (g)</label><input class="in" id="suF" inputmode="numeric" value="${esc(t.fat ?? '')}"></div><div><label class="f">Carbs (g, worked out)</label><input class="in" id="suC" readonly></div></div>
-    <button class="btn big mt" id="suGo">Set up</button><p class="muted small" id="suMsg"></p>`);
+    ${FitcoConsent.boxes('ct')}<button class="btn big mt" id="suGo">Set up</button><p class="muted small" id="suMsg"></p>`);
   TrackerSetupFlow.prefill(w,inviteName);
   const v = (id) => $('#' + id, w).value.trim();
   const calc = () => { const k = num(v('suK')), p = num(v('suP')), f = num(v('suF')); $('#suC', w).value = k != null && p != null && f != null ? Math.max(0, Math.round((k - 4 * p - 9 * f) / 4)) : ''; };
@@ -2654,6 +2751,11 @@ function openSetup(auto,inviteName='') {
     const o = { name: v('suName'), mode: v('suMode'), url: v('suUrl'), phase: v('suPhase'), weight: num(v('suW')), goal: num(v('suG')), kcal: num(v('suK')), protein: num(v('suP')), fat: num(v('suF')) };
     const bad = !o.name ? 'Enter a first name.' : o.mode !== 'create' && !parseSheetId(o.url) ? 'That doesn\'t look like a Google Sheets link.' : o.mode==='restore' ? '' : TrackerSetupFlow.module('weight') && !(o.weight > 50 && o.weight < 500) ? 'Enter the current weight.' : TrackerSetupFlow.module('nutrition') && !(o.kcal > 800 && o.protein > 0 && o.fat > 0 && o.kcal>=4*o.protein+9*o.fat) ? 'Check calories, protein and fat. Calories must cover protein and fat.' : '';
     if (bad) { $('#suMsg', w).textContent = bad; return; }
+    const ask = FitcoConsent.read('ct', w); if (ask) { $('#suMsg', w).textContent = ask; return; }
+    if (o.mode !== 'restore' && TrackerSetupFlow.module('nutrition')) {
+      const low = kcalBlocked(o.kcal); if (low) { $('#suMsg', w).textContent = low; return; }
+      if (lowKcal(o.kcal)) return;
+    }
     $('#suGo', w).disabled = true; $('#suMsg', w).textContent = 'Setting up…';
     applySetup(o).then((r) => { closeAllSheets(); toast(r.message, 'ok'); render(); FitcoExtras.setupDone({shared:r.shared==='ok'||r.shared==='self',synced:true}); if(TrackerSetupFlow.module('weight')||TrackerSetupFlow.module('photos')) offerReminders(); }).catch((e) => { $('#suGo', w).disabled = false; $('#suMsg', w).textContent = 'Couldn\'t finish: ' + (e.message || e) + '. Check you\'re signed in with this person\'s Google account.'; });
   });
@@ -2680,7 +2782,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
-  whatsNew:{'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -2782,10 +2884,17 @@ const ACT = {
   delWeigh: async (el) => { tapAuth(); if (await confirmBox('Delete weigh-in?', `Delete the weigh-in for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletedaily(el.dataset.date)); },
   delCheckin: async (el) => { tapAuth(); if (await confirmBox('Delete photo?', `Delete the ${el.dataset.slot} photo for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletecheckinphoto(el.dataset.date, el.dataset.slot)); },
   restartPhase: async () => { tapAuth(); const p = currentPhase().phase, d = $('#phDate').value; if (await confirmBox('Restart this phase?', `Start ${PHASE_NAME[p]} over from ${longDate(d)}? Targets stay the same; history is kept.`, 'Restart', false)) run('Restarting…', () => CT.switchphase(p, d, true),refreshReminders); },
-  switchPhase: async () => { tapAuth(); const p = $('#phSel').value, d = $('#phDate').value; if (await confirmBox('Switch phase?', `Switch to ${PHASE_NAME[p]} from ${longDate(d)}? Targets change; history is kept.`, 'Switch', false)) run('Switching…', () => CT.switchphase(p, d),refreshReminders); },
+  switchPhase: async () => { tapAuth(); const p = $('#phSel').value, d = $('#phDate').value, own = settingsTargets(p);
+    if (own.kcal == null && macroKcal(own.proteinMin, own.carbs, own.fat) == null) {
+      const pick = $('#tgPhase'); if (pick) { pick.value = p; pick.dispatchEvent(new Event('change', { bubbles: true })); }
+      showBanner(`Set and save your ${PHASE_NAME[p]} targets first, then switch.`, null); return;
+    }
+    if (await confirmBox('Switch phase?', `Switch to ${PHASE_NAME[p]} from ${longDate(d)}? Targets change; history is kept.`, 'Switch', false)) run('Switching…', () => CT.switchphase(p, d),refreshReminders); },
   saveTargets: (el) => { tapAuth(); const g = (id) => { const v = $('#tg_' + id).value.trim(); return v === '' ? null : num(v); }; const t = { kcal: g('kcal'), kcalHigh: g('kcalHigh'), proteinMin: g('proteinMin'), proteinMax: g('proteinMax'), carbs: g('carbs'), fat: g('fat') };
     const auto = macroKcal(t.proteinMin, t.carbs, t.fat); if (auto != null) t.kcal = auto;
-    if (t.proteinMin != null && t.proteinMin < 170 && el.dataset.phase === 'cut') { showBanner('The cut protein floor is 170 g – never lower.', null); return; }
+    const low = kcalBlocked(t.kcal, t.kcalHigh); if (low) { showBanner(low, null); return; }
+    if (lowKcal(t.kcal)) return;
+    if (FitcoFlags.isAdmin() && t.proteinMin != null && t.proteinMin < 170 && el.dataset.phase === 'cut') { showBanner('The cut protein floor is 170 g – never lower.', null); return; }
     const fb = ($('#fiberT') || {}).value; if (fb != null && fb.trim() !== S('fiber_g')) { const n = num(fb); if (fb.trim() !== '' && !(n >= 0 && n <= 150)) { showBanner('Fiber target should be between 0 and 150 g.', null); return; } CT.updatesettings({ fiber_g: fb.trim() }); }
     run('Saving…', () => {
       const future=$('#tgFuture');

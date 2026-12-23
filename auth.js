@@ -3,7 +3,9 @@
  * Both apps live on https://jsho27-jon.github.io, so they share this browser storage: signing in
  * once signs in both apps.
  *
- * Broker mode (window.FITCO_AUTH.broker set): sign-in goes through the FitCo Cloudflare Worker,
+ * Broker mode (window.FITCO_AUTH.broker set). Each sign-in is tied to the browser that started it: the app keeps a
+ * secret, sends only its fingerprint, and trades the returned one-time code plus the secret for a session.
+ * Broker mode: sign-in goes through the FitCo Cloudflare Worker,
  * which keeps Google's refresh token. The phone keeps only
  *   - fitco_auth_session : a random session key the Worker recognises (not a Google token)
  *   - fitco_auth_token   : the current 1-hour Google access token + its expiry
@@ -19,7 +21,7 @@
 (function () {
   'use strict';
   const C = window.FITCO_AUTH || {};
-  const K_SESSION = 'fitco_auth_session', K_TOKEN = 'fitco_auth_token', K_HINT = 'fitco_auth_consented';
+  const K_SESSION = 'fitco_auth_session', K_TOKEN = 'fitco_auth_token', K_HINT = 'fitco_auth_consented', K_PROOF = 'fitco_auth_proof';
   const SKEW = 2 * 60 * 1000;
   const broker = () => (C.broker ? String(C.broker).replace(/\/$/, '') : '');
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -29,16 +31,25 @@
   const err = (code, msg) => { const e = new Error(msg || code); e.code = code; return e; };
   let inflight = null, timer = null, lastError = null;
 
-  /* Coming back from the sign-in page: #fitco_session=…&fitco_token=…&fitco_exp=… */
+  const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  /* Coming back from the sign-in page: #fitco_code=… */
+  let arriving = Promise.resolve();
   (function readReturn() {
     if(!broker()||window.FITCO_SANDBOX)return;
     const h = location.hash || '';
-    if (!/fitco_(session|auth_error)=/.test(h)) return;
-    const p = new URLSearchParams(h.slice(1));
-    if (p.get('fitco_session')) { set(K_SESSION, p.get('fitco_session')); set(K_HINT, 1); }
-    if (p.get('fitco_token')) set(K_TOKEN, { t: p.get('fitco_token'), exp: Number(p.get('fitco_exp')) || Date.now() + 55 * 60 * 1000 });
-    if (p.get('fitco_auth_error')) lastError = p.get('fitco_auth_error');
+    if (!/fitco_(code|auth_error)=/.test(h)) return;
+    const p = new URLSearchParams(h.slice(1)), proof = get(K_PROOF); set(K_PROOF, null);
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (p.get('fitco_auth_error')) { lastError = p.get('fitco_auth_error'); return; }
+    if (!proof?.v || Date.now() - proof.at > 15 * 60 * 1000) { lastError = 'This sign-in was started on another device. Tap Sign in here.'; return; }
+    arriving = (async () => {
+      const res = await fetch(broker() + '/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: p.get('fitco_code'), verifier: proof.v }), cache: 'no-store', signal: AbortSignal.timeout(20000) });
+      if (!res.ok) throw err('signin', 'Sign-in did not finish. Tap Sign in again.');
+      const j = await res.json();
+      set(K_SESSION, j.session); set(K_HINT, 1);
+      set(K_TOKEN, { t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 });
+      schedule(); emit();
+    })().catch((e) => { lastError = e.message; });
   })();
 
   function token() { const v = get(K_TOKEN); return v && v.t && Date.now() < v.exp - SKEW ? v.t : null; }
@@ -81,14 +92,17 @@
   // This is a chooser hint, never proof of identity. The shell still verifies
   // Google Drive identity and linked Sheet ownership after every sign-in.
   function preferredEmail() {
-    if (broker() || !window.FitcoFlags?.on('preferredLogin') || !get(K_HINT) || get('fitco-invite')) return '';
+    if (!window.FitcoFlags?.on('preferredLogin') || !get(K_HINT) || get('fitco-invite')) return '';
     const email = window.FitcoGuard?.owner()?.email;
     return email && email === window.FitcoFlags.me()?.email && email === get('fitco-flags-owner') ? email : '';
   }
   function signIn({chooseAccount = false} = {}) {
     if(window.FITCO_EMBED)return parent.FitcoShell.authenticate();
     if (broker()) {
-      location.assign(broker() + '/login?return=' + encodeURIComponent(location.href.split('#')[0]));
+      const v = b64(crypto.getRandomValues(new Uint8Array(32))), hint = chooseAccount ? '' : preferredEmail();
+      set(K_PROOF, { v, at: Date.now() });
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)).then((d) => location.assign(broker() + '/login?' +
+        new URLSearchParams({ return: location.href.split('#')[0], challenge: b64(new Uint8Array(d)), ...(hint ? { hint } : {}) })));
       return new Promise(() => {});
     }
     const hint = chooseAccount ? '' : preferredEmail();
@@ -139,6 +153,7 @@
     mode: broker() ? 'broker' : 'gis',
     token, ensure, hasSession, preferredEmail, signIn, signOut, invalidate, expiresAt,
     lastError: () => lastError,
+    ready: () => arriving,          // finishes a sign-in that just returned from Google
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); }
   };
   loadGis();

@@ -1,1 +1,53 @@
-# cut-tracker
+# The Fit Company
+
+One installable web app for food, weight and workouts. Plain HTML, CSS and JavaScript. No build step.
+
+| Part | Where |
+|---|---|
+| Outer app: navigation, Today, account | `index.html`, `shell.js` |
+| Food, weight, photos | `tracker.html`, `food.js`, `tracker-*.js` |
+| Workouts | `fitness.html`, `planner.js`, `workout-*.js` |
+| Safe saving across devices | `sync-merge.js` |
+| Sign-in | `auth.js`, `guard.js`, `fitco-auth-worker/` |
+| Feature flags | `features.js`, `flags.js` |
+| Offline files and updates | `sw.js` |
+| Accounts, reminders, photo reading | separate repo, `fitco-push` |
+
+## Data
+
+Each person's data lives in their own Google Sheet. Tabs starting with `CT_` hold food and weight. `TFC` tabs hold workouts. The phone saves first, then uploads. Progress photos go to the person's Google Drive.
+
+## Run and test
+
+```
+python3 -m http.server 8000                      # then open http://localhost:8000
+node --test tests/*.test.cjs tests/*.test.mjs
+python3 tests/browser/run.py --app .             # full app in Chrome with a fake Google. Needs: pip install playwright
+python3 tests/browser/builtin.py --app .         # the 130 built-in checks
+python3 tools/qa_plan.py origin/main HEAD        # how risky is this change, and what needs a person?
+```
+
+To run the full-app tests faster, split them: `FITCO_TEST_PORT=8771 python3 tests/browser/run.py --app . --shard 1/2`, and the other half with another port and `2/2`.
+
+Never test against a real person's Sheet.
+
+## Release
+
+1. Make changes on a branch. Every pull request runs all the tests at the same time and ends in one result, **QA gate**. Open it to see what still needs a person.
+2. Set the version and What's new notes: `python3 tools/bump.py 2.6.0+20270104 "First note" "Second note"`.
+3. After any other file change, run `python3 tools/offline.py`. It refreshes the file fingerprints in `sw.js`. Phones refuse a release whose files do not match.
+4. Merge after QA and Jonathan's approval. GitHub Pages publishes `main`. The post-merge workflow checks the live files.
+5. Open the app, wait for "Update ready", and apply it.
+
+## Rules that keep QA fast
+
+- **Every bug gets a test first.** Write a test that fails, then fix the bug. Nobody checks for it by hand again.
+- **One change, one pull request.** Small ones finish sooner and are easy to undo.
+- **New features start switched off** behind a flag, so merging and turning on are separate decisions.
+- **A test that fails at random is a bug.** Fix it the same day. Never rerun until green.
+
+## Roll back
+
+1. `git revert` the release commit on a branch. Do not reset `main`.
+2. Run `python3 tools/offline.py`, then the tests.
+3. Merge. Phones see "Update ready" and move to the reverted version. Data is not touched.

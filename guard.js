@@ -31,6 +31,8 @@
     }
   }
   const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+  /* Older versions had one Sheet link built in. A phone that relied on it already remembers which Sheet it checked, so keep using that one. */
+  try{const id=read('fitco-owner-v2')?.id;if(id&&!localStorage.getItem('fitco-sheet-url')&&!read('ct_sheet_url_v1')&&!read('cpb-sync')?.url)localStorage.setItem('fitco-sheet-url','https://docs.google.com/spreadsheets/d/'+id+'/edit')}catch{}
   let tokenSeen='',user,until=0;
   const fail=msg=>{throw Object.assign(Error(msg),{code:'account',kind:'account'})};
   async function identity(token) {
@@ -53,8 +55,6 @@
     if(!o||o.email!==email||email!==FitcoFlags.me()?.email)fail('Account mismatch. Upload paused.');
     if(!id || !/^[\w-]{15,}$/.test(id))fail('Check the Sheet link.');
     if(o.id && o.id!==id)fail('Different Sheet selected. Pending work stays here.');
-    const def=window.CT_CONFIG?.SHEET_URL||window.TFC_CONFIG?.sheetUrl;
-    if(id===sheet(def)&&email!=='jsho27@gmail.com')fail('Finish setting up your own Sheet.');
     if(!o.id){
       const resp=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+'?fields=spreadsheetId',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(16000)});
       if(!resp.ok || (await resp.json()).spreadsheetId!==id)fail('Cannot confirm access to this Sheet.');

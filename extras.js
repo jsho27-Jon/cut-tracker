@@ -58,7 +58,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
   function open(html, opts = {}) {
     css(); close();
-    const o = document.createElement('div'); o.className = 'fx'; o.id = 'fx'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+    const o = document.createElement('div'); o.className = 'fx'; o.id = 'fx'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');if (opts.info) o.dataset.info = '1';   // nothing to save here, so it never counts as unfinished editing
     o.innerHTML = `<div class="fx-card">${opts.noX ? '' : '<button class="fx-x" type="button" aria-label="Close">✕</button>'}${html}</div>`;
     document.body.appendChild(o);
     o.addEventListener('click', (e) => { if (e.target === o && !opts.noX) close(); if (e.target.closest('.fx-x')) close(); });
@@ -92,7 +92,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   function help() {
     const items = [...(C.help || []), ...COMMON_FAQ];
     open(`<h2>Help & FAQ</h2><div class="fx-faq">${items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
-      <button class="fx-b" type="button" id="fx-rp">Report a problem</button>`).querySelector('#fx-rp').addEventListener('click', report);
+      <button class="fx-b" type="button" id="fx-rp">Report a problem</button>`, { info: true }).querySelector('#fx-rp').addEventListener('click', report);
   }
 
   /* ---------- Welcome tour (once per app) and What's new (once per version) ---------- */
@@ -102,7 +102,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     let i = 0;
     const show = () => { const [h, p] = pages[i]; const last = i === pages.length - 1;
       const c = open(`<h2>${esc(h)}</h2><p>${esc(p)}</p><div class="fx-dots">${pages.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
-        <button class="fx-b pri" type="button" id="fx-next">${last ? 'Get started' : 'Next'}</button>${last ? '' : '<button class="fx-b" type="button" id="fx-skip">Skip</button>'}`, { noX: true });
+        <button class="fx-b pri" type="button" id="fx-next">${last ? 'Get started' : 'Next'}</button>${last ? '' : '<button class="fx-b" type="button" id="fx-skip">Skip</button>'}`, { noX: true, info: true });
       c.querySelector('#fx-next').addEventListener('click', () => { if (last) { lsSet(key, 1); close(); } else { i++; show(); } });
       const sk = c.querySelector('#fx-skip'); if (sk) sk.addEventListener('click', () => { lsSet(key, 1); close(); }); };
     show(); return true;
@@ -110,8 +110,8 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   function whatsNew(force) {
     const key = 'fitco-seen-' + C.app, seen = lsGet(key, ''), notes = (C.whatsNew || {})[C.version];
     if (!force) { lsSet(key, C.version); if ((!seen && !wasExisting) || seen === C.version || !notes) return false; }   // brand-new people get the tour instead
-    if (!notes) { open(`<h2>What's new</h2><p>You're on ${esc(C.version)}.</p>`); return true; }
-    open(`<h2>What's new in ${esc(C.version)}</h2><ul>${notes.map((n) => `<li style="margin:6px 0">${esc(n)}</li>`).join('')}</ul><button class="fx-b pri" type="button" id="fx-ok">Got it</button>`).querySelector('#fx-ok').addEventListener('click', close);
+    if (!notes) { open(`<h2>What's new</h2><p>You're on ${esc(C.version)}.</p>`, { info: true }); return true; }
+    open(`<h2>What's new in ${esc(C.version)}</h2><ul>${notes.map((n) => `<li style="margin:6px 0">${esc(n)}</li>`).join('')}</ul><button class="fx-b pri" type="button" id="fx-ok">Got it</button>`, { info: true }).querySelector('#fx-ok').addEventListener('click', close);
     return true;
   }
 
@@ -127,12 +127,12 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
   async function request(path,values={}){
     const r=await fetch(worker()+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,token:token()}),signal:AbortSignal.timeout(18000)});
-    const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j;
+    const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});return j;
   }
   function leave(){
     if(window.FITCO_EMBED)return parent.FitcoShell.go('leave');
     if(!FitcoFlags.on('safeLeave'))return;
-    const box=open('<h2>Leave FitCo.</h2><p>Remove FitCo data from this browser, including local drafts, unsent label reviews and preferences. Your Sheet and Drive files stay in Google. Shared access for the coach will be removed for client accounts. Back up first.</p><button class="fx-b pri" id="fx-del">Remove from this browser</button><button id="fx-cancel" class="fx-b">Cancel</button><p role="status"></p>');
+    const box=open('<h2>Leave FitCo.</h2><p>Remove FitCo data from this browser, including local drafts, unsent label reviews and preferences. Your Sheet and Drive files stay in Google. Shared access for the coach will be removed for client accounts, and your records on our server will be deleted. Back up first.</p><button class="fx-b pri" id="fx-del">Remove from this browser</button><button id="fx-cancel" class="fx-b">Cancel</button><p role="status"></p>');
     box.querySelector('#fx-cancel').onclick=close;
     box.querySelector('#fx-del').onclick=async e=>{
       if(window.FITCO_QA)return;
@@ -146,6 +146,11 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
         if(sub){await request('/unsubscribe',{endpoint:sub.endpoint});if(!await sub.unsubscribe())throw Error('Check notification permissions and retry.')}
         if(o.id&&!FitcoFlags.isAdmin()&&!await unshareCoach(o.id))throw Error('Could not confirm coach removal. Check Drive permissions and retry. Local data kept.');
         if(['ct_queue_v1','tfc-queue'].some(k=>lsGet(k,[]).length)||FitcoShell.busy())throw Error('Finish saving before removal. Local data kept.');
+        // Server records go last, so nothing can write a new one afterward. An older server answers 404: carry on.
+        if(!FitcoFlags.isAdmin())for(let i=0,cursor;i<40;i++){
+          let r;try{r=await request('/leave',{confirm:true,cursor})}catch(e){if(e.status===404)break;throw Error('Could not delete your server records. Check your connection and retry. Local data kept.')}
+          if(!r?.more)break;cursor=r.cursor;
+        }
         document.querySelector('#panes').replaceChildren();
         await FitcoAuth.signOut();
         for(const k of Object.keys(localStorage))if(/^(ct_|fitco[-_]|tfc[-_]|cpb-|fc-cards-)/.test(k))localStorage.removeItem(k);

@@ -1,0 +1,95 @@
+name: FitCo PR browser QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: fitco-browser-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser-qa:
+    name: FitCo isolated browser gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      MERGE_SHA: ${{ github.sha }}
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify actual event revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$MERGE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$MERGE_SHA"
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+          test "$(git rev-parse HEAD^2)" = "$HEAD_SHA"
+          printf 'PR head: %s\nBase: %s\nMerge candidate: %s\n' "$HEAD_SHA" "$BASE_SHA" "$MERGE_SHA"
+      - name: Install browser tooling without production credentials
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa-venv"
+          "$RUNNER_TEMP/qa-venv/bin/pip" install --disable-pip-version-check -r tools/browser-qa/requirements.txt
+          "$RUNNER_TEMP/qa-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Unit, release verification and exact-head browser QA
+        id: checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fitco-qa"
+          # Check the event merge candidate's existing unit/cache verification first.
+          { node --test tests/*.test.cjs; python3 tools/test_verify_release.py; python3 tools/verify_release.py local; } 2>&1 | tee "$RUNNER_TEMP/fitco-qa/unit.log"
+          "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$HEAD_SHA" --output "$RUNNER_TEMP/fitco-qa/head" 2>&1 | tee "$RUNNER_TEMP/fitco-qa/head.log"
+          # Run actual merged tree too if the base introduced any differences.
+          if test "$(git rev-parse "$HEAD_SHA^{tree}")" != "$(git rev-parse "$MERGE_SHA^{tree}")"; then
+            "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$MERGE_SHA" --output "$RUNNER_TEMP/fitco-qa/merge" 2>&1 | tee "$RUNNER_TEMP/fitco-qa/merge.log"
+          else
+            echo "Merge and tested head trees identical." | tee "$RUNNER_TEMP/fitco-qa/merge.log"
+          fi
+      - name: Prove the browser gate catches seeded bugs
+        # Only when the test itself or the guide it checks changes. Broken copies live in a temporary folder, never in Git.
+        id: proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(tools/browser-qa/|progression-guide\.js$)'; then
+            "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$HEAD_SHA" --output "$RUNNER_TEMP/fitco-qa/proof" --prove-all 2>&1 | tee "$RUNNER_TEMP/fitco-qa/proof.log"
+          else
+            echo "Not needed: neither the browser test nor the progression guide changed." | tee "$RUNNER_TEMP/fitco-qa/proof.log"
+          fi
+      - name: Record test result and immutable revision
+        if: always()
+        env:
+          RESULT: ${{ steps.checks.outcome }}
+          PROOF: ${{ steps.proof.outcome }}
+        shell: bash
+        run: |
+          {
+            echo '## FitCo pre-merge browser QA'
+            echo "Automated result: $RESULT"
+            echo "Seeded-bug proof: $PROOF"
+            echo "Head: $HEAD_SHA"
+            echo "Base: $BASE_SHA"
+            echo "Merge candidate: $MERGE_SHA"
+            echo 'Automated test evidence is NOT independent QA, OAuth smoke, release authority or deployment.'
+            for f in unit.log head.log merge.log proof.log; do
+              if test -f "$RUNNER_TEMP/fitco-qa/$f"; then
+                echo "### $f"; echo '~~~text'; tail -c 50000 "$RUNNER_TEMP/fitco-qa/$f"; echo '~~~'
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Public repository artifacts may be downloadable: only synthetic screenshots/logs.
+      # Leave off until owner confirms a hard zero-spend storage budget and enables the variable.
+      - name: Upload bounded synthetic screenshot evidence
+        if: always() && vars.FITCO_QA_ARTIFACTS_ENABLED == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitco-synthetic-qa-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fitco-qa/
+          retention-days: 1
+          if-no-files-found: warn

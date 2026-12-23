@@ -34,7 +34,7 @@ window.TrackerSetupFlow=(()=>{
       for(const [id,key] of [['suK','kcal'],['suP','protein'],['suF','fat']]) $('#'+id,w).value=profile[key] ?? '';
       if(['cut','maintenance','bulk'].includes(profile.phase)) $('#suPhase',w).value=profile.phase;
     }
-    if(person) $('p',w).textContent='Signed in as '+person+'. Your coach will have view-only access to the linked Sheet.';
+    if(person) $('p',w).textContent='Signed in as '+person+'. Your Sheet stays in your own Google account.';
     const pending=loadJSON('ct_setup_pending');
     const url=ownSheet() || (pending?.email===person ? pending.url : '');
     if(url){
@@ -101,10 +101,10 @@ window.TrackerSetupFlow=(()=>{
       setupDone=false;SHEETMETA={};
       if(!hasData && !T('Settings').start_date) TrackerStore.batch(()=>configure(o));
       if(!await syncNow('setup')) throw problem('Setup is saved on this phone. Retry once connected to complete the first sync.');
-      const sh=FitcoFlags.sharedWithCoach(id)?'ok':await FitcoFlags.shareWithCoach(tok,id);
+      const sh=FitcoFlags.sharedWithCoach(id)?'ok':FitcoConsent.coach()||FitcoFlags.isAdmin()?await FitcoFlags.shareWithCoach(tok,id):'declined';
       await FitcoFlags.refresh(tok,{app:'tracker',sheet:url});
       localStorage.removeItem('ct_setup_pending');
-      return {status:'ok',url,shared:sh,message:'Ready, '+o.name+'. Your Sheet synced.'+(sh==='ok'?' Shared with your coach (view only).':sh==='self'?'':' Tap Share with my coach in settings to finish sharing.')};
+      return {status:'ok',url,shared:sh,message:'Ready, '+o.name+'. Your Sheet synced.'+(sh==='ok'?' Shared with your coach (view only).':sh==='self'?'':sh==='declined'?' Your Sheet is private. You can share it with your coach in settings.':' Tap Share with my coach in settings to finish sharing.')};
     } finally { parent.FitcoShell.enrolling=false;creating=false; }
   }
   let sent=false;

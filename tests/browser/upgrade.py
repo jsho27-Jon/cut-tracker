@@ -1,0 +1,20 @@
+"""Updates a phone from the live version to the new one and back, with waiting uploads, and checks that nothing is lost.
+   python3 upgrade.py --old FOLDER --new FOLDER"""
+import argparse,sys,os
+a=argparse.ArgumentParser();a.add_argument('--old',required=True);a.add_argument('--new',required=True);U_=a.parse_args()
+sys.argv=['run.py','--app',U_.old,'--expect','base','--only','(none)']
+src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'run.py'),encoding='utf-8').read().split('\nbad=ran=0\n')[0].replace('serve(A.app)','S=[serve(A.app)]')
+exec(src)
+def use(folder):S[0].shutdown();S[0].server_close();S[0]=serve(folder)
+FOOD="CT.addentry({day:todayStr(),meal:'%s',grams:100,food:{id:'%s',name:'%s',p100:10,c100:10,f100:1}}).entry.id"
+names=lambda f:sorted(r[f.tabs['CT_FoodEntries'][0].index('name')] for r in f.tabs['CT_FoodEntries'][1:] if r and r[0])
+with sync_playwright() as pw:
+    b=launch(pw);f=Fake(flags={k:v for k,v in FLAGS.items() if k!='progressionModels'});p=Eater(b,f);p.setup('ul');p.fsetup();p.log3(100);p.log3(105)
+    ids=[p.fj(FOOD%('lunch',n,n)) for n in('Apple','Bread')];p.fj('syncNow("x")');p.wait(2500)
+    p.c.set_offline(True);p.log3(110);p.js("(notes[PG[0].ex[0].id]='Seat 4',queueNotes())");p.wait(1500);assert p.js('queue.length')>0;p.c.set_offline(False)   # uploads still waiting when the update arrives
+    use(U_.new);p.reload();p.wait(3000);eq([p.js('sessions.length'),p.js('queue.length'),sheet(f)['workouts']],[3,0,3],'workouts after the update');assert any('Seat 4' in str(r) for r in f.tabs['TFC Notes']);print('ok  update keeps workouts, notes and waiting uploads')
+    was=p.js('[state.week,state.dayIdx]');p.js('undo()');p.wait(2000);eq(sheet(f)['workouts'],2,'Undo of a workout saved by the old version');p.log3(110);p.wait(1500);eq(p.js('[state.week,state.dayIdx]'),was);print('ok  Undo works on a workout saved before the update')
+    p.openfood();eq(p.fj('entriesFor(todayStr()).length'),2);p.fj(FOOD%('snack','Cheese','Cheese'));p.fj("(CT.deleteentry('%s'),syncNow('x'))"%ids[0]);p.wait(2500);eq(names(f),['Bread','Cheese']);print('ok  food adds and deletes after the update')
+    keep=p.js('[state.week,state.dayIdx,sessions.length]')
+    use(U_.old);p.reload();p.wait(3000);eq(p.js('[state.week,state.dayIdx,sessions.length]'),keep,'workouts after going back');p.log3(115);p.wait(1500);eq(sheet(f)['workouts'],4)
+    q=Eater(b,f);q.openfood();eq(sorted(q.fj('entriesFor(todayStr()).map(e=>e.name)')),['Bread','Cheese'],'food on the old version, fresh phone');eq(q.js('sessions.length'),4);eq(p.err+q.err,[],'page errors');print('ok  going back to the old version keeps everything');b.close()

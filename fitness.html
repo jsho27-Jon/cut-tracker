@@ -26,8 +26,7 @@ document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElemen
 <script src="extras.js"></script>
 <script src="fitness-config.js"></script>
 <script src="auth.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="fonts.css" rel="stylesheet">
 <style>
 /* VOICE: focused gym tool, terse labels, numbers first. Look: AMOLED black; blue leads, orange for actions, pale lime for done, in layered liquid glass.
    IDEA: a training card on a clipboard beside the rack; the plate is the progress dial.
@@ -126,6 +125,7 @@ html[data-prefs] :is(label:has(#ap-theme),.grid4:has(#g-name),details:has([data-
 .day-buttons{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .day-buttons .btn{flex:1 0 46px;min-height:44px;padding:6px}
 .day-buttons .btn[aria-pressed=true]{background:var(--lime);color:#0b1d31}
+[data-theme=light] .day-buttons .btn[aria-pressed=true]{color:#fff}
 #v-admin>.panel>details>summary{min-height:44px;line-height:44px;font-size:17px;font-weight:700}
 #plan-review{padding:12px;border:1px solid var(--line);border-radius:16px;margin-top:12px;overflow-wrap:anywhere}
 #plan-review summary{cursor:pointer;padding:14px 0;font-weight:bold;border-top:1px solid var(--line)}
@@ -144,7 +144,17 @@ html[data-space] :is(.pills,.fx-actions,.fx-work-tools,.actions,.btns){gap:10px;
 html[data-space] .panel>.btn+.btn{margin-top:10px}
 html[data-accent] :is(.save,.btn.pri,.tag){background:var(--pick);color:#081829;box-shadow:none}
 </style><link rel="stylesheet" href="workout-dates.css">
-<script src="workout-dates.js"></script><script src="workout-clock.js"></script><link rel="stylesheet" href="engine-glass.css"></head>
+<script src="workout-dates.js"></script><script src="workout-clock.js"></script><script src="progression-guide.js"></script><script src="progression-models.js"></script><script src="sync-merge.js"></script><link rel="stylesheet" href="engine-glass.css"><style>
+.pg-models{display:grid;gap:8px;margin:10px 0}
+.pg-models button{width:100%;text-align:left;white-space:normal;padding:12px;border:1px solid var(--line,rgba(127,140,160,.4));border-radius:12px;background:transparent;color:inherit;min-height:48px}
+.pg-models button[aria-pressed="true"]{border:2px solid var(--accent,#ff9a4b);background:rgba(127,140,160,.14)}
+.pg-models button[aria-pressed="false"]{opacity:.83}
+.pg-models strong,.pg-models small{display:block}.pg-models small{margin-top:5px;line-height:1.4}
+.pg-step{font-size:13px;opacity:.84;margin-bottom:8px}.pg-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(116px,1fr))}
+.pg-grid[hidden],#p-volume-toggle[hidden],#p-volume-fields[hidden]{display:none!important}
+.pg-grid input,.pg-grid select{width:100%;min-width:0}.pg-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px}
+.pg-group label{display:flex;gap:8px;align-items:center;min-height:38px}.pg-summary dt{font-weight:700}.pg-summary dd{margin:0 0 10px}.pg-error{color:var(--warn,#ff9b80);min-height:1.2em}
+</style></head>
 <body>
 <style>
 #splash{position:fixed;inset:0;z-index:100;background:#0b1d3a;transition:opacity .6s ease}
@@ -346,7 +356,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
 .hist li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
 .hist li span:last-child{white-space:nowrap;font-weight:600}.hist li.d{color:var(--mute)}.hist li.nt{display:block;color:var(--mute);font-style:italic}
 .filt{display:flex;gap:8px;margin-bottom:12px}
-.filt button{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:none;font-weight:600}
+.filt button{min-height:44px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:none;font-weight:600}
 .filt button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#000000}
 .empty{padding:22px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px}
 @media(max-width:600px){.vrow{grid-template-columns:78px minmax(0,1fr) 64px}.hide-sm{display:none}}
@@ -438,7 +448,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
 .fld.full,.grid4>.fld:nth-last-child(1 of .fld:not(.full)):nth-child(odd of .fld:not(.full)),.aex .g>.fld:nth-last-child(1 of .fld:not(.wide)):nth-child(odd of .fld:not(.wide)){grid-column:1/-1}   /* a field left on its own gets the whole row */.fld{line-height:1.25}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .dsel{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px}
-.dsel button{flex:none;min-height:40px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
+.dsel button{flex:none;min-height:44px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
 .dsel button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#000000}
 .aex{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--field)}
 .aex-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:flex-start}
@@ -482,7 +492,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
     <div id="pg-list"></div>
     <h3 style="font-size:19px;margin:16px 0 6px">New program</h3>
     <div class="grid4">
-      <label class="fld">Start from<select id="pg-tpl"><option value="pp">Push / Pull (4 days)</option><option value="ppl">Push / Pull / Legs (6-day rotation)</option><option value="pb">Powerbuilding (4 days)</option><option value="ul">Upper / Lower (4 days)</option><option value="fb4">Full Body (4 days)</option><option value="w531">5/3/1 + Boring But Big (4 days)</option><option value="blank">Blank (my own days)</option></select></label>
+      <label class="fld">Start from<select id="pg-tpl"><option value="pp">Push / Pull (4 days)</option><option value="ppl">Push / Pull / Legs (6-day rotation)</option><option value="pb">Powerbuilding (4 days)</option><option value="ul">Upper / Lower (4 days)</option><option value="fb4">Full Body (4 days)</option><option value="climb4" data-model>Volume Climb (4 days)</option><option value="ps5" data-model>Power + Size (5 days)</option><option value="w531">5/3/1 + Boring But Big (4 days)</option><option value="blank">Blank (my own days)</option></select></label>
       <label class="fld">Name<input id="pg-name" placeholder="Push / Pull"></label>
       <label class="fld" id="pg-days-f" hidden style="grid-column:1/-1">Days, in order (comma separated)<input id="pg-days" placeholder="Sat, Sun, Tue, Thu"></label>
     </div>
@@ -520,9 +530,9 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
       <label class="fld">Weekly sets, high<input id="p-max" type="number" inputmode="numeric" min="1"></label>
     </div>
     <p class="mute" style="margin:6px 0 14px;font-size:13px">The range drives the dashboard and the sheet. Presets are starting points; edit them freely.</p>
-    <label class="tog"><input type="checkbox" id="p-on">Volume progression (add sets over time)</label>
+    <label class="tog" id="p-volume-toggle"><input type="checkbox" id="p-on">Volume progression (add sets over time)</label>
     <input id="p-start" type="hidden">
-    <div class="grid4">
+    <div id="p-volume-fields"><div class="grid4">
       <label class="fld">Add sets<input id="p-step" type="number" inputmode="numeric" min="0"></label>
       <label class="fld">Every N build weeks<input id="p-every" type="number" inputmode="numeric" min="1" max="4"></label>
       <label class="fld">Each new block adds<input id="p-block" type="number" inputmode="numeric" min="0"></label>
@@ -531,7 +541,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
     <div id="p-musc" style="display:flex;flex-wrap:wrap;gap:4px 14px"></div>
     <p class="mute" style="margin:8px 0 0;font-size:13px">Each exercise starts from its own Sets number (Admin › Exercises). Volume progression adds sets on top of it. Exercises whose muscle isn't ticked just keep their own Sets.</p>
     <div class="fld" style="margin-top:10px">Preview, sets added per exercise</div>
-    <div class="scroll"><table id="p-prev"></table></div>
+    <div class="scroll"><table id="p-prev"></table></div></div>
     <div class="acts"><button class="btn pri" id="p-save">Save progression</button></div>
     <div class="msg" id="p-msg"></div>
   </div>
@@ -550,7 +560,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
   </div>
   <div class="panel">
     <h2>Exercises</h2>
-    <p class="mute" style="margin:0 0 10px;font-size:14px">Swap, edit or reorder. Every exercise needs at least 3 sets. Nothing changes until you save.</p>
+    <p class="mute" style="margin:0 0 10px;font-size:14px">Swap, edit or reorder. Use 1 to 10 sets per exercise. Nothing changes until you save.</p>
     <div class="dsel" id="a-days"></div>
     <div class="grid4"><label class="fld">Day label<input id="a-dlabel" maxlength="6"></label><label class="fld">Day name<input id="a-dname"></label><label class="fld">Minutes<input id="a-dmins" type="number" inputmode="numeric"></label></div>
     <div id="a-ex"></div>
@@ -703,9 +713,11 @@ html[data-clear-finish] #save{max-width:100%;white-space:normal;padding:10px 12p
 #list .inline-feedback[open] summary::after{content:'▴'}
 #list .inline-feedback fieldset{padding:5px 0 8px;margin:0;border:0;min-width:0}
 #list .inline-feedback legend{font-size:13px;color:var(--mute);padding:3px 0;font-weight:700}
-#list .inline-feedback .feedback-choices{display:flex;gap:6px;flex-wrap:wrap}
-#list .inline-feedback .feedback-choices button{border:1px solid var(--line);border-radius:10px;min-height:44px;padding:5px 10px;background:var(--field);color:var(--ink);font:inherit;font-size:13px;flex:1 1 auto}
-#list .inline-feedback .feedback-choices button[aria-pressed=true]{background:var(--olive,var(--accent));border-color:var(--oliveL,var(--accent));font-weight:800}
+.consent{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:15px;line-height:1.4}.consent input{width:24px;height:24px;flex:none;margin:0}.consent a{color:inherit;text-decoration:underline}
+#list :is(.inline-feedback,.model-check) .feedback-choices{display:flex;gap:6px;flex-wrap:wrap}
+#list .model-check{border:0;margin:4px 12px 10px;padding:0}#list .model-check legend{font-weight:700;font-size:14px;margin-bottom:6px}
+#list :is(.inline-feedback,.model-check) .feedback-choices button{border:1px solid var(--line);border-radius:10px;min-height:44px;padding:5px 10px;background:var(--field);color:var(--ink);font:inherit;font-size:13px;flex:1 1 auto}
+#list :is(.inline-feedback,.model-check) .feedback-choices button[aria-pressed=true]{color:#fff;background:var(--olive,var(--accent));border-color:var(--oliveL,var(--accent));font-weight:800}
 #list .inline-feedback .feedback-choices button:focus-visible{outline:2px solid var(--accent,var(--lime));outline-offset:2px}
 #list .inline-feedback small{color:var(--mute);font-size:12px}
 #list .compact-ex>.compact-recovery{display:flex;align-items:center;gap:8px;margin:2px 12px 8px;padding:5px 8px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:13px}
@@ -879,7 +891,7 @@ const DEF=[
 const GROUPS=['Chest','Back','Side delts','Rear delts','Biceps','Triceps','Quads','Hamstrings','Glutes','Calves','Abs'];
 const PRIORITY=['Chest','Side delts','Rear delts','Biceps','Triceps'];
 const CFG=window.TFC_CONFIG||{},MARK='THE FIT COMPANY BY JBS · standalone app summary';
-const DEF_SYNC={url:CFG.sheetUrl||'',lastAt:0,msg:''};
+const DEF_SYNC={url:'',lastAt:0,msg:''};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -997,6 +1009,17 @@ const TEMPLATES={
   {key:'sun',label:'Sun',name:'Full Body B',mins:65,ex:[X('rdl','Romanian Deadlift','Hamstrings','Hamstrings',3,6,10,10,0,{ind:['Glutes']}),X('idp','Incline DB Press','Upper chest','Chest',3,8,12,5,0,{ind:['Triceps']}),X('ngp','Neutral-Grip Pulldown','Lats','Back',3,8,12,5,0,{ind:['Biceps']}),X('lex','Leg Extension','Quads','Quads',3,12,15,5,1),X('idc','Incline DB Curl','Biceps','Biceps',3,10,12,5),X('scrm','Standing Calf Raise Machine','Calves','Calves',3,10,15,10)]},
   {key:'tue',label:'Tue',name:'Full Body C',mins:65,ex:[X('hs','Hack Squat','Quads','Quads',3,8,12,10,0,{ind:['Glutes']}),X('mcp','Machine Chest Press','Chest','Chest',3,8,12,5,0,{ind:['Triceps']}),X('pu','Pull-Up (weighted or assisted)','Lats','Back',3,6,10,5,0,{bw:1,ind:['Biceps']}),X('rpd','Reverse Pec Deck','Rear delts','Rear delts',3,12,20,5),X('llc','Lying Leg Curl','Hamstrings','Hamstrings',3,10,15,5),X('vbp','V-Bar Pressdown','Triceps','Triceps',3,10,15,5,1)]},
   {key:'thu',label:'Thu',name:'Full Body D',mins:65,ex:[X('ht','Barbell Hip Thrust','Glutes','Glutes',3,8,12,10),X('sdsp','Seated DB Shoulder Press','Front delts','Side delts',3,8,12,5,0,{ind:['Triceps']}),X('sacr','Single-Arm Cable Row','Back','Back',3,10,12,2.5),X('mlr','Machine Lateral Raise','Side delts','Side delts',3,12,20,5,1),X('mpc','Machine Preacher Curl','Biceps','Biceps',3,10,15,5,1),X('scalf','Seated Calf Raise','Calves','Calves',3,12,20,10)]}]},
+ climb4:{label:'Volume Climb (4 days)',name:'Volume Climb',goal:'Hypertrophy',model:'climb',weeks:5,deload:5,howto:['Four build weeks, then one easy week. Your set counts start low on purpose.','Each week, stop fewer reps short: 3, 2, 2, then 1.','Before you train a muscle, say how it recovered from last time. If you recovered and hit your targets, it may get another set.','Pick up to two focus muscles. They add sets faster.','The easy week halves your sets and lightens the weights. Then you start again, a little stronger.'],days:[
+  {key:'u1',label:'Day 1',name:'Upper 1',mins:75,ex:[X('bp','Barbell Bench Press','Chest','Chest',3,6,10,5,0,{ind:['Triceps'],alts:['Flat DB Press','Smith Flat Press']}),X('tbr','Chest-Supported T-Bar Row','Back','Back',3,8,12,5,0,{ind:['Biceps','Rear delts'],alts:['Chest-Supported DB Row','Seal Row']}),X('idp','Incline DB Press','Upper chest','Chest',2,8,12,5,0,{ind:['Triceps'],alts:['Incline Machine Press']}),X('ngp','Neutral-Grip Pulldown','Lats','Back',2,10,15,5,0,{ind:['Biceps'],alts:['Wide-Grip Pulldown']}),X('clr','Cable Lateral Raise','Side delts','Side delts',3,12,20,2.5,0,{alts:['DB Lateral Raise']}),X('ezc','EZ-Bar Curl','Biceps','Biceps',2,8,12,5,0,{alts:['DB Curl']}),X('oce','Overhead Cable Triceps Extension','Triceps','Triceps',2,10,15,5,0,{alts:['Overhead Rope Extension']})]},
+  {key:'l1',label:'Day 2',name:'Lower 1',mins:70,ex:[X('sq','Back Squat','Quads','Quads',3,6,10,5,0,{ind:['Glutes'],alts:['Hack Squat','Smith Squat']}),X('rdl','Romanian Deadlift','Hamstrings','Hamstrings',3,6,10,5,0,{ind:['Glutes'],alts:['DB Romanian Deadlift']}),X('lex','Leg Extension','Quads','Quads',2,10,15,5,0,{alts:['Single-Leg Leg Extension']}),X('slc','Seated Leg Curl','Hamstrings','Hamstrings',2,10,15,5,0,{alts:['Lying Leg Curl']}),X('scr','Standing Calf Raise Machine','Calves','Calves',3,8,15,10,0,{alts:['Leg Press Calf Raise']}),X('hlr','Hanging Leg Raise','Abs','Abs',2,10,20,5,0,{bw:1,alts:['Cable Crunch']})]},
+  {key:'u2',label:'Day 3',name:'Upper 2',mins:75,ex:[X('imp','Incline Machine Press','Upper chest','Chest',3,8,12,5,0,{ind:['Triceps'],alts:['Low-Incline DB Press']}),X('pu','Pull-Up (weighted or assisted)','Lats','Back',3,6,10,5,0,{bw:1,ind:['Biceps'],alts:['Neutral-Grip Pulldown']}),X('mcp','Machine Chest Press','Chest','Chest',2,10,15,5,0,{ind:['Triceps'],alts:['Flat DB Press']}),X('scro','Seated Cable Row','Back','Back',2,10,15,5,0,{ind:['Biceps','Rear delts'],alts:['Single-Arm Cable Row']}),X('mlr','Machine Lateral Raise','Side delts','Side delts',2,12,20,5,0,{alts:['Cable Lateral Raise']}),X('rpd','Reverse Pec Deck','Rear delts','Rear delts',3,12,20,5,0,{alts:['Cable Rear Delt Fly']}),X('idc','Incline DB Curl','Biceps','Biceps',2,10,15,5,0,{alts:['Bayesian Cable Curl']}),X('rope','Rope Pressdown','Triceps','Triceps',2,10,15,5,0,{alts:['V-Bar Pressdown']})]},
+  {key:'l2',label:'Day 4',name:'Lower 2',mins:70,ex:[X('hs','Hack Squat','Quads','Quads',3,8,12,10,0,{ind:['Glutes'],alts:['45° Leg Press','Pendulum Squat']}),X('ht','Barbell Hip Thrust','Glutes','Glutes',2,8,12,10,0,{alts:['Machine Hip Thrust']}),X('llc','Lying Leg Curl','Hamstrings','Hamstrings',3,10,15,5,0,{alts:['Seated Leg Curl']}),X('bss','DB Bulgarian Split Squat','Quads','Quads',2,8,12,5,0,{ind:['Glutes'],alts:['Walking Lunge']}),X('scalf','Seated Calf Raise','Calves','Calves',3,12,20,10,0,{alts:['Standing Calf Raise Machine']}),X('ccr','Cable Crunch','Abs','Abs',2,10,15,5,0,{alts:['Hanging Leg Raise']})]}]},
+ ps5:{label:'Power + Size (5 days)',name:'Power + Size',goal:'Hypertrophy',model:'power',weeks:7,deload:7,howto:['Two heavy days, a rest day, three higher-rep days, then rest.','Heavy lifts: 3 sets of 3 to 5. Rest 3 to 5 minutes. When every set reaches 5, the weight goes up.','Speed lifts: 6 fast sets of 3 at 65 to 70% of your heavy weight. They should feel easy.','In weeks 4 to 6 the heavy lifts switch to a second version, such as incline instead of flat bench.','Weeks 1 and 2 of your first cycle use fewer sets so you can adapt. Week 7 is easy.','Miss the bottom of the range twice in a row and the weight drops 10%.'],days:[
+  {key:'up',label:'Day 1',name:'Upper Power',mins:80,ex:[X('pbp','Barbell Bench Press','Chest','Chest',3,3,5,5,0,{p:'power',ind:['Triceps'],alts:['Incline Barbell Press']}),X('prow','Barbell Row','Back','Back',3,3,5,5,0,{p:'power',ind:['Biceps','Rear delts'],alts:['Chest-Supported T-Bar Row']}),X('psp','Seated DB Shoulder Press','Front delts','Side delts',3,6,10,5,0,{ind:['Triceps'],alts:['Machine Shoulder Press']}),X('ppu','Weighted Pull-Up','Lats','Back',2,6,10,5,0,{bw:1,ind:['Biceps'],alts:['Neutral-Grip Pulldown']}),X('pdip','Weighted Dips','Chest + triceps',['Chest','Triceps'],2,6,10,5,0,{bw:1,alts:['Machine Dip']}),X('pezc','EZ-Bar Curl','Biceps','Biceps',3,6,10,5,0,{alts:['Barbell Curl']}),X('psk','EZ-Bar Skull Crusher','Triceps','Triceps',3,6,10,5,0,{alts:['Overhead Cable Triceps Extension']})]},
+  {key:'lp',label:'Day 2',name:'Lower Power',mins:80,ex:[X('psq','Back Squat','Quads','Quads',3,3,5,5,0,{p:'power',ind:['Glutes'],alts:['Front Squat']}),X('prdl','Romanian Deadlift','Hamstrings','Hamstrings',3,5,8,5,0,{ind:['Glutes'],alts:['DB Romanian Deadlift']}),X('plp','45° Leg Press','Quads','Quads',2,6,10,10,0,{ind:['Glutes'],alts:['Hack Squat']}),X('pllc','Lying Leg Curl','Hamstrings','Hamstrings',2,6,10,5,0,{alts:['Seated Leg Curl']}),X('pscr','Standing Calf Raise Machine','Calves','Calves',3,6,10,10,0,{alts:['Leg Press Calf Raise']})]},
+  {key:'bs',label:'Day 3',name:'Back + Shoulders Size',mins:80,ex:[X('srow','Speed Barbell Row','Back','Back',6,3,3,5,0,{p:'speed:prow',ind:['Biceps']}),X('sngp','Neutral-Grip Pulldown','Lats','Back',3,8,12,5,0,{ind:['Biceps'],alts:['Wide-Grip Pulldown']}),X('sscr','Seated Cable Row','Back','Back',3,8,12,5,0,{ind:['Biceps'],alts:['Machine Row (plate-loaded)']}),X('sdbr','One-Arm DB Row','Back','Back',2,12,15,5,0,{ind:['Biceps'],alts:['Single-Arm Cable Row']}),X('smsp','Machine Shoulder Press','Front delts','Side delts',3,8,12,5,0,{ind:['Triceps'],alts:['Seated DB Shoulder Press']}),X('sclr','Cable Lateral Raise','Side delts','Side delts',3,12,20,2.5,0,{alts:['DB Lateral Raise']}),X('srpd','Reverse Pec Deck','Rear delts','Rear delts',3,12,20,5,0,{alts:['Face Pull']})]},
+  {key:'ls',label:'Day 4',name:'Lower Size',mins:80,ex:[X('ssq','Speed Back Squat','Quads','Quads',6,3,3,5,0,{p:'speed:psq',ind:['Glutes']}),X('shs','Hack Squat','Quads','Quads',3,8,12,10,0,{ind:['Glutes'],alts:['45° Leg Press']}),X('slex','Leg Extension','Quads','Quads',3,12,20,5,0,{alts:['Single-Leg Leg Extension']}),X('sht','Barbell Hip Thrust','Glutes','Glutes',3,8,12,10,0,{alts:['Machine Hip Thrust']}),X('sslc','Seated Leg Curl','Hamstrings','Hamstrings',3,10,15,5,0,{alts:['Lying Leg Curl']}),X('sscalf','Seated Calf Raise','Calves','Calves',3,12,20,10,0,{alts:['Standing Calf Raise Machine']})]},
+  {key:'ca',label:'Day 5',name:'Chest + Arms Size',mins:80,ex:[X('sbp','Speed Bench Press','Chest','Chest',6,3,3,5,0,{p:'speed:pbp',ind:['Triceps']}),X('sidp','Incline DB Press','Upper chest','Chest',3,8,12,5,0,{ind:['Triceps'],alts:['Incline Machine Press']}),X('smcp','Machine Chest Press','Chest','Chest',3,10,15,5,0,{ind:['Triceps'],alts:['Flat DB Press']}),X('sfly','Cable Fly','Chest','Chest',2,15,20,2.5,0,{alts:['Pec Deck']}),X('smpc','Machine Preacher Curl','Biceps','Biceps',3,8,12,5,0,{alts:['EZ-Bar Preacher Curl']}),X('shc','DB Hammer Curl','Biceps','Biceps',2,12,15,5,0,{alts:['Cable Rope Hammer Curl']}),X('soce','Overhead Cable Triceps Extension','Triceps','Triceps',3,8,12,5,0,{alts:['Overhead Rope Extension']}),X('srp','Rope Pressdown','Triceps','Triceps',2,12,15,5,0,{alts:['V-Bar Pressdown']})]}]},
  w531:{label:'5/3/1 + Boring But Big (4 days)',name:'5/3/1',goal:'Strength',weeks:4,deload:4,howto:['Main lifts run on a training max (about 90% of a true max). Set it in Admin › Targets, or just log the first session: the app works it out from your top set.','Week 1: 65 / 75 / 85% × 5, 5, 5+. Week 2: 70 / 80 / 90% × 3, 3, 3+. Week 3: 75 / 85 / 95% × 5, 3, 1+. Week 4: deload, 40 / 50 / 60% × 5.','The last set (marked +) is as many good reps as you can. Get at least 1 in week 3 and the training max goes up by the weight step: 5 lb upper body, 10 lb lower body.','Boring But Big 5×10 at about 50% of the training max: its weight goes up when all 5 sets hit 10.','Fill weights fills every 5/3/1 set from the training max.'],days:[
   {key:'sat',label:'Sat',name:'Bench',mins:70,ex:[X('bench','Bench Press','Chest','Chest',3,1,5,5,0,{p:'531',ind:['Triceps']}),X('bbbb','Bench Press (BBB 5×10)','Chest','Chest',5,10,10,5,0,{ind:['Triceps']}),X('dbr','One-Arm DB Row','Back','Back',5,10,10,5,0,{ind:['Biceps']}),X('fp','Face Pull','Rear delts','Rear delts',3,12,20,5)]},
   {key:'sun',label:'Sun',name:'Squat',mins:70,ex:[X('squat','Back Squat','Quads','Quads',3,1,5,10,0,{p:'531',ind:['Glutes']}),X('bbbs','Back Squat (BBB 5×10)','Quads','Quads',5,10,10,10,0,{ind:['Glutes']}),X('llc','Lying Leg Curl','Hamstrings','Hamstrings',3,10,15,5),X('hlr','Hanging Leg Raise','Abs','Abs',3,10,15,5,0,{bw:1})]},
@@ -1053,7 +1076,7 @@ function deleteProgram(id){
   const removed=new Set((m.PG||[]).flatMap(d=>d.ex.map(e=>e.id)));
   Object.keys(notes).forEach(k=>{if(k.startsWith(pre)||removed.has(k))delete notes[k]});
   draft=withoutProgramDraft(draft,id);
-  try{commitWork({...workoutData(),'cpb-draft':draft},['prog','tg','progs','notes','log','sum'])}catch(e){restoreWorkout(before);throw e}
+  try{commitWork({...workoutData(),'cpb-draft':draft},['prog','tg','progs','notes','sum'],false,addOperation(queue,{t:'unlog',program:id}))}catch(e){restoreWorkout(before);throw e}
   return m.name;
 }
 /* Guided setup is transient. Only the reviewed plan enters the existing program store. */
@@ -1140,7 +1163,7 @@ function startPlan(o,staging=false){
 }
 function createProgram(tpl,name,dayLabels,staging=false,custom=null){
   const id='p'+Date.now().toString(36),T0=TEMPLATES[tpl];let days,weeks=5,deload=5,set=normSettings({vp:{on:false}});
-  if(T0){days=T0.days.map(d=>({...clone(d),ex:d.ex.map(e=>({...clone(e),id:id+'_'+e.id}))}));weeks=T0.weeks;deload=T0.deload;const g=GOALS[T0.goal];set.goal={name:T0.goal,min:g[0],max:g[1]}}
+  if(T0){days=T0.days.map(d=>({...clone(d),ex:d.ex.map(e=>({...clone(e),id:id+'_'+e.id}))}));weeks=T0.weeks;deload=T0.deload;const g=GOALS[T0.goal];set.goal={name:T0.goal,min:g[0],max:g[1]};if(T0.model)set.vp.model=T0.model}
   else{days=dayLabels.map((l,i)=>({key:'d'+(i+1),label:l.slice(0,6),name:l,mins:60,ex:[]}))}
   if(custom)days.forEach((d,i)=>{
     d.label='Day '+(i+1);
@@ -1151,7 +1174,36 @@ function createProgram(tpl,name,dayLabels,staging=false,custom=null){
   return id;
 }
 
-const isProg=e=>{if(managedLift(e))return false;const v=settings.vp;return !!(v&&v.on&&(v.muscles||[]).includes((e.m||[])[0]))};
+/* ---------- Progression models: Volume Climb and Power + Size ----------
+   This is the only place that reads FitcoModels. Plans come from logged workouts, so none are stored. */
+const modelOf=()=>{const k=settings.vp?.model;return k&&FitcoFlags.on('progressionModels')&&window.FitcoModels?.MODELS[k]?k:''};
+let modelMemo=null;
+function modelInput(over={}){
+  return {model:modelOf(),days:PG,sessions:mySessions(),week:state.week,weeks:WEEKS(),easyWeek:DELOAD(),block:state.block,cycle:state.cycle,
+    checkin:(draft[dkey(PG[view])]||{})._checkin||{},focus:settings.spec?.on?settings.spec.muscles:[],weeklyMax:settings.goal.max,...over};
+}
+function modelPlan(){
+  if(!modelOf())return null;
+  const key=[modelOf(),sessions,PG,settings,state,PROGS.active,JSON.stringify((draft[dkey(PG[view])]||{})._checkin||{})];
+  if(!modelMemo||key.some((x,i)=>x!==modelMemo.key[i]))modelMemo={key,plan:FitcoModels.plan(modelInput())};
+  return modelMemo.plan;
+}
+const modelLift=e=>e&&!e.original&&modelPlan()?.lifts[e.base||e.id]||null;
+/* Written for the Sheet, the coach and a safe fallback if the flag is turned off. Never read by the models. */
+function modelTargets(history,next){
+  const out={};
+  for(const [id,p] of Object.entries(FitcoModels.plan(modelInput({sessions:history,week:next.week,cycle:next.cycle,checkin:{}})).lifts))
+    if(p.w!=null)out[p.id||id]={w:Array(p.sets).fill(p.w),note:FitcoModels.MODELS[modelOf()].name+' · '+p.sets+' × '+p.reps.join(', ')+'. '+p.note};
+  return out;
+}
+const effort=m=>m.stop==null?'Fast, easy reps':m.lastStop===0?'Stop '+m.stop+' short. Last set all out':'Stop '+m.stop+(m.stop===4?'+':'')+' rep'+(m.stop===1?'':'s')+' short';
+function modelCheckin(e){
+  const m=modelLift(e),plan=modelPlan(),g=(e.m||[])[0];
+  if(!m||!plan.ask[g]||dayExercises().find(x=>(x.m||[])[0]===g&&modelLift(x))?.id!==e.id)return '';
+  const now=dd()._checkin?.[g],about=PG.find(d=>d.key===plan.ask[g]),here=about?.key===PG[view].key,busy=dayExercises().some(x=>(x.m||[])[0]===g&&Object.values(dd()[x.id]||{}).some(v=>+v?.r>0));
+  return `<fieldset class="model-check"><legend>How did your ${esc(g.toLowerCase())} recover after ${esc(about?.name||'last time')}?</legend><div class="feedback-choices">${FitcoModels.CHECKIN.map((t,i)=>`<button type="button" data-model-check="${esc(g)}" data-value="${i+1}" aria-pressed="${now===i+1}"${busy?' disabled':''}>${t}</button>`).join('')}</div><small role="status">${busy?'Locked once you log a set.':!now?'Skip it to keep your sets the same.':here?'Your sets below are up to date.':'Saved for your next '+esc(about?.name||'workout')+'.'}</small></fieldset>`;
+}
+const isProg=e=>{if(modelLift(e)||managedLift(e))return false;const v=settings.vp;return !!(v&&v.on&&(v.muscles||[]).includes((e.m||[])[0]))};
 function vpSets(wk,blk){const v=settings.vp,base=Math.max(3,v.start+(blk-1)*v.blockStep);return wk===DELOAD()?base:base+Math.floor((wk-1)/Math.max(1,v.every))*v.step}
 /* 1.6.0: each exercise's own Sets number is its baseline; volume progression ADDS this many on top. */
 const vpAdd=(wk,blk)=>{const v=settings.vp;return Math.max(0,(blk-1)*v.blockStep+(wk===DELOAD()?0:Math.floor((wk-1)/Math.max(1,v.every))*v.step))};
@@ -1161,16 +1213,17 @@ function migrateVP(){const v=settings.vp;if(!v||v.perEx)return false;let n=0;
   if(v.on)PG.forEach(d=>d.ex.forEach(e=>{if(isProg(e)&&!is531(e)&&e.sets!==Math.max(3,v.start)){e.sets=Math.max(3,v.start);n++}}));
   settings={...settings,vp:{...v,perEx:1}};return n}
 /* Specialization only ever ADDS sets, to exercises whose main muscle is picked (not 5/3/1 main lifts, not easy weeks). */
-const specAdd=(e,wk=state.week)=>{if(managedLift(e))return 0;const p=settings.spec;if(!p||!p.on||!FitcoFlags.on('specialization')||is531(e)||wk===DELOAD())return 0;return (p.muscles||[]).includes((e.m||[])[0])?Math.max(1,Math.min(2,Number(p.add)||1)):0};
+const specAdd=(e,wk=state.week)=>{if(modelLift(e)||managedLift(e))return 0;const p=settings.spec;if(!p||!p.on||!FitcoFlags.on('specialization')||is531(e)||wk===DELOAD())return 0;return (p.muscles||[]).includes((e.m||[])[0])?Math.max(1,Math.min(2,Number(p.add)||1)):0};
 // Adaptive owns the set count for compatible lifts. Never stack scheduled and priority increases.
 const adaptiveAvailable=()=>FitcoFlags.on('adaptiveTraining')&&FitcoFlags.on('autonomousTraining');
-const automatic=()=>settings.vp.adaptive===true&&settings.vp.auto===true&&adaptiveAvailable();
-const pausedAuto=()=>settings.vp.auto===true&&settings.vp.adaptive===true&&!adaptiveAvailable();
-const managedLift=e=>settings.vp.adaptive===true&&(adaptiveAvailable()||pausedAuto())&&!e.original&&!is531(e)&&!isTop(e)&&!isWave(e)&&
+const automatic=()=>!modelOf()&&settings.vp.adaptive===true&&settings.vp.auto===true&&adaptiveAvailable();
+const pausedAuto=()=>!modelOf()&&settings.vp.auto===true&&settings.vp.adaptive===true&&!adaptiveAvailable();
+const managedLift=e=>!modelOf()&&settings.vp.adaptive===true&&(adaptiveAvailable()||pausedAuto())&&!e.original&&!is531(e)&&!isTop(e)&&!isWave(e)&&
   (!e.bw||settings.vp.auto===true)&&e.lo>=1&&e.lo<=e.hi&&e.hi<=15;
 const priorityLift=e=>managedLift(e)&&settings.spec?.on&&FitcoFlags.on('specialization')&&settings.spec.muscles?.includes(e.m?.[0]);
 const adaptiveCap=e=>e.m?.includes('Calves')?3:6;
 function feedbackLift(e){
+  if(modelOf())return false;
   if(pausedAuto())return false;
   if(managedLift(e))return !isEasy();
   if(settings.vp.auto)return false;
@@ -1186,12 +1239,12 @@ function feedbackTarget(e){
   return {count:+match[1],reps:+match[2]};
 }
 const setsFor=(e,wk=state.week,blk=state.block)=>e.original?setsFor(e.original,wk,blk):
-  (wk===state.week&&blk===state.block?feedbackTarget(e)?.count:null)??(managedLift(e)?Math.min(e.sets,adaptiveCap(e)):is531(e)?3:e.sets+(isProg(e)?vpAdd(wk,blk):0))+specAdd(e,wk);
+  (wk===state.week&&blk===state.block&&modelLift(e)?.sets||null)??(wk===state.week&&blk===state.block?feedbackTarget(e)?.count:null)??(managedLift(e)?Math.min(e.sets,adaptiveCap(e)):is531(e)?3:e.sets+(isProg(e)?vpAdd(wk,blk):0))+specAdd(e,wk);
 const estMin=d=>Math.round(8+d.ex.reduce((a,e)=>a+setsFor(e)*(e.lo<=8?3:2)+e.drops,0));
 const vpText=()=>{const v=settings.vp;if(pausedAuto())return 'Automatic progression paused';if(v.adaptive&&adaptiveAvailable())return (automatic()?'Automatic':'Assisted')+' · scheduled volume and extra sets paused on adaptive lifts';return v.on?`${v.muscles.join(', ')}: each exercise starts at its own sets, +${v.step} every ${v.every} build week${v.every>1?'s':''}, +${v.blockStep} per new block; easy week drops back to the block start`:'Off'};
-async function putSettings(x){commitWork({'cpb-settings':x},x.vp.adaptive||settings.vp.adaptive?['set','sum','progs']:['set','sum'],true);settings=x;flush()}
+async function putSettings(x){commitWork({'cpb-settings':x},x.vp.adaptive||settings.vp.adaptive||x.vp.model||settings.vp.model?['set','sum','progs']:['set','sum'],true);settings=x;flush()}
 
-function targetW(e,i){if(is531(e)){const t=state.targets[e.id];if(!t||!t.tm)return null;const w=wave(state.week)[i];return w?rnd(t.tm*w[0],5):null}
+function targetW(e,i){const m=modelLift(e);if(m)return m.w;if(is531(e)){const t=state.targets[e.id];if(!t||!t.tm)return null;const w=wave(state.week)[i];return w?rnd(t.tm*w[0],5):null}
   const t=state.targets[e.id];
   if(isWave(e)){const w=t&&Array.isArray(t.wv)?t.wv[waveSlot(e)]:null;return w==null?null:isEasy()?rnd(w*.85,2.5):w}
   if(!t||!Array.isArray(t.w))return null;
@@ -1239,12 +1292,17 @@ let restCfg={...REST_DEF,...(ls.get('tfc-rest')||{})},rest=null,restIv=null;
    purpose: start everyone at off once (per phone), then keep their choice. */
 if(!ls.get('tfc-rest-v234')){restCfg={...restCfg,on:0};ls.set('tfc-rest',restCfg);ls.set('tfc-rest-v234',1)}
 let setTools={...TOOLS_DEF,...(ls.get('tfc-set-tools')||{})};
+/* New people start with one-tap sets and the rest timer. Anyone who already made a choice keeps it. */
+function startWithTools(){
+  if(ls.get('tfc-set-tools'))return;
+  setTools={...TOOLS_DEF,checks:1};restCfg={...restCfg,on:1};ls.set('tfc-set-tools',setTools);ls.set('tfc-rest',restCfg);
+}
 const mmss=t=>{t=Math.max(0,Math.ceil(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 function startRest(e,k,i){
   if(rest&&FitcoFlags.on('restPlus')){rest=null;tickRest()}
   if(!+restCfg.on||k==='d'||!FitcoFlags.on('restTimer'))return;
   if(e.drops&&i===setsFor(e)-1)return;   /* last main set before a drop set: no rest, go straight into the drop */
-  const sec=(is531(e)||e.lo<=8)?+restCfg.comp:+restCfg.iso;rest={end:Date.now()+sec*1000,done:false,next:nextCue(e,k,i),day:dkey(PG[view]),row:e.id+'-'+k+i};tickRest();clearInterval(restIv);restIv=setInterval(tickRest,250)}
+  const sec=modelLift(e)?.rest||((is531(e)||e.lo<=8)?+restCfg.comp:+restCfg.iso);rest={end:Date.now()+sec*1000,done:false,next:nextCue(e,k,i),day:dkey(PG[view]),row:e.id+'-'+k+i};tickRest();clearInterval(restIv);restIv=setInterval(tickRest,250)}
 function tickRest(){const el=$('#rest');rememberRest();if(!rest){el.hidden=true;el.classList.remove('done');clearInterval(restIv);return}
   const left=(rest.end-Date.now())/1000;el.hidden=false;
   if(left<=0&&!rest.done){rest.done=true;el.classList.add('done');try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}setTimeout(()=>{if(rest&&rest.done){rest=null;tickRest()}},8000)}
@@ -1258,7 +1316,7 @@ try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyT
 function setDrawer(open){$('#drawer').hidden=!open;$('#scrim').hidden=!open;$('#menu').setAttribute('aria-expanded',String(open));if(open){const c=$('#drawer [aria-current=page]');if(c)c.focus()}}
 function showTab(t){tab=t;if(t!=='workout')stopAwake();document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-current',x.dataset.tab===t?'page':'false'));
   ['workout','history','program','admin'].forEach(v=>$('#v-'+v).hidden=v!==tab);$('#savebar').hidden=tab!=='workout';undoArm=false;
-  const vt=$('#vt');vt.hidden=t==='workout';vt.textContent={history:'History & PRs',program:'Program',admin:'Admin'}[t]||'';
+  const vt=$('#vt');vt.hidden=t==='workout';vt.textContent={history:'History & PRs',program:'Program',admin:FitcoFlags.isAdmin()?'Admin':'Workout settings'}[t]||'';
   if(tab==='workout')showCompleted();else fitDates?.render();if(tab==='program')scheduleOptions();if(tab==='history'){renderDash();window.FitcoCards&&FitcoCards.apply($('#v-history'),'tfc-history')}if(tab==='admin')renderAdmin()}
 
 /* ---------- Workout ---------- */
@@ -1402,9 +1460,9 @@ function rowHTML(e,k,i,last,compact=false){
   if(k==='m'&&isTop(e))lab=i===0?`Top set<small>${lo}–${hi} reps</small>`:`Back-off ${i}<small>${boPct(e)}% × ${lo}–${hi}</small>`;
   if(k==='m'&&is531(e)){const w=wave(state.week)[i]||[0,0],plus=i===2&&!isEasy()?'+':'';rp=`${w[1]}${plus}`;lab=`Set ${i+1}<small>${Math.round(w[0]*100)}% × ${w[1]}${plus}</small>`}
   const al=`${esc(e.name)} ${k==='m'?'set':'drop'} ${i+1}`;
-  if(tap||(k==='m'&&feedbackTarget(e)))rp=String(suggestReps(e,k,i));
+  if(tap||(k==='m'&&(feedbackTarget(e)||modelLift(e))))rp=String(suggestReps(e,k,i));
   if(compact&&!is531(e)&&!(k==='m'&&isTop(e)))lab=k==='m'?`Set ${i+1}`:`Drop ${i+1}`;
-  if(compact&&!tap&&!feedbackTarget(e)&&!is531(e))rp='';
+  if(compact&&!tap&&!feedbackTarget(e)&&!modelLift(e)&&!is531(e))rp='';
   if(last&&!compact)lab+='<small class="last-set">Last '+(last.bw&&!+last.w?'BW':fmt(+last.w))+' × '+Number(last.r)+'</small>';
   return `<div class="row${k==='d'?' drop':''}"><div class="lab">${lab}</div>
   <input inputmode="decimal" aria-label="${al} weight" data-ex="${e.id}" data-k="${k}" data-i="${i}" data-f="w" placeholder="${esc(ph)}" value="${esc(v.w??'')}">
@@ -1436,12 +1494,13 @@ function compactExerciseCard(e,n,{tgt,last,pr,sp,previous,rows,note}){
     ${fitOpt('targetGuide')?`<button type="button" class="fx-guide" data-guide="${n}">Target: ${tgt}</button>`:`<span>Target: ${tgt}</span>`}
     <span class="compact-last">Last: ${esc(compactLast(previous,last))}</span>
     </div>
+    ${modelCheckin(e)}
     ${fitOpt('inlineExerciseFeedback')&&feedbackLift(e)?recoveryField(e,n,true):''}
     <div class="colh"><span>Set</span><span>Weight · lb</span><span>Reps</span><span></span></div>
     ${checksOn()&&!fitOpt('quietWorkout')?`<p class="fx-hint">Check a set to accept the numbers and start rest.</p>`:''}
     <div class="rows">${rows}</div>
     ${fitOpt('inlineExerciseFeedback')&&feedbackLift(e)?inlineFeedbackMarkup(e,n):''}
-    ${e.original||feedbackTarget(e)||!fitOpt('quietWorkout')?`<div class="note">${e.original?'Today only. Replaces '+esc(e.original.name)+'. Your program targets stay the same.':esc(note)}</div>`:''}
+    ${e.original||modelLift(e)||feedbackTarget(e)||!fitOpt('quietWorkout')?`<div class="note">${e.original?'Today only. Replaces '+esc(e.original.name)+'. Your program targets stay the same.':esc(note)}</div>`:''}
     <div class="compact-tools">
     ${automatic()&&feedbackLift(e)&&!fitOpt('inlineExerciseFeedback')?recoveryField(e,n,true):''}
     <details class="compact-notes"><summary>Notes <span data-note-dot aria-label="Note present"${hasNotes?'':' hidden'}></span></summary><div class="nbox"><label for="n-${e.id}">Exercise notes <span data-ns="${e.id}"></span></label><textarea id="n-${e.id}" data-note="${e.id}" placeholder="Seat height, grip, how it felt…">${esc(notes[e.id]||'')}</textarea></div></details>
@@ -1455,21 +1514,22 @@ function renderList(){
   $('#list').innerHTML=dayExercises().map((e,n)=>{
     const t=state.targets[e.id],tw=targetW(e,0),last=state.last[e.id],pr=PR[e.id],sp=specAdd(e);
     const lo=repLo(e),hi=repHi(e),wl=isWave(e)?`${WAVE_NAMES[waveSlot(e)]} day · `:'';
-    const tgt=is531(e)?(t&&t.tm?`<b>TM ${fmt(t.tm)} · ${[0,1,2].map(i=>fmt(targetW(e,i))).join(' / ')} lb</b>`:'<b>Training max not set yet</b>'):tw!=null?`<b>${wl}${isTop(e)?'top ':''}${fmt(tw)} lb × ${lo}–${hi}</b>`:`<b>${wl}Pick a weight × ${lo}–${hi}</b>`;
+    const m=modelLift(e),tgt=m?`<b>${m.w==null?'Pick a weight':e.bw&&!m.w?'Bodyweight':fmt(m.w)+' lb'} × ${m.w==null&&m.role!=='speed'?e.lo+'–'+e.hi:m.reps.every(r=>r===m.reps[0])?m.reps[0]:m.reps.join(', ')}</b> · ${effort(m)}`:is531(e)?(t&&t.tm?`<b>TM ${fmt(t.tm)} · ${[0,1,2].map(i=>fmt(targetW(e,i))).join(' / ')} lb</b>`:'<b>Training max not set yet</b>'):tw!=null?`<b>${wl}${isTop(e)?'top ':''}${fmt(tw)} lb × ${lo}–${hi}</b>`:`<b>${wl}Pick a weight × ${lo}–${hi}</b>`;
     const previous=slots.get(e.id)?.rows;
     let rows='';for(let i=0;i<setsFor(e);i++)rows+=rowHTML(e,'m',i,previous?.['m'+i],compact);
     if(compact&&e.drops)rows+='<div class="compact-drops">Drop sets</div>';
     for(let i=0;i<e.drops;i++)rows+=rowHTML(e,'d',i,previous?.['d'+i],compact);
-    const note=isEasy()?(is531(e)?'Deload: the training max does not change.':'Easy week: no progression.'):(t&&t.note?t.note:is531(e)?'First time: log your three sets; the training max is worked out from your top set.':(e.bw?'Log added weight; 0 = bodyweight.':`First time: pick a weight you can do for about ${repHi(e)} reps with 1–2 left.`));
+    const note=m?m.note:isEasy()?(is531(e)?'Deload: the training max does not change.':'Easy week: no progression.'):(t&&t.note?t.note:is531(e)?'First time: log your three sets; the training max is worked out from your top set.':(e.bw?'Log added weight; 0 = bodyweight.':`First time: pick a weight you can do for about ${repHi(e)} reps with 1–2 left.`));
     if(compact)return compactExerciseCard(e,n,{tgt,last,pr,sp,previous,rows,note});
     return `<article class="ex" data-fx-index="${n}"><div class="ex-h"><div class="num">${String(n+1).padStart(2,'0')}</div><div><h3>${esc(e.name)}</h3><div class="mg">${esc(e.mg)}${sp?` · <span class="spec">★ Specialization +${sp} set${sp>1?'s':''}</span>`:''}</div></div></div>
     ${fitOpt('liftGrid')?`<div class="tline lift-grid">${fitOpt('targetGuide')?`<button class="fx-guide" data-guide="${n}">Target${tgt}</button>`:`<span>Target${tgt}</span>`}<span>Last<b>${last?esc(last):'–'}</b></span><span>PR<b>${pr?fmt(pr.w)+' × '+pr.r:'–'}</b></span></div>`:`<div class="tline">${FitcoFlags.on('targetGuide')?`<button class="fx-guide" data-guide="${n}">Target ${tgt}</button>`:`<span>Target ${tgt}</span>`}<span>Last <b>${last?esc(last):'–'}</b></span>${pr?`<span>PR <b style="color:var(--lime)">${fmt(pr.w)} × ${pr.r}</b></span>`:''}</div>`}
+    ${modelCheckin(e)}
     ${(automatic()||fitOpt('inlineExerciseFeedback'))&&feedbackLift(e)?recoveryField(e,n):''}
     <div class="colh"><span></span><span>Weight · lb</span><span>Reps</span><span></span></div>
     ${checksOn()&&!fitOpt('quietWorkout')?`<p class="fx-hint">Check a set to accept the numbers and start rest. Edit any value first.</p>`:''}
     <div class="rows">${rows}</div>${fitOpt('inlineExerciseFeedback')&&feedbackLift(e)?inlineFeedbackMarkup(e,n):''}<div class="fx-actions">
     ${exerciseActions(e,n,false)}
-    </div><div class="note" ${fitOpt('quietWorkout')&&!e.original&&!feedbackTarget(e)?'hidden':''}>${e.original?'Today only. Replaces '+esc(e.original.name)+'. Your program targets stay the same.':esc(note)}</div>
+    </div><div class="note" ${fitOpt('quietWorkout')&&!e.original&&!modelLift(e)&&!feedbackTarget(e)?'hidden':''}>${e.original?'Today only. Replaces '+esc(e.original.name)+'. Your program targets stay the same.':esc(note)}</div>
     <div class="nbox"><label for="n-${e.id}"><span>Notes</span><span data-ns="${e.id}"></span></label><textarea id="n-${e.id}" data-note="${e.id}" placeholder="Seat height, grip, how it felt…">${esc(notes[e.id]||'')}</textarea></div></article>`;
   }).join('');
   showWorkTools();
@@ -1553,7 +1613,9 @@ function progress(s,sets){
   if(isEasy())return s;
   const targets={...s.targets},last={...s.last};
   PG[view].ex.forEach(e=>{
-    const main=sets.filter(x=>x.ex===e.id&&x.k==='m');if(!main.length)return;
+    const model=modelLift(e),main=sets.filter(x=>x.ex===(model?.id||e.id)&&x.k==='m');if(!main.length)return;
+    if(model){last[model.id||e.id]=main.map(x=>`${fmt(x.w)}×${x.r}`).join(', ');return}
+    if(/^speed/.test(e.p||''))return;   // flag off: speed sets must not climb on their own
     if(is531(e)){const top=main[main.length-1];last[e.id]=main.map(x=>`${fmt(x.w)}×${x.r}`).join(', ');
       let tm=(targets[e.id]&&targets[e.id].tm)||null;
       if(!tm){const pc=wave(s.week)[Math.min(2,main.length-1)][0];tm=rnd(top.w/pc,5)}
@@ -1584,6 +1646,12 @@ async function save(approved=new Map()){
   if(saving||!workoutAccess())return;
   const d=PG[view],prev=clone(state),sn={};dayExercises().forEach(e=>{if((notes[e.id]||'').trim())sn[e.id]=notes[e.id].trim()});
   const doc={ts:Date.now(),date:today(),program:PROGS.active,block:state.block,cycle:state.cycle,week:state.week,easy:isEasy(),day:d.key,dayName:d.name,sets,notes:sn,prev};
+  if(modelOf()){   // keep only answers the Sheet can carry: muscles with a logged first set
+    const seen=new Set(sets.filter(x=>x.k==='m'&&x.i===0).map(x=>x.m)),answers=Object.entries(dd()._checkin||{}).filter(([g])=>seen.has(g));
+    if(answers.length)doc.checkin=Object.fromEntries(answers);
+  }
+  const said=Object.entries(approved?.answers||{}).filter(([ex,a])=>goodAnswers(a)&&sets.some(x=>x.ex===ex&&x.k==='m'&&x.i===0));
+  if(said.length)doc.answers=Object.fromEntries(said);
   const next=advance(progress(state,sets),view),id='s'+doc.ts,prBefore=prTimeline(mySessions()).best;
   const timerScope=clockAllowed()?clockScope():'', timerBook=timerScope?clockBook():null;
   const timerState=timerBook?clockRead(timerBook,timerScope):null,target=clockTarget();
@@ -1620,11 +1688,14 @@ async function save(approved=new Map()){
   }
   const newPRs=[...records.values()];
   try{
-    const history=[{id,...doc},...sessions],remaining={...draft};
+    if(modelOf())next.targets={...next.targets,...modelTargets([{id,...doc},...sessions].filter(x=>pidOf(x)===PROGS.active),next)};
+    /* The Undo copy holds only what this workout changed. Older workouts drop theirs, which also saves space. */
+    doc.prev={block:prev.block,cycle:prev.cycle,week:prev.week,dayIdx:prev.dayIdx,seen:sessions.slice(0,30).map(s=>s.id),old:sessions[29]?.ts||0,change:FitcoMerge.change(prev,next)};
+    const history=[{id,...doc},...sessions.slice(0,2),...sessions.slice(2).map(({prev:_,...old})=>old)],remaining={...draft};
     delete remaining[dkey(d)];
     const jobs=addOperation(queue,{t:'append',rows:sessionRows({id,...doc})});
     const updated=decisions.length?withDecisions([{id,ts:doc.ts,rows:decisions},...decisionLog()]):null;
-    commitWork({'cpb-sessions':history,'cpb-state':next,'cpb-draft':remaining,'cpb-notes':notes,...(timerDone?{[CLOCK_KEY]:{...timerBook,[timerScope]:timerDone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','notes',...(updated?['progs']:[])],true,jobs);
+    commitWork({'cpb-sessions':history,'cpb-state':next,'cpb-draft':remaining,'cpb-notes':notes,...(timerDone?{[CLOCK_KEY]:{...timerBook,[timerScope]:timerDone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','notes','progs'],true,jobs,{logged:[{id,program:PROGS.active,lifts:[...new Set(sets.map(x=>x.ex))],to:[next.block,next.cycle,next.week,next.dayIdx]}]});
     if(updated)settings=updated;
     clearTimeout(draftTimer);clearTimeout(noteTimer);
     draftDirty=false;noteDirty=false;draft=remaining;sessions=history;state=next;rest=null;
@@ -1638,14 +1709,41 @@ async function save(approved=new Map()){
     $('#s-msg').textContent=msg;scrollTo({top:0,behavior:'smooth'});
   flush(msg);
 }
+/* Where the undone workout started and led, and which workouts this phone knew of when it was saved. */
+function undoneFrom(prev,back){
+  const at=x=>x?[x.block,x.cycle,x.week,x.dayIdx]:null;
+  return {from:at(prev),to:at(prev.change?.to),left:at(back),seen:prev.seen||null,old:prev.old||0};
+}
+/* The furthest day the given workouts led to: [block, cycle, week, day]. Workouts look like {block,cycle,week,day}. */
+function furthest(list){
+  let far=null;
+  for(const x of list){
+    const di=PG.findIndex(d=>d.key===x.day);if(di<0)continue;
+    const n=advance({block:x.block||1,cycle:x.cycle||1,week:x.week||1},di),to=[n.block,n.cycle,n.week,n.dayIdx];if(!far||FitcoMerge.later(to,far))far=to;
+  }
+  return far;
+}
+/* Which rows an Undo put back. If another device has changed one of them since, that newer row stays. */
+function undoneRows(id,back,updated){
+  const marks=()=>Object.fromEntries(['tg','progs'].map(k=>[k,FitcoMerge.mark(k,rowsFor(k))])),before=marks(),was=[state,settings];
+  let after;try{state=back;if(updated)settings=updated;after=marks()}finally{[state,settings]=was}
+  const changed=k=>Object.fromEntries([...new Set([...Object.keys(before[k]),...Object.keys(after[k])])].filter(x=>JSON.stringify(after[k][x])!==JSON.stringify(before[k][x])).map(x=>[x,after[k][x]??null]));
+  return {ids:[id],tg:changed('tg'),progs:changed('progs')};
+}
 async function undo(){
   const s=sessions[0];if(!s||!s.prev||pidOf(s)!==PROGS.active)return;
   try{
-    const history=sessions.slice(1),back={...defState(),...s.prev};
+    const history=sessions.slice(1),done=new Set((s.sets||[]).map(x=>x.ex)),only=o=>Object.fromEntries([...done].map(k=>[k,[o?.[k]??null,null]]));
+    const back=s.prev.change?FitcoMerge.unwind(state,s.prev.change)      // saved before this version: put back this workout's own lifts only
+      :{...state,block:s.prev.block,cycle:s.prev.cycle,week:s.prev.week,dayIdx:s.prev.dayIdx,targets:{...state.targets},last:{...state.last}};
+    if(!s.prev.change)for(const k of ['targets','last'])for(const [id,[was]] of Object.entries(only(s.prev[k]))){if(was==null)delete back[k][id];else back[k][id]=was}
+    /* Another device logged a workout meanwhile: do not go back behind the day after it. */
+    const far=s.prev.seen?furthest(history.filter(x=>pidOf(x)===PROGS.active&&!s.prev.seen.includes(x.id)&&x.ts>(s.prev.old||0))):null;
+    const bare=[back.block,back.cycle,back.week,back.dayIdx];if(far&&!FitcoMerge.later(bare,far))[back.block,back.cycle,back.week,back.dayIdx]=far;
     const updated=decisionLog().some(row=>row.id===s.id)?withDecisions(decisionLog().filter(row=>row.id!==s.id)):null;
     const scope=clockScope(),book=scope?clockBook():null;
     const undone=book?clock.undo(clockRead(book,scope),s.id,clockSlot(pidOf(s),s.prev,s.day),Date.now()):null;
-    commitWork({'cpb-sessions':history,'cpb-state':back,...(undone?{[CLOCK_KEY]:{...book,[scope]:undone}}:{}),...(updated?{'cpb-settings':updated}:{})},['log','set','tg','sum',...(updated?['progs']:[])],true);
+    commitWork({'cpb-sessions':history,'cpb-state':back,...(undone?{[CLOCK_KEY]:{...book,[scope]:undone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','progs'],true,addOperation(queue,{t:'unlog',id:s.id}),{undone:{...undoneRows(s.id,back,updated),program:PROGS.active,...undoneFrom(s.prev,back),bare}});
     if(updated)settings=updated;
     sessions=history;state=back;notifyWorkout();flush();undoArm=false;view=state.dayIdx;renderAll()}
   catch(e){undoArm=false;renderSessions();$('#hist').insertAdjacentHTML('afterbegin','<p class="empty">Couldn’t undo. Try again.</p>')}
@@ -1654,7 +1752,7 @@ async function undo(){
 /* ---------- Analytics ---------- */
 function curSessions(){const m=mySessions();return hf==='cur'?m.filter(s=>(s.block||1)===state.block):m}
 function weeklyPlan(){
-  const d={},f={};PG.forEach(day=>day.ex.forEach(e=>{const n=setsFor(e);(e.m||[]).forEach(m=>{d[m]=(d[m]||0)+n;f[m]=(f[m]||0)+n});(e.ind||[]).forEach(m=>{f[m]=(f[m]||0)+n*.5})}));
+  const d={},f={};PG.forEach(day=>day.ex.forEach(e=>{if(modelLift(e)?.role==='speed')return;const n=setsFor(e);(e.m||[]).forEach(m=>{d[m]=(d[m]||0)+n;f[m]=(f[m]||0)+n});(e.ind||[]).forEach(m=>{f[m]=(f[m]||0)+n*.5})}));
   return {d,f};
 }
 function latestWeek(list){
@@ -1808,7 +1906,7 @@ function renderProgram(){
   const tot=weeklyPlan().d,max=Math.max(1,...Object.values(tot));
   const hiM=m=>(settings.spec.on&&settings.spec.muscles.includes(m))||(meta().template==='cpb'&&PRIORITY.includes(m));
   $('#bars').innerHTML=GROUPS.filter(m=>tot[m]).map(m=>`<div class="bar${hiM(m)?' hi':''}"><span>${m}</span><i style="width:${(tot[m]/max*100).toFixed(1)}%"></i><b>${tot[m]}</b></div>`).join('');
-  $('#days').innerHTML=PG.map(d=>`<div class="day"><h3>${d.label} · ${esc(d.name)}</h3><p>${(()=>{const m=estMin(d);return `About ${m} of ${esc(d.mins)} min${m>d.mins?' <b style="color:var(--org)">· over</b>':''}`})()} · ${d.ex.reduce((a,e)=>a+setsFor(e),0)} main sets this week</p><ol>${d.ex.map(e=>`<li>${esc(e.name)} <span>${setsFor(e)}×${e.lo}–${e.hi}${e.drops?` + ${e.drops} drop`:''}</span></li>`).join('')}</ol></div>`).join('');
+  $('#days').innerHTML=PG.map(d=>`<div class="day"><h3>${esc(d.label)} · ${esc(d.name)}</h3><p>${(()=>{const m=estMin(d);return `About ${m} of ${esc(d.mins)} min${m>d.mins?' <b style="color:var(--org)">· over</b>':''}`})()} · ${d.ex.reduce((a,e)=>a+setsFor(e),0)} main sets this week</p><ol>${d.ex.map(e=>`<li>${esc(e.name)} <span>${setsFor(e)}×${e.lo}–${e.hi}${e.drops?` + ${e.drops} drop`:''}</span></li>`).join('')}</ol></div>`).join('');
 }
 
 /* ---------- Admin ---------- */
@@ -1816,13 +1914,13 @@ function renderAdminBlock(){
   $('#a-blockinfo').textContent=`Block ${state.block}, started ${new Date(state.blockStart||Date.now()).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}. Now on cycle ${state.cycle}, week ${state.week}.`;
   $('#a-week').innerHTML=Array.from({length:WEEKS()},(_,i)=>`<option value="${i+1}">Week ${i+1}${i+1===DELOAD()?(meta().template==='w531'?' (deload)':' (easy)'):''}</option>`).join('');
   $('#a-cycles').value=state.blockCycles;$('#a-cycle').value=state.cycle;$('#a-week').value=String(state.week);
-  $('#a-day').innerHTML=PG.map((d,i)=>`<option value="${i}"${i===state.dayIdx?' selected':''}>${d.label} · ${esc(d.name)}</option>`).join('');
+  $('#a-day').innerHTML=PG.map((d,i)=>`<option value="${i}"${i===state.dayIdx?' selected':''}>${esc(d.label)} · ${esc(d.name)}</option>`).join('');
 }
 const sel=(v,blank)=>(blank?'<option value="">–</option>':'')+GROUPS.map(g=>`<option${g===v?' selected':''}>${g}</option>`).join('');
 function renderAdminEx(){
   if(!edit)edit=clone(PG);
   const d=edit[aDay];
-  $('#a-days').innerHTML=edit.map((x,i)=>`<button data-aday="${i}" aria-pressed="${i===aDay}">${x.label}</button>`).join('');
+  $('#a-days').innerHTML=edit.map((x,i)=>`<button data-aday="${i}" aria-pressed="${i===aDay}">${esc(x.label)}</button>`).join('');
   $('#a-dlabel').value=d.label;$('#a-dname').value=d.name;$('#a-dmins').value=d.mins;
   $('#a-ex').innerHTML=d.ex.map((e,i)=>`<div class="aex">
     <div class="aex-h"><h3>${i+1}. ${esc(e.name)}</h3><div class="aex-b"><button class="ib sw" data-aswap="${i}">Swap</button><button class="ib" data-mv="${i}:-1" aria-label="Move up">↑</button><button class="ib" data-mv="${i}:1" aria-label="Move down">↓</button><button class="ib" data-rm="${i}" aria-label="Remove">✕</button></div></div>
@@ -1847,7 +1945,7 @@ function renderAdminEx(){
 }
 function renderAdminTg(){
   tgPending=tgPending||{targets:clone(state.targets),last:clone(state.last)};
-  $('#a-tg').innerHTML=PG.map(d=>`<h3 style="font-size:19px;margin:14px 0 4px">${d.label} · ${esc(d.name)}</h3>`+d.ex.map(e=>{
+  $('#a-tg').innerHTML=PG.map(d=>`<h3 style="font-size:19px;margin:14px 0 4px">${esc(d.label)} · ${esc(d.name)}</h3>`+d.ex.map(e=>{
     if(isWave(e)&&FitcoFlags.on('waveEditor'))return waveFields(e,tgPending.targets[e.id]);
     const t=tgPending.targets[e.id],w=is531(e)?(t&&t.tm?t.tm:''):(t&&t.w?t.w[0]:'');
     return `<div class="trow"><span>${esc(e.name)}${is531(e)?' · training max':''}<small>${tgPending.last[e.id]?'Last '+esc(tgPending.last[e.id]):'No history'}</small></span><input inputmode="decimal" aria-label="${esc(e.name)} ${is531(e)?'training max':'target weight'}" data-tw="${e.id}" placeholder="${is531(e)?'TM lb':'lb'}" value="${esc(w===''?'':fmt(w))}"><button class="btn ghost" data-tr="${e.id}">Reset</button></div>`}).join('')).join('');
@@ -1861,9 +1959,9 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Admin › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
-const ownSheetTfc=()=>{const own=(ls.get('cpb-sync')||{}).url||'';return own&&own!==CFG.sheetUrl?own:''};
+const ownSheetTfc=()=>(ls.get('cpb-sync')||{}).url||'';
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
   el.innerHTML=id?`<p style="margin:0 0 8px">${sh?'Shared with your coach (view only) ✓':'Not shared with your coach yet.'}</p>${sh?'':'<div class="acts"><button class="btn" id="u-share" type="button">Share with my coach</button></div>'}<div class="msg" id="u-msg"></div>`
     :'<div class="acts"><button class="btn pri" id="u-setup" type="button">Set up my own space…</button></div>'}
@@ -1876,6 +1974,87 @@ function renderAdminSync(){
 }
 // Wizard choices are transient. Only the existing Save progression action writes settings.
 const canGuideProgression=()=>adaptiveAvailable()&&FitcoFlags.on('progressionWizard')&&workoutAccess()&&!FitcoFlags.on('essentialMode')&&!pausedAuto();
+const guideV2Enabled=()=>canGuideProgression()&&FitcoFlags.on('guidedProgressionV2');
+function progressionVisibility(){
+  const v2=guideV2Enabled(), method=$('#p-method').value;
+  $('#p-volume-toggle').hidden=v2&&['standard','scheduled'].includes(method);
+  $('#p-volume-fields').hidden=v2&&!FitcoProgressionGuide.volumeFor(method,$('#p-on').checked);
+  $('#guide-method').textContent=v2?'Guided progression setup':'Help me choose';
+}
+function guideV2Current(g){return guideV2Enabled()&&tab==='admin'&&g.program===PROGS.active&&g.owner===FitcoFlags.me()?.email}
+function openGuideV2(g){
+  if(!g){
+    const form=readProg(),v=form.vp;
+    g={program:PROGS.active,owner:FitcoFlags.me()?.email,step:'method',baseline:{step:v.step,every:v.every,blockStep:v.blockStep,muscles:[...v.muscles]},draft:{method:$('#p-method').value,goal:form.goal.name,min:form.goal.min,max:form.goal.max,on:!!v.on,step:v.step,every:v.every,blockStep:v.blockStep,muscles:[...v.muscles]}};
+  }
+  if(!guideV2Current(g)){closeModal();return}
+  const H=FitcoProgressionGuide,d=g.draft,steps=H.steps(d),i=steps.indexOf(g.step);
+  if(i<0){g.step='method';return openGuideV2(g)}
+  const model=H.MODELS.find(x=>x.id===d.method);
+  const volume=H.volumeFor(d.method,d.on),adaptive=['feedback','auto'].includes(d.method);
+  const titles={method:'Choose your progression',goal:'What is your training goal?',range:'What weekly volume fits your plan?',volume:adaptive?'How should other lifts progress?':'Review volume progression',muscles:'Which muscles should gain sets?',review:'Review your progression setup'};
+  const opt=(v,selected)=>'<option'+(v===selected?' selected':'')+'>'+esc(v)+'</option>';
+  const num=(label,id,value,min,max='')=>'<label class="fld">'+label+'<input id="'+id+'" type="number" inputmode="numeric" min="'+min+'" '+(max!==''?'max="'+max+'"':'')+' value="'+esc(value)+'"></label>';
+  let body='<div class="pg-step">Step '+(i+1)+' of '+steps.length+' · '+esc(meta().name)+'</div>';
+  if(g.step==='method'){
+    body+='<p>Choose directly from all four progression methods. You control which one to use.</p><div class="pg-models" role="group" aria-label="Progression method">'+H.MODELS.map(m=>'<button type="button" data-pg-method="'+m.id+'" aria-pressed="'+(d.method===m.id)+'"><strong>'+esc(m.label)+'</strong><small>'+esc(m.detail)+'</small></button>').join('')+'</div><p class="mute">Specialty exercise methods (5/3/1, top/backoff, wave) keep their own rules and remain in Exercises.</p>';
+  }else if(g.step==='goal'){
+    body+='<p>Choose a goal as a starting point for your weekly working-set range. You can edit the range next.</p><label class="fld">Training goal<select id="pg-goal">'+[...Object.keys(GOALS),'Custom'].map(v=>opt(v,d.goal)).join('')+'</select></label>';
+  }else if(g.step==='range'){
+    body+='<p>What low and high weekly-set targets do you want to see in your dashboard? These are targets, not an automatic change to your exercise set counts.</p><div class="pg-grid">'+num('Weekly sets, low','pg-min',d.min,1)+num('Weekly sets, high','pg-max',d.max,1)+'</div>';
+  }else if(g.step==='volume'){
+    if(d.method==='standard')body+='<p>Standard builds reps then adds weight. Scheduled volume is off; your exercise base sets remain unchanged. Existing specialization may still add sets.</p>';
+    else{
+      body+=adaptive?'<p>'+esc(model.detail)+' Only compatible lifts use feedback. Optional scheduled volume below applies to unmanaged lifts, not on top of adaptive set increases.</p><label class="tog"><input id="pg-on" type="checkbox" '+(volume?'checked':'')+'> Add scheduled sets to unmanaged lifts</label>':'<p>How often should your selected muscles add sets? The exercise’s base Sets value remains the starting point.</p>';
+      body+='<div class="pg-grid" id="pg-volume-inputs" '+(!volume?'hidden':'')+'>'+num('Add sets','pg-step',d.step,0)+num('Every N build weeks','pg-every',d.every,1,4)+num('Each new block adds','pg-block',d.blockStep,0)+'</div>';
+    }
+  }else if(g.step==='muscles'){
+    body+='<p>Select main muscles eligible for scheduled set increases. Other muscles keep their existing base set counts.</p><div class="pg-group">'+GROUPS.map(m=>'<label><input type="checkbox" data-pg-muscle="'+esc(m)+'" '+(d.muscles.includes(m)?'checked':'')+'>'+esc(m)+'</label>').join('')+'</div>';
+  }else{
+    const eligible=PG.flatMap(day=>day.ex).filter(e=>!e.original&&!is531(e)&&!isTop(e)&&!isWave(e)&&(!e.bw||d.method==='auto')&&e.lo>=1&&e.lo<=e.hi&&e.hi<=15).length;
+    body+='<dl class="pg-summary"><dt>Method</dt><dd>'+esc(model.label)+' · '+esc(model.detail)+'</dd><dt>Goal</dt><dd>'+esc(d.goal)+'</dd><dt>Weekly target</dt><dd>'+d.min+'–'+d.max+' sets</dd><dt>Scheduled volume</dt><dd>'+(volume?'+'+d.step+' sets every '+d.every+' build week(s); +'+d.blockStep+' per new block. '+esc(d.muscles.join(', ')):'Off')+'</dd>'+(adaptive?'<dt>Eligible feedback lifts</dt><dd>'+eligible+' possible exercise slots. Specialty lifts and easy weeks retain their rules.</dd>':'')+'</dl><p>Review loads these choices into Progression. Nothing is saved until you use the existing Save progression button.</p>';
+  }
+  body+='<p class="pg-error" id="pg-error" role="alert"></p>';
+  const actions=[{id:'cancel',label:'Cancel'}];if(i>0)actions.push({id:'pgBack',label:'Back'});actions.push({id:g.step==='review'?'pgReview':'pgNext',label:g.step==='review'?'Review settings':'Next',cls:'pri'});
+  openModal(titles[g.step],body,actions,{guideV2:g});
+  const heading=$('#m-title');heading.tabIndex=-1;heading.focus({preventScroll:true});heading.closest('.modal').scrollTop=0;
+  $('#pg-on')?.addEventListener('change',e=>{$('#pg-volume-inputs').hidden=!e.target.checked});
+}
+function readGuideV2Step(g){
+  const d=g.draft,n=id=>{const t=$(id);return t&&t.value.trim()!==''?Number(t.value):NaN};
+  if(g.step==='goal'){const chosen=$('#pg-goal').value;if(chosen!==d.goal&&GOALS[chosen]){d.min=GOALS[chosen][0];d.max=GOALS[chosen][1]}d.goal=chosen}
+  if(g.step==='range'){d.min=n('#pg-min');d.max=n('#pg-max')}
+  if(g.step==='volume'){
+    d.on=FitcoProgressionGuide.volumeFor(d.method,$('#pg-on')?.checked);
+    if(d.on){d.step=n('#pg-step');d.every=n('#pg-every');d.blockStep=n('#pg-block')}
+  }
+  if(g.step==='muscles')d.muscles=[...document.querySelectorAll('[data-pg-muscle]:checked')].map(x=>x.dataset.pgMuscle);
+}
+function guideV2Action(b,g){
+  if(!guideV2Current(g)){closeModal();return}
+  const H=FitcoProgressionGuide;
+  if(b.dataset.pgMethod){
+    g.draft=H.select(g.draft,b.dataset.pgMethod);
+    openGuideV2(g);return;
+  }
+  const a=b.dataset.act;
+  if(a==='cancel'){closeModal();return}
+  if(!['pgBack','pgNext','pgReview'].includes(a))return;
+  readGuideV2Step(g);
+  const steps=H.steps(g.draft),i=steps.indexOf(g.step),d=g.draft;
+  if(a==='pgBack'){g.step=steps[Math.max(0,i-1)];openGuideV2(g);return}
+  const err=a==='pgReview'?H.checkDraft(d,GROUPS):H.validate(d,g.step,GROUPS);
+  if(err){$('#pg-error').textContent=err;return}
+  if(a==='pgNext'){g.step=steps[i+1];openGuideV2(g);return}
+  closeModal();
+  if(!guideV2Current(g))return;
+  // Transfer draft to existing form only; do not call putSettings or modify training records.
+  $('#p-method').value=d.method;$('#p-goal').value=d.goal;$('#p-min').value=d.min;$('#p-max').value=d.max;
+  $('#p-on').checked=H.volumeFor(d.method,d.on);const volume=$('#p-on').checked?d:g.baseline;$('#p-step').value=volume.step;$('#p-every').value=volume.every;$('#p-block').value=volume.blockStep;
+  document.querySelectorAll('[data-pm]').forEach(x=>x.checked=volume.muscles.includes(x.dataset.pm));
+  progressionVisibility();drawPreview(readProg());$('#p-msg').textContent='Unsaved changes · Review, then Save progression';
+  $('#p-save').scrollIntoView({block:'center'});$('#p-save').focus({preventScroll:true});
+}
 function guideProgression(step='start',context={program:PROGS.active,owner:FitcoFlags.me()?.email}){
   const method=$('#p-method');
   if(!canGuideProgression()||tab!=='admin'||context.program!==PROGS.active||context.owner!==FitcoFlags.me()?.email){
@@ -1926,8 +2105,8 @@ function renderAdminProg(src){
   const x=src||settings;
   $('#p-goal').value=GOALS[x.goal.name]?x.goal.name:'Custom';$('#p-min').value=x.goal.min;$('#p-max').value=x.goal.max;
   const method=$('#p-method'),modern=adaptiveAvailable();
-  method.innerHTML='<option value="standard">Standard</option>'+(modern?'<option value="scheduled">Scheduled volume</option><option value="feedback">Adaptive · Assisted</option><option value="auto">Adaptive · Automatic</option>':'<option value="feedback">Feedback-based</option>');
-  method.value=modern?(x.vp.adaptive?(x.vp.auto?'auto':'feedback'):x.vp.on?'scheduled':'standard'):(x.vp.adaptive&&!x.vp.auto?'feedback':'standard');
+  method.innerHTML='<option value="standard">Standard</option>'+(modern?'<option value="scheduled">Scheduled volume</option><option value="feedback">Adaptive · Assisted</option><option value="auto">Adaptive · Automatic</option>':'<option value="feedback">Feedback-based</option>')+(FitcoFlags.on('progressionModels')?Object.entries(FitcoModels.MODELS).map(([k,x])=>`<option value="${k}">${x.name}</option>`).join(''):'');
+  method.value=modelOf()&&x.vp.model||modern&&FitcoFlags.on('progressionModels')&&x.vp.model?x.vp.model:modern?(x.vp.adaptive?(x.vp.auto?'auto':'feedback'):x.vp.on?'scheduled':'standard'):(x.vp.adaptive&&!x.vp.auto?'feedback':'standard');
   $('#p-adaptive').hidden=!modern;$('#p-old').hidden=modern;
   $('#p-method').disabled=pausedAuto();
   $('#guide-method').hidden=!canGuideProgression();
@@ -1937,19 +2116,21 @@ function renderAdminProg(src){
   if(modern)renderDecisions();
   $('#p-on').checked=!!x.vp.on;$('#p-start').value=x.vp.start;$('#p-step').value=x.vp.step;$('#p-every').value=x.vp.every;$('#p-block').value=x.vp.blockStep;
   $('#p-musc').innerHTML=GROUPS.map(g=>`<label class="tog"><input type="checkbox" data-pm="${g}"${x.vp.muscles.includes(g)?' checked':''}>${g}</label>`).join('');
-  drawPreview(x);
+  progressionVisibility();drawPreview(x);
 }
 function readProg(){
   const n=(id,min,d)=>{const v=parseInt($(id).value,10);return isNaN(v)?d:Math.max(min,v)};
   const gname=$('#p-goal').value,mn=n('#p-min',1,10),mx=Math.max(mn,n('#p-max',1,20));
   const choice=$('#p-method').value,prior=settings.vp,adaptive=['auto','feedback'].includes(choice);
-  const mode=adaptiveAvailable()?{adaptive,auto:choice==='auto'}:FitcoFlags.on('adaptiveTraining')&&!prior.auto?{adaptive}:{};
-  if(adaptiveAvailable()&&priorMethod(prior)!==choice)mode.previous={adaptive:!!prior.adaptive,auto:!!prior.auto,on:!!prior.on};
+  const mode=!FitcoFlags.on('progressionModels')?{}:{model:FitcoModels.MODELS[choice]?choice:''};
+  Object.assign(mode,adaptiveAvailable()?{adaptive,auto:choice==='auto'}:FitcoFlags.on('adaptiveTraining')&&!prior.auto?{adaptive}:{});
+  if(adaptiveAvailable()&&priorMethod(prior)!==choice)mode.previous={model:prior.model||'',adaptive:!!prior.adaptive,auto:!!prior.auto,on:!!prior.on};
   return {...settings,goal:{name:gname,min:mn,max:mx},vp:{...prior,...mode,on:$('#p-on').checked,start:n('#p-start',3,3),step:n('#p-step',0,1),every:Math.min(4,n('#p-every',1,2)),blockStep:n('#p-block',0,1),muscles:[...document.querySelectorAll('[data-pm]:checked')].map(c=>c.dataset.pm)}};
 }
-function priorMethod(v){return v.adaptive?(v.auto?'auto':'feedback'):v.on?'scheduled':'standard'}
+function priorMethod(v){return v.model||(v.adaptive?(v.auto?'auto':'feedback'):v.on?'scheduled':'standard')}
 function drawPreview(x){
-  if(adaptiveAvailable()){
+  if(FitcoFlags.on('progressionModels')&&x.vp.model){$('#p-adaptive').hidden=false;$('#p-explain').textContent=FitcoModels.MODELS[x.vp.model].name+'. '+FitcoModels.MODELS[x.vp.model].tag+(x.vp.model==='climb'?' Specialization muscles are your focus muscles.':'')}
+  else if(adaptiveAvailable()){
     const intro=x.vp.auto?'Enter recovery and finish check-ins. Checked decisions apply automatically when you save. Uncheck a lift or skip feedback to hold.': 'Check each recommendation you want to use at Finish. Skipping keeps standard load rules.';
     $('#p-explain').textContent=x.vp.adaptive?intro+' Scheduled volume below applies only to unmanaged lifts. Adaptive lifts use specialization as priority. Easy weeks and specialty lifts retain their own rules.':x.vp.on?'Scheduled volume adds sets to selected muscles on top of double progression.':'Build to the top of your rep range before increasing weight.';
   }
@@ -2003,6 +2184,7 @@ function renderAdminProgs(){
   $('#pg-list').innerHTML=progList().map(m=>{const b=allBundles().find(x=>x.meta.id===m.id),st=b.state,n=mySessionsFor(m.id).length;
     return `<div class="pgrow"><div class="n"><b>${esc(m.name)}</b><small>${m.id===PROGS.active?'Active · ':''}${b.PG.length} days · Block ${st.block}, cycle ${st.cycle}, week ${st.week} of ${m.weeks||5} · ${n} session${n===1?'':'s'} logged</small></div>
     ${m.id===PROGS.active?'<span class="pill ok">Active</span>':`<button class="btn" data-pgsw="${esc(m.id)}">Switch</button>`}<button class="ib" data-pgren="${esc(m.id)}" aria-label="Rename ${esc(m.name)}">✎</button>${m.id===PROGS.active?'':`<button class="ib" data-pgdel="${esc(m.id)}" aria-label="Delete ${esc(m.name)}">🗑</button>`}</div>`}).join('');
+  $('#pg-tpl').querySelectorAll('[data-model]').forEach(o=>{o.hidden=o.disabled=!FitcoFlags.on('progressionModels')});
   const tp=$('#pg-tpl').value;$('#pg-days-f').hidden=tp!=='blank';$('#pg-name').placeholder=TEMPLATES[tp]?TEMPLATES[tp].name:'My program';customBuilder('pg');
 }
 const mySessionsFor=id=>sessions.filter(s=>pidOf(s)===id);
@@ -2016,7 +2198,7 @@ const SCOPE='https://www.googleapis.com/auth/spreadsheets';
 const T={prog:'TFC Program',log:'TFC Log',tg:'TFC Targets',notes:'TFC Notes',set:'TFC Settings',sum:'TFC Summary',progs:'TFC Programs'};
 const HEAD={
   prog:['Day key','Day label','Day name','Minutes','Exercise ID','Exercise','Label','Muscle','Also counts','Indirect (counts half)','Sets','Reps low','Reps high','Drop sets','Weight step lb','Bodyweight','Swap options','Progression','Program ID'],
-  log:['Session ID','Timestamp','Date','Block','Cycle','Week','Easy week','Day key','Day','Exercise ID','Exercise','Muscle','Type','Set #','Weight lb','Reps','Bodyweight','Session note','Program'],
+  log:['Session ID','Timestamp','Date','Block','Cycle','Week','Easy week','Day key','Day','Exercise ID','Exercise','Muscle','Type','Set #','Weight lb','Reps','Bodyweight','Session note','Program','Check-in','Exercise check-in'],
   tg:['Exercise ID','Exercise','Target weights lb (per set; TM = 5/3/1 training max)','Progression note','Last result','Program ID'],
   notes:['Exercise ID','Exercise','Note'],
   set:['Setting','Value','What it means'],
@@ -2031,13 +2213,14 @@ function workoutSnapshot(){return {state,PG,notes,settings,sessions,PROGS,view,d
 function restoreWorkout(s){({state,PG,notes,settings,sessions,PROGS,view,draft,syncCfg}=s)}
 function addOperation(jobs,op,inFlight=activeUpload){
   const last=jobs[jobs.length-1],id=sheetId(syncCfg.url);
-  if(op.t==='write'&&last&&last!==inFlight&&last.t==='write'&&(!last.sheet||last.sheet===id)){
-    return [...jobs.slice(0,-1),{...last,sheet:id,tabs:[...new Set([...last.tabs,...op.tabs])]}]
+  if(op.t==='write'&&!op.replace&&last&&last!==inFlight&&last.t==='write'&&!last.replace&&(!last.sheet||last.sheet===id)){
+    const undone=op.undone||last.undone?{undone:{...last.undone,...op.undone,ids:[...(last.undone?.ids||[]),...(op.undone?.ids||[])],tg:{...last.undone?.tg,...op.undone?.tg},progs:{...last.undone?.progs,...op.undone?.progs}}}:{};
+    return [...jobs.slice(0,-1),{...last,sheet:id,tabs:[...new Set([...last.tabs,...op.tabs])],...undone,...(last.logged||op.logged?{logged:[...(last.logged||[]),...(op.logged||[])]}:{})}]
   }
   return [...jobs,{...op,sheet:id}];
 }
-function commitWork(values,tabs,silent=false,jobs=queue){
-  const next=addOperation(jobs,{t:'write',tabs});
+function commitWork(values,tabs,silent=false,jobs=queue,extra={}){
+  const next=addOperation(jobs,{t:'write',tabs,...extra});
   storeGroup({...values,'tfc-queue':next});
   queue=next;
   if(!silent)flush();
@@ -2050,7 +2233,7 @@ function safeRemote(){
 function editingWorkout(){
   return saving||draftDirty||noteDirty||!!modal||!$('#plan-review').hidden||
     /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')||
-    !!document.querySelector('.fc-edit,#fx')||
+    !!document.querySelector('.fc-edit,#fx:not([data-info])')||
     (tab==='admin'&&[...document.querySelectorAll('.msg')].some(el=>/Unsaved|Reset pending/.test(el.textContent)));
 }
 const FA=window.FitcoAuth;
@@ -2079,7 +2262,7 @@ function authMsg(e){const t=(e&&(e.type||e.error||e.code))||'';
   if(t==='popup_closed'||t==='popup_failed_to_open')return 'Google sign-in was closed or blocked. Tap Sign in again; allow pop-ups for this site if asked.';
   if(t==='access_denied')return 'Google sign-in was declined, so nothing can be saved to the sheet yet.';
   if(t==='nogis')return 'Google sign-in didn’t load. Check your connection and reopen the app.';
-  if(t==='noclient')return 'This app has no Google client ID yet. Put it in config.js (see PLAN.md, Part 3).';
+  if(t==='noclient')return 'This app has no Google client ID yet. Put it in config.js (see README.md).';
   return 'Google sign-in failed'+(e&&e.message?': '+e.message:'.');}
 function signIn(){
   if(!CFG.clientId||/PASTE/.test(CFG.clientId))return Promise.reject({type:'noclient'});
@@ -2130,14 +2313,18 @@ function rowsFor(k){
   if(k==='sum')return buildRows();
   return [];
 }
-function sessionRows(s){return (s.sets||[]).map(x=>[s.id,s.ts,ymd(s.ts),s.block||1,s.cycle,s.week,s.easy?'Yes':'No',s.day,s.dayName,x.ex,x.name,x.m||'',x.k==='d'?'Drop':'Set',Number(x.i)+1,+x.w,+x.r,x.bw?'Yes':'No',Number(x.i)===0&&x.k==='m'?((s.notes||{})[x.ex]||''):'',pidOf(s)==='cpb'?'':pidOf(s)])}
+function sessionRows(s){return (s.sets||[]).map(x=>[s.id,s.ts,ymd(s.ts),s.block||1,s.cycle,s.week,s.easy?'Yes':'No',s.day,s.dayName,x.ex,x.name,x.m||'',x.k==='d'?'Drop':'Set',Number(x.i)+1,+x.w,+x.r,x.bw?'Yes':'No',Number(x.i)===0&&x.k==='m'?((s.notes||{})[x.ex]||''):'',pidOf(s)==='cpb'?'':pidOf(s),Number(x.i)===0&&x.k==='m'?s.checkin?.[x.m]??'':'',Number(x.i)===0&&x.k==='m'?answerText(s.answers?.[x.ex]):''])}
+/* The four check-in answers for one lift, readable in the Sheet: reps left 0-4, then pump, workload and recovery 0-2. */
+const goodAnswers=a=>Array.isArray(a)&&a.length===4&&a.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i?2:4));
+function answerText(a){return goodAnswers(a)?`Reps left ${a[0]}, pump ${a[1]}, workload ${a[2]}, recovery ${a[3]}`:''}
+function parseAnswers(v){const m=/^Reps left (\d), pump (\d), workload (\d), recovery (\d)$/.exec(String(v??'').trim()),a=m&&m.slice(1).map(Number);return goodAnswers(a)?a:null}
 const body=rows=>(rows||[]).slice(1).filter(r=>r&&r.some(c=>String(c??'').trim()!==''));
 /* Rows with a blank Program ID belong to the Chest Priority Block ("cpb"): everything written before tfc-v6. */
 const pidCol=v=>String(v??'').trim()||'cpb';
 function parseProg(rows){const by={};body(rows).forEach(r=>{const k=String(r[0]||'').trim();if(!k)return;const P=by[pidCol(r[18])]||(by[pidCol(r[18])]={days:[],map:{}});
   let d=P.map[k];if(!d){d=P.map[k]={key:k,label:String(r[1]||k),name:String(r[2]||''),mins:num(r[3],60),ex:[]};P.days.push(d)}
   if(!String(r[4]??'').trim()&&!String(r[5]??'').trim())return;   /* placeholder row for an empty day */
-  d.ex.push({id:String(r[4]||newId()),name:String(r[5]||'Exercise'),mg:String(r[6]||''),m:[r[7],r[8]].map(x=>String(x||'').trim()).filter(Boolean),ind:list(r[9]),sets:Math.max(3,num(r[10],3)),lo:num(r[11],8),hi:num(r[12],12),drops:num(r[13],0),inc:num(r[14],5),bw:yes(r[15])?1:0,alts:list(r[16]),...(String(r[17]||'').trim()?{p:String(r[17]).trim()}:{})})});
+  d.ex.push({id:String(r[4]||newId()),name:String(r[5]||'Exercise'),mg:String(r[6]||''),m:[r[7],r[8]].map(x=>String(x||'').trim()).filter(Boolean),ind:list(r[9]),sets:Math.min(10,Math.max(1,Math.round(num(r[10],3)))),lo:num(r[11],8),hi:num(r[12],12),drops:num(r[13],0),inc:num(r[14],5),bw:yes(r[15])?1:0,alts:list(r[16]),...(String(r[17]||'').trim()?{p:String(r[17]).trim()}:{})})});
   const out={};Object.entries(by).forEach(([pid,P])=>out[pid]=P.days);return out}
 function parseTg(rows){const by={};body(rows).forEach(r=>{const id=String(r[0]||'').trim();if(!id)return;const B=by[pidCol(r[5])]||(by[pidCol(r[5])]={targets:{},last:{}});
   const c=String(r[2]??'').trim();
@@ -2155,6 +2342,8 @@ function parseLog(rows){const by={},out=[];body(rows).forEach(r=>{const id=Strin
   if(!s){s=by[id]={id,program:pidCol(r[18]),ts:num(r[1],Date.now()),date:new Date(num(r[1],Date.now())).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}),block:num(r[3],1),cycle:num(r[4],1),week:num(r[5],1),easy:yes(r[6]),day:String(r[7]||''),dayName:String(r[8]||''),sets:[],notes:{}};out.push(s)}
   const k=String(r[12]).toLowerCase().startsWith('drop')?'d':'m',ex=String(r[9]||'');
   s.sets.push({ex,name:String(r[10]||''),m:String(r[11]||''),k,i:num(r[13],1)-1,w:num(r[14],0),r:num(r[15],0),bw:yes(r[16])?1:0});
+  const check=num(r[19],0);if(check>=1&&check<=4)(s.checkin||(s.checkin={}))[String(r[11]||'')]=check;
+  const said=parseAnswers(r[20]);if(said)(s.answers||(s.answers={}))[ex]=said;
   if(String(r[17]||'').trim())s.notes[ex]=String(r[17])});
   return out.sort((a,b)=>b.ts-a.ts)}
 function applySet(m){
@@ -2205,10 +2394,12 @@ async function loadAll(loud){
     if(view>=PG.length)view=state.dayIdx;
     settings.vp.perEx=1;
     if(!Object.keys(draft[dkey(PG[view])]||{}).length)view=Math.max(0,Math.min(state.dayIdx,PG.length-1));
-    storeGroup({...workoutData(),'tfc-read-sheet':sheetId(syncCfg.url)});
+    saveBase(FitcoMerge.tabs,Object.fromEntries(FitcoMerge.tabs.map(k=>[k,rowsFor(k)])),v,{...workoutData(),'tfc-read-sheet':sheetId(syncCfg.url)});
+    needPull=false;if(needSum){needSum=false;enqueue({t:'write',tabs:['sum']},true)}
     lastFailure='';lastPull=Date.now();syncCfg={...syncCfg,lastAt:lastPull};ls.set('cpb-sync',syncCfg);renderAll();if(loud)say('Reloaded from your sheet.','ok');else pill();
   }catch(e){ if(revision===rev)restoreWorkout(before);lastFailure=e.message||'Could not load workouts';
-    if(e?.code==='http'&&/parse range|Unable to parse/i.test(e.message||'')){say('Set up your workouts to start.','warn');if(!setupOffered&&!modal){setupOffered=true;openTfcSetup(false)}}
+    if(e?.code==='http'&&/parse range|Unable to parse/i.test(e.message||'')){if(!knownSheet())lastFailure='';   /* workouts not set up yet: nothing is wrong, so no red Check sync */
+      say('Set up your workouts to start.','warn');if(!setupOffered&&!modal){setupOffered=true;openTfcSetup(false)}}
     else handleErr(e);
   }finally{loading=false;pill();if(queue.length)flush()}
 }
@@ -2223,18 +2414,106 @@ async function setupTabs(){
     if(!missing.length)await loadAll(false);
   }catch(e){handleErr(e)}
 }
-/* ---- write whole tabs (clear, then write) ---- */
-async function writeTabs(keys){
+/* ---- write only what changed on this device ---- */
+let syncBase=ls.get('tfc-base'),needPull=false,needSum=false;
+const baseNow=()=>syncBase?.sheet===sheetId(syncCfg.url)?syncBase:null;
+function saveBase(keys,local,remote,extra={},keep={}){
+  const heard=baseNow()?.tabs.progs?.d||{},known=()=>{const d=FitcoMerge.known(local.progs,remote.progs);if(keep.progs)for(const k in d)d[k]=[...new Set([...d[k],...(heard[k]||[])])];return d};   // a save has not loaded the Sheet, so it keeps what was known before
+  const next={sheet:sheetId(syncCfg.url),tabs:{...baseNow()?.tabs}};
+  for(const k of keys)next.tabs[k]={l:FitcoMerge.mark(k,local[k]),r:FitcoMerge.mark(k,remote[k]),n:keep[k]?.n||{},o:keep[k]?.o||next.tabs[k]?.o||{},...(k==='progs'?{d:known()}:{})};
+  storeGroup({...extra,'tfc-base':next});syncBase=next;
+}
+const widen=rows=>rows.map(r=>{const o=r.map(c=>c==null?'':c);while(o.length<26)o.push('');return o});
+async function readTabs(keys){
+  const r=await gfetch('/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&'+keys.map(k=>'ranges='+enc(q(T[k])+'!A:Z')).join('&'));
+  return Object.fromEntries(keys.map((k,i)=>[k,(r.valueRanges[i]||{}).values||[]]));
+}
+const addRows=(k,rows)=>gfetch('/values/'+enc(q(T[k])+'!A1')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:rows.map(r=>r.map(c=>c==null?'':c))})});
+const readLog=async()=>(await gfetch('/values/'+enc(q(T.log)+'!A:Z')+'?valueRenderOption=UNFORMATTED_VALUE')).values||[];
+/* What the remaining workouts in the Sheet say about each waiting Undo. If another device logged one meanwhile, Undo must
+   not go back behind the day after it, and must leave the targets of the lifts it trained. */
+function weighUndos(rows){
+  const undos=queue.map(x=>x.undone).filter(u=>u&&u.program===PROGS.active),leaving=new Set(queue.filter(x=>x.t==='unlog'&&x.id!=null).map(x=>String(x.id)));
+  const rest=body(rows).filter(r=>String(r[0]??'')!==''&&!leaving.has(String(r[0]))&&pidCol(r[18])===PROGS.active),trained=new Set(rest.map(r=>String(r[9])));
+  for(const u of undos){
+    const seen=new Set(u.seen||[]),others=u.seen?rest.filter(r=>!seen.has(String(r[0]))&&num(r[1],0)>u.old):[],lifts=new Set(others.map(r=>String(r[9])));
+    u.kept=Object.entries(u.tg||{}).map(([k,left])=>[k.split('|')[0],left]).filter(([x,left])=>lifts.has(x)||(left===null&&trained.has(x))).map(([x])=>x);
+    u.place=furthest(others.map(r=>({block:num(r[3],1),cycle:num(r[4],1),week:num(r[5],1),day:String(r[7])})));
+  }
+}
+/* What this device has now already includes every Undo still waiting to upload, so each save has to know about all of them. */
+function waitingUndos(op){
+  const all=[...new Set([op,...queue])].map(x=>x.undone).filter(Boolean);if(!all.length)return undefined;
+  const places=all.map(u=>u.place).filter(Boolean).sort((a,b)=>FitcoMerge.later(a,b)?-1:1),last=all[all.length-1];
+  return {ids:all.flatMap(u=>u.ids||[]),tg:Object.assign({},...all.map(u=>u.tg)),progs:Object.assign({},...all.map(u=>u.progs)),program:last.program,
+    steps:all.map(u=>({from:u.from,to:u.to})),left:last.left,bare:last.bare,place:places[0],kept:all.every(u=>u.kept)?all.flatMap(u=>u.kept):null};
+}
+/* The workouts saved here that this upload, or one waiting behind it, still has to bring to the Sheet. */
+function waitingWorkouts(op){
+  const leaving=new Set(queue.filter(x=>x.t==='unlog').map(x=>String(x.id))),all=[...new Set([op,...queue])].flatMap(x=>x.logged||[]).filter(x=>!leaving.has(String(x.id))&&x.program===PROGS.active);
+  return {program:all.length?PROGS.active:null,lifts:all.flatMap(x=>x.lifts),places:all.map(x=>x.to)};
+}
+async function writeTabs(keys,op={}){
   const have=await tabTitles(),need=keys.filter(k=>!have.includes(T[k]));await addTabs(need.map(k=>T[k]));
-  /* Write first, then clear only the leftover rows below: a failure part-way can never leave a tab empty. */
-  const rowsBy={};keys.forEach(k=>rowsBy[k]=rowsFor(k).map(r=>{const o=r.map(c=>c==null?'':c);while(o.length<26)o.push('');return o}));
-  await gfetch('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:keys.map(k=>({range:q(T[k])+'!A1',values:rowsBy[k]}))})});
-  await gfetch('/values:batchClear',{method:'POST',body:JSON.stringify({ranges:keys.map(k=>q(T[k])+'!A'+(rowsBy[k].length+1)+':Z')})});
+  if(queue.some(x=>x.undone&&!x.undone.kept))weighUndos(await readLog());
+  const mine=keys.filter(k=>FitcoMerge.tabs.includes(k)),seen=[...mine,...(keys.includes('log')?['log']:[])];
+  const how={undone:waitingUndos(op),logged:waitingWorkouts(op),dropped:Object.keys(baseNow()?.tabs.progs?.l||{}).filter(id=>!PROGS.list[id])};
+  for(let turn=0;;turn++){
+    const local=Object.fromEntries(mine.map(k=>[k,rowsFor(k)])),result={},keep={},data=[],clear=[],add=[],read=seen.length?await readTabs(seen):{};
+    let moved=false;
+    const whole=(k,rows)=>{data.push({range:q(T[k])+'!A1',values:widen(rows)});clear.push(q(T[k])+'!A'+(rows.length+1)+':Z')};
+    for(const k of mine){
+      if(op.replace){result[k]=local[k];whole(k,local[k]);continue}
+      const m=FitcoMerge.merge(k,read[k],local[k],baseNow()?.tabs[k],how),p=FitcoMerge.arrange(k,read[k],m.rows);
+      result[k]=m.rows;keep[k]=m.keep;moved=moved||m.moved;if(p.add.length)add.push([k,p.add]);
+      p.data.forEach(d=>data.push({range:q(T[k])+'!A'+d.row,values:d.values}));if(p.clearFrom)clear.push(q(T[k])+'!A'+p.clearFrom+':Z');
+    }
+    const saved=!op.replace&&!!(data.length||clear.length||add.length);
+    /* The log is only ever added to. Undo removes its own rows. An import replaces it on purpose. */
+    if(keys.includes('log')&&(op.replace||!body(read.log).length))whole('log',rowsFor('log'));
+    if(moved){needPull=true;needSum=true}                                  // pick up the other device's work, then refresh the summary
+    if(keys.includes('sum')&&!moved)whole('sum',rowsFor('sum'));
+    if(data.length)await gfetch('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
+    if(clear.length)await gfetch('/values:batchClear',{method:'POST',body:JSON.stringify({ranges:clear})});
+    for(const [k,rows] of add)await addRows(k,rows);
+    if(saved){
+      /* Google Sheets cannot lock a row, so look again: put back anything another device lost, and repeat if our own rows are missing. */
+      const after=await readTabs(mine);let again=false;
+      for(const k of mine){
+        const c=FitcoMerge.check(k,read[k],result[k],after[k]);again=again||c.again;
+        if(c.lost.length)await addRows(k,c.lost);
+        if(c.lost.length||c.again||JSON.stringify(FitcoMerge.mark(k,after[k]))!==JSON.stringify(FitcoMerge.mark(k,result[k])))needPull=true;
+      }
+      if(again){
+        if(turn===3)throw {code:'net',message:'Another device was saving at the same moment. This will retry.'};
+        await new Promise(r=>setTimeout(r,200+Math.random()*600*(turn+1)));continue;
+      }
+    }
+    if(mine.length)saveBase(mine,local,result,{},keep);
+    return;
+  }
+}
+/* ---- remove one workout (Undo) or one program's workouts, and check that nothing else went with it ---- */
+async function removeRows(op){
+  const gone=r=>op.id!=null?String(r[0]??'')===String(op.id):pidCol(r[18])===op.program&&String(r[0]??'')!=='';
+  const tab=((await gfetch('?fields=sheets.properties(sheetId,title)')).sheets||[]).find(x=>x.properties.title===T.log);if(!tab)return;
+  /* The sets around the ones being removed stay on this phone until the check is done, so closing the app halfway loses nothing. */
+  const repair=async(before,after)=>{const lost=FitcoMerge.hit(before,after,gone);if(lost.length)await addRows('log',lost);localStorage.removeItem('tfc-rescue')};
+  const waiting=ls.get('tfc-rescue');if(waiting){if(waiting.sheet===sheetId(syncCfg.url)&&waiting.id===(op.id??op.program))await repair(waiting.rows,await readLog());else localStorage.removeItem('tfc-rescue')}
+  const before=await readLog(),at=before.map((r,i)=>i&&gone(r)?i:0).filter(Boolean);
+  if(op.id!=null)weighUndos(before);
+  if(!at.length)return;
+  const runs=[];for(const i of at){const x=runs[runs.length-1];if(x&&x[1]===i)x[1]=i+1;else runs.push([i,i+1])}
+  try{localStorage.setItem('tfc-rescue',JSON.stringify({sheet:sheetId(syncCfg.url),id:op.id??op.program,rows:before.length<=400?before:[before[0],...before.slice(Math.max(1,at[0]-60),at[at.length-1]+120)]}))}catch{}
+  await gfetch(':batchUpdate',{method:'POST',body:JSON.stringify({requests:runs.reverse().map(([a,b])=>({deleteDimension:{range:{sheetId:tab.properties.sheetId,dimension:'ROWS',startIndex:a,endIndex:b}}}))})});
+  const after=await readLog();await repair(before,after);
+  if(after.slice(1).some(gone))throw {code:'net',message:'Undo is not finished yet. It will retry.'};
 }
 async function appendRows(rows){
   const have=await tabTitles();if(!have.includes(T.log)){await addTabs([T.log]);await gfetch('/values/'+enc(q(T.log)+'!A1')+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[HEAD.log]})})}
   /* Idempotent: a retry after a timeout first checks which sessions already reached the sheet. */
   const have2=await gfetch('/values/'+enc(q(T.log)+'!A:A'));const ids=new Set((have2.values||[]).map(r=>String(r[0])));
+  if([...ids].some(id=>id&&id!==HEAD.log[0]&&!sessions.some(s=>s.id===id))){needPull=true}   // another device trained
   const todo=rows.filter(r=>!ids.has(String(r[0])));if(!todo.length)return;
   await gfetch('/values/'+enc(q(T.log)+'!A1')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:todo})});
 }
@@ -2246,12 +2525,12 @@ window.FitcoBeforeReload=async()=>{if(persistEdits())await flush()};
 /* ---------- 1.5.8: set up for a new person (same flow as the Tracker; the Sheet link is shared on this phone) ---------- */
 let setupOffered=false;
 function openTfcSetup(auto){
-  const tpls=Object.entries(TEMPLATES).filter(([k])=>k!=='blank').map(([k,t])=>`<option value="${k}"${k==='ul'?' selected':''}>${esc(t.label)}</option>`).join('');
+  const tpls=Object.entries(TEMPLATES).filter(([k,t])=>k!=='blank'&&(!t.model||FitcoFlags.on('progressionModels'))).map(([k,t])=>`<option value="${k}"${k==='ul'?' selected':''}>${esc(t.label)}</option>`).join('');
   openModal(auto?'Welcome! Set up your own space':'Set up for a new person',`${auto?'<p>This phone can’t open the default Sheet, so this looks like a new person. Set up your own; it takes a minute.</p>':'<p class="mute">Use this on the new person’s phone, signed in with their Google account.</p>'}
     <div class="grid4"><label class="fld" style="grid-column:1/-1">First name<input id="su-name" maxlength="30" value="${esc(nameGet())}"></label>
     <label class="fld" style="grid-column:1/-1">Google Sheet<select id="su-mode"><option value="create">Make a new Sheet for me</option><option value="paste">I have a Sheet (paste the link)</option></select></label>
     <label class="fld" style="grid-column:1/-1">Sheet link (if you have one)<input id="su-url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc((()=>{try{return localStorage.getItem('fitco-sheet-url')||''}catch(e){return ''}})())}"></label>
-    <label class="fld" style="grid-column:1/-1">Starting program<select id="su-tpl">${tpls}</select></label></div>
+    <label class="fld" style="grid-column:1/-1">Starting program<select id="su-tpl">${tpls}</select></label></div>${FitcoConsent.boxes('su')}
     <div class="msg" id="su-msg"></div>`,[{id:'cancel',label:'Cancel',cls:'ghost'}],{type:'setup'});
   $('#m-body').insertAdjacentHTML('beforeend','<div class="acts"><button class="btn pri" id="su-go" type="button">Set up</button></div>');
   const linked=localStorage.getItem('fitco-sheet-url')||ownSheetTfc()||ls.get('tfc-pending-url');
@@ -2266,8 +2545,10 @@ function applyTfcSetupFromForm(){
   const bad=!o.name?'Enter a first name.':o.mode==='paste'&&!sheetId(o.url)?'That doesn’t look like a Google Sheets link.':'';
   if(bad){$('#su-msg').textContent=bad;return}
   if(o.tpl==='custom')try{o.custom=$('#su-builder').plan()}catch(e){$('#su-msg').textContent=e.message;return}
+  const ask=FitcoConsent.read('su');if(ask){$('#su-msg').textContent=ask;return}
+  const isNew=!sessions.length;
   $('#su-msg').textContent='Setting up…';$('#su-go').disabled=true;
-  const go=()=>applyTfcSetup(o).then(m=>{closeModal();renderAll();say(m,'ok');FitcoExtras.setupDone({shared:FitcoFlags.sharedWithCoach(sheetId(syncCfg.url)),synced:!queue.length})}).catch(e=>{if(!$('#su-go'))return warn('Could not finish: '+(e.message||e.code),'retry');$('#su-go').disabled=false;$('#su-msg').textContent='Couldn’t finish: '+(e.message||e.code||e)+'. Check you’re signed in with this person’s Google account.'});
+  const go=()=>applyTfcSetup(o).then(m=>{if(isNew&&!sessions.length)startWithTools();closeModal();renderAll();say(m,'ok');FitcoExtras.setupDone({shared:FitcoFlags.sharedWithCoach(sheetId(syncCfg.url)),synced:!queue.length})}).catch(e=>{if(!$('#su-go'))return warn('Could not finish: '+(e.message||e.code),'retry');$('#su-go').disabled=false;$('#su-msg').textContent='Couldn’t finish: '+(e.message||e.code||e)+'. Check you’re signed in with this person’s Google account.'});
   if(!signedIn())signIn().then(go).catch(e=>{$('#su-go').disabled=false;$('#su-msg').textContent=authMsg(e)});else go();
 }
 async function applyTfcSetup(o){
@@ -2293,7 +2574,7 @@ async function performWorkoutSetup(o){
   }
   if(window.FITCO_QA){
     nameSet(o.name);localStorage.setItem('fitco-sheet-url',url);await putSync({...syncCfg,url});
-    switchProgram(startPlan(o));return sharingMessage(await FitcoFlags.shareWithCoach(FA.token(),sheetId(url)));
+    switchProgram(startPlan(o));return sharingMessage(await shareIfAgreed(sheetId(url)));
   }
   const sid=sheetId(url);await FitcoGuard.check(FA.token(),sid);
   url='https://docs.google.com/spreadsheets/d/'+sid+'/edit';
@@ -2316,10 +2597,11 @@ async function performWorkoutSetup(o){
     }catch(e){restoreWorkout(before);throw e}finally{settingUp=false}
     await flush();if(queue.length)throw Error('Setup saved locally. Retry the upload in Sync.');
   }
-  const sh=FitcoFlags.sharedWithCoach(sid)?'ok':await FitcoFlags.shareWithCoach(FA.token(),sid);flagsRefresh(true);renderCoach();
+  const sh=await shareIfAgreed(sid);flagsRefresh(true);renderCoach();
   localStorage.removeItem('tfc-pending-url');return sharingMessage(sh);
 }
-function sharingMessage(sh){return 'Workouts ready.'+(sh==='ok'?' Sheet shared with your coach.':sh==='self'?'':' Check coach sharing.');
+const shareIfAgreed=async id=>FitcoFlags.sharedWithCoach(id)?'ok':window.FITCO_QA||FitcoConsent.coach()||FitcoFlags.isAdmin()?FitcoFlags.shareWithCoach(FA.token(),id):'declined';
+function sharingMessage(sh){return 'Workouts ready.'+(sh==='ok'?' Sheet shared with your coach.':sh==='self'?'':sh==='declined'?' Your Sheet is private. You can share it with your coach in settings.':' Check coach sharing.');
 }
 async function flush(prefix){
   if(window.FITCO_QA||!workoutAccess()||loading||settingUp)return;
@@ -2346,12 +2628,14 @@ async function flush(prefix){
         storeGroup({'tfc-read-sheet':sid});
       }
       if(op.t==='append')await appendRows(op.rows);
-      else if(op.t==='write')await writeTabs(op.tabs);
+      else if(op.t==='write')await writeTabs(op.tabs,op);
+      else if(op.t==='unlog')await removeRows(op);
       else if(op.t==='hdr')await gfetch('/values/'+enc(q(T.log)+'!A1')+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[HEAD.log]})});
       const remaining=queue.slice(1);storeGroup({'tfc-queue':remaining});queue=remaining;activeUpload=null;
     }
     lastFailure='';FitcoExtras.trackStep?.('sync');    syncCfg={...syncCfg,lastAt:Date.now(),msg:''};ls.set('cpb-sync',syncCfg);retryN=0;clearTimeout(retryTimer);hideWarn();
     flushing=false;pill();if(prefix)$('#s-msg').textContent=prefix+' Saved to your sheet.';
+    if(needPull)setTimeout(()=>loadAll(false),0);
   }catch(e){flushing=false;activeUpload=null;lastFailure=e.message||'Workout upload paused';handleErr(e,prefix);if(!['paused','auth','account','quota_exceeded'].includes(e?.code))scheduleRetry()}
   if(tab==='admin')renderAdminSync();
 }
@@ -2362,7 +2646,7 @@ function handleErr(e,prefix){
   if(c==='auth')return say(p+'Google sign-in expired. Tap “Sign in” at the top; nothing is lost.','warn');
   if(c==='nosheet')return say(p+'Add your Google Sheet link in Admin › Google Sheet.','warn');
   if(c==='http'&&(e.status===403||e.status===404)&&!(()=>{try{return localStorage.getItem('fitco-sheet-url')}catch(er){return ''}})()&&!setupOffered){setupOffered=true;setTimeout(()=>openTfcSetup(true),300)}
-  if(c==='http'&&e.status===403)return say(p+'Google said no access. Sign in with the Google account that owns the sheet (PLAN.md, troubleshooting).','warn');
+  if(c==='http'&&e.status===403)return say(p+'Google said no access. Sign in with the Google account that owns the Sheet.','warn');
   if(c==='http'&&e.status===404)return say(p+'Sheet not found. Check the sheet link in Admin.','warn');
   if(c==='http')return say(p+'Google Sheets error'+(e.status?' '+e.status:'')+': '+String(e.message||'').slice(0,140),'warn');
   return say(p+'Couldn’t reach Google. Changes are kept on this phone and will upload later.','warn');
@@ -2379,7 +2663,7 @@ function doImport(){
   settings=normSettings(d.settings);
   notes=clone((d.notes&&d.notes.n)||d.notes||{});sessions=clone(d.sessions||[]);view=state.dayIdx||0;
   persistLocal();closeModal();renderAll();
-  queue=[{t:'write',tabs:['prog','log','tg','notes','set','sum']}];ls.set('tfc-queue',queue);
+  queue=[{t:'write',replace:true,tabs:['prog','log','tg','notes','set','sum']}];ls.set('tfc-queue',queue);
   if(signedIn())flush('Imported.');else say('Imported on this phone. Tap “Sign in” at the top to upload it to your sheet.','warn');
 }
 
@@ -2466,7 +2750,7 @@ document.addEventListener('input',ev=>{
     if(t.id==='p-method'&&['standard','scheduled'].includes(t.value))$('#p-on').checked=t.value==='scheduled';
     if(t.id==='p-on'&&['standard','scheduled'].includes($('#p-method').value))$('#p-method').value=t.checked?'scheduled':'standard';
   }
-  if((t.id&&t.id.startsWith('p-'))||t.dataset.pm){if(t.id==='p-goal'&&GOALS[t.value]){$('#p-min').value=GOALS[t.value][0];$('#p-max').value=GOALS[t.value][1]}drawPreview(readProg());$('#p-msg').textContent='Unsaved changes';return}
+  if((t.id&&t.id.startsWith('p-'))||t.dataset.pm){if(t.id==='p-goal'&&GOALS[t.value]){$('#p-min').value=GOALS[t.value][0];$('#p-max').value=GOALS[t.value][1]}progressionVisibility();drawPreview(readProg());$('#p-msg').textContent='Unsaved changes';return}
   if((t.dataset.tw||t.dataset.fxWave)&&tgPending){$('#a-msg3').textContent='Unsaved changes'}
 });
 document.addEventListener('change',ev=>{const t=ev.target;
@@ -2523,6 +2807,12 @@ document.addEventListener('click',async ev=>{
   const tr=ev.target.closest('tr[data-pick]');if(tr){pick=tr.dataset.pick;renderDash();$('#chart').scrollIntoView({behavior:'smooth',block:'center'});return}
   const b=ev.target.closest('button');if(!b)return;
   if(b.id==='start-workout-clock'||b.id==='cancel-workout-clock'||b.dataset.clockSession!=null)return workoutClockAction(b);
+  if(b.dataset.modelCheck){
+    const day=dd(),g=b.dataset.modelCheck,before=day._checkin,v=+b.dataset.value,answers={...before};
+    if(answers[g]===v)delete answers[g];else answers[g]=v;
+    day._checkin=answers;if(!saveDraft())day._checkin=before;
+    renderList();updateCount();return;
+  }
   if(b.hasAttribute('data-inline-feedback')){setInlineFeedback(b);return}
   if(b.hasAttribute('data-card-menu-toggle')){
     const menu=b.closest('article')?.querySelector('.compact-ex-menu');
@@ -2536,7 +2826,8 @@ document.addEventListener('click',async ev=>{
     toggle?.setAttribute('aria-expanded','false');
     toggle?.focus({preventScroll:true});
   }
-  if(b.id==='guide-method')return guideProgression();
+  if(b.id==='guide-method')return guideV2Enabled()?openGuideV2():guideProgression();
+  if(modal?.guideV2)return guideV2Action(b,modal.guideV2);
   if(modal?.guide){
     const g=modal.guide;
     if(b.dataset.wiz)return guideProgression(b.dataset.wiz,g);
@@ -2618,8 +2909,8 @@ document.addEventListener('click',async ev=>{
   if(b.id==='a-add'){edit[aDay].ex.push({id:newId(),name:'New exercise',mg:'',m:['Chest'],ind:[],sets:3,lo:8,hi:12,inc:5,drops:0,alts:[]});renderAdminEx();$('#a-msg2').textContent='Unsaved changes';return}
   if(b.id==='a-discard'){edit=null;renderAdminEx();$('#a-msg2').textContent='Changes discarded';return}
   if(b.id==='a-saveex'){
-    const bad=edit.flatMap(d=>d.ex).find(e=>!String(e.name).trim()||e.sets<3||e.lo<1||e.lo>e.hi);
-    if(bad){$('#a-msg2').textContent=`Check "${bad.name||'unnamed'}": it needs a name, at least 3 sets, and a low rep count no higher than the high.`;return}
+    const bad=edit.flatMap(d=>d.ex).find(e=>!String(e.name).trim()||e.sets<1||e.sets>10||e.lo<1||e.lo>e.hi);
+    if(bad){$('#a-msg2').textContent=`Check "${bad.name||'unnamed'}": it needs a name, 1 to 10 sets, and a low rep count no higher than the high.`;return}
     try{await putProg(clone(edit));edit=null;renderAll();renderAdmin();$('#a-msg2').textContent='Exercises saved.'}catch(e){$('#a-msg2').textContent='Couldn’t save. Try again.'}return}
   if(b.id==='a-saveblock'){
     const c=Math.max(1,parseInt($('#a-cycles').value,10)||1),cy=Math.max(1,parseInt($('#a-cycle').value,10)||1);
@@ -2627,8 +2918,8 @@ document.addEventListener('click',async ev=>{
     try{await putState(n);view=n.dayIdx;renderAll();renderAdmin();$('#a-msg1').textContent='Block settings saved.'}catch(e){$('#a-msg1').textContent='Couldn’t save. Try again.'}return}
   if(b.id==='a-newblock'){openNewBlock();return}
   if(b.id==='p-restore'&&adaptiveAvailable()&&settings.vp.previous){
-    const {adaptive,auto,on}=settings.vp.previous;
-    await saveMethod({...settings,vp:{...settings.vp,adaptive:!!adaptive,auto:!!auto,on:!!on,previous:null}});return
+    const {adaptive,auto,on,model}=settings.vp.previous;
+    await saveMethod({...settings,vp:{...settings.vp,adaptive:!!adaptive,auto:!!auto,on:!!on,model:model||'',previous:null}});return
   }
   if(b.id==='p-save'){const x=readProg();await saveMethod(x);return}
   async function saveMethod(x){
@@ -2669,13 +2960,15 @@ function checksOn(){return FitcoFlags.on('tapSet')&&FitcoFlags.on('setChecks')&&
 function counterOn(){return FitcoFlags.on('tapSet')&&FitcoFlags.on('setCounter')&&!!+setTools.counter}
 function dayExercises(){
   const swaps=dd()._fxSwap||{};
-  return PG[view].ex.map(e=>{
+  return PG[view].ex.map(base=>{
+    const m=modelLift(base),e=m?.name&&m.name!==base.name?{...base,id:m.id||base.id,name:m.name,base:base.id}:base;   // second version of a main lift
     const s=swaps[e.id];
     if(!s)return e;
     return {...e,id:s.id,name:s.name,bw:s.bw,p:'',lo:repLo(e),hi:repHi(e),original:e};
   });
 }
 function suggestReps(e,k,i){
+  const m=k==='m'&&modelLift(e);if(m)return m.reps[Math.min(i,m.reps.length-1)];
   const plan=k==='m'&&feedbackTarget(e);if(plan)return plan.reps;
   return k==='m'&&is531(e)?wave(state.week)[i][1]:Math.max(1,repLo(e));
 }
@@ -2831,6 +3124,8 @@ function commitSet(b){
 function showGuide(i){
   const e=dayExercises()[i];if(!e)return;
   const rows=Array.from({length:setsFor(e)},(_,j)=>targetW(e,j)).map(w=>w==null?'Choose':fmt(w)+' lb');
+  const m=modelLift(e);
+  if(m){openModal('How your target works',`<h3>${esc(e.name)}</h3><p>${m.sets} sets · ${m.w==null?'pick a weight':fmt(m.w)+' lb'} · ${esc(m.reps.join(', '))} reps</p><p>${esc(effort(m))}.</p><p>${esc(m.note)}</p>`,[{id:'cancel',label:'Got it'}]);return}
   const why=e.original?'This substitution applies to this session only. Original targets are preserved.':
     is531(e)?'Training max × '+wave(state.week).map(x=>Math.round(x[0]*100)+'%').join(', ')+', rounded to 5 lb. Hit the last set target in week 3 to add '+fmt(e.inc)+' lb to your training max.':
     isTop(e)?'Reach '+e.hi+' reps on the top set to add '+fmt(e.inc)+' lb. Back-offs use '+boPct(e)+'% of the target top weight, rounded to '+bstep(e)+' lb.':
@@ -2844,7 +3139,7 @@ function showGuide(i){
     ${state.targets[e.id]?.note?'<p>'+esc(state.targets[e.id].note)+'</p>':''}`,[{id:'cancel',label:'Got it'}]);
 }
 function daySwap(i){
-  const e=dayExercises()[i],orig=PG[view].ex[i],x=dd()[e.id]||{};
+  const e=dayExercises()[i],orig=e?.original||(e?.base?e:PG[view].ex[i]),x=dd()[e.id]||{};
   if(Object.values(x).some(v=>v?.r||v?.w)){
     openModal('Keep your entries', '<p>Swap before logging this exercise. Clear its entries first to change exercises.</p>',[{id:'cancel',label:'OK'}]);return;
   }
@@ -2862,7 +3157,7 @@ function daySwap(i){
     <button class="btn pri" id="fx-use">Use today</button></div>`,[{id:'cancel',label:'Cancel'}]);
   $('#fx-options').onchange=()=>{$('#fx-temp-name').value=$('#fx-options').value};
   $('#fx-use').onclick=()=>{
-    if(PG[view].ex[i]!==orig){closeModal();return}
+    if(PG[view].ex[i]?.id!==(orig.base||orig.id)){closeModal();return}
     const name=$('#fx-temp-name').value.trim(),bw=$('#fx-temp-bw').checked;
     if(!name||name.toLowerCase()===e.name.toLowerCase()){$('#fx-temp-name').focus();return}
     const slug=Array.from(name.toLowerCase(),ch=>ch.codePointAt(0).toString(36)).join('_');
@@ -2959,6 +3254,10 @@ function feedbackMarkup(index,e){
 }
 // Check-ins live inside the active program's existing settings JSON. Keep bounded for Sheets.
 function decisionLog(){return Array.isArray(settings.vp.decisions)?settings.vp.decisions:[]}
+/* Answers saved with the workout. Workouts from before that still use the short decision list. */
+function answersOf(s){
+  return s.answers||Object.fromEntries((decisionLog().find(d=>d.id===s.id)?.rows||[]).filter(row=>goodAnswers(row.a)).map(row=>[row.ex,row.a]));
+}
 function withDecisions(list){
   const decisions=list.slice(0,12),x={...settings,vp:{...settings.vp,decisions}};
   while(decisions.length&&JSON.stringify(x).length>32000)decisions.pop();
@@ -2992,15 +3291,16 @@ function reserveSet(e,budget){
   return '';
 }
 function watchFeedback(exercises,sets){
-  const approved=new Map();if(!exercises.length)return approved;
+  const approved=new Map();approved.answers={};if(!exercises.length)return approved;
   const boxes=[...document.querySelectorAll('#m-body [data-feedback]')];
   const entries=new Map(boxes.map(box=>[exercises[+box.dataset.feedback],box]));
   function update(){
     const budget=newBudget();
-    approved.clear();
+    approved.clear();approved.answers={};
     for(const e of orderLifts(exercises)){
       const box=entries.get(e),accept=box.querySelector('input');
       const answers=Array.from(box.querySelectorAll('select'),x=>parseInt(x.value,10));
+      if(goodAnswers(answers))approved.answers[e.id]=answers;   // kept for Signals even when the suggestion is not used
       const plan=feedbackProposal(e,sets,answers,accept.checked?budget:clone(budget));
       box.querySelector('p').textContent=plan?fmt(plan.w[0])+' lb · '+plan.note:automatic()?'Complete all four to apply. Missing feedback holds this target.':'Answer all four to see a suggestion.';
       accept.closest('label').hidden=!plan;
@@ -3234,6 +3534,7 @@ addEventListener('fitco-flags',()=>{
   paintWorkoutClock();
 });
 addEventListener('online',()=>flush());addEventListener('offline',()=>pill());
+addEventListener('fitco-flags',()=>{if(modal?.guideV2&&!guideV2Current(modal.guideV2))closeModal();if(tab==='admin')progressionVisibility()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){persistEdits();return}
   if(tab==='workout'&&!$('#finished-today').hidden&&latestSession()?.date!==ymd(Date.now()))showCompleted();
   pill();if(!signedIn())return;if(queue.length)flush();else if(!editingWorkout()&&(!fitOn('fitAdaptive')||Date.now()-lastPull>300000))loadAll(false)
@@ -3250,7 +3551,9 @@ window.FitnessBridge={
  },
  reportData:reportSessions,programStart:reportProgramStart,
  logged:()=>mySessions().map(s=>({day:ymd(+s.ts),easy:s.easy,sets:s.sets,
-   feedback:FitcoFlags.on('signalDepth')?decisionLog().find(d=>d.id===s.id)?.rows?.map(row=>row.a).filter(Boolean):undefined})),
+   feedback:FitcoFlags.on('signalDepth')?Object.values(answersOf(s)):undefined})),
+ /* Every program, because recovery belongs to the person and not to one plan. */
+ recovery:()=>sessions.map(s=>({day:ymd(+s.ts),easy:s.easy,sets:s.sets,answers:answersOf(s),checkin:s.checkin||{}})),
  openTodayWorkout:()=>fitDates.open(),
  next(){fitDates.open();viewedAfterSave=latestSession()?.id;view=state.dayIdx;renderHero();renderList();scrollTo(0,0)},
  suspend:()=>{fitDates.pause();persistEdits();stopAwake()},show:showTab,sync:async(quiet=false)=>{
@@ -3262,7 +3565,7 @@ window.FitnessBridge={
     const backups={queue,...workoutData()};localStorage.setItem('tfc-legacy-archive',JSON.stringify(backups));
     storeGroup({'tfc-queue':[]});queue=[];conflict=false;
   }
-  if(!signedIn()||!sheetId(syncCfg.url))return false;
+  if(!signedIn())return false;if(!sheetId(syncCfg.url))return !queue.length;   // no Sheet yet, so nothing is wrong
   if(queue.length)await flush();else await loadAll(!quiet);
   return !lastFailure&&!queue.length&&!loading&&!flushing;
 },setup:()=>openTfcSetup(false),busy:()=>editingWorkout()||flushing||loading||settingUp||!!rest,
@@ -3330,7 +3633,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const keep=settings.spec;try{settings.spec={on:true,muscles:['Chest'],add:1};assert(specAdd({m:['Chest'],sets:3},1)===0,'specialization still adds sets');rest=null;startRest({lo:6,hi:8},'m',0);assert(!rest,'rest timer started');assert(!shown($('[data-flag=restTimer]')),'rest setting showing')}
     finally{settings.spec=keep;localStorage.removeItem('fitco-flags');asUser(null);rest=null;clearInterval(restIv)}});
   A('Coach sharing','1.5.9','New person setup shares their Sheet with the coach',async({assert})=>{asUser('beta@example.com');const real=window.fetch,calls=[];window.fetch=async(u,o)=>{calls.push([String(u),o]);return new Response('{"id":"1"}')};
-    const before=PROGS.active,tk=FA.token;FA.token=()=>'tok';try{const m=await applyTfcSetup({name:'Qa',mode:'paste',url:'https://docs.google.com/spreadsheets/d/1QaTestSheetIdAbcdefghijklmnopqrstuvwxyz012/edit',tpl:'ul'});
+    const before=PROGS.active,tk=FA.token;FA.token=()=>'tok';try{const m=await applyTfcSetup({name:'Qa',mode:'paste',url:'https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID-FOR-TESTS-ONLY-A/edit',tpl:'ul'});
       const c=calls.find(x=>x[0].includes('/permissions'));assert(c&&JSON.parse(c[1].body).emailAddress==='fitco.jbs@gmail.com','not shared');assert(/shared with your coach/.test(m),'message: '+m)}finally{window.fetch=real;FA.token=tk;switchProgram(before);asUser(null)}});
   A('Uploads','1.5.9','Waiting changes say why they wait',({assert})=>{const keep=queue.splice(0);queue.push({t:'write',tabs:['set']});try{renderAdminSync();const t=$('#g-msg').textContent;assert(/1 change saved on this phone, waiting to upload/.test(t),t);if(!signedIn())assert(/sign in to upload/.test(t),t)}finally{queue.splice(0,queue.length,...keep);renderAdminSync()}});
   /* ---- 1.6.0 ---- */
@@ -3397,7 +3700,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.5.5+20261222'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.6.0+20261222'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));
@@ -3415,9 +3718,9 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
   A('Greeting','1.5.3','Five greetings, name shared with the Tracker',({eq})=>{eq(greetGet().length,5);const n=localStorage.getItem('fitco-name');nameSet('Qa');eq(nameGet(),'Qa');if(n==null)localStorage.removeItem('fitco-name');else localStorage.setItem('fitco-name',n)});
   A('Cards','1.5.3','History cards can be hidden and moved',({assert})=>{assert(window.FitcoCards,'cards not loaded');assert(document.querySelectorAll('[data-card]').length>=2,'no cards')});
   A('Rest timer','1.5','Rest timer formats time',({eq})=>{eq(mmss(150),'2:30');eq(mmss(59.2),'1:00')});
-  A('More people','1.5.8','Sheet link set up in the Tracker is used here',({eq})=>{const keep=syncCfg,own=ls.get('cpb-sync');try{ls.set('cpb-sync',{...syncCfg,url:''});syncCfg={...syncCfg,url:''};localStorage.setItem('fitco-sheet-url','https://docs.google.com/spreadsheets/d/1QaTestSheetIdAbcdefghijklmnopqrstuvwxyz012/edit');adoptSharedSheet();eq(sheetId(syncCfg.url),'1QaTestSheetIdAbcdefghijklmnopqrstuvwxyz012')}finally{syncCfg=keep;if(own)ls.set('cpb-sync',own)}});
+  A('More people','1.5.8','Sheet link set up in the Tracker is used here',({eq})=>{const keep=syncCfg,own=ls.get('cpb-sync');try{ls.set('cpb-sync',{...syncCfg,url:''});syncCfg={...syncCfg,url:''};localStorage.setItem('fitco-sheet-url','https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID-FOR-TESTS-ONLY-A/edit');adoptSharedSheet();eq(sheetId(syncCfg.url),'FAKE-SHEET-ID-FOR-TESTS-ONLY-A')}finally{syncCfg=keep;if(own)ls.set('cpb-sync',own)}});
   A('More people','1.5.8','Setup form opens and checks the name',async({assert})=>{openTfcSetup(false);await wait();assert($('#su-tpl').options.length>=5,'no templates');$('#su-name').value='';applyTfcSetupFromForm();assert(/first name/i.test($('#su-msg').textContent),'no name check');clean()});
-  A('More people','1.5.8','Setup saves name, sheet and program',async({eq})=>{const before=PROGS.active;const m=await applyTfcSetup({name:'Qa',mode:'paste',url:'https://docs.google.com/spreadsheets/d/1QaTestSheetIdAbcdefghijklmnopqrstuvwxyz012/edit',tpl:'fb4'});eq(nameGet(),'Qa');eq(sheetId(syncCfg.url),'1QaTestSheetIdAbcdefghijklmnopqrstuvwxyz012');eq(PROGS.list[PROGS.active].name,TEMPLATES.fb4.name);switchProgram(before)});
+  A('More people','1.5.8','Setup saves name, sheet and program',async({eq})=>{const before=PROGS.active;const m=await applyTfcSetup({name:'Qa',mode:'paste',url:'https://docs.google.com/spreadsheets/d/FAKE-SHEET-ID-FOR-TESTS-ONLY-A/edit',tpl:'fb4'});eq(nameGet(),'Qa');eq(sheetId(syncCfg.url),'FAKE-SHEET-ID-FOR-TESTS-ONLY-A');eq(PROGS.list[PROGS.active].name,TEMPLATES.fb4.name);switchProgram(before)});
 }
 
 }

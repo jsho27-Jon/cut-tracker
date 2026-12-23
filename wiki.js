@@ -80,7 +80,8 @@ window.FitWiki=(()=>{
   if(food&&fit&&on('signals'))add('Progress','Understand Signals',[
    'Today links to the weekly comparison when Check-ins is available. Progress → Trends → Compare lets you examine an individual lift over different dates.',
    'Use three consecutive completed weeks with at least four food days each and a shared weighted lift. The private four-week example repeats two fictional weeks. Its examples never affect live advice.',
-   on('signalDepth')&&'Expanded Signals compares working sets, retained recovery answers and matched lifts. Coverage reflects logged days and lift count. It cannot tell you what caused a change.'
+   on('signalDepth')&&'Expanded Signals compares working sets, retained recovery answers and matched lifts. Coverage reflects logged days and lift count. It cannot tell you what caused a change.',
+   on('signalRecovery')&&'Your recovery patterns compares your own check-in answers with your weekly sets for each muscle. Your answers are saved with each workout. It needs at least six answered weeks per muscle and never changes your program.'
   ]);
   if(progress&&fit&&on('trainingGraphs'))add('Progress','Compare strength and volume',[
    'In Trends → Training, select the exercise and program. Top main set uses the highest load and then reps to break ties. For an unweighted bodyweight exercise, compare reps.',
