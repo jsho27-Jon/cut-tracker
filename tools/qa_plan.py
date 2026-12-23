@@ -12,6 +12,7 @@ RULES=[  # first match wins: pattern, level, area, what a person checks
  (r'^(auth|guard)\.js$|^fitco-auth-worker/','high','Sign-in','Sign in and out with a real Google test account on one iPhone and one Android. Then try a second account: it must not see the first one\'s data.'),
  (r'^(sync-merge|tracker-store)\.js$','high','Saving','Two phones, one test Sheet: log a workout and a meal on each, one of them offline. After syncing, both phones show everything once.'),
  (r'^(config|fitness-config)\.js$','high','Shared settings','Open the app as a normal, non-admin tester. Check that targets, limits and sign-in look right.'),
+ (r'^(past-workouts|older)\.js$','high','Past workouts and stored history','On two phones, fix a weight in last week\'s workout and add one for yesterday. Both phones and the Sheet must match, and nothing else may change.'),
  (r'^(targets|setup)\.js$','high','Setup and calorie targets','Set up a new test person from an invite. Compare the suggested calories with a Mifflin-St Jeor calculator, and check that 1,100 calories and age 17 are refused.'),
  (r'^\.github/|^tools/|^tests/browser/(harness|builtin|upgrade)\.py$','high','The tests themselves','Plant two bugs of your own in a private copy. The tests must fail on both.'),
  (r'^tests/|\.(md|txt)$|^\.gitignore$','low','Tests and notes',''),

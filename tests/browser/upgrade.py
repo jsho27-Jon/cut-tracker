@@ -17,4 +17,11 @@ with sync_playwright() as pw:
     p.openfood();eq(p.fj('entriesFor(todayStr()).length'),2);p.fj(FOOD%('snack','Cheese','Cheese'));p.fj("(CT.deleteentry('%s'),syncNow('x'))"%ids[0]);p.wait(2500);eq(names(f),['Bread','Cheese']);print('ok  food adds and deletes after the update')
     keep=p.js('[state.week,state.dayIdx,sessions.length]')
     use(U_.old);p.reload();p.wait(3000);eq(p.js('[state.week,state.dayIdx,sessions.length]'),keep,'workouts after going back');p.log3(115);p.wait(1500);eq(sheet(f)['workouts'],4)
-    q=Eater(b,f);q.openfood();eq(sorted(q.fj('entriesFor(todayStr()).map(e=>e.name)')),['Bread','Cheese'],'food on the old version, fresh phone');eq(q.js('sessions.length'),4);eq(p.err+q.err,[],'page errors');print('ok  going back to the old version keeps everything');b.close()
+    q=Eater(b,f);q.openfood();eq(sorted(q.fj('entriesFor(todayStr()).map(e=>e.name)')),['Bread','Cheese'],'food on the old version, fresh phone');eq(q.js('sessions.length'),4);eq(p.err+q.err,[],'page errors');print('ok  going back to the old version keeps everything');p.c.close();q.c.close()
+    if os.path.exists(os.path.join(U_.new,'older.js')):   # packed history: the older version cannot read the pack, so it reads the Sheet
+        use(U_.new);f=Fake(flags=dict(E8));p=Eater(b,f);p.setup('ul');p.fsetup();eq(p.js(FILL%130),'ok');p.fj(FOODS%(120,6));log=f.tabs['TFC Log'];log+=p.js('sessions.flatMap(sessionRows)');h=f.tabs['CT_FoodEntries'][0]
+        f.tabs['CT_FoodEntries']+=[[e.get(c,'') for c in h] for e in p.fj("Object.values(T('FoodEntries'))")];count=lambda:[p.js('sessions.length'),p.fj("Object.keys(T('FoodEntries')).length")]
+        p.js('loadAll(true)');p.wait(2500);eq(count(),[130,720]);assert p.pg.evaluate("!!localStorage.getItem('cpb-older')&&!!(localStorage.getItem('ct_older_a')||localStorage.getItem('ct_older_b'))"),'nothing was packed'
+        use(U_.old);p.reload();p.openfood();p.wait(2500);p.js('loadAll(true)');p.wait(2500);eq(count(),[130,720],'everything is back on the old version');gone=p.fj("(e=>{CT.deleteentry(e.id);return e.id})(Object.values(T('FoodEntries')).find(e=>e.day<addDays(todayStr(),-90)))");p.fj('syncNow("x")');p.wait(3000)
+        use(U_.new);p.reload();p.openfood();p.wait(2500);eq(count(),[130,719],'and on the new one again');eq(p.fj("T('FoodEntries')['%s']??null"%gone),None);eq(sum(1 for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]),719,'Sheet');eq(p.err,[],'page errors');print('ok  packed history survives going back and updating again')
+    b.close()

@@ -22,12 +22,12 @@ class Phone:
         s.js('renderAll()');s.wait(400)
     def train(s,answer=0,extra=0):
         """Finish the next workout at its planned numbers, on its own past date."""
-        return s.js("""(async()=>{const d=PG[state.dayIdx];view=state.dayIdx;const day=dd(),ask=modelPlan().ask;
+        return s.js("""(async()=>{if(fitDates.browsing())fitDates.open();const d=PG[state.dayIdx];view=state.dayIdx;const day=dd(),ask=modelPlan().ask;
           if(%d)day._checkin=Object.fromEntries(Object.keys(ask).filter(g=>d.ex.some(e=>e.m[0]===g)).map(g=>[g,%d]));
           dayExercises().forEach(e=>{const m=modelLift(e),x=dd()[e.id]={};for(let i=0;i<setsFor(e);i++)x['m'+i]={w:String(m.w??(e.bw?0:e.hi<=5?225:e.lo<=8?150:60)),r:String(suggestReps(e,'m',i)+(m.w==null&&m.role!=='speed'?2:0)+%d)}});
           const real=Date.now,n=sessions.length;Date.now=()=>real.call(Date)-(60-n)*864e5;try{await save()}finally{Date.now=real}await new Promise(r=>setTimeout(r,400));
           if(sessions.length!==n+1)throw Error('workout not saved: '+$('#s-msg').textContent)})()"""%(answer,answer,extra))
-    def log3(s,w):s.js("(async()=>{const d=PG[view];d.ex.slice(0,3).forEach(e=>{const x=dd()[e.id]={};for(let i=0;i<setsFor(e);i++)x['m'+i]={w:'%d',r:String(e.hi)}});await save();await new Promise(r=>setTimeout(r,1500))})()"%w)
+    def log3(s,w):s.js("(async()=>{if(fitDates.browsing())fitDates.open();const d=PG[view];d.ex.slice(0,3).forEach(e=>{const x=dd()[e.id]={};for(let i=0;i<setsFor(e);i++)x['m'+i]={w:'%d',r:String(e.hi)}});await save();await new Promise(r=>setTimeout(r,1500))})()"%w)
 PLAN="JSON.parse(JSON.stringify(modelPlan().lifts))"
 def sheet(f):
     log=[r for r in f.tabs['TFC Log'][1:] if r and r[0]!=''];st={r[0]:r[1] for r in f.tabs['TFC Settings'][1:] if r}
@@ -431,7 +431,7 @@ def _(b):
     f=Fake(flags=dict(NEW));f.admin=True;p=Phone(b,f);g=p.pg;g.evaluate("FitcoShell.go('invite')");p.wait(700);g.fill('#fx-in','Sam');g.fill('#fx-ie','sam@example.com');g.locator('[data-grant]').first.check()
     g.click('.fx-start summary');g.select_option('[data-profile=phase]','cut');[g.locator(f'[data-day="{d}"]').check(force=True) for d in(1,4)];g.fill('[data-profile=kcal]','900');g.click('#fx-go');p.wait(300);assert '1,200' in g.inner_text('#fx-out')
     g.fill('[data-profile=kcal]','2100');g.click('#fx-go');g.wait_for_selector('#fx-share');inv=[c[1] for c in f.calls if c[0]=='/admin/invite'];eq(len(inv),1);eq({k:v for k,v in inv[0]['profile'].items() if v},{'phase':'cut','kcal':'2100','training_days':'1,4'})
-    eq([(c[1]['key'],c[1]['on'],c[1]['email']) for c in f.calls if c[0]=='/admin/flag'],[(k,True,'sam@example.com') for k in('easySetup','quickFood','effortTargets','groupCheckin','quickSettings')]);eq(p.err,[],'page errors')
+    sent=[c[1] for c in f.calls if c[0]=='/admin/flag'];eq({(c['on'],c['email']) for c in sent},{(True,'sam@example.com')});assert {'easySetup','quickFood','effortTargets','groupCheckin','quickSettings'}<={c['key'] for c in sent},sent;eq(p.err,[],'page errors')
 @test('UX-06 a saved food is logged from Today in four taps or fewer','fail','pass')
 def _(b):
     f=Fake(flags=dict(NEW));p=Eater(b,f);p.fsetup();p.fj("CT.createcustomfood({name:'Oats',p100:13,c100:68,f100:7,serving:50})");p.pg.evaluate("FitcoShell.go('today')");p.wait(1200)
@@ -507,6 +507,113 @@ def _(b):
 def _(b):
     f=Fake(flags={**FLAGS,'progressionModels':False});p=Eater(b,f);p.setup('ul');p.fsetup();g=p.pg;eq(p.js('settings.vp.easyHalf??null'),None);eq(p.js("PG[0].ex.map(e=>setsFor(e,DELOAD()))"),p.js("PG[0].ex.map(e=>setsFor(e,1))"),'easy week sets');eq(fit(g).locator('.effort').count(),0)
     g.evaluate("FitcoShell.go('today')");p.wait(1000);g.locator('#page button',has_text='Log food').first.click();p.wait(1200);eq(food(g).locator('.sheet').count(),0,'Log food opens Food');g.evaluate("FitcoShell.go('more')");p.wait(900);eq(g.locator('.quick-set').count(),0);eq(p.err,[],'page errors')
+
+# ---- 2.8.0: past workouts, and room for years of history ----
+E8={**NEW,'editHistory':True,'roomyHistory':True,'workoutDates':True}
+def lift(p,ago,w=100,r='hi'):
+    """Log the next workout with one weight for every set, some days ago."""
+    p.js("(async()=>{if(fitDates.browsing())fitDates.open();view=state.dayIdx;dayExercises().forEach(e=>{const x=dd()[e.id]={};for(let i=0;i<setsFor(e);i++)x['m'+i]={w:String(%s),r:String(e.%s)}});const real=Date.now,n=sessions.length;Date.now=()=>real.call(Date)-%s*864e5;try{await save()}finally{Date.now=real}await new Promise(r=>setTimeout(r,400));if(sessions.length!==n+1)throw Error('workout not saved')})()"%(w,r,ago))
+def history(p):p.pg.evaluate("FitcoShell.go('history')");p.wait(800);return fit(p.pg)
+logged=lambda f:[r for r in f.tabs['TFC Log'][1:] if r and str(r[0])!='']
+goal=lambda p,i=0:p.js('(t=>t&&t.w[0])(state.targets[PG[0].ex[%d].id])'%i)
+@test('UX-02 a wrong weight in an old workout can be fixed, on every phone, and records follow','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Phone(b,f);p.setup('ul');lift(p,9,100);lift(p,7,100);p.wait(900);eq(goal(p),105);x=history(p);rows=len(logged(f))
+    x.locator('#hist details').nth(1).locator('summary').click();x.locator('#hist details').nth(1).locator('[data-past^=edit]').click();p.wait(300)
+    x.locator('[data-pw="0:m:0:r"]').fill('8.5');x.locator('#m-act [data-act=pwsave]').click();p.wait(200);assert 'whole reps' in x.inner_text('#pw-error')
+    for i in range(4):x.locator(f'[data-pw="0:m:{i}:w"]').fill('225');x.locator(f'[data-pw="0:m:{i}:r"]').fill('8')
+    x.locator('[data-pw-drop="1:m:3"]').click();x.locator('#m-act [data-act=pwsave]').click();p.wait(2500)
+    assert 'Barbell Bench Press 230 lb' in x.inner_text('#past-note'),x.inner_text('#past-note');eq(goal(p),230,'next target');eq(len(logged(f)),rows-1,'rows in the Sheet');eq({r[14] for r in logged(f) if r[10]=='Barbell Bench Press'},{225},'weights in the Sheet')
+    q=Phone(b,f);eq(q.js('[sessions.length,sessions[1].sets.filter(x=>x.ex===PG[0].ex[0].id).map(x=>x.w),prTimeline(sessions).best[PG[0].ex[0].id].w,state.dayIdx]'),[2,[225]*4,225,2],'second phone');q.c.close()
+    p.js('undo()');p.wait(1500);eq(p.js('[sessions.length,state.dayIdx]'),[1,1],'Undo still works on the latest workout');eq(goal(p),230);eq(p.err,[],'page errors')
+@test('UX-02 fixing a workout changes the next target only when it was the lift\'s latest one','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Phone(b,f);p.setup('ul')
+    for n in range(9):lift(p,20-n,100+n)
+    p.wait(900);now=goal(p);first="sessions.find(s=>s.day===PG[0].key&&s.ts<Date.now()-19.5*864e5)";eq(p.js('sessions.filter(s=>s.prev).length'),3,'only the newest three can be undone')
+    p.js(f"(s=>fitPast.changePast(s,{{...s,id:FitcoMerge.version(s.id,Date.now()),sets:s.sets.map(x=>({{...x,w:300}}))}}))({first})");p.wait(1500);eq(goal(p),now,'an older workout leaves the target alone')
+    p.js("(s=>fitPast.changePast(s,{...s,id:FitcoMerge.version(s.id,Date.now()),sets:s.sets.map(x=>({...x,w:90}))}))(sessions[0])");p.wait(1500);eq(goal(p),95,'the latest one moves it')
+    p.js("(state.targets[PG[0].ex[0].id]={w:[77],note:'By hand'},fitPast.changePast(sessions[0],{...sessions[0],id:FitcoMerge.version(sessions[0].id,Date.now()),sets:sessions[0].sets.map(x=>({...x,w:95}))}))");p.wait(1500);eq(goal(p),77,'a target set by hand stays');eq(p.err,[],'page errors')
+@test('UX-02 a missed workout can be added for an earlier day, with or without moving the program on','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Phone(b,f);p.setup('ul');lift(p,6);p.wait(900);x=history(p);yesterday=p.js("(()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(+d)})()")
+    def add(move,w):
+        x.locator('#past-add').click();p.wait(300);x.locator('#pw-day').fill('2999-01-01');x.locator('[data-pw="0:m:0:w"]').fill(str(w));x.locator('[data-pw="0:m:0:r"]').fill('5');x.locator('#m-act [data-act=pwsave]').click();p.wait(200);assert 'yesterday' in x.inner_text('#pw-error')
+        x.locator('#pw-day').fill(yesterday);x.locator('#m-act [data-act=pwsave]').click();p.wait(300);x.locator('#m-act [data-act=%s]'%('pwmove' if move else 'pwstay')).click();p.wait(2200)
+    add(False,150);eq(p.js('[sessions.length,state.dayIdx,ymd(sessions[0].ts),sessions[0].sets.length]'),[2,1,yesterday,1],'kept the next workout')
+    add(True,160);eq(p.js('[sessions.length,state.dayIdx,ymd(sessions[0].ts)]'),[3,2,yesterday],'moved on');eq(len({r[0] for r in logged(f)}),3)
+    q=Phone(b,f);eq(q.js('[sessions.length,state.dayIdx]'),[3,2],'second phone');q.c.close();eq(p.err,[],'page errors')
+@test('UX-02 a deleted workout leaves the Sheet and the other phone, and the next workout stays the same','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Phone(b,f);p.setup('ul');lift(p,9);lift(p,7);lift(p,5);p.wait(900);x=history(p);x.locator('#hist details').nth(1).locator('summary').click();x.locator('#hist details').nth(1).locator('[data-past^=delete]').click();p.wait(300);x.locator('#m-act [data-act=pwsave]').click();p.wait(2200)
+    eq(p.js('[sessions.length,state.dayIdx,sessions.map(s=>s.dayName)]'),[2,3,['Upper B','Upper A']]);eq(len({r[0] for r in logged(f)}),2);q=Phone(b,f);eq(q.js('[sessions.length,state.dayIdx]'),[2,3]);eq(p.err+q.err,[],'page errors')
+@test('UX-02 the app closes halfway through a correction: nothing is lost and the old version is cleaned up','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Phone(b,f);p.setup('ul');lift(p,9);p.wait(900);f.fail=lambda q,p,path:'abort' if q.method=='POST' and path.endswith(':batchUpdate') and 'deleteDimension' in (q.post_data or '') else None
+    p.js("fitPast.changePast(sessions[0],{...sessions[0],id:FitcoMerge.version(sessions[0].id,Date.now()),sets:sessions[0].sets.map(x=>({...x,w:222}))})");p.wait(2000);eq(len({r[0] for r in logged(f)}),2,'both versions are in the Sheet');p.c.close();f.fail=None
+    q=Phone(b,f);p2=q.js('[sessions.length,sessions[0].sets[0].w]');eq(p2,[1,222],'the other phone shows only the corrected one');q.wait(2500);eq({r[14] for r in logged(f)},{222},'cleaned up');eq(q.err,[],'page errors')
+FILL="""(n=>{const out=[],now=Date.now(),lifts=PG.map(d=>d.ex);for(let k=0;k<n;k++){const d=PG[k%%PG.length],ts=now-(k+1)*1.6*864e5;out.push({id:'s'+Math.round(ts),ts:Math.round(ts),date:new Date(ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}),program:PROGS.active,block:1,cycle:1+(k%%3),week:1+(k%%4),easy:false,day:d.key,dayName:d.name,notes:k%%6?{}:{[d.ex[0].id]:'Seat height 4, slow lowering'},sets:d.ex.flatMap(e=>[...Array(e.sets)].map((_,i)=>({ex:e.id,name:e.name,m:e.m[0],k:'m',i,w:100+k%%60,r:6+k%%7,bw:0})))})}
+ try{storeGroup({'cpb-sessions':out});sessions=out;return 'ok'}catch(e){return 'FAIL '+JSON.stringify(e)}})(%d)"""
+FOODS="""((days,per)=>{try{for(let d=0;d<days;d++){TrackerStore.batch(()=>{for(let k=0;k<per;k++){const day=addDays(todayStr(),-d),crid=uid('cr'),e={id:'e_'+crid,day,meal:MEALS[k%%6][0],grams:100+k,unit:'g',photoId:'',bookingId:'',clientRequestId:crid,createdAt:new Date(Date.now()-d*864e5+k*1000).toISOString(),updatedAt:new Date(Date.now()-d*864e5+k*1000).toISOString(),foodId:'f'+(d*7+k)%%250,name:'A typical food name '+(d*7+k)%%250,brand:'Brand '+k,servingLabel:'1 cup (30 g)',servingGrams:30,p100:10,c100:20,f100:5,fib100:2,canned:''};recompute(e);TrackerStore.touch(day);T('FoodEntries')[e.id]=e;setSynced('FoodEntries',e.id,true)}if(d%%30===29||d===days-1)persist()})}return 'ok '+Object.keys(T('FoodEntries')).length}catch(e){return 'FAIL at '+Object.keys(T('FoodEntries')).length+' '+e.message}})(%d,%d)"""
+@test('REL-04 1,500 workouts and three years of food fit on the phone and come back exactly','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Eater(b,f);p.setup('ul');p.fsetup();eq(p.js(FILL%1500),'ok');eq(p.fj(FOODS%(1095,12)),'ok 13140')
+    w="JSON.stringify(sessions.map(function s(v){return v&&typeof v==='object'?Array.isArray(v)?v.map(s):Object.keys(v).sort().map(k=>[k,s(v[k])]):v}))";n="JSON.stringify(Object.values(T('FoodEntries')).map(e=>Object.entries(e).sort()).sort())";same=lambda:(__import__('hashlib').md5(p.js(w).encode()).hexdigest(),__import__('hashlib').md5(p.fj(n).encode()).hexdigest());was=same()
+    size=p.pg.evaluate("Object.keys(localStorage).reduce((n,k)=>n+k.length+localStorage.getItem(k).length,0)");assert size<3_200_000,size
+    f.fail=lambda q,p,path:'abort';p.reload();eq(same(),was,'after a reload with no signal');p.fj("CT.addentry({day:todayStr(),meal:'lunch',grams:100,food:{id:'x',name:'New',p100:10,c100:10,f100:1}})");p.fj("(e=>CT.updateentry(e.id,{grams:55}))(Object.values(T('FoodEntries')).find(e=>e.day<DB.cut))");lift(p,0);was=same();p.reload();eq(same(),was,'after a new food, an old food and a new workout');eq(p.js('sessions.length'),1501);eq(p.err,[],'page errors')
+@test('REL-04 any mix of food changes, old and new, survives a reload','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Eater(b,f);p.fsetup();p.fj(FOODS%(200,6));f.fail=lambda q,p,path:'abort'
+    look="JSON.stringify(Object.values(T('FoodEntries')).map(e=>Object.entries(e).sort()).sort())";assert p.fj('DB.older&&DB.cut'),'nothing was packed'
+    for turn in range(4):
+        p.fj("""(seed=>{const R=n=>(seed=(seed*1103515245+12345)%%2147483648)%%n;for(let i=0;i<60;i++){const all=Object.values(T('FoodEntries')),e=all[R(all.length)],x=R(4);
+          if(x===0)CT.deleteentry(e.id);else if(x===1)CT.updateentry(e.id,{grams:1+R(400)});else CT.addentry({day:addDays(todayStr(),-R(200)),meal:'lunch',grams:1+R(300),food:{id:'n'+i,name:'Mix '+i,p100:R(30),c100:R(60),f100:R(20)}})}})(%d)"""%(turn+3))
+        p.fj("(e=>CT.updateentry(e.id,{grams:777}))(Object.values(T('FoodEntries')).find(e=>e.day<addDays(todayStr(),-100)))");was=p.fj(look)   # the last change is to an old food alone
+        if turn==2:f.flags['roomyHistory']=False;p.fj("(FitcoFlags.apply(),localStorage.setItem('fitco-flags',JSON.stringify({...JSON.parse(localStorage.getItem('fitco-flags')),roomyHistory:false})),persist())");eq(p.fj('DB.older??null'),None,'unpacked when switched off')
+        if turn==3:p.fj("(localStorage.setItem('fitco-flags',JSON.stringify({...JSON.parse(localStorage.getItem('fitco-flags')),roomyHistory:true})),persist())")
+        p.reload();eq(p.fj(look)==was,True,f'round {turn}')
+    eq(p.err,[],'page errors')
+@test('REL-04 a lost pack of old foods is read back from the Sheet, not deleted from it','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Eater(b,f);p.fsetup();p.fj("TrackerStore.batch(()=>{for(let d=0;d<230;d++)for(let k=0;k<2;k++)CT.addentry({day:addDays(todayStr(),-d),meal:'lunch',grams:100,food:{id:'f'+k,name:'Food '+k,p100:10,c100:10,f100:1}})})");p.fj('syncNow("x")')
+    for _ in range(60):
+        p.wait(500)
+        if not p.fj('QUEUE.length'):break
+    n=lambda:sum(1 for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]);eq(n(),460,'uploaded');assert p.fj('DB.older'),'nothing was packed';p.pg.evaluate("['a','b'].forEach(x=>localStorage.removeItem('ct_older_'+x))");p.reload();p.openfood();p.wait(1500);eq(p.fj("Object.keys(T('FoodEntries')).length"),460,'read back');eq(n(),460,'Sheet untouched');eq(p.err,[],'page errors')
+@test('PWA-03 the Sync screen says whether this phone protects the data','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Phone(b,f);p.pg.evaluate("FitcoShell.go('sync')");p.wait(900);t=p.pg.inner_text('#kept');assert 'Protected' in t or 'low on space' in t,t
+@test('Before an admin\'s built-in numbers leave the code, their own Sheet gets a copy, once','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));f.admin=True;p=Eater(b,f);p.fsetup();p.fj("putRec('Daily',{date:todayStr(),weight:150})");was=p.fj("[...PERSONAL].map(k=>[k,S(k)])");p.fj('syncNow("x")');p.wait(3500);have={r[0]:r[1] for r in f.tabs['CT_Settings'][1:] if r}
+    eq([[k,v] for k,v in was if v and have.get(k)!=v],[],'copied');eq(p.fj("[...PERSONAL].map(k=>[k,S(k)])"),was,'nothing changed on screen');g=Fake(flags=dict(E8));q=Eater(b,g);q.fsetup();q.fj("putRec('Daily',{date:todayStr(),weight:150})");q.fj('syncNow("x")');q.wait(3000);assert not any(r and r[0]=='start_bodyfat' and str(r[1]).strip() for r in g.tabs['CT_Settings'][1:]),'a client got them'
+
+@test('UX-02 fixing the latest workout gives the same targets as logging it right the first time, in every program','fail','pass')
+def _(b):
+    for tpl in('ul','fb4','ppl','pp','pb','w531','climb4','ps5'):
+        out=[]
+        for wrong in(False,True):
+            f=Fake(flags={**E8,'progressionModels':True});p=Phone(b,f);p.setup(tpl);n=len(p.js('PG.map(d=>d.key)'))*(1 if tpl!='w531' else 2)+1
+            for k in range(n):lift(p,60-k*2,'e.hi<=5?225:e.lo<=8?150:60')
+            lift(p,1,'(e.hi<=5?225:e.lo<=8?150:60)'+('+40' if wrong else '+5'),'lo' if wrong else 'hi')
+            if wrong:p.js("(s=>fitPast.changePast(s,{...s,id:FitcoMerge.version(s.id,Date.now()),sets:s.sets.map(x=>{const e=dayOf(s).ex.find(e=>e.id===x.ex);return {...x,w:x.w-35,r:e?e.hi:x.r}})}))(sessions[0])".replace('dayOf(s)','PG.find(d=>d.key===s.day)'));p.wait(600)
+            out.append(p.js("[Object.entries(state.targets).sort(),Object.entries(state.last).sort(),state.week,state.dayIdx].map(x=>JSON.stringify(x).replace(/p[a-z0-9]+_/g,''))"));p.js('undo()');p.wait(500);out[-1].append(p.js("JSON.stringify(Object.entries(state.targets).sort()).replace(/p[a-z0-9]+_/g,'')"));eq(p.err,[],tpl);p.c.close()
+        assert out[0]==out[1],(tpl,[(x,y) for x,y in zip(*out) if x!=y])
+
+@test('UX-02 a correction uses the check-in answers again, and leaves a skipped lift alone','fail','pass')
+def _(b):
+    out=[]
+    for wrong in(False,True):
+        f=Fake(flags={**E8,'adaptiveTraining':True,'autonomousTraining':True});p=Phone(b,f);p.setup('ul');p.js("putSettings({...settings,vp:{...settings.vp,adaptive:true,auto:true}})");p.wait(700)
+        p.js("(async w=>{view=state.dayIdx;const ex=dayExercises(),ok=new Map();ok.answers={};ex.forEach((e,n)=>{const x=dd()[e.id]={};for(let i=0;i<setsFor(e);i++)x['m'+i]={w:String(w),r:String(e.lo+1)};if(n!==1&&feedbackLift(e)){ok.set(e.id,[3,1,1,0]);ok.answers[e.id]=[3,1,1,0]}});await save(ok)})(%d)"%(300 if wrong else 100));p.wait(900)
+        if wrong:p.js("(s=>fitPast.changePast(s,{...s,id:FitcoMerge.version(s.id,Date.now()),sets:s.sets.map(x=>({...x,w:100}))}))(sessions[0])");p.wait(900)
+        out.append(p.js("JSON.stringify([PG[0].ex.map(e=>state.targets[e.id]),PG[0].ex.map(e=>state.last[e.id]),state.dayIdx])"));eq(p.err,[]);p.c.close()
+    eq(out[0],out[1],'targets')
+@test('UX-02 the correction form fits a small phone and has named fields','fail','pass')
+def _(b):
+    f=Fake(flags=dict(E8));p=Phone.__new__(Phone);p.c=context(b,f,w=320,h=640);p.c.set_default_timeout(6000);p.pg=p.c.new_page();p.err=[];p.no=False;p.asked=[];p.pg.on('dialog',lambda d:d.accept());p.pg.goto(B);p.wait(5000);p.setup('ul');lift(p,3);p.wait(600);x=history(p)
+    x.locator('#past-add').click();p.wait(300);eq(x.evaluate(NAMELESS),[]);eq(x.evaluate("Math.max(0,document.documentElement.scrollWidth-innerWidth)"),0);eq(x.evaluate("[...document.querySelectorAll('#m-body input,#m-body button,#m-body select')].filter(e=>e.getBoundingClientRect().height<43.5||e.getBoundingClientRect().right>innerWidth).map(e=>e.outerHTML.slice(0,90))"),[])
+    x.locator('#m-act [data-act=cancel]').click();p.show();p.wait(300);x.locator('#fit-date [data-browse=prev]').click();p.wait(400);x.locator('#fit-preview [data-past^=add]').click();p.wait(400);eq(x.locator('#pw-day').input_value(),p.js("(()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(+d)})()"),'opens on the day you were looking at')
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch

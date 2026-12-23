@@ -145,7 +145,7 @@ html[data-space] :is(.pills,.fx-actions,.fx-work-tools,.actions,.btns){gap:10px;
 html[data-space] .panel>.btn+.btn{margin-top:10px}
 html[data-accent] :is(.save,.btn.pri,.tag){background:var(--pick);color:#081829;box-shadow:none}
 </style><link rel="stylesheet" href="workout-dates.css">
-<script src="workout-dates.js"></script><script src="workout-clock.js"></script><script src="progression-guide.js"></script><script src="progression-models.js"></script><script src="sync-merge.js"></script><link rel="stylesheet" href="engine-glass.css"><style>
+<script src="workout-dates.js"></script><script src="workout-clock.js"></script><script src="progression-guide.js"></script><script src="progression-models.js"></script><script src="sync-merge.js"></script><script src="older.js"></script><script src="past-workouts.js"></script><link rel="stylesheet" href="engine-glass.css"><style>
 .pg-models{display:grid;gap:8px;margin:10px 0}
 .pg-models button{width:100%;text-align:left;white-space:normal;padding:12px;border:1px solid var(--line,rgba(127,140,160,.4));border-radius:12px;background:transparent;color:inherit;min-height:48px}
 .pg-models button[aria-pressed="true"]{border:2px solid var(--accent,#ff9a4b);background:rgba(127,140,160,.14)}
@@ -411,6 +411,7 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
   </div>
   <div class="panel" data-card="sessions" data-title="Sessions">
     <h2>Sessions</h2>
+    <button class="btn" id="past-add" data-past="add:" style="width:100%;margin-bottom:10px" hidden>Add a missed workout</button>
     <div id="hist"></div>
   </div>
 </section>
@@ -720,6 +721,17 @@ html[data-clear-finish] #save{max-width:100%;white-space:normal;padding:10px 12p
 #list .model-check{border:0;margin:4px 12px 10px;padding:0}#list .model-check legend{font-weight:700;font-size:14px;margin-bottom:6px}
 :is(#list .inline-feedback,#list .model-check,.fx-group) .feedback-choices button{border:1px solid var(--line);border-radius:10px;min-height:44px;padding:5px 10px;background:var(--field);color:var(--ink);font:inherit;font-size:13px;flex:1 1 auto}
 :is(#list .inline-feedback,#list .model-check,.fx-group) .feedback-choices button[aria-pressed=true]{color:#fff;background:var(--olive,var(--accent));border-color:var(--oliveL,var(--accent));font-weight:800}
+/* Past workouts */
+.pw-acts{display:flex;gap:8px;padding:0 14px 14px;flex-wrap:wrap}
+.pw-acts .btn{flex:1 1 120px}
+.pw-lift{border-top:1px solid var(--line);padding:12px 0}
+.pw-lift h3{margin:0 0 6px;font-size:16px}
+.pw-row{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr) 46px;gap:8px;align-items:center;margin:0 0 6px;font-size:14px}
+.pw-row input{min-width:0;width:100%;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink);font:inherit;font-size:16px}
+#m-title:focus{outline:none}
+.pw-row .btn{min-width:0;padding:0;min-height:44px}
+#pw-error:empty{display:none}#pw-error{color:var(--red,#ff9d9d);font-weight:700}
+#past-note{margin:0 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px}
 /* Short check-in at Finish */
 .fx-group{margin:14px 0 4px;border-top:1px solid var(--line)}
 .fx-group>summary{padding:14px 0;min-height:44px;font-weight:800;cursor:pointer}
@@ -937,7 +949,7 @@ function writable(){
   if(storageFault||revision!==localStorage.getItem(REV)){stopStorage();throw {code:'paused',message:'Reopen before saving.'}}
 }
 function storeGroup(fields){
-  writable();
+  writable();fields=splitHistory(fields);
   if(!fitOn('fitAtomic')){warn('Workout saves are paused by your coach.',null);throw {code:'paused'}}
   const next={},before={};
   for(const [k,v] of Object.entries(fields)){
@@ -958,6 +970,18 @@ function storeGroup(fields){
   }
 }
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){setTimeout(()=>{if(typeof warn==='function')warn('This phone’s storage for the app is full, so the last change was NOT saved on the phone. Free up space, then try again.',null)},0);return false}}};
+/* Years of workouts have to fit in the phone's small storage. The newest 100 stay as they were. Older ones are packed (older.js). */
+const RECENT=100;
+function loadSessions(){
+  const recent=ls.get('cpb-sessions')||[],older=FitOlder.unpackWorkouts(ls.get('cpb-older'));if(!older.length)return recent;
+  const have=new Set(recent.map(s=>s.id));return [...recent,...older.filter(s=>!have.has(s.id))].sort((a,b)=>b.ts-a.ts);
+}
+function splitHistory(fields){
+  const list=fields['cpb-sessions'];if(!Array.isArray(list))return fields;
+  const pack=list.length>RECENT&&(FitcoFlags.on('roomyHistory')||list.length>800&&localStorage.getItem('cpb-older')!=null),rest=pack?list.slice(RECENT):null;
+  if(!pack&&localStorage.getItem('cpb-older')==null)return fields;
+  return {...fields,'cpb-sessions':pack?list.slice(0,RECENT):list,'cpb-older':rest&&FitOlder.packWorkouts(rest)};
+}
 const defState=()=>({block:1,blockCycles:3,blockStart:Date.now(),cycle:1,week:1,dayIdx:0,targets:{},last:{}});
 let state={...defState(),...(ls.get('cpb-state')||{})};
 let PG=ls.get('cpb-prog3')||clone(DEF);
@@ -965,7 +989,7 @@ let notes=ls.get('cpb-notes')||{};
 let syncCfg={...DEF_SYNC,...(ls.get('cpb-sync')||{})};
 function adoptSharedSheet(){const sh=(()=>{try{return (localStorage.getItem('fitco-sheet-url')||'').trim()}catch(e){return ''}})();if(sh&&!(ls.get('cpb-sync')||{}).url)syncCfg.url=sh}   /* a Sheet set up in the Tracker on this phone */
 adoptSharedSheet();
-let sessions=ls.get('cpb-sessions')||[],view=state.dayIdx||0,tab='workout',hf='cur';
+let sessions=loadSessions(),view=state.dayIdx||0,tab='workout',hf='cur';
 let mode='ready',saving=false,syncing=false,undoArm=false,draftTimer=null,noteTimer=null;
 let draft=ls.get('cpb-draft')||{};
 let edit=null,aDay=0,modal=null,tgPending=null,importData=null;
@@ -1377,13 +1401,13 @@ function clockSaved(id){return clockAllowed()?clockRead(clockBook(),clockScope()
 function clockWrite(book,scope,next){storeGroup({[CLOCK_KEY]:{...book,[scope]:next}})}
 function clockSavedPanel(s){
   if(!s)return '';
-  const value=clockSaved(s.id);
+  const id=FitcoMerge.root(s.id),value=clockSaved(id);
   if(!Number.isSafeInteger(value))return '';
-  const state=clockRead(clockBook(),clockScope()),target='session:'+s.id;
+  const state=clockRead(clockBook(),clockScope()),target='session:'+id;
   const running=state.run?.target===target;
   return '<div class="panel" data-flag="workoutClock"><p>Workout duration: <b'+(running?' data-clock-live="" role="timer"':'')+'>'+clock.label(running?clock.elapsed(state.run,Date.now()):value)+'</b> · on this device</p>'+
-    (running||ymd(+s.ts)===clockDay()?'<button type="button" class="btn" data-clock-session="'+esc(s.id)+'"'+(!running&&state.run?' disabled':'')+'>'+(running?'Save extra time':'Resume workout timer')+'</button>':'')+
-    (running?' <button type="button" class="btn" data-clock-session="'+esc(s.id)+'" data-clock-cancel>Cancel extra time</button>':'')+'</div>';
+    (running||ymd(+s.ts)===clockDay()?'<button type="button" class="btn" data-clock-session="'+esc(id)+'"'+(!running&&state.run?' disabled':'')+'>'+(running?'Save extra time':'Resume workout timer')+'</button>':'')+
+    (running?' <button type="button" class="btn" data-clock-session="'+esc(id)+'" data-clock-cancel>Cancel extra time</button>':'')+'</div>';
 }
 function paintWorkoutClock(){
   const box=$('#workout-clock'),btn=$('#start-workout-clock'),out=$('#workout-clock-elapsed');
@@ -1778,12 +1802,12 @@ async function undo(){
       :{...state,block:s.prev.block,cycle:s.prev.cycle,week:s.prev.week,dayIdx:s.prev.dayIdx,targets:{...state.targets},last:{...state.last}};
     if(!s.prev.change)for(const k of ['targets','last'])for(const [id,[was]] of Object.entries(only(s.prev[k]))){if(was==null)delete back[k][id];else back[k][id]=was}
     /* Another device logged a workout meanwhile: do not go back behind the day after it. */
-    const far=s.prev.seen?furthest(history.filter(x=>pidOf(x)===PROGS.active&&!s.prev.seen.includes(x.id)&&x.ts>(s.prev.old||0))):null;
+    const far=s.prev.seen?furthest(history.filter(x=>pidOf(x)===PROGS.active&&!s.prev.seen.some(id=>FitcoMerge.root(id)===FitcoMerge.root(x.id))&&x.ts>(s.prev.old||0))):null;
     const bare=[back.block,back.cycle,back.week,back.dayIdx];if(far&&!FitcoMerge.later(bare,far))[back.block,back.cycle,back.week,back.dayIdx]=far;
-    const updated=decisionLog().some(row=>row.id===s.id)?withDecisions(decisionLog().filter(row=>row.id!==s.id)):null;
+    const updated=decisionLog().some(row=>row.id===FitcoMerge.root(s.id))?withDecisions(decisionLog().filter(row=>row.id!==FitcoMerge.root(s.id))):null;
     const scope=clockScope(),book=scope?clockBook():null;
-    const undone=book?clock.undo(clockRead(book,scope),s.id,clockSlot(pidOf(s),s.prev,s.day),Date.now()):null;
-    commitWork({'cpb-sessions':history,'cpb-state':back,...(undone?{[CLOCK_KEY]:{...book,[scope]:undone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','progs'],true,addOperation(queue,{t:'unlog',id:s.id}),{undone:{...undoneRows(s.id,back,updated),program:PROGS.active,...undoneFrom(s.prev,back),bare}});
+    const undone=book?clock.undo(clockRead(book,scope),FitcoMerge.root(s.id),clockSlot(pidOf(s),s.prev,s.day),Date.now()):null;
+    commitWork({'cpb-sessions':history,'cpb-state':back,...(undone?{[CLOCK_KEY]:{...book,[scope]:undone}}:{}),...(updated?{'cpb-settings':updated}:{})},['set','tg','sum','progs'],true,addOperation(queue,{t:'unlog',id:s.id}),{undone:{...undoneRows(FitcoMerge.root(s.id),back,updated),program:PROGS.active,...undoneFrom(s.prev,back),bare}});
     if(updated)settings=updated;
     sessions=history;state=back;notifyWorkout();flush();undoArm=false;view=state.dayIdx;renderAll()}
   catch(e){undoArm=false;renderSessions();$('#hist').insertAdjacentHTML('afterbegin','<p class="empty">Couldn’t undo. Try again.</p>')}
@@ -1910,7 +1934,7 @@ function renderLog(list){
   $('#lg-more').hidden=fr.length<=lgLimit;$('#lg-count').textContent=fr.length?`${Math.min(lgLimit,fr.length)} of ${fr.length} sets`:'';
 }
 function renderSessions(){
-  const list=curSessions();
+  const list=curSessions(),add=$('#past-add');if(add)add.hidden=!fitOpt('editHistory');
   if(!list.length){$('#hist').innerHTML=`<div class="empty">${hf==='cur'?`No sessions in Block ${state.block} yet.`:'No sessions yet.'} Your saves show up here.</div>`;return}
   $('#hist').innerHTML=list.slice(0,histLimit).map(s=>{
     const main=(s.sets||[]).filter(x=>x.k==='m').length,drops=(s.sets||[]).length-main,top=s===sessions[0]&&pidOf(s)===PROGS.active;
@@ -1918,6 +1942,7 @@ function renderSessions(){
     return `<details class="hist"${top&&undoArm?' open':''}><summary><small>${esc(s.date)} · Block ${esc(s.block||1)} · Cycle ${esc(s.cycle)} · Week ${esc(s.week)}${s.easy?' · Easy':''}</small><h3>${esc(s.dayName)}</h3><small>${main} main sets${drops?` · ${drops} drops`:''}</small></summary>
     <ul>${(s.sets||[]).map(x=>`<li class="${x.k==='d'?'d':''}"><span>${esc(x.name)} · ${x.k==='d'?'Drop':'Set'} ${Number(x.i)+1}</span><span>${esc(fmt(Number(x.w)))} × ${esc(x.r)}</span></li>`).join('')}${ns}</ul>
     ${clockSavedPanel(s)}
+    ${fitOpt('editHistory')?`<div class="pw-acts"><button class="btn" data-past="edit:${esc(s.id)}">Fix this workout</button><button class="btn" data-past="delete:${esc(s.id)}">Delete</button></div>`:''}
     ${top&&s.prev?`<div style="padding:0 14px 14px"><button class="btn warn" id="undo">${undoArm?'Tap again to undo this save':'Undo this save'}</button></div>`:''}</details>`;
   }).join('')+(list.length>histLimit?`<button class="btn" id="hist-more" style="width:100%;margin-top:10px">Show older workouts · ${list.length-histLimit} more</button>`:'');
 }
@@ -1999,7 +2024,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Workout settings › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>(ls.get('cpb-sync')||{}).url||'';
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -2255,7 +2280,7 @@ function addOperation(jobs,op,inFlight=activeUpload){
   const last=jobs[jobs.length-1],id=sheetId(syncCfg.url);
   if(op.t==='write'&&!op.replace&&last&&last!==inFlight&&last.t==='write'&&!last.replace&&(!last.sheet||last.sheet===id)){
     const undone=op.undone||last.undone?{undone:{...last.undone,...op.undone,ids:[...(last.undone?.ids||[]),...(op.undone?.ids||[])],tg:{...last.undone?.tg,...op.undone?.tg},progs:{...last.undone?.progs,...op.undone?.progs}}}:{};
-    return [...jobs.slice(0,-1),{...last,sheet:id,tabs:[...new Set([...last.tabs,...op.tabs])],...undone,...(last.logged||op.logged?{logged:[...(last.logged||[]),...(op.logged||[])]}:{})}]
+    return [...jobs.slice(0,-1),{...last,sheet:id,tabs:[...new Set([...last.tabs,...op.tabs])],...undone,...(last.logged||op.logged?{logged:[...(last.logged||[]),...(op.logged||[])]}:{}),...(last.past||op.past?{past:[...new Set([...(last.past||[]),...(op.past||[])])]}:{})}]
   }
   return [...jobs,{...op,sheet:id}];
 }
@@ -2394,7 +2419,7 @@ function applySet(m){
     vp:{...settings.vp,perEx:1,on:m.vpOn==null?settings.vp.on:yes(m.vpOn),start:num(m.vpStart,settings.vp.start),step:num(m.vpStep,settings.vp.step),every:num(m.vpEvery,settings.vp.every),blockStep:num(m.vpBlockStep,settings.vp.blockStep),muscles:m.vpMuscles==null?settings.vp.muscles:list(m.vpMuscles)},
     spec:{on:m.specOn==null?settings.spec.on:yes(m.specOn),muscles:m.specMuscles==null?settings.spec.muscles:list(m.specMuscles).slice(0,2),add:num(m.specAdd,settings.spec.add)}};
 }
-function persistLocal(){ls.set('cpb-state',state);ls.set('cpb-prog3',PG);ls.set('cpb-notes',notes);ls.set('cpb-settings',settings);ls.set('cpb-sessions',sessions)}
+function persistLocal(){ls.set('cpb-state',state);ls.set('cpb-prog3',PG);ls.set('cpb-notes',notes);ls.set('cpb-settings',settings);for(const [k,v] of Object.entries(splitHistory({'cpb-sessions':sessions})))ls.set(k,v)}
 
 /* ---- read everything from the sheet ---- */
 async function loadAll(loud){
@@ -2429,13 +2454,14 @@ async function loadAll(loud){
     const sm=parseSet(v.set);if(!sm.program||String(sm.program)===PROGS.active)applySet(sm);   /* TFC Settings mirrors the active program */
     if(v.log.length&&(v.log[0]||[]).length<HEAD.log.length&&!queue.some(o=>o.t==='hdr'))setTimeout(()=>enqueue({t:'hdr'}),0);   /* one-time: add the Program column header to TFC Log */
     if(body(v.notes).length||body(v.prog).length)notes=parseNotes(v.notes);
-    const lg=parseLog(v.log),local=new Map(sessions.map(s=>[s.id,s]));
+    const {list:lg,stale}=FitcoMerge.latest(parseLog(v.log)),local=new Map(sessions.map(s=>[s.id,s]));
     sessions=lg.map(s=>local.get(s.id)&&local.get(s.id).prev?{...s,prev:local.get(s.id).prev}:s);
     if(view>=PG.length)view=state.dayIdx;
     settings.vp.perEx=1;
     if(!Object.keys(draft[dkey(PG[view])]||{}).length)view=Math.max(0,Math.min(state.dayIdx,PG.length-1));
     saveBase(FitcoMerge.tabs,Object.fromEntries(FitcoMerge.tabs.map(k=>[k,rowsFor(k)])),v,{...workoutData(),'tfc-read-sheet':sheetId(syncCfg.url)});
-    needPull=false;if(needSum){needSum=false;enqueue({t:'write',tabs:['sum']},true)}
+    needPull=false;for(const id of stale)enqueue({t:'unlog',id,v:1},true);   // an older version of a corrected workout was left behind
+    if(needSum){needSum=false;enqueue({t:'write',tabs:['sum']},true)}
     lastFailure='';lastPull=Date.now();syncCfg={...syncCfg,lastAt:lastPull};ls.set('cpb-sync',syncCfg);renderAll();if(loud)say('Reloaded from your sheet.','ok');else pill();
   }catch(e){ if(revision===rev)restoreWorkout(before);lastFailure=e.message||'Could not load workouts';
     if(e?.code==='http'&&/parse range|Unable to parse/i.test(e.message||'')){if(!knownSheet())lastFailure='';   /* workouts not set up yet: nothing is wrong, so no red Check sync */
@@ -2472,11 +2498,12 @@ const addRows=(k,rows)=>gfetch('/values/'+enc(q(T[k])+'!A1')+':append?valueInput
 const readLog=async()=>(await gfetch('/values/'+enc(q(T.log)+'!A:Z')+'?valueRenderOption=UNFORMATTED_VALUE')).values||[];
 /* What the remaining workouts in the Sheet say about each waiting Undo. If another device logged one meanwhile, Undo must
    not go back behind the day after it, and must leave the targets of the lifts it trained. */
+const unlogs=(op,id)=>op.v?String(op.id)===String(id):FitcoMerge.root(op.id)===FitcoMerge.root(id);   // a correction (v) removes one old version. Undo and Delete remove the workout, whatever its version
 function weighUndos(rows){
-  const undos=queue.map(x=>x.undone).filter(u=>u&&u.program===PROGS.active),leaving=new Set(queue.filter(x=>x.t==='unlog'&&x.id!=null).map(x=>String(x.id)));
-  const rest=body(rows).filter(r=>String(r[0]??'')!==''&&!leaving.has(String(r[0]))&&pidCol(r[18])===PROGS.active),trained=new Set(rest.map(r=>String(r[9])));
+  const undos=queue.map(x=>x.undone).filter(u=>u&&u.program===PROGS.active),leaves=r=>queue.some(x=>x.t==='unlog'&&x.id!=null&&!x.v&&unlogs(x,r[0]));
+  const rest=body(rows).filter(r=>String(r[0]??'')!==''&&!leaves(r)&&pidCol(r[18])===PROGS.active),trained=new Set(rest.map(r=>String(r[9])));
   for(const u of undos){
-    const seen=new Set(u.seen||[]),others=u.seen?rest.filter(r=>!seen.has(String(r[0]))&&num(r[1],0)>u.old):[],lifts=new Set(others.map(r=>String(r[9])));
+    const seen=new Set((u.seen||[]).map(FitcoMerge.root)),others=u.seen?rest.filter(r=>!seen.has(FitcoMerge.root(r[0]))&&num(r[1],0)>u.old):[],lifts=new Set(others.map(r=>String(r[9])));
     u.kept=Object.entries(u.tg||{}).map(([k,left])=>[k.split('|')[0],left]).filter(([x,left])=>lifts.has(x)||(left===null&&trained.has(x))).map(([x])=>x);
     u.place=furthest(others.map(r=>({block:num(r[3],1),cycle:num(r[4],1),week:num(r[5],1),day:String(r[7])})));
   }
@@ -2484,20 +2511,20 @@ function weighUndos(rows){
 /* What this device has now already includes every Undo still waiting to upload, so each save has to know about all of them. */
 function waitingUndos(op){
   const all=[...new Set([op,...queue])].map(x=>x.undone).filter(Boolean);if(!all.length)return undefined;
-  const places=all.map(u=>u.place).filter(Boolean).sort((a,b)=>FitcoMerge.later(a,b)?-1:1),last=all[all.length-1];
+  const moves=all.filter(u=>u.left),places=moves.map(u=>u.place).filter(Boolean).sort((a,b)=>FitcoMerge.later(a,b)?-1:1),last=moves[moves.length-1]||all[all.length-1];   // deleting an old workout does not move the program
   return {ids:all.flatMap(u=>u.ids||[]),tg:Object.assign({},...all.map(u=>u.tg)),progs:Object.assign({},...all.map(u=>u.progs)),program:last.program,
-    steps:all.map(u=>({from:u.from,to:u.to})),left:last.left,bare:last.bare,place:places[0],kept:all.every(u=>u.kept)?all.flatMap(u=>u.kept):null};
+    steps:moves.map(u=>({from:u.from,to:u.to})),left:last.left,bare:last.bare,place:places[0],kept:all.every(u=>u.kept)?all.flatMap(u=>u.kept):null};
 }
 /* The workouts saved here that this upload, or one waiting behind it, still has to bring to the Sheet. */
 function waitingWorkouts(op){
-  const leaving=new Set(queue.filter(x=>x.t==='unlog').map(x=>String(x.id))),all=[...new Set([op,...queue])].flatMap(x=>x.logged||[]).filter(x=>!leaving.has(String(x.id))&&x.program===PROGS.active);
+  const all=[...new Set([op,...queue])].flatMap(x=>x.logged||[]).filter(x=>!queue.some(o=>o.t==='unlog'&&o.id!=null&&!o.v&&unlogs(o,x.id))&&x.program===PROGS.active);
   return {program:all.length?PROGS.active:null,lifts:all.flatMap(x=>x.lifts),places:all.map(x=>x.to)};
 }
 async function writeTabs(keys,op={}){
   const have=await tabTitles(),need=keys.filter(k=>!have.includes(T[k]));await addTabs(need.map(k=>T[k]));
   if(queue.some(x=>x.undone&&!x.undone.kept))weighUndos(await readLog());
   const mine=keys.filter(k=>FitcoMerge.tabs.includes(k)),seen=[...mine,...(keys.includes('log')?['log']:[])];
-  const how={undone:waitingUndos(op),logged:waitingWorkouts(op),dropped:Object.keys(baseNow()?.tabs.progs?.l||{}).filter(id=>!PROGS.list[id])};
+  const how={undone:waitingUndos(op),logged:waitingWorkouts(op),past:[...new Set([op,...queue])].flatMap(x=>x.past||[]),dropped:Object.keys(baseNow()?.tabs.progs?.l||{}).filter(id=>!PROGS.list[id])};
   for(let turn=0;;turn++){
     const local=Object.fromEntries(mine.map(k=>[k,rowsFor(k)])),result={},keep={},data=[],clear=[],add=[],read=seen.length?await readTabs(seen):{};
     let moved=false;
@@ -2535,7 +2562,7 @@ async function writeTabs(keys,op={}){
 }
 /* ---- remove one workout (Undo) or one program's workouts, and check that nothing else went with it ---- */
 async function removeRows(op){
-  const gone=r=>op.id!=null?String(r[0]??'')===String(op.id):pidCol(r[18])===op.program&&String(r[0]??'')!=='';
+  const gone=r=>op.id!=null?String(r[0]??'')!==''&&unlogs(op,r[0]):pidCol(r[18])===op.program&&String(r[0]??'')!=='';
   const tab=((await gfetch('?fields=sheets.properties(sheetId,title)')).sheets||[]).find(x=>x.properties.title===T.log);if(!tab)return;
   /* The sets around the ones being removed stay on this phone until the check is done, so closing the app halfway loses nothing. */
   const repair=async(before,after)=>{const lost=FitcoMerge.hit(before,after,gone);if(lost.length)await addRows('log',lost);localStorage.removeItem('tfc-rescue')};
@@ -3349,7 +3376,7 @@ function watchGroup(exercises,saved){
 function decisionLog(){return Array.isArray(settings.vp.decisions)?settings.vp.decisions:[]}
 /* Answers saved with the workout. Workouts from before that still use the short decision list. */
 function answersOf(s){
-  return s.answers||Object.fromEntries((decisionLog().find(d=>d.id===s.id)?.rows||[]).filter(row=>goodAnswers(row.a)).map(row=>[row.ex,row.a]));
+  return s.answers||Object.fromEntries((decisionLog().find(d=>d.id===FitcoMerge.root(s.id))?.rows||[]).filter(row=>goodAnswers(row.a)).map(row=>[row.ex,row.a]));
 }
 function withDecisions(list){
   const decisions=list.slice(0,12),x={...settings,vp:{...settings.vp,decisions}};
@@ -3367,7 +3394,7 @@ function adaptiveHistory(e,main){
     .map(x=>({id:x.id,rows:x.sets.filter(r=>r.ex===e.id&&r.k==='m')})).filter(x=>x.rows.length).slice(0,2);
   const score=rows=>rows.reduce((n,r)=>n+r.r,0);
   const scores=prior.map(x=>x.rows.length===main.length&&x.rows.every(r=>r.w===main[0].w&&!!r.bw===!!e.bw)?score(x.rows):null);
-  const last=decisionLog().find(x=>x.id===prior[0]?.id)?.rows.find(row=>row.ex===e.id)?.a;
+  const last=decisionLog().find(x=>x.id===FitcoMerge.root(prior[0]?.id))?.rows.find(row=>row.ex===e.id)?.a;
   const recent=!!last&&(last[2]===2||last[3]===2);
   const loss=scores[0]!=null&&score(main)<scores[0];
   return {recent,caution:recent||loss,fatigue:loss&&scores[1]!=null&&scores[0]<scores[1]};
@@ -3530,7 +3557,7 @@ function reportSessions(){
  if(!workoutAccess()||(window.FITCO_EMBED&&!parent.FitcoShell?.permits('fitness')))return [];
  return sessions.filter(s=>Number.isFinite(+s.ts)&&+s.ts>0).sort((a,b)=>a.ts-b.ts).map(s=>{
    const programId=pidOf(s);
-   return {date:ymd(+s.ts),name:s.dayName||'Workout',program:PROGS.list[programId]?.name||programId,programId,easy:!!s.easy,
+   return {id:s.id,date:ymd(+s.ts),name:s.dayName||'Workout',program:PROGS.list[programId]?.name||programId,programId,easy:!!s.easy,
      sets:(s.sets||[]).filter(x=>Number.isFinite(+x.w)&&Number.isInteger(+x.r)&&+x.r>0).map(x=>({
        id:String(x.ex||x.name||''),name:String(x.name||'Exercise'),muscle:String(x.m||'').trim()||'Unclassified',
        w:+x.w,r:+x.r,drop:x.k==='d',bw:!!x.bw
@@ -3605,8 +3632,11 @@ fitDates=FitDates({
  on:fitOpt,ymd,esc,active:()=>tab==='workout',history:reportSessions,
  editable:()=>!saving&&!modal&&!document.querySelector('#fx,.fc-edit')&&$('#drawer').hidden,
  persist:persistEdits,notify:msg=>say(msg,'warn'),rotation:n=>PG[(state.dayIdx+n)%PG.length],
- finished:()=>latestSession()?.date===ymd(Date.now())
+ finished:()=>latestSession()?.date===ymd(Date.now()),
+ past:(day,saved)=>fitOpt('editHistory')?'<div class="fit-actions">'+saved.filter(s=>s.id).map(s=>'<button class="btn" data-past="edit:'+esc(s.id)+'">Fix '+esc(s.name)+'</button>').join('')+'<button class="btn'+(saved.length?'':' pri')+'" data-past="add:'+day+'">Add a workout for this day</button></div>':''
 });
+const fitPast=FitPast({fitOpt,workoutAccess,progress,is531,isWave,managedLift,modelLift,modelOf,modelTargets,answersOf,feedbackProposal,newBudget,exOf,mySessions,undoneRows,pidOf,advance,clone,commitWork,addOperation,sessionRows,notifyWorkout,renderAll,flush,fmt,esc,$,openModal,closeModal,ymd,setsFor,isEasy,showTab,
+ get state(){return state},set state(x){state=x},get view(){return view},set view(x){view=x},get sessions(){return sessions},set sessions(x){sessions=x},get PG(){return PG},get PROGS(){return PROGS},get saving(){return saving},get modal(){return modal},get queue(){return queue}});
 resumeRest();
 renderAll();pill();
 let inlineFeedbackWasOn=fitOpt('inlineExerciseFeedback');
@@ -3809,7 +3839,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.7.0+20261223'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'2.8.0+20261224'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));

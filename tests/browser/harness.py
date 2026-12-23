@@ -100,8 +100,11 @@ class Fake:
             P=getattr(s,'foods',None) or [{'code':'0012345678905','product_name':'Greek Yogurt Plain','brands':'Chobani','serving_size':'170 g (3/4 cup)','serving_quantity':170,'nutriments':{'proteins_100g':10,'carbohydrates_100g':3.5,'fat_100g':0,'fiber_100g':0,'energy-kcal_100g':54}},{'code':'0012345678906','product_name':'Lager Beer','brands':'Example','serving_size':'355 ml','serving_quantity':355,'nutriments':{'proteins_100g':0.5,'carbohydrates_100g':3.6,'fat_100g':0,'energy-kcal_100g':43}},{'code':'0012345678907','product_name':'Protein Bar','brands':'Example','nutriments':{'proteins_100g':20,'energy-kcal_100g':500}}]
             return ok({'products':P,'status':1,'product':P[0]})
         s.blocked.add(p.scheme+'://'+p.netloc);return route.abort()
+# FITCO_TEST_DAY=3 runs everything as if it were three days from now. What the app shows can depend on the weekday.
+SHIFT=int(os.environ.get('FITCO_TEST_DAY','0'))
+CLOCK='{const D=Date,ms=%d*864e5;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+ms)}static now(){return D.now()+ms}}}'%SHIFT
 def seed(email,sheet=True):
-    o={'fitco_auth_token':{'t':'synthetic-token','exp':(time.time()+3500)*1000},'fitco_auth_consented':1}
+    o={'fitco_auth_token':{'t':'synthetic-token','exp':(time.time()+SHIFT*86400+3500)*1000},'fitco_auth_consented':1}
     if sheet:o['fitco-owner-v2']={'email':email,'id':SID}
     js=''.join(f"localStorage.getItem({json.dumps(k)})??localStorage.setItem({json.dumps(k)},{json.dumps(json.dumps(v))});" for k,v in o.items())
     if sheet:js+=f"localStorage.getItem('fitco-sheet-url')??localStorage.setItem('fitco-sheet-url','https://docs.google.com/spreadsheets/d/{SID}/edit');"
@@ -110,6 +113,7 @@ def context(b,fake,w=412,h=915,sheet=True,auth=True,**k):
     k.setdefault('service_workers','block')
     c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2 if w<900 else 1,is_mobile=w<900,has_touch=w<1100,timezone_id='America/Chicago',**k)
     c.route('**/*',fake.handle)
+    if SHIFT:c.add_init_script(CLOCK)
     if auth:c.add_init_script(seed(fake.email,sheet))
     return c
 def launch(p):

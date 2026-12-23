@@ -1,5 +1,5 @@
 /* The date browser never changes the rotation or the workout draft. */
-window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,finished,notify}){
+window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,finished,notify,past}){
  const bar=document.querySelector('#fit-date'),box=document.querySelector('#fit-preview'),work=document.querySelector('#v-workout');
  const enabled=()=>!!window.FITCO_EMBED&&!window.FITCO_QA&&on('workoutDates')&&on('workouts');
  const today=()=>ymd(Date.now()),parse=s=>new Date(s+'T12:00:00');
@@ -70,7 +70,7 @@ window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,
    const d=rotation(offset);
    html='<div class="eyebrow">Training day · Preview</div><h2>'+esc(d.name)+'</h2><p>Based on your current rotation. Skipping or adding a workout can change this preview.</p>'+d.ex.map(e=>'<p>'+esc(e.name)+'</p>').join('');
   }
-  box.innerHTML=html+(day===t?'<button class="btn pri" data-browse="train">Train today</button>':'<p class="mute">View only · Return to Today to log a workout.</p>');
+  box.innerHTML=html+(day===t?'<button class="btn pri" data-browse="train">Train today</button>':(day<t&&past?.(day,saved)||'<p class="mute">View only · Return to Today to log a workout.</p>'));
  }
  function jump(day,edit=false){
   if(!enabled()||!active()||!editable()||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<'1900-01-01'||ymd(parse(day))!==day)return;
