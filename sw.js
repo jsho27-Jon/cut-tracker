@@ -21,7 +21,7 @@ const files={
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
   "features.js": "cd6289bd5b43ce6521420f75c5f8de6ce1e9b9b941354067de10d6ffabfd6a79",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "71d57f82c8f4ee8d7954d7701f9eca6b3830181f938052623cb8ee2f9239f006",
+  "fitness.html": "97cc40a9a7de1d3240f68022444fdc8b04a584619e63d7f44542028e644f7069",
   "flags.js": "09a731751acdb0dbee90f5a6e82d314c3a42da9e75a082079aa4d1b83c462031",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "dbcdf60785fbef0306186600757b58a73e4f00892b676f95294b99af19465c32",
@@ -36,14 +36,14 @@ const files={
   "index.html": "c1813ccc5910af822298b0dc4c62fa23123368e186b61ddf6f400fffe54630cc",
   "logo.png": "ac2f5ec82eaae0d215bda6bd35724caf9f171f881e493c437d428cf9b28686a5",
   "manifest.webmanifest": "cb3755c5f011f628fc03de8e1c923a6d3d12bf7dfb207cf7c62cb7d2c5594b1c",
-  "nudges.js": "a01922617e3ff3a9736195f06407e59d620b0a1f2b8135781b30628172832c48",
+  "nudges.js": "f880fdd1b5cd8112189e5815be64d4a46dcba5ee4ec4198b615898a48f40b429",
   "planner.js": "25aab46e5c201a88958c749f3af0951626e95e95911d8d877cb1199139b6e116",
   "privacy.html": "885d0b729aa073a1a138f2df4818e83678f67fbb892dc3c872ff5ca031e130c9",
   "progression-guide.js": "334db874c230051fbab42546574b64fb19b74a41b0954e1f901376140ba4e1ff",
   "progression-models.js": "189927e1b5fa3fd05d6e362a026eeb5698fdbc4e146f94f6f9648e54a83f5a36",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "aa794b863ef904818587039322acde2a19d0e3e6c4cf9e1e61722d80802e9089",
+  "qa-tests.js": "823bdd9a02e726e3730b93f42c566c20e856b06307b95ed229216fdefab199bd",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
@@ -75,7 +75,7 @@ const files={
 const later={
   "gym.webp": "b5f4a3c08d5bcb46fbfdb357670c57110f97595ee0918583d68f76e17b30c0f4"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-34c05807beb7';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-e481d10b7d01';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;

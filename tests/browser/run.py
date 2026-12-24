@@ -180,7 +180,16 @@ def _(b):
     p.pg.evaluate("FitcoShell.go('workout')");p.wait(1500);p.log3(100);eq(p.js('[sessions.length,queue.length>0]'),[1,True]);eq(sheet(f)['workouts'],0,'nothing uploaded yet');f.fail=None;p.reload();p.wait(3000);eq(sheet(f)['workouts'],1,'uploaded once signal returned')
 @test('REL-05 a different Google account is still blocked','pass','pass')
 def _(b):
-    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);f.email='someone.else@example.com';p.pg.reload();p.pg.get_by_text('set up for a different account').first.wait_for(timeout=30000);p.wait(1500);assert p.pg.evaluate("document.querySelector('nav').hidden"),'open'
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100)
+    fit(p.pg).wait_for_function("()=>JSON.parse(localStorage['tfc-queue']||'[]').length===0",timeout=30000)
+    before=copy.deepcopy(f.tabs);owner=p.pg.evaluate("localStorage.getItem('fitco-owner-v2')")
+    # A different real account has a different token. Do not reuse the original fake token.
+    f.email='someone.else@example.com';p.pg.evaluate("localStorage.setItem('fitco_auth_token',JSON.stringify({t:'different-synthetic-token',exp:Date.now()+3600000}))")
+    p.pg.reload();p.pg.get_by_text('set up for a different account').first.wait_for(timeout=30000);p.wait(1500)
+    assert p.pg.evaluate("document.querySelector('nav').hidden"),'open'
+    eq(p.pg.evaluate("localStorage.getItem('fitco-owner-v2')"),owner,'original owner preserved')
+    eq(p.pg.evaluate("FitcoAuth.token()"),None,'wrong token invalidated')
+    eq(f.tabs,before,'no cross-account Sheet changes')
 @test('REL-06 a help pop-up left on Workout does not block syncing','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.show();p.js('FitcoExtras.whatsNew(true)');p.wait(500);p.pg.evaluate("FitcoShell.go('today')");p.wait(900);assert not p.pg.evaluate('FitcoShell.busy()'),'app still reports unsaved work'
@@ -824,7 +833,11 @@ def used(b,**k):
 def _(b):
     f,p,g=daily(b,admin=True,cls=Coach);g.locator('nav button',has_text='More').click();p.wait(700);rows=[r for r in seen(g) if r not in('Sign out','Check for updates','Check food and progress','Check workouts')];bad=[]
     for name in rows:
-        g.locator('.st-row',has=g.locator(f'.st-name:text-is("{name}")')).click();p.wait(900)
+        row=g.locator('.st-row',has=g.locator(f'.st-name:text-is("{name}")'))
+        if name=='The Fit Company website':
+            eq(row.evaluate("e=>e.tagName"),'A');eq(row.get_attribute('href'),'https://fitco.jsho27.workers.dev');eq(row.get_attribute('target'),'_blank');eq(row.get_attribute('rel'),'noopener noreferrer')
+            continue
+        row.click();p.wait(900)
         title=g.evaluate("(document.querySelector('.fx-card h2')||(document.querySelector('#dialog').open?document.querySelector('#dialog :is(h1,h2)'):document.querySelector('#screen'))).textContent.trim()")
         if title!=name:bad.append((name,title))
         x=g.locator('.fx-x');x.click() if x.count() else g.click('#close') if g.evaluate("document.querySelector('#dialog').open") else None;p.wait(300);g.locator('nav button',has_text='More').click();p.wait(500)
@@ -923,9 +936,18 @@ def _(b):
     hit();p.wait(500);q.locator('[value=yes]').click();p.wait(800);c=clock();eq(c['run'],None);assert c['saved'][sid]>=was+5*36e5,c;eq(p.err,[],'page errors')
 @test('UX-40 Welcome messages can be changed in Appearance, and Today uses them','fail','pass')
 def _(b):
-    f,p,g=daily(b);g.evaluate("FitcoShell.go('prefs')");p.wait(700);d=g.locator('#content details',has_text='Welcome messages');d.locator('summary').click();eq(d.locator('[data-welcome]').count(),5)
-    for i in range(5):d.locator(f'[data-welcome="{i}"]').fill('Let us go')
-    d.locator('#trainingWelcome').fill('Time to lift');d.locator('#trainingWelcome').press('Tab');p.wait(500);g.click('#close');g.evaluate("FitcoShell.go('food')");p.wait(300);g.evaluate("FitcoShell.go('today')");p.wait(800);said=g.inner_text('#page h1');assert 'Time to lift' in said or 'Let us go' in said,said;eq(p.err,[],'page errors')
+    for enabled in (True,False):
+        f,p,g=daily(b,flags={**STILL,'trainingWelcomeV2':enabled});g.evaluate("FitcoShell.go('prefs')");p.wait(700);d=g.locator('#content details',has_text='Welcome messages');d.locator('summary').click();eq(d.locator('[data-welcome]').count(),5)
+        for i in range(5):d.locator(f'[data-welcome="{i}"]').fill('Let us go')
+        if enabled:
+            eq(d.locator('[data-five]').count(),5)
+            for i in range(5):d.locator(f'[data-five="{i}"]').fill('Time to lift')
+            d.locator('[data-five="4"]').press('Tab')
+        else:
+            d.locator('#trainingWelcome').fill('Time to lift');d.locator('#trainingWelcome').press('Tab')
+            for i in range(2):d.locator(f'[data-work-line="{i}"]').fill('Time to lift')
+            d.locator('[data-work-line="1"]').press('Tab')
+        p.wait(500);g.click('#close');g.evaluate("FitcoShell.go('food')");p.wait(300);g.evaluate("FitcoShell.go('today')");p.wait(800);said=g.inner_text('#page h1');assert 'Time to lift' in said,said;eq(p.err,[],'page errors')
 @test('ADM-01 an invitation always opens the one app, whatever the person may use','fail','pass')
 def _(b):
     f,p,g=daily(b,admin=True);g.evaluate("FitcoShell.go('invite')");p.wait(500);eq(g.locator('[data-grant]').count(),4);g.fill('#fx-in','Sam');g.fill('#fx-ie','sam@example.com');g.locator('[data-grant=workouts]').check();g.locator('#fx-go').click();g.wait_for_selector('#fx-share');sent=[c for c in f.calls if c[0]=='/admin/invite'][-1][1]['flags']
