@@ -237,9 +237,9 @@ html[data-neat] .fc-rail i{background:var(--one-fill)}
 /* Gym floor background (switch: gymFloorScene) */
 [data-scene=gym] #scenery{background:linear-gradient(#2c2825,#1b1918 38%,#121110)}
 .scene-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
-.scene-photo.drift{inset:-3%;width:106%;height:106%;animation:stroll 52s ease-in-out infinite alternate}
-[data-motion=immersive] .scene-photo.drift{animation-duration:30s}
-@keyframes stroll{from{transform:translate3d(-1.4%,.4%,0)}to{transform:translate3d(1.4%,-1%,0) scale(1.045)}}
+.scene-photo.drift{inset:-5%;width:110%;height:110%;animation:stroll 18s ease-in-out infinite alternate}
+[data-motion=immersive] .scene-photo.drift{animation-duration:12s}
+@keyframes stroll{from{transform:translate3d(-2.8%,1%,0) scale(1.015)}to{transform:translate3d(2.8%,-1.6%,0) scale(1.065)}}
 [data-scene=gym][data-theme=dark] #scenery:after{background:linear-gradient(#0c0b0ba3,#0c0b0b85 22%,#0c0b0b8c)}
 [data-scene=gym][data-theme=light] #scenery:after{background:linear-gradient(#f5f3f0e8,#f5f3f0eb 24%,#f5f3f0e8)}
 /* On Today only large or full-strength text sits on the picture, so more of it can show */

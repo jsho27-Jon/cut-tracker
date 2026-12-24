@@ -36,11 +36,12 @@ stillBackground Start with a still background
 staySignedIn Stay signed in for a week
 askCoach Ask the Coach
 coachQuestions Ask the Coach: training and food
-coachWording Ask the Coach: any wording
+coachWording Ask the Coach: any wording`,{def:false,adminDefault:false});
+  group('app',`
 trainingWelcomeV2 Five workout messages
 gymFloorScene Gym floor background
 coachNudge Coaches Nudge
-smartDrift Smart Drift`,{def:false,adminDefault:false});
+smartDrift Smart Drift`);
   group('tracker',`
 signalDepth Expanded Signals
 signalRecovery Recovery patterns in Signals

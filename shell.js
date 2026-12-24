@@ -360,16 +360,19 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','gymFloorScene','coachNudge','smartDrift'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','gymFloorScene','coachNudge','smartDrift'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
  if(signature()!==grants){
-   clearPath();
+   // Do not tear down a person's settings while their own feature save refreshes grants.
+   // A changed account or lost admin permission still takes the normal guarded path.
+   const keepPeople=F.isAdmin()&&route==='more'&&dialog.open&&!!$('#tools .pp-list');
+   if(!keepPeople)clearPath();
    if($('#support-inbox')){dialog.close();$('#content').replaceChildren()}
    if(!supportAllowed())setSupportCount(0);
    for(const k of Object.keys(frames))if(!permits(k)){frames[k].remove();delete frames[k]}
-   showHome(false);
+   showHome(false,keepPeople);
  }
 }
 function openEngine(m){
@@ -390,7 +393,7 @@ const routes={
  history:['History','M4 5V20H20V5Z M4 10H20 M8 3V7 M16 3V7'],
  more:['More','M4 6H20 M4 12H20 M4 18H20']
 };
-function showHome(initial){
+function showHome(initial,keepPeople=false){
  ready=true;status.hidden=false;grants=signature();theme();
  if(initial&&G.owner()?.id)navigator.storage?.persist?.().catch(()=>{});   // ask the phone not to clear saved workouts when space runs low
  const ct=permits('tracker'),fit=permits('fitness');
@@ -400,6 +403,10 @@ function showHome(initial){
  nav.innerHTML=keys.map(k=>`<button data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${routes[k][1]}"/></svg>${routes[k][0]}</button>`).join('');
  nav.hidden=false;
  paintSupport();refreshSupport(true);
+ if(keepPeople){
+   const top=page.scrollTop;nameScreen('more');settingsPage();page.scrollTop=top;
+   paintBack();updatePill();offer();return;
+ }
  let first=keys[0];
  if(initial&&keys.includes(read('fitco-start')))first=read('fitco-start');
  if(initial&&location.hash.startsWith('#photo=')&&keys.includes('food'))first='food';
@@ -916,6 +923,7 @@ function settingsSections(){
     {go:'retry',icon:'cloud',label:'Sync now',words:'upload refresh',hint:1},{go:'refresh',icon:'update',label:'Refresh access',words:'coach enabled modules permission',hint:1}]},
   {title:'Help',rows:[
     {go:'wiki',icon:'help',label:'Help Center',words:'guide how to tour what is new questions'},
+    {go:'website',href:'https://fitco.jsho27.workers.dev',icon:'help',label:'The Fit Company website',words:'website coaching contact'},
     {go:'report',icon:'flag',label:'Report a problem',words:'bug support contact feedback broken'},
     {go:'updates',icon:'update',label:'Check for updates',words:'version new release'},
     ...[ct&&['ctNew','What’s new in food and progress'],fit&&['fitNew','What’s new in workouts'],ct&&['ctTour','Food and progress tour'],fit&&['fitTour','Workout tour'],ct&&['ctHelp','Food and progress help'],fit&&['fitHelp','Workout help']].filter(Boolean).map(([go,label])=>({go,label,icon:'help',hint:1}))]},
@@ -1395,7 +1403,6 @@ dialog.addEventListener('close',()=>{
  if(!dialog.open&&!restoring&&dialogKey){while(trail.length&&trail.at(-1).key!==route)trail.pop();trail.pop();dialogKey='';paintBack()}
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)followMenu(b)});
-$('#home').onclick=()=>{if(ready)modal('<h2>The Fit Company</h2>'+keys.map(k=>act(k,routes[k][0])).join('')+(permits('fitness')&&!keys.includes('history')?act('history','History'):'')+(permits('fitness')&&!essential()?act('program','Program'):'')+act('sync','Sync')+'<a href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener">The Fit Company website</a>')};
 status.onclick=()=>go('sync');
 window.addEventListener('online',updatePill);window.addEventListener('offline',updatePill);
 let touch;

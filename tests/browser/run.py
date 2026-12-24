@@ -679,7 +679,7 @@ def _(b):
     g.click('.st-who');p.wait(400);g.fill('#first-name','Robin');g.keyboard.press('Escape');g.evaluate("FitcoShell.go('more')");p.wait(700);assert 'Robin' in g.inner_text('.st-who'),'name';eq(p.err,[],'page errors')
 @test('UX-08 every settings row opens something, and Back returns to the list','fail','pass')
 def _(b):
-    f,p,g=settled(b,admin=True);skip=('Sign out','Leave The Fit Company','Install the app','Check for updates','Check food and progress','Check workouts','Activity log','Support inbox');rows=[r for r in seen(g) if r not in skip];assert 'People & features' in rows,rows
+    f,p,g=settled(b,admin=True);skip=('Sign out','Leave The Fit Company','Install the app','Check for updates','Check food and progress','Check workouts','Activity log','Support inbox','The Fit Company website');rows=[r for r in seen(g) if r not in skip];assert 'People & features' in rows,rows
     for name in rows:
         g.evaluate("FitcoShell.go('more')");p.wait(500);g.locator('.st-row',has=g.locator(f'.st-name:text-is("{name}")')).first.click();p.wait(1300)
         now=g.evaluate("({pop:document.querySelector('#dialog').open||!!document.querySelector('.fx-card'),list:!!document.querySelector('#page .st-group')&&!document.querySelector('#page').hidden})");assert now['pop'] or not now['list'],name+' did nothing'
@@ -1130,7 +1130,7 @@ def _(b):
     g.click('#update button:last-child');g.evaluate("FitcoShell.updates(true)");p.wait(300);assert 'Update ready' in note(),'asking by hand always shows it';g.evaluate("document.querySelector('#close').click()");g.click('#update button:first-child');eq(g.evaluate('window.__sent'),'activate','Apply starts it');eq(p.err,[],'page errors')
 @test('WEL-01 five workout messages: the first three stay, every one can change or be empty','fail','pass')
 def _(b):
-    f,p,g=daily(b,flags={**STILL});old={'welcome':'Go time','trainLines':'["Lift heavy","Be here"]'};g.evaluate("([v,o])=>{for(const k in o)localStorage[v+k]=o[k]}",[VIEW,old]);day=g.evaluate("Math.floor(Date.parse(new Intl.DateTimeFormat('en-CA').format(new Date())+'T00:00:00Z')/864e5)")
+    f,p,g=daily(b,flags={**STILL,'trainingWelcomeV2':False});old={'welcome':'Go time','trainLines':'["Lift heavy","Be here"]'};g.evaluate("([v,o])=>{for(const k in o)localStorage[v+k]=o[k]}",[VIEW,old]);day=g.evaluate("Math.floor(Date.parse(new Intl.DateTimeFormat('en-CA').format(new Date())+'T00:00:00Z')/864e5)")
     title=lambda:(g.evaluate("FitcoShell.go('today')"),p.wait(700),g.inner_text('#page h1'))[-1];flag=lambda v:(g.evaluate("v=>{const f=JSON.parse(localStorage['fitco-flags']);f.trainingWelcomeV2=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}",v),f.flags.update(trainingWelcomeV2=v),p.wait(500))
     def boxes():g.evaluate("FitcoShell.go('prefs')");p.wait(500);g.evaluate("document.querySelector('#content details:has([data-welcome])').open=true");return g.evaluate("[...document.querySelectorAll('#trainingWelcome,[data-work-line],[data-five]')].map(i=>i.value)")
     three=['Go time','Lift heavy','Be here'];assert title().startswith(three[day%3]);eq(boxes(),three);g.click('#close');flag(True);five=three+['Let’s get stronger','Make today count'];eq(boxes(),five);assert title().startswith(five[day%5]),title();eq(g.evaluate("v=>[localStorage[v+'welcome'],localStorage[v+'trainLines']]",VIEW),list(old.values()),'the saved three are untouched')
@@ -1154,10 +1154,10 @@ def _(b):
     p.c.route('**/tracker.html*',lambda r:None);g.goto(B,wait_until='commit');g.wait_for_selector('#launchRetry:not([hidden])',timeout=14000);assert g.locator('#launchRetry').is_visible();p.c.unroute_all(behavior='ignoreErrors');eq(p.err,[],'page errors')
 @test('GYM-01 the gym floor is one more background, and nothing else changes','fail','pass')
 def _(b):
-    f,p,g=daily(b,flags={**STILL,'stillBackground':False},w=320,h=700);got=[];g.on('request',lambda r:got.append(r.url) if 'gym.webp' in r.url else None);flag=lambda v:(g.evaluate("v=>{const f=JSON.parse(localStorage['fitco-flags']);f.gymFloorScene=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}",v),f.flags.update(gymFloorScene=v),p.wait(500))
+    f,p,g=daily(b,flags={**STILL,'stillBackground':False,'gymFloorScene':False},w=320,h=700);got=[];g.on('request',lambda r:got.append(r.url) if 'gym.webp' in r.url else None);flag=lambda v:(g.evaluate("v=>{const f=JSON.parse(localStorage['fitco-flags']);f.gymFloorScene=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}",v),f.flags.update(gymFloorScene=v),p.wait(500))
     scene=lambda:g.evaluate("document.documentElement.dataset.scene");options=lambda:(g.evaluate("FitcoShell.go('prefs')"),p.wait(400),g.evaluate("[...document.querySelector('[data-look=scene]').options].map(o=>o.value)"),g.click('#close'))[2];pic=lambda:g.evaluate("(()=>{const i=document.querySelector('#scenery .scene-photo');return i&&[i.className,i.naturalWidth,getComputedStyle(i).animationName]})()")
     was=options();assert 'gym' not in was,was;flag(True);eq(sorted(options()),sorted(was+['gym']));g.reload();p.wait(4500);eq(got,[],'not downloaded before somebody picks it');enter(p,3);draft=p.js("JSON.stringify(dd())");before=json.loads(keep(g))
-    g.evaluate("FitcoShell.go('prefs')");p.wait(400);g.select_option('[data-look=scene]','gym');p.wait(900);g.click('#close');eq((scene(),pic()),('gym',['scene-photo drift',900,'stroll']));after=json.loads(keep(g));eq({k for k in after if after[k]!=before.get(k)},{VIEW+'scene'},'only the choice is saved');eq(p.js("JSON.stringify(dd())"),draft)
+    g.evaluate("FitcoShell.go('prefs')");p.wait(400);g.select_option('[data-look=scene]','gym');p.wait(900);g.click('#close');eq((scene(),pic()),('gym',['scene-photo drift',900,'stroll']));m=g.evaluate("getComputedStyle(document.querySelector('.scene-photo')).transform");p.wait(2500);assert g.evaluate("getComputedStyle(document.querySelector('.scene-photo')).transform")!=m,'actual visible image movement';after=json.loads(keep(g));eq({k for k in after if after[k]!=before.get(k)},{VIEW+'scene'},'only the choice is saved');eq(p.js("JSON.stringify(dd())"),draft)
     g.reload();p.wait(4500);eq((scene(),pic()[1]),('gym',900),'kept after a reload');eq(g.evaluate("[document.documentElement.scrollWidth<=innerWidth,getComputedStyle(document.querySelector('#scenery')).pointerEvents]"),[True,'none'])
     g.emulate_media(reduced_motion='reduce');p.wait(500);eq(pic()[2],'none','stops while it is showing');g.emulate_media(reduced_motion='no-preference');p.wait(400);eq(pic()[2],'stroll');g.evaluate("FitcoShell.go('prefs')");p.wait(400);g.select_option('[data-look=motion]','off');p.wait(500);g.click('#close');eq(pic(),['scene-photo',900,'none'],'Motion off')
     flag(False);eq((scene(),g.evaluate("v=>localStorage[v+'scene']",VIEW),pic()),('pacific','gym',None),'off: the usual background, and the choice is remembered');flag(True);eq(scene(),'gym');n=json.loads(re.search(r'const later=(\{[\s\S]*?\})',open(A.app+'/sw.js',encoding='utf-8').read())[1]);import hashlib;eq(n['gym.webp'],hashlib.sha256(open(A.app+'/gym.webp','rb').read()).hexdigest());eq(p.err,[],'page errors')
@@ -1213,6 +1213,37 @@ def _(b):
     f,p,g=daily(b)
     for h,to in (('food','food'),('workout','workout')):g.goto('about:blank');g.goto(B+'#remind='+h);p.wait(5000);eq(route(g),to)
     eq(p.err,[],'page errors')
+
+@test('321-01 default availability respects opt-in and the logo is static with website in Help','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL},w=340,h=760)
+    eq(g.evaluate("[...['trainingWelcomeV2','gymFloorScene','coachNudge','smartDrift','askCoach','coachQuestions','coachWording'].map(k=>FitcoFlags.on(k))]"),[True,True,True,True,False,False,False])
+    eq(g.evaluate("document.querySelector('#home').tagName"),'DIV');eq(g.locator('#home button,#home .ar').count(),0);g.locator('#home').click();eq(g.locator('#dialog[open]').count(),0)
+    g.click('nav [data-go=more]');p.wait(500);link=g.locator('[data-row=website]');eq(link.get_attribute('href'),'https://fitco.jsho27.workers.dev');eq(link.get_attribute('rel'),'noopener noreferrer');assert link.is_visible()
+    eq(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),True);eq(getattr(f,'drifts',[]),[],'no Drift opt-in');assert not any(s.get('settings',{}).get('nudges') for s in getattr(f,'subs',[])),'no unsolicited nudges'
+    eq(p.err,[],'page errors')
+
+class Coach321(Coach):
+    def handle(s,route):
+        q=route.request;u=U.urlsplit(q.url)
+        if u.netloc.startswith('fitco-push.') and q.method=='POST' and u.path=='/admin/flag':
+            v=json.loads(q.post_data);s.calls=getattr(s,'calls',[]);s.calls.append((u.path,{k:a for k,a in v.items() if k!='token'}));s.rev=v['revision']+1
+            if getattr(s,'reject_save',False):return route.fulfill(status=409,headers={'Access-Control-Allow-Origin':'*','content-type':'application/json'},body=json.dumps({'ok':False,'error':'Synthetic conflict'}))
+            if v['on'] is None:s.flags.pop(v['key'],None)
+            else:s.flags[v['key']]=v['on']
+            return route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','content-type':'application/json'},body=json.dumps({'ok':True,'flags':s.flags,'revision':s.rev}))
+        return super().handle(route)
+
+@test('321-02 self feature changes stay on the same person and retain controls on success and failure','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL},admin=True,cls=Coach321,w=390,h=844)
+    g.click('nav [data-go=more]');p.wait(400);g.click('[data-row=people]');g.wait_for_selector('.pp-list [data-open="0"]');g.click('.pp-list [data-open="0"]')
+    person=g.locator('.pp-person:not([hidden])');person.locator('[role=tab]',has_text='Look & tools').click()
+    switch=lambda k:person.locator(f'[role=switch][data-fc-key="{k}"]')
+    a=switch('gymFloorScene');eq(a.get_attribute('aria-checked'),'true');a.click();p.wait(700);assert person.is_visible();eq(a.get_attribute('aria-checked'),'false');eq(route(g),'more')
+    a.click();p.wait(700);eq(a.get_attribute('aria-checked'),'true');assert person.is_visible()
+    f.reject_save=True;a.click();p.wait(700);eq(a.get_attribute('aria-checked'),'true');assert 'Could not save' in person.locator('.fc-msg').inner_text();assert person.is_visible()
+    eq(len([c for c in f.calls if c[0]=='/admin/flag']),3,'one write per tap');g.keyboard.press('Escape');p.wait(400);assert g.locator('.pp-list').is_visible();eq(p.err,[],'page errors')
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch

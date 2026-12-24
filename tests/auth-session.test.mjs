@@ -7,10 +7,10 @@ const world=()=>{const env={SESSIONS:new KV(),GOOGLE_CLIENT_ID:'id',GOOGLE_CLIEN
   const google=async(u,o)=>{u=String(u);if(u.includes('/revoke')){revoked++;return new Response('')}const g=o.body.get('grant_type');if(g==='refresh_token'&&dead)return Response.json({error:'invalid_grant'},{status:400});return Response.json({access_token:'at'+ ++n,expires_in:3600,scope:'s',...(g==='authorization_code'?{refresh_token:'rt'}:{})})};
   globalThis.fetch=google;const w={env,asked,down:'',call:(p,o={})=>{asked.push(p.split('?')[0]);if(w.down==='gone')return Promise.reject(new TypeError('Failed to fetch'));if(w.down)return Promise.resolve(new Response('x',{status:+w.down}));return W.fetch(new Request(BROKER+p,{...o,headers:{Origin:APP,...o.headers}}),env)},revoked:()=>revoked,kill:()=>dead=true};return w};
 /* A browser with its own storage. on: is "Stay signed in" turned on for this account. site: does our own website answer. */
-const browser=(w,{store=new Map(),on=true,site=true}={})=>{const nav=[],flags={on:()=>b.on,me:()=>null},loaded=[];const open=(hash='',outer=null)=>{const location={href:PAGE+hash,hash,pathname:'/cut-tracker/',search:'',assign:u=>nav.push(u)};
+const browser=(w,{store=new Map(),on=true,site=true,gis=null}={})=>{const nav=[],flags={on:()=>b.on,me:()=>null},loaded=[];const open=(hash='',outer=null)=>{const location={href:PAGE+hash,hash,pathname:'/cut-tracker/',search:'',assign:u=>nav.push(u)};
   const c={Date,URLSearchParams,TextEncoder,crypto,btoa,AbortController,AbortSignal,setTimeout:()=>0,clearTimeout(){},console,location,history:{replaceState(){}},navigator:{onLine:true},Event,document:{addEventListener(){},visibilityState:'visible',querySelector:()=>null,createElement:()=>({dataset:{}}),head:{appendChild:s=>loaded.push(s.src)}},
     localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},fetch:(u,o)=>u==='version.js'?(b.site?Promise.resolve(new Response('')):Promise.reject(new TypeError('Failed to fetch'))):w.call(String(u).slice(BROKER.length),o)};
-  c.window=c;c.FITCO_AUTH={broker:BROKER,clientId:'id'};c.FitcoFlags=flags;c.addEventListener=()=>{};c.dispatchEvent=()=>true;if(outer){c.FITCO_EMBED='food';c.parent={FitcoAuth:outer}}
+  if(gis)c.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback(gis)})}}};c.window=c;c.FITCO_AUTH={broker:BROKER,clientId:'id'};c.FitcoFlags=flags;c.addEventListener=()=>{};c.dispatchEvent=()=>true;if(outer){c.FITCO_EMBED='food';c.parent={FitcoAuth:outer}}
   vm.createContext(c);vm.runInContext(fs.readFileSync('auth.js','utf8'),c);return c.FitcoAuth};const b={open,nav,store,on,site,loaded};return b};
 async function google(w,url){const r=await w.call(url.slice(BROKER.length));assert.equal(r.status,302);const state=new URL(r.headers.get('Location')).searchParams.get('state');const back=await w.call('/callback?code=x&state='+encodeURIComponent(state));return new URL(back.headers.get('Location')).hash}
 const start=async b=>{const n=b.nav.length;b.open().signIn();for(let i=0;i<500&&b.nav.length===n;i++)await new Promise(r=>setTimeout(r,10));return b.nav.at(-1)};
@@ -73,4 +73,10 @@ test('AUTH-02 the three pages of the app renew once, not three times',async()=>{
 });
 test('AUTH-02 the wrong Google account is dropped here and on our server',async()=>{
   const w=world(),b=browser(w),a=await signedIn(w,b);a.dropAccount();await new Promise(r=>setTimeout(r,20));assert.equal(a.hasSession(),false);assert.equal(w.revoked(),1);assert.equal([...w.env.SESSIONS.m.keys()].length,0);
+});
+
+test('AUTH-321 a successful Google window fallback clears a previous broker error, not a failed fallback',async()=>{
+  const w=world(),b=browser(w,{gis:{access_token:'synthetic-gis',expires_in:3600}}),a=b.open('#fitco_auth_error=no_refresh_token');
+  assert.equal(a.lastError(),'no_refresh_token');assert.equal(a.token(),null);assert.equal(await a.signIn(),'synthetic-gis');assert.equal(a.lastError(),null);assert.equal(b.open('',a).lastError(),null);
+  const denied=browser(w,{gis:{error:'access_denied'}}).open('#fitco_auth_error=no_refresh_token');await assert.rejects(denied.signIn(),/access_denied/);assert.equal(denied.token(),null);assert.equal(denied.lastError(),'no_refresh_token');
 });

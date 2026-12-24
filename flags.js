@@ -391,11 +391,12 @@
       if(reset&&!await FitcoExtras.ask('Reset to the defaults?','The newer features go back to normal for '+u.email+'. What they can use stays the same.','Reset'))return;
       const key=reset?'resetEnhancements':control.dataset.fcKey;
       const patch=reset?{on:true}:key==='aiMode'?{value:control.value}:{on:control.value===''?null:control.value==='1'};
+      const scrollHost=host.closest('dialog')||document.scrollingElement, top=scrollHost.scrollTop, focused=document.activeElement===control;
       const controls=[...person.querySelectorAll('select,button')]; controls.forEach(s=>s.disabled=true);
       msg.textContent='Saving…';
       try {
         const j=await post('/admin/flag',{token:await getToken(),email:u.email,revision:u.revision,key,...patch});
-        if (!j.flags) throw Error('Could not verify updated settings. Refresh the list.');
+        if (!j.flags||j.revision!==u.revision+1||(!reset&&(key==='aiMode'?readerMode(j.flags[key])!==patch.value:(j.flags[key]??null)!==patch.on))) throw Error('Could not verify updated settings. Refresh the list.');
         u.flags=j.flags;u.revision=j.revision;u.lastWrite=Date.now();
         resetPreview(person,u);
         if(me()?.email===u.email)set('fitco-flag-version',{email:u.email,revision:u.revision});
@@ -404,7 +405,7 @@
       } catch(e) {msg.textContent='Could not save. '+e.message;}
       finally {
         syncControls(controls,u);
-        if (msg.isConnected) person.insertBefore(msg,control.closest('.group')||control);
+        if (msg.isConnected) {person.insertBefore(msg,control.closest('.group')||control);scrollHost.scrollTop=top;if(focused&&control.isConnected)control.focus({preventScroll:true});}
       }
     }
     host.onchange=e=>{if(e.target.matches('select[data-fc-key]'))update(e.target,false);};
