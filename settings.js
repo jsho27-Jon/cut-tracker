@@ -3,7 +3,7 @@
 window.FitSettings = (() => {
   const esc = x => String(x ?? '').replace(/[&<>"]/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const ICON = {
-    calendar:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', target:'M12 4a8 8 0 1 0 .1 0M12 9a3 3 0 1 0 .1 0', barbell:'M3 10v4M6 7v10M6 12h12M18 7v10M21 10v4',
+    chat:'M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5', calendar:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', target:'M12 4a8 8 0 1 0 .1 0M12 9a3 3 0 1 0 .1 0', barbell:'M3 10v4M6 7v10M6 12h12M18 7v10M21 10v4',
     rise:'M4 18l6-6 4 3 6-8M15 7h5v5', bell:'M6 10a6 6 0 0 1 12 0v4l2 3H4l2-3zM10 20h4', half:'M12 4a8 8 0 1 0 .1 0M12 4v16M15 6v12M18 8v8',
     cards:'M4 5h16v6H4zM4 14h7v5H4zM14 14h6v5h-6z', fork:'M7 3v18M4 3v5q0 3 3 3t3-3V3M17 21V3q-4 3-4 9h4', sliders:'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4M4 12h14M18 10v4',
     phone:'M7 3h10v18H7zM11 18h2', cloud:'M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7zM12 15V11M10 13l2-2 2 2', sheet:'M5 3h14v18H5zM5 9h14M5 15h14M12 9v12',

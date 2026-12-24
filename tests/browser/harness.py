@@ -1,5 +1,6 @@
 """Isolated FitCo harness: static server + in-memory fake Google Sheets/Drive/push worker. Everything else is blocked."""
-import http.server,os,threading,functools,json,re,time,urllib.parse as U,sys
+import http.server,os,threading,functools,json,re,time,datetime,urllib.parse as U,sys
+from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
 PORT=int(os.environ.get('FITCO_TEST_PORT','8765'));B=f'http://127.0.0.1:{PORT}/';SID='FAKE-SHEET-ID-FOR-TESTS-ONLY-C';ROOT=None
 class H(http.server.SimpleHTTPRequestHandler):
@@ -74,6 +75,12 @@ class Fake:
                 s.rev=getattr(s,'rev',0)+(path in('/admin/invite','/admin/flag'))
                 return ok({'ok':True,'revision':s.rev,'grants':{},'code':'00000000-0000-4000-8000-000000000000','users':[],'logs':[],'invites':[]})
             if path=='/leave':s.left=getattr(s,'left',0)+1;return ok({'ok':True,'more':True,'cursor':'c'} if s.left==1 else {'ok':True})
+            b=json.loads(q.post_data or '{}') if q.method=='POST' else {}
+            if path=='/subscribe':                                   # s.can: what a 3.1 reminder server says it can do. None is an older server
+                s.subs=getattr(s,'subs',[])+[b];return ok({'ok':True,**({'can':s.can} if getattr(s,'can',None) else {})})
+            if path=='/drift':
+                if not getattr(s,'can',None):return ok({'ok':False,'error':'Not found.'},404)
+                s.drifts=getattr(s,'drifts',[])+[b];return ok({'ok':True,'push':bool(b.get('endpoint')),'said':getattr(s,'said','')})
             return ok({'ok':True})
         if p.netloc=='sheets.googleapis.com':
             rest=path.split('/spreadsheets/')[1];m=re.match(r'[\w-]+(.*)$',rest,re.S);a=m[1];b=json.loads(q.post_data or '{}') if q.method!='GET' else {}
@@ -108,19 +115,28 @@ class Fake:
         s.blocked.add(p.scheme+'://'+p.netloc);return route.abort()
 # FITCO_TEST_DAY=3 runs everything as if it were three days from now. What the app shows can depend on the weekday.
 SHIFT=int(os.environ.get('FITCO_TEST_DAY','0'))
-CLOCK='{const D=Date,ms=%d*864e5;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+ms)}static now(){return D.now()+ms}}}'%SHIFT
-def seed(email,sheet=True):
-    o={'fitco_auth_token':{'t':'synthetic-token','exp':(time.time()+SHIFT*86400+3500)*1000},'fitco_auth_consented':1}
+CLOCK='{const D=Date,ms=%d;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+ms)}static now(){return D.now()+ms}}}'
+# A phone that allows notifications, without a real one behind it
+PUSH="""{const sub={endpoint:'https://fcm.googleapis.com/fcm/send/synthetic',toJSON(){return {endpoint:this.endpoint,keys:{p256dh:'a'.repeat(87),auth:'b'.repeat(22)}}},unsubscribe:async()=>true};
+Object.defineProperty(navigator,'serviceWorker',{value:{ready:Promise.resolve({pushManager:{getSubscription:async()=>sub,subscribe:async()=>sub}}),register:async()=>({}),addEventListener(){}}});
+Object.defineProperty(window,'Notification',{value:class{static permission='granted';static requestPermission=async()=>'granted'}});if(location.origin==='%s'&&!localStorage.getItem('ct_push'))localStorage.setItem('ct_push','on')}"""%B[:-1]
+def seed(email,sheet=True,ms=0):
+    o={'fitco_auth_token':{'t':'synthetic-token','exp':(time.time()+ms/1000+3500)*1000},'fitco_auth_consented':1}
     if sheet:o['fitco-owner-v2']={'email':email,'id':SID}
     js=''.join(f"localStorage.getItem({json.dumps(k)})??localStorage.setItem({json.dumps(k)},{json.dumps(json.dumps(v))});" for k,v in o.items())
     if sheet:js+=f"localStorage.getItem('fitco-sheet-url')??localStorage.setItem('fitco-sheet-url','https://docs.google.com/spreadsheets/d/{SID}/edit');"
     return "if(location.origin==='"+B[:-1]+"'&&!location.search.includes('checks')&&!sessionStorage.seeded){sessionStorage.seeded=1;"+js+"}"
-def context(b,fake,w=412,h=915,sheet=True,auth=True,**k):
+def until(at):
+    """How far today's local time '18:30' is from now, in milliseconds."""
+    now=datetime.datetime.now(ZoneInfo('America/Chicago'));h,m=map(int,at.split(':'));return int((now.replace(hour=h,minute=m,second=0)-now).total_seconds()*1000)
+def context(b,fake,w=412,h=915,sheet=True,auth=True,at=None,push=False,**k):
     k.setdefault('service_workers','block')
     c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2 if w<900 else 1,is_mobile=w<900,has_touch=w<1100,timezone_id='America/Chicago',**k)
     c.route('**/*',fake.handle)
-    if SHIFT:c.add_init_script(CLOCK)
-    if auth:c.add_init_script(seed(fake.email,sheet))
+    ms=SHIFT*86400000+(until(at) if at else 0)
+    if ms:c.add_init_script(CLOCK%ms)
+    if push:c.add_init_script(PUSH)
+    if auth:c.add_init_script(seed(fake.email,sheet,ms))
     return c
 def launch(p):
     import os

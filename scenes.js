@@ -2,7 +2,8 @@
 window.FitScenes = (() => {
   'use strict';
   const videos={pacific:'bg0.mp4',orbit:'bg1.mp4',nebula:'bg2.mp4',meadow:'bg3.mp4'}, stills={pacific:'still0.webp',orbit:'still1.webp',nebula:'still2.webp',meadow:'still3.webp'};
-  const colors = {sky:1,rain:1,aurora:1,embers:1,ekg:1,ekgGrid:1,ekgAccent:1,nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
+  const pictures={gym:'gym.webp'};   // a photo of its own, moved a little with CSS. Downloaded only when it is picked.
+  const colors = {gym:1,sky:1,rain:1,aurora:1,embers:1,ekg:1,ekgGrid:1,ekgAccent:1,nebula:'244,137,233',meadow:'208,209,96',midnight:'64,181,255', lagoon:'60,239,223', glacier:'163,217,255', pacific:'114,205,248', orbit:'185,164,255'};
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let active;
@@ -216,6 +217,11 @@ function trace(ctx,style,phase,w,h,accent){
   function setup(host,scene,requested) {
     const motion=media.matches?'off':requested;
     const subtle=motion==='subtle', animated=motion!=='off';
+    if(Object.hasOwn(pictures,scene)){
+      const img=document.createElement('img');img.alt='';img.className='scene-photo'+(animated&&!navigator.connection?.saveData?' drift':'');
+      img.onerror=()=>img.remove();img.src=pictures[scene];host.append(img);   // without the picture its plain color stays
+      return ()=>host.replaceChildren();
+    }
     const layers=['top','bottom'].map((side,i)=>{
       const c=document.createElement('canvas');
       c.width=576;c.height=288;c.className='scene-'+side;

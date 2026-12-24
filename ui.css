@@ -233,3 +233,54 @@ html[data-neat] [data-customize]{display:block;margin:16px auto 8px}html[data-ne
 html[data-neat] .fc-bar{background:var(--one-pane);color:var(--one-text);border:1px solid var(--one-tone);font-family:var(--one-face)}
 html[data-neat] .fc-bar button{border:1px solid var(--one-line);background:var(--one-soft);color:var(--one-text)}html[data-neat] .fc-bar .fc-save{border-color:transparent;background:var(--one-fill);color:var(--one-on)}
 html[data-neat] .fc-rail i{background:var(--one-fill)}
+
+/* Gym floor background (switch: gymFloorScene) */
+[data-scene=gym] #scenery{background:linear-gradient(#2c2825,#1b1918 38%,#121110)}
+.scene-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.scene-photo.drift{inset:-3%;width:106%;height:106%;animation:stroll 52s ease-in-out infinite alternate}
+[data-motion=immersive] .scene-photo.drift{animation-duration:30s}
+@keyframes stroll{from{transform:translate3d(-1.4%,.4%,0)}to{transform:translate3d(1.4%,-1%,0) scale(1.045)}}
+[data-scene=gym][data-theme=dark] #scenery:after{background:linear-gradient(#0c0b0ba3,#0c0b0b85 22%,#0c0b0b8c)}
+[data-scene=gym][data-theme=light] #scenery:after{background:linear-gradient(#f5f3f0e8,#f5f3f0eb 24%,#f5f3f0e8)}
+/* On Today only large or full-strength text sits on the picture, so more of it can show */
+[data-scene=gym][data-view=today][data-theme=dark] #scenery:after{background:linear-gradient(#0c0b0b85,#0c0b0b61 24%,#0c0b0b6b)}
+[data-scene=gym][data-view=today][data-theme=light] #scenery:after{background:linear-gradient(#f5f3f0b8,#f5f3f0c7 24%,#f5f3f0c2)}
+[data-scene-gauge][data-scene=gym]{--crest:#a8662e;--depth:#3a2416}
+@media(prefers-reduced-motion:reduce){.scene-photo.drift{animation:none}}
+
+/* Workout-day opening (switch: trainingWelcomeV2) */
+#hello.single.short{background:var(--bg);color:var(--text);transition:background-color .35s,opacity .28s}
+#hello.single.short .monogram{border-radius:23%;transform:translateY(-34px) scale(.5);transition:transform .45s cubic-bezier(.2,.8,.2,1),border-radius .45s}
+#hello.single.short b{top:calc(50% + 28px);animation:words-in .34s .1s both}
+#hello.short #launchRetry{color:inherit}
+#hello.single.short.gone{opacity:0;pointer-events:none}
+#hello.single.short.calm,#hello.single.short.calm *{transition:none;animation:none}
+@keyframes words-in{from{opacity:0;transform:translateY(10px)}}
+
+/* Ask the Coach */
+#ask{display:grid;gap:10px}#ask label{font-weight:600}
+#ask input{width:100%;box-sizing:border-box}
+.ask-tries{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#ask .ask-tries .action{margin:0!important;padding:8px 2px;white-space:nowrap;min-height:44px;font-size:var(--t14,14px);text-align:center;justify-content:center}
+#ask p{margin:4px 0 0}
+#ask-a:not(:empty){margin-top:16px;padding:16px;border-radius:var(--one-radius,16px);background:var(--one-soft,var(--tint));border:1px solid var(--one-line,transparent)}
+#ask-a strong{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}#ask-a span{margin-left:10px;color:var(--sub)}
+#ask-a p{margin:8px 0 0}
+
+/* Today's plan: skip the workout (Smart Drift) */
+.plan-line{display:flex;align-items:center;gap:6px}.plan-line .plan-step{flex:1;min-width:0}
+.plan-skip{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--one-line,var(--tint));border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t14,14px);cursor:pointer}
+.plan-step.off{color:var(--sub)}
+
+/* Coaches Nudge and Smart Drift, in Reminders */
+.nudge{display:flex;align-items:center;gap:12px;padding:10px 14px;margin:10px 0;border-radius:var(--one-radius,16px)}
+.nudge .check{background:transparent;cursor:pointer;width:44px;height:44px;font:inherit;font-weight:700;color:inherit}
+.nudge .check.on{background:rgba(169,194,90,.35)}
+#nudges .nudge-open{flex:1;min-width:0;min-height:44px;display:grid;gap:2px;justify-content:start;justify-items:start;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.nudge-open span{font-size:var(--t14,14px);color:var(--sub,var(--muted))}
+.nudge-warn,.nudge-open .nudge-warn{color:var(--accent);font-size:var(--t14,14px);margin:6px 0 0}
+#drift button.toggle-row{width:100%;color:inherit;font:inherit;text-align:left;justify-content:flex-start}
+.drift-rules .toggle-row{margin:8px 0;padding:8px 14px;min-height:44px}
+#nudge-form textarea{resize:none;font:inherit;padding:12px}
+#nudge-form .chips .chip{min-height:44px;padding-inline:18px}
+#nd-week:not([hidden]) .daychips{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}#nd-week .chip{min-height:44px;padding:0;justify-content:center;text-align:center;white-space:nowrap;font-size:var(--t13,13px)}

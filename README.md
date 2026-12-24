@@ -7,6 +7,8 @@ One installable web app for food, weight and workouts. Plain HTML, CSS and JavaS
 | Outer app: navigation, Today, settings, account | `index.html`, `shell.js`, `settings.js` |
 | Food, weight, photos | `tracker.html`, `food.js`, `tracker-*.js` |
 | Workouts | `fitness.html`, `planner.js`, `past-workouts.js`, `workout-*.js`, `progression-*.js` |
+| Reminders | `tracker.html` for the fixed ones, `tracker-alerts.js` for Coaches Nudge and Smart Drift. Their rules are in `nudges.js` and `drift.js` |
+| Ask the Coach | `ask-coach.js` |
 | Safe saving across devices | `sync-merge.js`, `tracker-store.js`, `older.js` |
 | Sign-in | `auth.js`, `guard.js`, `fitco-auth-worker/` |
 | Switches | `features.js`, `flags.js` |
@@ -35,8 +37,8 @@ Never test against a real person's Sheet.
 ## Release
 
 1. Make changes on a branch. Every pull request runs all the tests at the same time and ends in one result, **QA gate**. Open it to see what still needs a person.
-2. Set the version and What's new notes: `python3 tools/bump.py 2.6.0+20270104 "First note" "Second note"`.
-3. After any other file change, run `python3 tools/offline.py`. It refreshes the file fingerprints in `sw.js`. Phones refuse a release whose files do not match.
+2. Set the version and What's new notes: `python3 tools/bump.py 3.2.0.20270104 "First note" "Second note"`. The last part is the release date in Central time.
+3. After any other file change, run `python3 tools/offline.py`. It refreshes the file fingerprints in `sw.js`. Phones refuse a release whose files do not match. A new file goes into the list in `sw.js` first. A picture only some people pick goes into `later`, so nobody else downloads it.
 4. Merge after QA and Jonathan's approval. GitHub Pages publishes `main`. The post-merge workflow checks the live files.
 5. Open the app, wait for "Update ready", and apply it.
 
@@ -45,6 +47,7 @@ Never test against a real person's Sheet.
 - **Every bug gets a test first.** Write a test that fails, then fix the bug. Nobody checks for it by hand again.
 - **One change, one pull request.** Small ones finish sooner and are easy to undo.
 - **New features start switched off** behind a flag, so merging and turning on are separate decisions.
+- **`drift.js` and the rules in `fitco-push/worker.js` are the same function.** Change both, and copy `tests/drift-cases.json` to the other repo.
 - **A test that fails at random is a bug.** Fix it the same day. Never rerun until green.
 
 ## Roll back
