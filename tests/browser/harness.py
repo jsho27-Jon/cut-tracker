@@ -78,6 +78,9 @@ class Fake:
             b=json.loads(q.post_data or '{}') if q.method=='POST' else {}
             if path=='/subscribe':                                   # s.can: what a 3.1 reminder server says it can do. None is an older server
                 s.subs=getattr(s,'subs',[])+[b];return ok({'ok':True,**({'can':s.can} if getattr(s,'can',None) else {})})
+            if path=='/ask':                                         # s.asks: what was sent. s.said: what the server answers
+                s.asks=getattr(s,'asks',[])+[json.loads(q.post_data)];a=getattr(s,'said',{'topic':'none'})
+                return ok(a) if isinstance(a,dict) else route.fulfill(status=a,headers=cors,content_type='application/json',body=json.dumps({'error':'Daily wording help is used up. The questions you can tap still work.'} if a==429 else {'error':'x'}))
             if path=='/drift':
                 if not getattr(s,'can',None):return ok({'ok':False,'error':'Not found.'},404)
                 s.drifts=getattr(s,'drifts',[])+[b];return ok({'ok':True,'push':bool(b.get('endpoint')),'said':getattr(s,'said','')})

@@ -267,6 +267,22 @@ html[data-neat] .fc-rail i{background:var(--one-fill)}
 #ask-a strong{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}#ask-a span{margin-left:10px;color:var(--sub)}
 #ask-a p{margin:8px 0 0}
 
+/* Ask the Coach: training and food (coachQuestions) */
+.coach-box{display:flex;gap:8px}#ask .coach-box input{flex:1;min-width:0}#ask .coach-box .action{margin:0!important;width:auto;flex:none;padding:0 20px;min-height:48px}
+.coach-done .coach-intro{display:none}.coach-done #ask label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.coach-a:not(:empty) strong{display:block;font-size:26px;line-height:1.2;overflow-wrap:anywhere}
+.coach-a .coach-as{margin:0 0 6px;color:var(--sub);font-size:var(--t14,14px)}.coach-a .coach-sub{margin:6px 0 0}
+.coach-a h3,.coach-list h3{margin:18px 0 6px;font-size:var(--t16,16px)}
+#ask-a .coach-foot{color:var(--sub);font-size:var(--t14,14px)}
+.coach-rows{list-style:none;margin:8px 0 0;padding:0}
+.coach-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--one-line,var(--tint))}
+#ask-a .coach-rows li span{margin:0;color:inherit;font-weight:600;overflow-wrap:anywhere}.coach-rows b{text-align:right;font-variant-numeric:tabular-nums;max-width:52vw}
+.coach-rows small{grid-column:1/-1;font-size:var(--t14,14px);line-height:1.4;color:var(--sub)}
+.coach-next{display:grid;gap:8px}
+.coach-q{min-height:44px;padding:10px 14px;border:1px solid var(--one-line,var(--tint));border-radius:14px;background:var(--one-soft,transparent);color:inherit;font:inherit;font-size:var(--t14,14px);line-height:1.35;text-align:left;cursor:pointer}
+#coach-more{margin-top:16px}#coach-more>summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+#coach-help{color:var(--sub);font-size:var(--t14,14px)}#coach-help .link{min-height:44px;padding:0 6px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+
 /* Today's plan: skip the workout (Smart Drift) */
 .plan-line{display:flex;align-items:center;gap:6px}.plan-line .plan-step{flex:1;min-width:0}
 .plan-skip{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--one-line,var(--tint));border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:var(--t14,14px);cursor:pointer}

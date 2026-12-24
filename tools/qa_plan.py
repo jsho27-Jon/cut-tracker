@@ -15,6 +15,7 @@ RULES=[  # first match wins: pattern, level, area, what a person checks
  (r'^(past-workouts|older)\.js$','high','Past workouts and stored history','On two phones, fix a weight in last week\'s workout and add one for yesterday. Both phones and the Sheet must match, and nothing else may change.'),
  (r'^(targets|setup)\.js$','high','Setup and calorie targets','Set up a new test person from an invite. Compare the suggested calories with a Mifflin-St Jeor calculator, and check that 1,100 calories and age 17 are refused.'),
  (r'^(nudges|drift|tracker-alerts)\.js$','high','Reminders','On a phone with notifications on, make two nudges for the same minute. Both must arrive, each with its own words. Then check that a fixed reminder still comes.'),
+ (r'^(coach|coach-answers|coach-facts)\.js$','normal','Ask the Coach','Ask which lifts are stalled and for the average calories of the last 7 days. Check both by hand against History and Food.'),
  (r'^ask-coach\.js$','normal','Ask the Coach','Ask for the average of the last 7 days and work it out by hand from the weigh-ins.'),
  (r'^\.github/|^tools/|^tests/browser/(harness|builtin|upgrade)\.py$','high','The tests themselves','Plant two bugs of your own in a private copy. The tests must fail on both.'),
  (r'^tests/|\.(md|txt)$|^\.gitignore$','low','Tests and notes',''),
