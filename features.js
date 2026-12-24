@@ -35,6 +35,8 @@ workoutBar Workout bar on every screen`);
 stillBackground Start with a still background
 staySignedIn Stay signed in for a week
 askCoach Ask the Coach
+coachQuestions Ask the Coach: training and food
+coachWording Ask the Coach: any wording
 trainingWelcomeV2 Five workout messages
 gymFloorScene Gym floor background
 coachNudge Coaches Nudge
@@ -96,6 +98,8 @@ window.FITCO_FLAG_HELP = Object.freeze({
   workoutBar: "Shows the sets you have done and the rest timer above the tabs while a workout is under way. Tap it to go back to the workout.",
   staySignedIn: "Signs in through our own server, so a person signs in about once a week instead of every hour. The server keeps an encrypted Google key for them. Needs the sign-in server to be live. Off goes back to one hour.",
   askCoach: "Adds Ask the Coach to More. It answers one kind of question, the average weight over a number of days, from the weigh-ins on the phone. No AI, and nothing is sent or saved. Needs Weight and waist.",
+  coachQuestions: "Ask the Coach answers questions about stalled lifts, weekly sets (MEV and MRV), changing the workout, exercises by muscle, calories, protein, macros and weight pace. Everything is worked out on the phone from the person's own log. It suggests, and never changes a plan or target. Each person sees only the questions for the parts they have.",
+  coachWording: "When Ask the Coach does not understand a question, Google Gemini picks the closest one on its list. Only the typed question is sent, never the log, and each person is asked first. Uses the shared free reads: up to 20 questions a day each and 100 in all. Needs Ask the Coach: training and food, Worker processing and server 3.2.",
   trainingWelcomeV2: "Two more workout-day messages, five in all, and a shorter opening on workout days. Off brings back the three messages and keeps the other two for later.",
   gymFloorScene: "Adds a gym floor to the backgrounds in Appearance. The picture is downloaded only when somebody picks it. Off falls back to the usual background and remembers the choice.",
   coachNudge: "Lets a person write their own reminders, once or every week, up to 20. Needs Phone reminders, Worker processing and reminder server 3.1.",

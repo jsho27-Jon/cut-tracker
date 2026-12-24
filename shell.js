@@ -360,7 +360,7 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','trainingWelcomeV2','gymFloorScene','coachNudge','smartDrift'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','gymFloorScene','coachNudge','smartDrift'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
@@ -854,15 +854,41 @@ const menuGroups={
 // The three settings people look for most, one tap from More.
 /* ---- settings page (flag: settingsList). Each setting has one row. Rows with hint:1 only show up in search. ---- */
 const installedHere=()=>window.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone===true;
-/* Ask the Coach (switch: askCoach): only with your own weigh-ins, from the Sheet this account is linked to. */
-const canAsk=()=>permits('tracker')&&on('askCoach')&&on('weight')&&!essential()&&!!link()&&G.owner()?.email===F.me()?.email;
+/* Ask the Coach (switches: askCoach, coachQuestions, coachWording): only with your own records, from the Sheet this account is linked to. */
+const ownLog=()=>!essential()&&!!link()&&G.owner()?.email===F.me()?.email;
+const coachCan=()=>({weight:permits('tracker')&&on('weight'),food:permits('tracker')&&on('nutrition'),training:permits('fitness')&&on('workouts')});
+const askMore=()=>on('coachQuestions')&&ownLog()&&Object.values(coachCan()).some(Boolean);
+const canAsk=()=>askMore()||permits('tracker')&&on('askCoach')&&on('weight')&&ownLog();
 function askCoach(){
  if(!canAsk())return go('more');
  const who=F.me().email;
+ if(askMore())return askAnything(who);
  FitAsk.open({modal,esc,today:date,say:FitDay,load:async()=>{
    const t=await openEngine('tracker');
    if(!canAsk()||F.me().email!==who||!t)throw Error('Your weigh-ins are not available right now.');
    return t.weighIns();
+ }});
+}
+function askAnything(who){
+ const same=()=>{if(!askMore()||F.me().email!==who)throw Error('Your log is not available right now.')};
+ FitCoach.open({modal,esc,today:date,say:FitDay.short,can:coachCan,load:async()=>{
+   same();const can=coachCan(),t=can.weight||can.food?await openEngine('tracker'):null,f=can.training?await openEngine('fitness'):null;same();
+   const body=t?.coachData(),training=f?.coachData(),days=schedule();
+   if((can.weight||can.food)&&!body||can.training&&!training)throw Error('Your log is not available right now.');
+   if(training)training.perWeek=Array.isArray(days)&&days.length?days.length:Math.min(7,training.days);
+   return {today:date(),can,weighIns:body?.weighIns||[],body,food:body?.food,training,patterns:training&&TrainingSignals.patterns(date(),f.recovery())?.muscles};
+ },wording:{
+   on:()=>on('coachWording')&&on('workerControls')&&F.aiMode()!=='manual',
+   choice:()=>FitcoConsent.get().ask,set:v=>FitcoConsent.save({ask:v?1:0}),
+   ask:async()=>FitcoConsent.save({ask:await X.ask('Let Google Gemini read this question?','It helps when the app does not understand your words. Only the question you type is sent, never your log. Google may keep it, use it to improve its products, and have people review it. Do not type names or private health details. You can turn this off here at any time.','Yes, use it')?1:0}),
+   send:async q=>{
+     same();const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),20000);
+     try{
+       const r=await fetch(String(window.CT_CONFIG?.PUSH_URL||'').replace(/\/$/,'')+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:A.token(),q}),signal:stop.signal}),j=await r.json().catch(()=>({}));
+       if(!r.ok)throw Error(r.status===429&&j.error||'Wording help is not available right now.');
+       return j;
+     }catch(e){throw Error(/^(Wording|Daily)/.test(e.message)?e.message:'Wording help is not available right now.')}finally{clearTimeout(timer)}
+   }
  }});
 }
 function settingsSections(){
@@ -881,7 +907,7 @@ function settingsSections(){
     fit&&{go:'fitAdmin',icon:'sliders',label:basic?'Workout preferences':'Workout settings',words:'timer rest checks vibration counter block target preferences'},
     !(installedHere())&&{go:'install',icon:'phone',label:'Install the app',words:'home screen add download'}]},
   {title:'Your data',rows:[
-    canAsk()&&{go:'ask',icon:'chat',label:'Ask the Coach',words:'question average weight days weeks mean kg pounds'},
+    canAsk()&&{go:'ask',icon:'chat',label:'Ask the Coach',words:'question average weight days weeks mean kg pounds'+(askMore()?' stalled plateau mev mrv sets volume exercises macros protein calories best lift workout':'')},
     {go:'sync',icon:'cloud',label:'Sync',words:'sign in upload waiting offline storage diagnostics connection account'},
     (ct||fit)&&{id:'sheet',go:ct?'ctSetup':'fitSetup',icon:'sheet',label:'Google Sheet',words:'connect link share coach reconnect set up drive'},
     fit&&{go:'history',icon:'clock',label:'Workout history',words:'past fix delete missed log'},
@@ -1386,16 +1412,22 @@ page.addEventListener('touchmove',e=>{
 },{passive:true});
 page.addEventListener('touchcancel',()=>{touch=null;announce('')});
 page.addEventListener('touchend',()=>{if(!touch)return;const d=touch[2];touch=null;announce('');if(d>=85)refreshQuiet()});
+/* Phones keep the app open in the background for days, and the browser itself only looks for an update when a page is opened.
+   So look again on coming back, at most every 10 minutes. After "Later" the note stays away for four hours. */
+let looked=Date.now(),later=0;
+function lookForUpdate(){if(reg&&!document.hidden&&navigator.onLine&&Date.now()-looked>=6e5)updates()}
+document.addEventListener('visibilitychange',lookForUpdate);window.addEventListener('online',lookForUpdate);setInterval(lookForUpdate,9e5);
 async function updates(manual){
  try{
+   looked=Date.now();if(manual)later=0;
    if(!reg)throw Error('Offline updates unavailable. Check your connection and reopen.');
    await reg.update();if(manual)modal('<h2>App update</h2><p>'+esc(reg.waiting||reg.installing?'An update is available. Close this message to continue.':'Current build · '+APP_VERSION)+'</p>');offer();
  }catch(e){if(manual)warn(e)}
 }
 function offer(){
- if(!reg?.waiting||!ready)return;
+ if(!reg?.waiting||!ready||Date.now()-later<144e5)return;
  const u=$('#update');u.hidden=false;u.innerHTML='Update ready <button>Apply</button><button>Later</button>';
- u.lastChild.onclick=()=>u.hidden=true;
+ u.lastChild.onclick=()=>{later=Date.now();u.hidden=true};
  u.querySelector('button').onclick=()=>{
    if(busy()||pending().some(Boolean))return warn('Finish editing and sync waiting changes before applying.');
    applying=true;reg.waiting.postMessage('activate');

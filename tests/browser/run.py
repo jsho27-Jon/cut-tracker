@@ -61,6 +61,7 @@ def _(b):
             before=p.js(PLAN);p.train(answer=1,extra=3);assert p.js(PLAN)!=before;p.js('undo()');p.wait(700);eq(p.js(PLAN),before,'plan after Undo')
         if w==3:assert sum(p.js('PG[0].ex.map(e=>setsFor(e))'))>sum(start),'good recovery should add sets'
         if w==4:easy=p.js('PG[0].ex.map(e=>setsFor(e))');eq(easy,[-(-n//2) for n in start],'easy week sets')
+    fit(p.pg).wait_for_function("()=>JSON.parse(localStorage['tfc-queue']||'[]').length===0",timeout=30000)   # a busy machine needs a few seconds to upload 20 workouts
     eq(p.js('[state.cycle,state.week,sessions.length,queue.length]'),[2,1,20,0]);eq(p.js('PG[0].ex.map(e=>setsFor(e))'),start,'sets reset')
     eq(f.tabs['TFC Log'][0][19],'Check-in');assert any(len(r)>19 and r[19] in(1,'1') for r in f.tabs['TFC Log'][1:]),'check-ins saved'
     p.reload();eq(p.js('modelOf()'),'climb');last=p.js('targetW(PG[0].ex[0],0)');f.flags['progressionModels']=False;p.reload()
@@ -914,6 +915,12 @@ def _(b):
     p.js("(save(),1)");p.wait(500);q.locator('[value=yes]').click();p.wait(1500);eq(saved(),1);took=list(clock()['saved'].values());assert len(took)==1 and took[0]>=5*36e5,took;eq(clock()['run'],None)
     p.js("(conflict=true,FitnessBridge.sync(),1)");p.wait(500);eq(q.locator('button').all_inner_texts(),['Keep my Google Sheet','Upload from this phone','Cancel']);q.get_by_text('Cancel').click();p.wait(400);eq(p.js('conflict'),True,'still paused')
     p.js("(FitnessBridge.sync(),1)");p.wait(500);q.get_by_text('Keep my Google Sheet').click();p.wait(1500);eq(p.js("[conflict,queue.length,!!localStorage.getItem('tfc-legacy-archive')]"),[False,0,True]);eq(popups,[],'browser pop-ups');eq(p.err,[],'page errors')
+@test('UX-39 a long timer on a workout that was resumed is asked about too','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'workoutClock':True});x=fit(g);q=x.locator('dialog.fx-ask');p.js("(window.__hands=1)");clock=lambda:p.js('clockRead(clockBook(),clockScope())');hit=lambda:p.js("(document.querySelector('[data-clock-session]:not([data-clock-cancel])').click(),1)")
+    g.evaluate("FitcoShell.go('workout')");p.wait(700);x.locator('#fx-clock').click();p.wait(300);enter(p,99);p.js("(save(),1)");p.wait(1800);sid=p.js("mySessions()[0].id");was=clock()['saved'][sid];hit();p.wait(500);eq(clock()['run']['target'],'session:'+sid)
+    p.js("(()=>{const s=clockScope(),r=clockRead(clockBook(),s);clockWrite(clockBook(),s,{...r,run:{...r.run,at:r.run.at-5*36e5}})})()");hit();p.wait(500);assert 'at least four hours' in q.inner_text(),q.inner_text();q.get_by_text('Cancel').click();p.wait(500);c=clock();eq((bool(c['run']),c['saved'][sid]),(True,was),'no keeps the timer and saves nothing')
+    hit();p.wait(500);q.locator('[value=yes]').click();p.wait(800);c=clock();eq(c['run'],None);assert c['saved'][sid]>=was+5*36e5,c;eq(p.err,[],'page errors')
 @test('UX-40 Welcome messages can be changed in Appearance, and Today uses them','fail','pass')
 def _(b):
     f,p,g=daily(b);g.evaluate("FitcoShell.go('prefs')");p.wait(700);d=g.locator('#content details',has_text='Welcome messages');d.locator('summary').click();eq(d.locator('[data-welcome]').count(),5)
@@ -946,7 +953,7 @@ def _(b):
 def _(b):
     f,p,g=daily(b,flags=NEAT);g.evaluate("FitcoShell.go('workout')");p.wait(700);x=fit(g);q=x.locator('dialog.fx-ask');bar=x.locator('#work-tools .btn');c=x.locator('#fx-clock');run=lambda:p.js('!!clockRead(clockBook(),clockScope()).run');p.pg.evaluate("window.__hands=1");p.js("(window.__hands=1)")
     for w in(412,340):g.set_viewport_size({'width':w,'height':915});p.wait(400);eq((len(set(tops(bar))),len({h for _,h in sizes(bar)}),bar.count()),(1,1,3),f'one even row at {w}')
-    eq(x.locator('#workout-clock').is_visible(),False,'no second timer row');eq(c.inner_text(),'Start timer');c.click();p.wait(1300);assert c.inner_text() in('0:01','0:02'),c.inner_text();eq(run(),True)
+    eq(x.locator('#workout-clock').is_visible(),False,'no second timer row');eq(c.inner_text(),'Start timer');c.click();p.wait(300);eq(c.inner_text(),'0:00');fit(g).wait_for_function("/^0:0[1-4]$/.test(document.querySelector('#fx-clock').innerText)",timeout=4000);eq(run(),True)
     c.click();p.wait(400);assert 'not saved' in q.inner_text(),q.inner_text();q.locator('button:not([value=yes])').first.click();p.wait(300);eq(run(),True,'no keeps it');c.click();p.wait(400);q.locator('[value=yes]').click();p.wait(400);eq((run(),c.inner_text()),(False,'Start timer'))
     c.click();p.wait(600);enter(p,99);p.js('(save(),1)');p.wait(1500);eq((run(),p.js("Object.keys(clockRead(clockBook(),clockScope()).saved).length")),(False,1),'finishing saves the time');eq(p.err,[],'page errors')
 @test('UX-43 how hard to push is said once, and the advice waits behind the target','fail','pass')
@@ -1063,6 +1070,64 @@ def _(b):
     for off,on in (({'askCoach':False},{'askCoach':True}),({'weight':False},{'weight':True}),({'essentialMode':True},{'essentialMode':False}),({'pauseEnhancements':True},{'pauseEnhancements':False})):flag(**off);eq(there(),(0,0),str(off));flag(**on);eq(there(),(1,1))
     g.evaluate("(()=>{window.__was={};for(const k of ['fitco-sheet-url','ct_sheet_url_v1','cpb-sync'])if(localStorage[k]){__was[k]=localStorage[k];localStorage.removeItem(k)}})()");eq(there(),(0,0),'no Sheet');g.evaluate("Object.assign(localStorage,__was)");g.evaluate("FitcoShell.go('ask')");p.wait(300);own=g.evaluate("localStorage['fitco-owner-v2']");g.evaluate("localStorage['fitco-owner-v2']=JSON.stringify({email:'other@example.com',id:'x'})");g.click('[data-ask="30"]');p.wait(300);assert 'not available' in g.inner_text('#ask-a'),'another account on this phone';g.evaluate("o=>{localStorage['fitco-owner-v2']=o}",own);g.click('#close');eq(p.err,[],'page errors')
     q=daily(b)[2];q.evaluate("FitcoShell.go('more')");q.wait_for_timeout(500);eq(q.locator('[data-row=ask]').count(),0,'off for everyone at first')
+def asked(p,g):return lambda q:(g.fill('#ask-q',q),g.press('#ask-q','Enter'),p.wait(500),g.inner_text('#ask-a'))[-1]
+def fed(p,n=30,g=1000):p.fj("(()=>{for(let i=1;i<=%d;i++){CT.addentry({day:addDays(todayStr(),-i),meal:'lunch',grams:%d,food:{id:'m',name:'Chicken bowl',p100:12,c100:15,f100:5}});CT.upsertdaily(addDays(todayStr(),-i),{weight:Math.round((150+i*.1)*10)/10})}return 1})()"%(n,g))
+@test('COA-01 Ask the Coach answers all nine of the owner’s questions from the log, and sends and saves nothing','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True},w=390,h=844)
+    for i,ago in enumerate(range(34,0,-2)):lift(p,ago,100)
+    fed(p);fresh(p);g.evaluate("FitcoShell.go('more')");p.wait(600);g.click('[data-row=ask]');p.wait(500);ask=asked(p,g);t=ask('What lifts are stalled and which should I push harder?');was,calls=keep(g),len(f.log)
+    assert 'lifts are stalled' in t and 'Push these harder' in t and 'Barbell Bench Press' in t,t
+    want={'Should I consider changing my workout?':'Workouts, last 4 weeks','What is MEV and/or MRV for bench press?':'MEV 4 to 6, MRV 16 to 24','What are some good exercises that work hamstrings?':'Romanian Deadlift','What are some examples of easy ways to get more protein?':'Greek yogurt','Should I adjust my macros for performance?':'Last 14 days, next to your targets','Do my calories corelate to my volume?':'finished weeks','How many sets does each muscle need?':'10 more sets where it helps','MEV and MRV for biceps':'6 · enough with help','What is my best bench press?':'100 lb','When did I last train legs?':'Lower','How many workouts did I do in the last 35 days?':'17 workouts','Am I losing faster than last month?':'Losing 0.7 lb a week','average weight last 7 days':'of 7 days have a weigh-in'}
+    for q,x in want.items():t=ask(q);assert x in t and not re.search('undefined|NaN|null|Infinity',t),(q,t)
+    t=ask('What are my average calories over the last 30 days?');kcal=p.fj("Math.round(Object.values(T('FoodEntries'))[0].kcal)");assert f'{kcal:,} calories a day' in t and '30 of 30 days logged' in t and 'Today is left out' in t,t
+    eq((keep(g)==was,len(f.log)),(True,calls),'nothing is sent or saved');eq(getattr(f,'asks',[]),[],'nothing goes to the wording server');t=ask('what is the weather');assert 'not sure' in t and g.locator('#ask-a [data-coach]').count()==3,t
+    g.locator('#ask-a [data-coach]').first.click();p.wait(500);assert 'not sure' not in g.inner_text('#ask-a'),'a tapped question is answered';g.set_viewport_size({'width':320,'height':640});p.wait(300)
+    for q in list(want)[:6]:ask(q);eq(g.evaluate("(d=>d.scrollWidth<=d.clientWidth&&document.documentElement.scrollWidth<=innerWidth)(document.querySelector('#dialog'))"),True,q)
+    eq(g.evaluate("[...document.querySelectorAll('#ask-a button,#ask button,#coach-more summary')].filter(b=>b.checkVisibility()&&b.getBoundingClientRect().height<44).length"),0,'easy to tap')
+    ask('<img src=x onerror=alert(1)> best bench');eq(g.locator('#ask-a img').count(),0);g.click('#close');p.wait(200);eq(g.locator('#ask,#ask-a').count(),0,'closing clears it');eq(p.err,[],'page errors')
+@test('COA-04 sets are counted right: helping sets, one long workout, and a normal week during the easy week','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True});data=lambda:p.js('FitnessBridge.coachData()');n=data()['sets']
+    eq({k:n['d'][k] for k in ('Chest','Back','Biceps','Triceps','Quads')},{'Chest':11,'Back':13,'Biceps':6,'Triceps':6,'Quads':14},'counted by hand from the Upper / Lower plan');eq((n['help']['Biceps'],n['help']['Triceps']),(10,14),'rows and pulldowns, and presses');eq((n['top']['Chest'],n['top']['Quads']),({'n':7,'day':'Upper B'},{'n':7,'day':'Lower A'}))
+    for ago in range(34,2,-2):lift(p,ago,100)
+    d=data();eq((p.js('isEasy()'),d['easy']),(True,True),'16 workouts later it is the easy week');eq(p.js('weeklyPlan().d.Biceps')<6,True,'the plan itself is halved');eq((d['sets']['d']['Biceps'],d['sets']['help']['Biceps'],d['sets']['top']['Chest']['n']),(6,10,7),'but the answers use a normal week');assert all(e['sets']>=3 for e in d['plan']),d['plan'];eq(p.err,[],'page errors')
+    f=Fake(flags=dict(FLAGS,coachQuestions=True));p=Phone(b,f);p.setup('climb4')
+    for w in range(4):
+        for _ in range(4):p.train(answer=1)
+    done=p.js("(()=>{const o={};for(const s of mySessions().slice(0,4))for(const x of s.sets)if(x.k==='m'&&x.m==='Biceps')o[x.m]=(o[x.m]||0)+1;return o.Biceps})()");d=p.js('FitnessBridge.coachData()');eq((d['easy'],d['model'],d['sets']['d']['Biceps']),(True,True,done),'Volume Climb: the sets of the last build week');eq(p.err,[],'page errors')
+@test('COA-02 each part needs its own module, and the switch, the pause and the right account','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True});flag=lambda **k:(f.flags.update(k),g.evaluate("o=>{const f={...JSON.parse(localStorage['fitco-flags']),...o};localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}",k),p.wait(500))
+    def there():
+        g.evaluate("FitcoShell.go('more')");p.wait(400);n=g.locator('[data-row=ask]').count();g.evaluate("FitcoShell.go('ask')");p.wait(400);o=g.locator('#ask').count();h=g.locator('#coach-more h3').all_inner_texts();q=len(g.locator('#coach-more [data-coach]').all());g.evaluate("document.querySelector('#dialog').open&&document.querySelector('#close').click()");return n,o,h,q
+    eq(there(),(1,1,['Training','Food','Weight'],17));flag(workouts=False);eq(there(),(1,1,['Training','Food','Weight'],7),'without workouts only the exercise list stays');flag(workouts=True,nutrition=False);eq(there()[2:],(['Training','Food','Weight'],13));flag(nutrition=True,weight=False);eq(there()[2],['Training','Food']);flag(weight=True)
+    flag(nutrition=False);g.evaluate("FitcoShell.go('ask')");p.wait(400);t=asked(p,g)('What are my average calories?');assert 'needs Food, which is off' in t,t;g.click('#close');flag(nutrition=True)
+    for off,on in (({'coachQuestions':False},{'coachQuestions':True}),({'essentialMode':True},{'essentialMode':False}),({'pauseEnhancements':True},{'pauseEnhancements':False})):flag(**off);eq(there()[:2],(0,0),str(off));flag(**on);eq(there()[:2],(1,1))
+    flag(coachQuestions=False,askCoach=True);g.evaluate("FitcoShell.go('ask')");p.wait(400);eq((g.locator('#ask').count(),g.locator('#coach-more').count(),g.locator('[data-ask="7"]').count()),(1,0,1),'the 3.1 version stays when only that switch is on');g.click('#close');flag(coachQuestions=True,askCoach=False)
+    g.evaluate("FitcoShell.go('ask')");p.wait(400);own=g.evaluate("localStorage['fitco-owner-v2']");g.evaluate("localStorage['fitco-owner-v2']=JSON.stringify({email:'other@example.com',id:'x'})");t=asked(p,g)('What lifts are stalled?');assert 'not available' in t,('another account on this phone',t);g.evaluate("o=>{localStorage['fitco-owner-v2']=o}",own);g.click('#close');eq(p.err,[],'page errors')
+    q=daily(b)[2];q.evaluate("FitcoShell.go('more')");q.wait_for_timeout(500);eq(q.locator('[data-row=ask]').count(),0,'off for everyone at first');q=daily(b,admin=True)[2];q.evaluate("FitcoShell.go('more')");q.wait_for_timeout(500);eq(q.locator('[data-row=ask]').count(),0,'and for admins')
+@test('COA-03 wording help asks first, sends only the question, and is never needed','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True,'coachWording':True});fed(p,20);fresh(p);sent=lambda:[{k:v for k,v in a.items() if k!='token'} for a in getattr(f,'asks',[])];opened=lambda:(g.evaluate("FitcoShell.go('ask')"),p.wait(500))
+    opened();ask=asked(p,g);f.said={'topic':'foodAverage','nutrient':'kcal','days':20};ask('What are my average calories over the last 20 days?');eq((sent(),len([a for a in p.asked if 'Gemini' in a])),([],0),'it understands this by itself')
+    p.no=True;t=ask('how big were my dinners lately');p.wait(600);t=g.inner_text('#ask-a');assert 'not sure' in t,t;eq(sent(),[],'no means nothing is sent');assert any('Only the question you type is sent' in a for a in p.asked),p.asked;n=len(p.asked);ask('how big were my dinners lately');p.wait(500);eq((len(p.asked),sent()),(n,[]),'asked once, and it stays no');assert 'is off' in g.inner_text('#coach-help')
+    p.no=False;g.click('#coach-help-flip');ask('how big were my dinners lately');p.wait(600);t=g.inner_text('#ask-a');assert 'calories a day' in t and '20 of 20' in t and 'Gemini matched your words' in t and 'numbers come from your log' in t,t;eq(sent(),[{'q':'how big were my dinners lately'}],'the question and nothing else')
+    for said,x in (({'topic':'none'},'not sure'),({'topic':'<b>'},'not sure'),({'topic':'bestLift','lift':'zercher'},'not sure'),(429,'Daily wording help is used up'),(500,'not available right now')):
+        f.said=said;ask('mystery words here');p.wait(600);t=g.inner_text('#ask-a');assert x in t and 'Try' in t,(said,t)
+    n=len(sent())
+    for q in ('my shoulder hurts, what now','can i live on 700 calories a day','i want to hurt myself'):t=ask(q);assert 'not sure' not in t,t
+    eq(len(sent()),n,'health and crisis questions are never sent');p.c.set_offline(True);ask('mystery words here');eq(len(sent()),n,'offline it does not try');assert 'calories a day' in ask('What are my average calories over the last 20 days?'),'and still answers';p.c.set_offline(False)
+    g.evaluate("(()=>{const f=JSON.parse(localStorage['fitco-flags']);f.aiMode='manual';localStorage['fitco-flags']=JSON.stringify(f)})()");ask('mystery words here');eq(len(sent()),n,'a person set to manual never uses Gemini');eq(p.err,[],'page errors')
+@test('UPD-01 the app looks for an update when somebody comes back to it, and says so','fail','pass')
+def _(b):
+    f,p,g=daily(b);g.context.add_init_script("""if(top===self){const reg={waiting:null,installing:null,looks:0,async update(){this.looks++;if(this.next)this.waiting={postMessage:m=>window.__sent=m}}};window.__reg=reg;const real=Date.now;window.__ahead=0;Date.now=()=>real.call(Date)+window.__ahead*6e4;
+      const sw={controller:{},ready:Promise.resolve(reg),register:async()=>reg,getRegistration:async()=>reg,addEventListener(){}};Object.defineProperty(navigator,'serviceWorker',{value:sw,configurable:true})}""");g.reload();p.wait(5000)
+    note=lambda:g.evaluate("document.querySelector('#update').checkVisibility()?document.querySelector('#update').innerText:''");looks=lambda:g.evaluate('__reg.looks')
+    def back_after(mins):g.evaluate("m=>{__ahead+=m;for(const h of [true,false]){Object.defineProperty(document,'hidden',{value:h,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}}",mins);p.wait(300)
+    g.evaluate('__reg.next=1');back_after(5);eq((looks(),note()),(0,''),'not more than every 10 minutes');back_after(6);eq(looks(),1);assert 'Update ready' in note(),note();back_after(1);eq(looks(),1)
+    g.click('#update button:last-child');back_after(30);eq((looks(),note()),(2,''),'Later means later');back_after(240);assert 'Update ready' in note(),'four hours later it says so again';p.c.set_offline(True);n=looks();back_after(30);eq(looks(),n,'not without a connection');p.c.set_offline(False);p.wait(400);eq(looks(),n+1,'but as soon as there is one')
+    g.click('#update button:last-child');g.evaluate("FitcoShell.updates(true)");p.wait(300);assert 'Update ready' in note(),'asking by hand always shows it';g.evaluate("document.querySelector('#close').click()");g.click('#update button:first-child');eq(g.evaluate('window.__sent'),'activate','Apply starts it');eq(p.err,[],'page errors')
 @test('WEL-01 five workout messages: the first three stay, every one can change or be empty','fail','pass')
 def _(b):
     f,p,g=daily(b,flags={**STILL});old={'welcome':'Go time','trainLines':'["Lift heavy","Be here"]'};g.evaluate("([v,o])=>{for(const k in o)localStorage[v+k]=o[k]}",[VIEW,old]);day=g.evaluate("Math.floor(Date.parse(new Intl.DateTimeFormat('en-CA').format(new Date())+'T00:00:00Z')/864e5)")

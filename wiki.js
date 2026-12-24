@@ -93,7 +93,17 @@ window.FitWiki=(()=>{
    photos&&'For a progress photo, confirm the angle and date. Wait for Drive sync to finish before switching phones.',
    photos&&on('finishing')&&'To see the change, tap Compare dates in the Photos card and drag the line across the photo. Side by side shows both, with zoom.'
   ].filter(Boolean),[['cut','Open check-ins']]);
-  if(body&&on('askCoach')&&!on('essentialMode'))add('Progress','Ask the Coach',[
+  if(on('coachQuestions')&&!on('essentialMode')&&(body||food||fit))add('Progress','Ask the Coach',[
+   'Open More → Ask the Coach. Tap a question, or type your own.',
+   fit&&'Training: which lifts are stalled and what to do about each one, whether to change your workout, MEV and MRV, exercises for a muscle, your best sets and your last workout for a muscle.',
+   food&&'Food: average calories, protein, carbs or fat for 1 to 365 days, whether you hit your protein, and easy ways to get more.',
+   food&&fit&&'Both: whether to move carbs and fat for performance, and whether your calories and training volume go up and down together.',
+   body&&'Weight: your average, your pace, and when you may reach your goal.',
+   'It counts what is in your log, so missing days and sets change the answer. It suggests, and never changes your plan or targets.',
+   'It does not answer questions about pain, injuries, health conditions or medicines. Ask a doctor.',
+   on('coachWording')&&'If it does not understand you, it can ask Google Gemini which question you mean. It asks you first, and sends only the question you typed.'
+  ].filter(Boolean),[['ask','Ask the Coach']]);
+  else if(body&&on('askCoach')&&!on('essentialMode'))add('Progress','Ask the Coach',[
    'Open More → Ask the Coach and type a question, such as “What was my average weight over the last 60 days?” You can ask for 1 to 365 days, and add “in kg”.',
    'The answer comes from the weigh-ins on this phone. Days without one are left out, and you see how many days counted.',
    'It answers only this kind of question for now. Nothing you type is sent or saved.'
