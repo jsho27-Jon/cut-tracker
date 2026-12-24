@@ -156,3 +156,80 @@ html[data-one] :is(#close,.fx-x){position:sticky!important;top:0;z-index:3;backg
 html[data-one] a.action{display:flex;align-items:center;justify-content:center;flex:1;margin:.5rem 0;text-decoration:none;color:var(--one-text)!important;background:var(--one-soft)!important;border:1px solid var(--one-line)!important}
 html[data-one] .fc-ppl [role=tab][aria-selected=true]{background:color-mix(in srgb,var(--one-tone) 18%,var(--one-pane))!important;color:var(--one-tone)!important;border-color:var(--one-tone)!important}
 html[data-one] .phase-tags{align-items:center;gap:6px}html[data-one] .phase-tags>*{white-space:nowrap}html[data-one] .day-pills .badge{border:1px solid var(--one-line)!important;box-shadow:none!important}
+
+/* ---- 3.0.2: finishing touches (flag: finishing) and the workout bar (flag: workoutBar) ---- */
+@keyframes arrive{from{opacity:0;transform:translateY(8px)}}
+.arrive{animation:arrive .18s cubic-bezier(.2,.7,.3,1)}
+@media(prefers-reduced-motion:reduce){.arrive{animation:none}}
+html[data-one] #going{flex:none;display:flex;align-items:center;gap:12px;width:min(650px,95%);margin:4px auto 2px;padding:7px 14px;min-height:54px;border:1px solid var(--one-line);border-radius:18px;background:var(--one-pane);color:var(--one-text);text-align:left;font-family:var(--one-face)}
+html[data-one] #going[hidden]{display:none}
+#going svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--one-tone);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#going span{flex:1;min-width:0}
+#going b{display:block;font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#going small{display:block;font-size:14px;line-height:1.3;color:var(--one-sub)}
+#going i{flex:none;font-style:normal;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;padding:5px 10px;border-radius:10px;background:var(--one-soft)}
+#going i.up{background:var(--one-fill);color:var(--one-on)}
+#going u{flex:none;text-decoration:none;font-size:22px;line-height:1;color:var(--one-sub)}
+
+/* Workout: one even row of tools, and a menu that fits on one row */
+html[data-neat] #work-tools.even{gap:8px}
+html[data-neat] #work-tools.even .btn{flex:1 1 auto;min-width:0;padding:8px 6px;white-space:nowrap;text-align:center;font-size:14px!important;font-variant-numeric:tabular-nums}
+html[data-neat] #work-tools.even select{flex:1 0 100%}
+html[data-neat] #h-push{margin:-4px 0 8px;font-size:14px;font-weight:600;color:var(--one-text)}
+html[data-neat] #h-push:empty{display:none}
+html[data-neat] #list .compact-ex .compact-ex-menu:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;padding:10px}
+html[data-neat] #list .compact-ex .compact-ex-menu .btn{padding-inline:8px}
+html[data-neat] #list .compact-ex .compact-menu-pr{grid-column:1/-1;padding:0 2px 2px}
+html[data-neat] #list .compact-ex .compact-target .fx-guide.short{display:inline-flex;align-items:center;gap:6px;text-align:left;text-decoration:none;font-size:16px;font-weight:400;color:var(--one-text)}
+html[data-neat] #list .compact-ex :is(.fx-guide.short,.compact-last) span{color:var(--one-sub)}
+html[data-neat] #list .compact-ex .fx-guide.short svg{flex:none;color:var(--one-tone)}
+html[data-neat] #list .compact-ex .compact-last{font-size:14px;color:var(--one-text)}
+html[data-neat] #list .compact-ex .compact-tools .btn{flex:none;padding-inline:14px;font-size:14px!important}
+html[data-neat] #post-session:not([hidden]){margin-bottom:8px}
+html[data-neat] #list .compact-ex .compact-notes summary{padding-inline:14px;background:var(--one-soft);border:1px solid var(--one-line);border-radius:12px;font:700 14px/1.25 var(--one-face)}
+
+/* Reps left: five taps */
+html[data-neat] .taps .fx-left select{display:none}
+html[data-neat] .taps .fx-left{padding-bottom:2px}
+html[data-neat] .left-taps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding-bottom:8px}
+html[data-neat] .left-taps button{min-height:44px;border:1px solid var(--one-line);border-radius:12px;background:var(--one-soft);color:var(--one-text);font:700 16px/1 var(--one-face)}
+html[data-neat] .left-taps button[aria-pressed=true]{background:color-mix(in srgb,var(--one-tone) 22%,var(--one-pane));border-color:var(--one-tone);color:var(--one-tone)}
+
+@media(max-width:359px){html[data-neat] #home strong{font-size:18px!important}}
+
+/* Food: one row of ways to add, and the meal in the title */
+html[data-neat] .tiles{display:flex;gap:8px;margin:12px 0}
+html[data-neat] .tile{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:4px;min-height:62px;padding:8px 2px;border:1px solid var(--one-line);border-radius:14px;background:var(--one-soft);color:var(--one-text);font:600 12px/1.2 var(--one-face);text-align:center;cursor:pointer}
+html[data-neat] .tile svg{width:24px;height:24px;fill:none;stroke:var(--one-tone);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html[data-neat] .sheet-head #addMeal{field-sizing:content;width:auto!important;min-height:44px;padding:0 26px 0 2px!important;margin:-10px 0;border:0!important;border-radius:0!important;background:no-repeat right 4px center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238aa0b8' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E")!important;-webkit-appearance:none;appearance:none;color:var(--one-tone)!important;font:inherit!important;font-size:inherit!important}
+html[data-neat] .sheet-head #addMeal option{color:#10243a;background:#fff}
+html[data-neat] .row.wrap.day-pills{gap:6px}
+html[data-neat] .day-pills .badge{font-size:14px;padding:4px 10px}
+html[data-neat] .day-pills.tight .badge{font-size:12px;padding:4px 5px}
+
+/* Progress: a button where the empty box was, and one photo over the other */
+html[data-neat] .hero-grid .add-waist{border:1px dashed var(--one-tone);border-radius:16px;padding:10px 12px;background:none;color:inherit;font:inherit;text-align:left}
+html[data-neat] .add-waist b{color:var(--one-tone)}
+html[data-neat] .cmp-bar{display:flex;gap:8px}html[data-neat] .cmp-bar select{flex:1;min-width:0}html[data-neat] .cmp-bar .btn{flex:none}
+html[data-neat] .cmp{--at:50%;--zoom:1;position:relative;aspect-ratio:3/4;max-height:max(240px,calc(100vh - 320px));margin:12px auto 0;overflow:hidden;border-radius:16px;background:var(--one-soft)}
+html[data-neat] .cmp>div{position:absolute;inset:0;overflow:hidden}
+html[data-neat] .cmp img{display:block;width:100%;height:100%;object-fit:cover}html[data-neat] .cmp img:not([src]){visibility:hidden}
+html[data-neat] .cmp>.after{clip-path:inset(0 0 0 var(--at))}
+html[data-neat] .cmp small{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:99px;background:#0b1626d9;color:#fff;font-size:14px}
+html[data-neat] .cmp .after small{left:auto;right:10px}html[data-neat] .cmp small:empty{display:none}
+html[data-neat] .cmp i{position:absolute;top:0;bottom:0;left:var(--at);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 6px #0009;pointer-events:none}
+html[data-neat] .cmp i:after{content:'‹ ›';position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px;display:grid;place-items:center;border-radius:50%;background:#fff;color:#14202f;font:700 18px/1 var(--one-face);box-shadow:0 1px 8px #0008}
+/* the thumb is as wide as the round handle and as tall as the photo, and the track runs half a thumb past each side, so the thumb stays on the line */
+html[data-neat] .cmp input{-webkit-appearance:none;appearance:none;position:absolute;top:0;left:-22px;width:calc(100% + 44px);height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+html[data-neat] .cmp input::-webkit-slider-runnable-track{height:100%}
+html[data-neat] .cmp input::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:100%}
+html[data-neat] .cmp input::-moz-range-thumb{width:44px;height:100%}
+html[data-neat] .cmp:focus-within{outline:3px solid var(--one-tone);outline-offset:2px}
+html[data-neat] .cmp.side{display:grid;grid-template-columns:1fr 1fr;gap:8px;aspect-ratio:auto;max-height:none;overflow:visible;border-radius:0;background:none;outline:0}
+html[data-neat] .cmp.side>div{position:relative;aspect-ratio:3/4;border-radius:14px;background:var(--one-soft);clip-path:none}
+html[data-neat] .cmp.side img{transform:scale(var(--zoom))}html[data-neat] .cmp.side>:is(i,input){display:none}
+html[data-neat] .cmp-zoom{display:block;margin-top:12px}html[data-neat] .cmp-zoom[hidden]{display:none}html[data-neat] .cmp-zoom input{width:100%;min-height:44px}
+html[data-neat] [data-customize]{display:block;margin:16px auto 8px}html[data-neat] .fc-edit [data-customize]{display:none}
+html[data-neat] .fc-bar{background:var(--one-pane);color:var(--one-text);border:1px solid var(--one-tone);font-family:var(--one-face)}
+html[data-neat] .fc-bar button{border:1px solid var(--one-line);background:var(--one-soft);color:var(--one-text)}html[data-neat] .fc-bar .fc-save{border-color:transparent;background:var(--one-fill);color:var(--one-on)}
+html[data-neat] .fc-rail i{background:var(--one-fill)}

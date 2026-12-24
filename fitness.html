@@ -208,7 +208,7 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
 </style>
 <header class="top">
   <button class="menu" id="menu" type="button" aria-label="Menu (The Fit Company logo)" aria-expanded="false" aria-controls="drawer"><img src="icon-192.png?v=8a1" alt=""></button>
-  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">FitCo. Fitness</span></span></a>
+  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">Workouts</span></span></a>
   <div class="pills"><button id="sync" class="pill" type="button">Loading…</button><span id="gs" class="pill" hidden></span></div>
   <nav class="drawer" id="drawer" aria-label="Sections" hidden>
     <button data-tab="workout" aria-current="page">Workout</button>
@@ -262,6 +262,7 @@ a.brand img{width:34px;height:34px;border-radius:50%;flex:none;background:#fff}
       <div class="eyebrow" id="h-eye">Block 1 · Cycle 1 · Week 1</div>
       <h1 id="h-title">Chest &amp; Back</h1>
       <p id="h-line"></p>
+      <p id="h-push" class="effort"></p>
       <span class="tag" id="h-tag">Build week</span>
       <div class="stats">
         <span><b id="h-sets">0 / 0</b>sets logged</span>
@@ -478,8 +479,8 @@ tbody tr.sel{background:rgba(61,139,255,.16)}tbody tr[data-pick]{cursor:pointer}
     </div>
     <div class="acts"><button class="btn" id="cards-reset" type="button">Reset card layout</button><button class="btn admin-only" id="qa-run" type="button">Run checks</button></div>
     <p class="mute admin-only" style="margin:6px 0 0;font-size:var(--t13,13px)">Run checks tests every feature on a safe copy (your data and Sheet aren't touched), then restarts the app. Only you see this.</p>
-    <details style="margin-top:10px"><summary>Greeting wording</summary><div class="grid4" style="margin-top:8px"><label class="fld">3–7 am<input class="" data-greet="0" maxlength="40"></label><label class="fld">7 am–noon<input class="" data-greet="1" maxlength="40"></label><label class="fld">Noon–5 pm<input class="" data-greet="2" maxlength="40"></label><label class="fld">5–10 pm<input class="" data-greet="3" maxlength="40"></label><label class="fld">10 pm–3 am<input class="" data-greet="4" maxlength="40"></label></div><p class="mute" style="margin:6px 0 0;font-size:var(--t13,13px)">Shared by both apps. Clear a box to go back to the original wording.</p></details>
-    <p class="mute" style="margin:8px 0 0;font-size:var(--t13,13px)"><span class="old-prefs">Appearance, your name and the greetings apply to both apps on this phone.</span><span data-flag="restTimer"> The rest timer starts when you enter reps for a set and buzzes when it's time to go; it skips the gap before a drop set.</span><span data-flag="setChecks"> Set check marks: one tap fills in a set's weight and reps, starts the rest timer and moves to the next set.</span><span data-flag="setCounter"> The −/+ buttons appear under the set you're editing.</span> These are off until you turn them on.</p>
+    <details style="margin-top:10px"><summary>Greeting wording</summary><div class="grid4" style="margin-top:8px"><label class="fld">3–7 am<input class="" data-greet="0" maxlength="40"></label><label class="fld">7 am–noon<input class="" data-greet="1" maxlength="40"></label><label class="fld">Noon–5 pm<input class="" data-greet="2" maxlength="40"></label><label class="fld">5–10 pm<input class="" data-greet="3" maxlength="40"></label><label class="fld">10 pm–3 am<input class="" data-greet="4" maxlength="40"></label></div><p class="mute" style="margin:6px 0 0;font-size:var(--t13,13px)">Clear a box to go back to the original wording.</p></details>
+    <p class="mute" style="margin:8px 0 0;font-size:var(--t13,13px)"><span class="old-prefs">Appearance, your name and the greetings apply to this phone.</span><span data-flag="restTimer"> The rest timer starts when you enter reps for a set and buzzes when it's time to go; it skips the gap before a drop set.</span><span data-flag="setChecks"> Set check marks: one tap fills in a set's weight and reps, starts the rest timer and moves to the next set.</span><span data-flag="setCounter"> The −/+ buttons appear under the set you're editing.</span> These are off until you turn them on.</p>
     <div class="msg" id="ap-msg"></div>
   </div>
   <div class="panel">
@@ -1072,6 +1073,11 @@ function effortText(e){
   if(n)return 'Stop '+n+' rep'+(n===1?'':'s')+' short';
   return 'Go until no clean reps are left'+(/bench|squat|overhead press|incline barbell/i.test(e.name)&&!/machine|smith|cable|dumbbell|\bdb\b/i.test(e.name)?'. Use safeties or a spotter':'');
 }
+/* How hard to push this week, said once at the top instead of on every exercise. */
+function weekCue(){
+  const said=new Set(dayExercises().map(effortText).filter(Boolean).map(t=>t.split('. ')[0]));
+  return said.size===1?[...said][0]+(isEasy()?'':' this week'):'';
+}
 /* New programs do about half their sets in the easy week. Programs made before this keep their sets. */
 const easyHalf=(wk=state.week)=>wk===DELOAD()&&settings.vp.easyHalf===1;
 const normSettings=x=>({goal:{...DEF_SET.goal,...((x||{}).goal||{})},vp:{...DEF_SET.vp,...((x||{}).vp||{})},spec:{...DEF_SET.spec,...((x||{}).spec||{})}});
@@ -1391,9 +1397,26 @@ function clockSavedPanel(s){
     (running||ymd(+s.ts)===clockDay()?'<button type="button" class="btn" data-clock-session="'+esc(id)+'"'+(!running&&state.run?' disabled':'')+'>'+(running?'Save extra time':'Resume workout timer')+'</button>':'')+
     (running?' <button type="button" class="btn" data-clock-session="'+esc(id)+'" data-clock-cancel>Cancel extra time</button>':'')+'</div>';
 }
+/* The workout timer as one button: start, the running time, or resume. Tapping a running timer asks before the time is dropped. */
+function paintClockButton(){
+  const b=$('#fx-clock');if(!b)return;
+  b.hidden=!clockAllowed()||!!fitDates?.browsing()||!PG[view]?.ex.length;if(b.hidden)return;
+  const s=clockRead(clockBook(),clockScope()),mine=s.run?.target===clockTarget(),paused=s.paused?.[clockTarget()];
+  const time=mine?clock.label(clock.elapsed(s.run,Date.now())):Number.isSafeInteger(paused)?clock.label(paused):'';
+  const text=mine?time:s.run?'Timer in use':time?'Resume '+time:'Start timer';
+  if(b.textContent!==text)b.textContent=text;
+  b.setAttribute('aria-pressed',String(mine));b.setAttribute('aria-label',mine?'Workout timer, '+time+'. Tap to cancel it':s.run?'The timer is running for another workout. Tap to cancel it':text.replace('timer','workout timer'));
+}
+async function clockTap(){
+  const s=clockRead(clockBook(),clockScope());
+  if(!s.run)return workoutClockAction($('#start-workout-clock'));
+  const time=clock.label(clock.elapsed(s.run,Date.now()));
+  if(await FitcoExtras.ask('Cancel the timer?',(s.run.target===clockTarget()?'It has run for '+time+'.':'It is running for another workout, at '+time+'.')+' That time is not saved. The timer stops by itself when you finish the workout.','Cancel the timer',true))workoutClockAction($('#cancel-workout-clock'));
+}
 function paintWorkoutClock(){
+  paintClockButton();
   const box=$('#workout-clock'),btn=$('#start-workout-clock'),out=$('#workout-clock-elapsed');
-  box.hidden=!clockAllowed()||fitDates?.browsing()||!PG[view]?.ex.length;
+  box.hidden=neat()||!clockAllowed()||fitDates?.browsing()||!PG[view]?.ex.length;
   if(!clockAllowed())return;
   const state=clockRead(clockBook(),clockScope()),target=clockTarget(),now=Date.now();
   const active=!!state.run,running=active&&state.run.target===target;
@@ -1489,6 +1512,7 @@ function renderHero(){
   $('#h-title').textContent=d.name;
   const tg=$('#h-tag');tg.textContent=isEasy()?(meta().template==='w531'?'Deload week':'Easy week'):'Build week';tg.className='tag'+(isEasy()?' easy':'');
   $('#h-line').textContent=`Week ${state.week} of ${WEEKS()} · ${tg.textContent} · about ${estMin(d)} min`;
+  $('#h-push').textContent=neat()?weekCue():'';
   $('#h-ex').textContent=d.ex.length;$('#h-min').textContent=`≈${estMin(d)} / ${d.mins}`;
   $('#chips').innerHTML=view!==state.dayIdx?`<button class="btn" data-day="${state.dayIdx}">↩ Back to next workout</button>`:'';$('#chips').hidden=view===state.dayIdx;
   const cue=$('#cue');cue.className='cue'+(blockDone()?' alert':'');queueMicrotask(()=>{cue.hidden=!cue.textContent.trim()});
@@ -1510,6 +1534,7 @@ function lastLiftSlots(){
   }
   return slots;
 }
+const INFO='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>';
 function rowHTML(e,k,i,last){
   const v=(dd()[e.id]||{})[k+i]||{},tw=k==='m'?targetW(e,i):null;
   const tap=checksOn();
@@ -1527,9 +1552,11 @@ function rowHTML(e,k,i,last){
   <input inputmode="numeric" aria-label="${al} reps" data-ex="${e.id}" data-k="${k}" data-i="${i}" data-f="r" placeholder="${rp}" value="${esc(v.r??'')}">
   ${tap?`<button type="button" class="fx-commit" data-done="${esc(e.id)}" data-kind="${k}" data-slot="${i}" aria-pressed="${!!v.checked}" aria-label="Complete ${al}">✓</button>`:`<span class="dot${v.r?' on':''}" data-dot="${e.id}-${k}${i}"></span>`}</div>`;
 }
+/* The finishing touches (flag: finishing): Fill and Clear share one button on the card, so the menu fits on one row. */
+function neat(){return fitOpt('finishing')}
 function exerciseActions(e,n){
-  return `<button type="button" class="btn" data-empty="${n}">Fill empty weights</button>
-    <button type="button" class="btn ghost" data-clear-ex="${n}">Clear unsaved entries</button>
+  return `${neat()?'':`<button type="button" class="btn" data-empty="${n}">Fill empty weights</button>
+    <button type="button" class="btn ghost" data-clear-ex="${n}">Clear unsaved entries</button>`}
     ${FitcoFlags.on('daySwap')||e.original?`<button type="button" class="btn ghost" data-today-swap="${n}">${e.original?'Restore exercise':'Swap today'}</button>`:''}
     <button type="button" class="btn ghost" data-lift-history="${n}" aria-label="History for ${esc(e.name)}">History</button>`;
 }
@@ -1549,8 +1576,8 @@ function compactExerciseCard(e,n,{tgt,last,pr,sp,previous,rows,note}){
     <div class="compact-menu-pr">PR · ${pr?`${fmt(pr.w)} × ${pr.r}`:'No record yet'}</div>${exerciseActions(e,n)}
     </div></div>
     <div class="compact-target">
-    <button type="button" class="fx-guide" data-guide="${n}">Target: ${tgt}</button>
-    <span class="compact-last">Last: ${esc(compactLast(previous,last))}</span>
+    ${neat()?`<button type="button" class="fx-guide short" data-guide="${n}"><span>Target</span> ${tgt} ${INFO}</button>`:`<button type="button" class="fx-guide" data-guide="${n}">Target: ${tgt}</button>`}
+    <span class="compact-last">${neat()?'<span>Last</span> ':'Last: '}${esc(compactLast(previous,last))}</span>
     </div>
     ${modelCheckin(e)}
     ${fitOpt('inlineExerciseFeedback')&&feedbackLift(e)?recoveryField(e,n,true):''}
@@ -1560,6 +1587,7 @@ function compactExerciseCard(e,n,{tgt,last,pr,sp,previous,rows,note}){
     ${fitOpt('inlineExerciseFeedback')&&feedbackLift(e)?inlineFeedbackMarkup(e,n):''}
     ${e.original||modelLift(e)||feedbackTarget(e)||!fitOpt('quietWorkout')?`<div class="note">${e.original?'Today only. Replaces '+esc(e.original.name)+'. Your program targets stay the same.':esc(note)}</div>`:''}
     <div class="compact-tools">
+    ${neat()?`<button type="button" class="btn" data-fill-clear="${n}"></button>`:''}
     ${automatic()&&feedbackLift(e)&&!fitOpt('inlineExerciseFeedback')&&!fitOpt('groupCheckin')?recoveryField(e,n,true):''}
     <details class="compact-notes"><summary>Notes <span data-note-dot aria-label="Note present"${hasNotes?'':' hidden'}></span></summary><div class="nbox"><label for="n-${e.id}">Exercise notes <span data-ns="${e.id}"></span></label><textarea id="n-${e.id}" data-note="${e.id}" placeholder="Seat height, grip, how it felt…">${esc(notes[e.id]||'')}</textarea></div></details>
     <span data-compact-undo role="status"></span>
@@ -1572,7 +1600,7 @@ function renderList(){
   $('#list').innerHTML=dayExercises().map((e,n)=>{
     const t=state.targets[e.id],tw=targetW(e,0),last=state.last[e.id],pr=PR[e.id],sp=specAdd(e);
     const lo=repLo(e),hi=repHi(e),wl=isWave(e)?`${WAVE_NAMES[waveSlot(e)]} day · `:'';
-    const m=modelLift(e),push=effortText(e),tgt=(m?`<b>${m.w==null?'Pick a weight':e.bw&&!m.w?'Bodyweight':fmt(m.w)+' lb'} × ${m.w==null&&m.role!=='speed'?e.lo+'–'+e.hi:m.reps.every(r=>r===m.reps[0])?m.reps[0]:m.reps.join(', ')}</b> · ${effort(m)}`:is531(e)?(t&&t.tm?`<b>TM ${fmt(t.tm)} · ${[0,1,2].map(i=>fmt(targetW(e,i))).join(' / ')} lb</b>`:'<b>Training max not set yet</b>'):tw!=null?`<b>${wl}${isTop(e)?'top ':''}${fmt(tw)} lb × ${lo}–${hi}</b>`:`<b>${wl}Pick a weight × ${lo}–${hi}</b>`)+(push?` · <span class="effort">${push}</span>`:'');
+    const m=modelLift(e),push=effortText(e),tgt=(m?`<b>${m.w==null?'Pick a weight':e.bw&&!m.w?'Bodyweight':fmt(m.w)+' lb'} × ${m.w==null&&m.role!=='speed'?e.lo+'–'+e.hi:m.reps.every(r=>r===m.reps[0])?m.reps[0]:m.reps.join(', ')}</b>${neat()?'':` · ${effort(m)}`}`:is531(e)?(t&&t.tm?`<b>TM ${fmt(t.tm)} · ${[0,1,2].map(i=>fmt(targetW(e,i))).join(' / ')} lb</b>`:'<b>Training max not set yet</b>'):tw!=null?`<b>${wl}${isTop(e)?'top ':''}${fmt(tw)} lb × ${lo}–${hi}</b>`:`<b>${wl}Pick a weight × ${lo}–${hi}</b>`)+(push&&!neat()?` · <span class="effort">${push}</span>`:'');
     const previous=slots.get(e.id)?.rows;
     let rows='';for(let i=0;i<setsFor(e);i++)rows+=rowHTML(e,'m',i,previous?.['m'+i]);
     if(e.drops)rows+='<div class="compact-drops">Drop sets</div>';
@@ -1582,6 +1610,30 @@ function renderList(){
   }).join('');
   showWorkTools();
   if(fitOpt('inlineExerciseFeedback'))updateInlineFeedback();
+  if(neat())paintFills();
+}
+/* First tap fills in the weights, the next one clears the exercise. Reps stay yours to enter. */
+function fillState(e){
+  const x=dd()[e.id]||{},has=v=>String(v??'').trim()!=='',main=Array.from({length:setsFor(e)},(_,i)=>has(x['m'+i]?.w));
+  if(main.every(Boolean))return 'clear';
+  if(Array.from(main,(_,i)=>targetW(e,i)).some(w=>w!=null)||main.some(Boolean)&&!is531(e)&&!isTop(e))return 'fill';
+  return Object.values(x).some(v=>has(v?.w)||has(v?.r))?'clear':'none';
+}
+function paintFills(){
+  const list=dayExercises();
+  for(const b of document.querySelectorAll('[data-fill-clear]')){
+    const e=list[+b.dataset.fillClear];if(!e)continue;
+    const now=fillState(e),text=now==='clear'?'Clear':'Fill weights';
+    if(b.textContent!==text)b.textContent=text;
+    b.disabled=now==='none';b.dataset.now=now;b.setAttribute('aria-label',text+(now==='clear'?' the entries for ':' for ')+e.name);
+  }
+}
+let filledAt=0;
+function fillOrClear(i){
+  const e=dayExercises()[i];if(!e||saving)return;
+  if(fillState(e)==='clear'){if(Date.now()-filledAt>700)clearExercise(i);return}   // a double tap must not undo itself
+  fillWeights(e,true);filledAt=Date.now();
+  document.querySelector('[data-fill-clear="'+i+'"]')?.focus({preventScroll:true});
 }
 function clearExercise(i){
   const e=dayExercises()[i],day=dd();
@@ -1593,7 +1645,7 @@ function clearExercise(i){
   if(feedback!==undefined)delete day._feedback[e.id];
   if(!saveDraft()){day[e.id]=previous;if(feedback!==undefined)day._feedback[e.id]=feedback;return}
   renderList();updateCount();
-  const control=document.querySelector('[data-clear-ex="'+i+'"]');
+  const control=document.querySelector('[data-clear-ex="'+i+'"],[data-fill-clear="'+i+'"]');
   const compactUndo=control?.closest('article')?.querySelector('[data-compact-undo]');
   const area=compactUndo||control?.parentNode;
   if(!area)return;
@@ -1653,6 +1705,7 @@ function updateCount(tot){
   const p=tot?Math.min(1,n/tot):0;$('#ring').setAttribute('stroke-dashoffset',String(289*(1-p)));$('#pct').textContent=Math.round(p*100)+'%';$('#h-bar i').style.width=p*100+'%';
   $('#s-count').textContent=`${n} of ${tot} sets entered`;
   $('#save').disabled=!n||saving||mode==='connecting';
+  if(neat())paintFills();
   if(!saving&&!syncing)$('#s-msg').textContent=mode==='connecting'?'Loading your log…':(n?`Finish to save ${d.name}`:'Enter reps to log a set');
   if(fitOpt('inlineExerciseFeedback'))updateInlineFeedback();
 }
@@ -2008,11 +2061,11 @@ let flagsAt=0;
 function flagsRefresh(force){const t=FA.token();if(!t||(!force&&Date.now()-flagsAt<30*60000))return;flagsAt=Date.now();return FitcoFlags.refresh(t,{app:'fitness',sheet:(()=>{try{return localStorage.getItem('fitco-sheet-url')||''}catch(e){return ''}})()||(syncCfg.url!==CFG.sheetUrl?syncCfg.url:'')})}
 FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetup(false),sheetId:()=>sheetId(ownSheetTfc()),existing:()=>sessions.length>0,
   tour:[['Your next workout','This is today’s plan. Each exercise shows today’s target weight and reps.'],
-    ['Log as you go','Type the weight and reps for each set. The rest timer starts on its own. Tap Save workout when you’re done; the next targets are worked out for you.'],
-    ['Watch your progress','History & PRs shows every workout, your personal records and weekly sets per muscle.']],
+    ['Log as you go','Type the weight and reps for each set. The rest timer starts on its own. Tap Finish workout when you’re done; the next targets are worked out for you.'],
+    ['Watch your progress','Workout history shows every workout and your records. Progress shows your trends.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Workout settings › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'3.0.1.20261223':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>(ls.get('cpb-sync')||{}).url||'';
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -2022,7 +2075,7 @@ function renderAdminSync(){
   renderCoach();
   $('#g-url').value=syncCfg.url||'';
   $('#g-signin').textContent=signedIn()?'Signed in ✓':'Sign in with Google';
-  const gv=$('#g-ver');if(gv)gv.textContent=`App version ${self.TFC_VERSION||'?'} · sign-in: ${FA.mode==='broker'?'FitCo sign-in server':'Google pop-up (1 hour)'}${FA.lastError()==='expired'?' · Google ended the last sign-in (weekly in Testing mode)':''}`;
+  const gv=$('#g-ver');if(gv)gv.textContent=`App version ${self.TFC_VERSION||'?'} · sign-in: ${FA.mode==='broker'?'stays signed in (about a week)':'Google window (1 hour)'}${FA.lastError()==='expired'?' · Google ended the last sign-in (weekly in Testing mode)':''}`;
   $('#g-msg').textContent=(queue.length?`${queue.length} change${queue.length>1?'s':''} saved on this phone, waiting to upload${signedIn()?'':' (sign in to upload)'}. `:'')+(syncCfg.lastAt?`Last upload ${FitDay.time(syncCfg.lastAt)}.`:'Nothing uploaded yet.')+(syncCfg.msg?' '+syncCfg.msg:'');
 }
 // Wizard choices are transient. Only the existing Save progression action writes settings.
@@ -2325,7 +2378,7 @@ function authMsg(e){const t=(e&&(e.type||e.error||e.code))||'';
 function signIn(){
   if(!CFG.clientId||/PASTE/.test(CFG.clientId))return Promise.reject({type:'noclient'});
   if(!persistEdits())return Promise.reject({type:'storage',message:'Save failed. Free space and retry.'});
-  if(FA.mode==='broker'){setSync('Opening Google…','');FA.signIn();return new Promise(()=>{})}   /* leaves the page; comes back signed in */
+  if(FA.mode==='broker')setSync('Opening Google…','');   /* leaves the page; comes back signed in */
   return FA.signIn().then(t=>{ls.set('tfc-hint',1);FitcoExtras.activity('Signed in');pill();return t}).catch(e=>Promise.reject({type:e.code||'signin',message:e.message}));
 }
 function signOut(){FA.signOut();FitcoFlags.signedOut();ls.set('tfc-hint',0);pill();renderAdminSync();$('#g-msg').textContent='Signed out. Your data stays in the sheet and on this phone.'}
@@ -2834,9 +2887,9 @@ document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='su-tpl'){customBuilder('su');return}
   if(t.id==='pg-tpl'){renderAdminProgs();return}
   if(t.id==='a-day'){const n={...state,dayIdx:+t.value};putState(n).then(()=>{view=n.dayIdx;renderAll();renderAdminBlock();$('#a-msg1').textContent='Next workout set to '+PG[n.dayIdx].label+' · '+PG[n.dayIdx].name+'.'}).catch(()=>{$('#a-msg1').textContent='Couldn’t save. Try again.'});return}
-  if(t.id==='g-name'){nameSet(t.value);t.value=nameGet();$('#ap-msg').textContent='Name saved for both apps.';return}
+  if(t.id==='g-name'){nameSet(t.value);t.value=nameGet();$('#ap-msg').textContent='Name saved.';return}
   if(t.dataset&&t.dataset.greet!=null){greetSet(+t.dataset.greet,t.value);t.value=greetGet()[+t.dataset.greet];$('#ap-msg').textContent='Greeting saved.';return}
-  if(t.id==='ap-theme'){setTheme(t.value);$('#ap-msg').textContent='Appearance saved for both apps on this phone.';return}
+  if(t.id==='ap-theme'){setTheme(t.value);$('#ap-msg').textContent='Appearance saved on this phone.';return}
   if(t.id==='pf-touch'&&navigator.vibrate){
     const next={...setTools,touch:+t.value};
     if(ls.set('tfc-set-tools',next)){setTools=next;$('#ap-msg').textContent='Set feedback saved.'}
@@ -2910,7 +2963,7 @@ document.addEventListener('click',async ev=>{
   if(b.id==='rest-x'){rest=null;tickRest();return}
   if(b.id==='sp-save'){const p=readSpec();if(p.on&&!p.muscles.length){$('#sp-msg').textContent='Pick at least one muscle.';return}try{await putSettings({...settings,spec:p});renderAll();renderAdmin();$('#sp-msg').textContent=p.on?`Specialization saved: ${p.muscles.join(' and ')}, +${p.add} set${p.add>1?'s':''} per exercise.`:'Specialization off.'}catch(e){$('#sp-msg').textContent='Couldn’t save. Try again.'}return}
   if(b.dataset.day){view=+b.dataset.day;renderHero();renderList();return}
-  if(b.id==='qa-run'){FitcoQA.run('FitCo. Fitness',self.TFC_VERSION);return}
+  if(b.id==='qa-run'){FitcoQA.run('Workouts',self.TFC_VERSION);return}
   if(b.id==='fx-help'){FitcoExtras.help();return}if(b.id==='fx-report'){FitcoExtras.report();return}if(b.id==='fx-new'){FitcoExtras.whatsNew(true);return}if(b.id==='fx-tour'){FitcoExtras.tour(true);return}if(b.id==='fx-leave'){FitcoExtras.leave();return}
   if(b.id==='fx-invite'){if(!signedIn()){say('Sign in first.','warn');return}FitcoExtras.inviteForm();return}
   if(b.id==='fx-log'){if(!signedIn()){say('Sign in first.','warn');return}FitcoExtras.renderLogs($('#fx-logbox'));return}
@@ -3066,7 +3119,9 @@ function showWorkTools(){
   const nav=$('#work-tools');
   nav.innerHTML=(fitOpt('focusMode')?`<button class="btn" id="fx-focus" aria-pressed="${focus}">${focus?'Show all':'Focus mode'}</button>`:'')+
     (fitOpt('restTimer')&&navigator.wakeLock?`<button class="btn" id="fx-awake" aria-pressed="${!!awakeLock}">${awakeLock?'Screen awake':'Keep awake'}</button>`:'')+
+    (neat()&&clockAllowed()?'<button class="btn" id="fx-clock" aria-pressed="false">Start timer</button>':'')+
     (focus?`<select id="fx-ex-select" aria-label="Go to exercise">${items.map((e,i)=>`<option value="${i}" ${i===focusAt?'selected':''}>${i+1}. ${esc(e.name)} (${rowProgress(e)}/${setsFor(e)+e.drops})</option>`).join('')}</select>`:'');
+  nav.classList.toggle('even',neat());paintClockButton();
   document.querySelectorAll('#list article').forEach((a,i)=>{a.hidden=focus&&focusAt!==i});
   markNextSet();
   const card=[...document.querySelectorAll('#list article')].find(a=>!a.hidden);
@@ -3199,7 +3254,7 @@ function showGuide(i){
     (isWave(e)?WAVE_NAMES[waveSlot(e)]+' day. Each wave has a separate weight. ':'')+
       'Hit '+repHi(e)+' reps on all '+setsFor(e)+' main sets at one weight to add '+fmt(e.inc)+' lb next time.';
   const bonus=specAdd(e);
-  openModal('How your target works',`<h3>${esc(e.name)}</h3><p>${esc(rows.join(' · '))}</p><p>${managedLift(e)?'Adaptive · use the finish check-in to adjust the next build session. Scheduled set additions are paused.':esc(why)}</p>
+  openModal('How your target works',`<h3>${esc(e.name)}</h3><p>${esc(rows.join(' · '))}</p>${neat()&&effortText(e)?'<p><b>'+esc(effortText(e))+'.</b></p>':''}<p>${managedLift(e)?'Adaptive · use the finish check-in to adjust the next build session. Scheduled set additions are paused.':esc(why)}</p>
     ${isEasy()?'<p>Easy week. Targets stay unchanged.'+(is531(e)?'':' Weights use 85% of build targets when available.')+'</p>':''}
     ${bonus?'<p>Specialization added '+bonus+' set(s).</p>':''}
     ${e.drops?'<p>Each drop uses 75% of the prior relevant weight, rounded to 2.5 lb.</p>':''}
@@ -3337,7 +3392,8 @@ function groupMarkup(exercises){
       return '<section data-group><h3>'+esc(name)+'</h3>'+pick(name,GROUP_ASK[0],first[3]==null?'':String(first[3]))+pick(name,GROUP_ASK[1],first[1]==null||first[2]==null?'':first[1]+','+first[2])+
         list.map(([e,i])=>{
           const v=inlineAnswers(e),left=v[0]==null?plannedLeft():v[0];
-          return '<div data-feedback="'+i+'"><label class="fx-left"><span>'+esc(e.name)+'<small>Reps left on your last set</small></span><select>'+['0','1','2','3','4+'].map((t,n)=>'<option value="'+n+'" '+(left===n?'selected':'')+'>'+t+'</option>').join('')+'</select></label><span hidden>'+hidden(v[1])+hidden(v[2])+hidden(v[3])+'</span><p aria-live="polite"></p><label class="tog" hidden><input type="checkbox">Use this next build session</label></div>';
+          const taps=neat()?'<span class="left-taps" role="group" aria-label="'+esc('Reps left on your last set of '+e.name)+'">'+['0','1','2','3','4+'].map((t,n)=>'<button type="button" data-left="'+n+'" aria-pressed="'+(left===n)+'">'+t+'</button>').join('')+'</span>':'';
+          return '<div data-feedback="'+i+'"'+(taps?' class="taps"':'')+'><label class="fx-left"><span>'+esc(e.name)+'<small>Reps left on your last set</small></span><select>'+['0','1','2','3','4+'].map((t,n)=>'<option value="'+n+'" '+(left===n?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'+taps+'<span hidden>'+hidden(v[1])+hidden(v[2])+hidden(v[3])+'</span><p aria-live="polite"></p><label class="tog" hidden><input type="checkbox">Use this next build session</label></div>';
         }).join('')+'</section>';
     }).join('')+(automatic()?'':'<label class="tog" data-group-all><input type="checkbox">Use every suggestion next time</label>')+'</details>';
 }
@@ -3356,6 +3412,12 @@ function watchGroup(exercises,saved){
   };
   for(const area of document.querySelectorAll('#m-body [data-group]')){
     area.addEventListener('click',ev=>{
+      const n=ev.target.closest('[data-left]');
+      if(n){
+        const s=n.closest('[data-feedback]').querySelector('select');s.value=n.dataset.left;
+        for(const x of n.parentNode.children)x.setAttribute('aria-pressed',String(x===n));
+        s.dispatchEvent(new Event('change',{bubbles:true}));return;
+      }
       const b=ev.target.closest('[data-group-ask]');if(!b)return;
       const clear=b.getAttribute('aria-pressed')==='true',values=b.dataset.groupValue.split(','),at=b.dataset.groupAsk==='ready'?3:1;
       for(const x of area.querySelectorAll('[data-group-ask="'+b.dataset.groupAsk+'"]'))x.setAttribute('aria-pressed',String(x===b&&!clear));
@@ -3609,9 +3671,11 @@ document.addEventListener('click',ev=>{
   else if(b.id==='rest-less'&&rest){rest.end-=15000;tickRest()}
   else if(b.dataset.done&&checksOn())commitSet(b);
   else if(b.dataset.step&&counterOn())bumpSet(b);
+  else if(b.id==='fx-clock')clockTap();
   else if(b.dataset.guide!=null)showGuide(+b.dataset.guide);
   else if(b.dataset.liftHistory!=null)showLiftHistory(+b.dataset.liftHistory);
   else if(b.dataset.todaySwap!=null)daySwap(+b.dataset.todaySwap);
+  else if(b.dataset.fillClear!=null)fillOrClear(+b.dataset.fillClear);
   else if(b.dataset.clearEx!=null)clearExercise(+b.dataset.clearEx);
   else if(b.dataset.empty!=null)fillWeights(dayExercises()[+b.dataset.empty],true);
 });
@@ -3758,7 +3822,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
   /* ---- 1.5.9 ---- */
   const asUser=e=>{if(e)localStorage.setItem('fitco-me',JSON.stringify({email:e,name:'QA',admin:e===FitcoFlags.COACH}));else localStorage.removeItem('fitco-me');FitcoFlags.apply()};
   const shown=el=>!!el&&getComputedStyle(el).display!=='none'&&el.getClientRects().length>0;
-  A('Header','1.5.9','Header says FitCo. Fitness, without "by JBS"',({eq})=>eq(document.querySelector('.brand .bs').textContent,'FitCo. Fitness'));
+  A('Header','1.5.9','The header names this part of the app',({eq})=>eq(document.querySelector('.brand .bs').textContent,'Workouts'));
   A('Admin only','1.5.9','Everyone else: no Run checks, no Sheet settings, sign-in still there',async({assert})=>{asUser('beta@example.com');showTab('admin');renderAdmin();await wait();
     assert(!shown($('#qa-run')),'Run checks showing');assert(!shown($('#g-url')),'Sheet link showing');assert(!shown($('#g-import')),'Import showing');assert(!shown($('#fc-load')),'People showing');
     assert(shown($('#g-signin')),'Sign in hidden');assert(shown($('#g-msg'))||$('#g-msg').textContent==='','upload status hidden');assert(shown($('#u-coach')),'Your data hidden')});
@@ -3832,7 +3896,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'3.0.1.20261223'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'3.0.2.20261225'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));
@@ -3863,7 +3927,7 @@ if(window.FITCO_EMBED){
    const c=document.querySelector('#cutCards')||document.querySelector('#v-history');
    if(!c||!c.querySelector('[data-card]')||c.querySelector('[data-customize]')||!FitcoFlags.on('gestures'))return;
    const b=document.createElement('button');b.className='btn soft sm';b.dataset.customize='1';b.textContent='Customize cards';
-   b.onclick=()=>FitcoCards.startEdit(c,c.id==='cutCards'?'ct-progress':'tfc-history');c.prepend(b);
+   b.onclick=()=>FitcoCards.startEdit(c,c.id==='cutCards'?'ct-progress':'tfc-history');FitcoFlags.on('finishing')?c.append(b):c.prepend(b);
  }
  new MutationObserver(customize).observe(document.body,{childList:true,subtree:true});customize();
 }

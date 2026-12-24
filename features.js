@@ -29,7 +29,11 @@ progressionModels Volume Climb and Power + Size
 guidedProgressionV2 Guided progression setup
 approveProgram Save reviewed program as a new copy`,{def:false});
   group('app',`
-stillBackground Start with a still background`,{def:false,adminDefault:false});
+finishing Finishing touches
+workoutBar Workout bar on every screen`);
+  group('app',`
+stillBackground Start with a still background
+staySignedIn Stay signed in for a week`,{def:false,adminDefault:false});
   group('tracker',`
 signalDepth Expanded Signals
 signalRecovery Recovery patterns in Signals
@@ -83,6 +87,9 @@ window.FITCO_FLAG_HELP = Object.freeze({
   progressionModels: "Adds the Volume Climb and Power + Size progression models and their two programs. Turning it off returns lifts to standard progression at their last targets.",
   guidedProgressionV2: "Shows all four existing progression methods and a step-by-step unsaved settings review. No change to progression calculations.",
   groupCheckin: "Asks two questions per muscle at Finish instead of four per exercise. Reps left starts at the week's target and can be changed. Needs adaptive progression.",
+  finishing: "One Fill and Clear button on each exercise, the workout timer in the toolbar, shorter target lines, one row of food buttons, softer screen changes and each reminder only once. Off brings back the 3.0.1 layout.",
+  workoutBar: "Shows the sets you have done and the rest timer above the tabs while a workout is under way. Tap it to go back to the workout.",
+  staySignedIn: "Signs in through our own server, so a person signs in about once a week instead of every hour. The server keeps an encrypted Google key for them. Needs the sign-in server to be live. Off goes back to one hour.",
   stillBackground: "Shows a still picture instead of a moving background until the person chooses otherwise. Saves up to 1.4 MB on the first visit.",
   signalDepth: "Private beta for deeper weekly comparisons. Uses logged nutrition, repeated weighted lifts, main sets and retained recovery answers. Requires Signals and both modules. No billing or automatic plan changes.",
   signalRecovery: "Adds personal recovery patterns to Signals. Compares each person's own check-in answers with their weekly sets. Needs Signals and saved check-ins. Shows patterns only and never changes a program.",

@@ -39,7 +39,7 @@
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(`inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers focusMode quietWorkout daySwap recordTypes
+  const canPause = new Set(`finishing workoutBar inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers focusMode quietWorkout daySwap recordTypes
     plateauGuide setChecks setCounter workoutClock progressionModels guidedProgressionV2 approveProgram stillBackground signalDepth
     signalRecovery signalPreview essentialMode compactMacros resumeScans signalAdvice signals gestures glassUI sceneMotion
     personalReports csvReports pdfReports milestones mealMacros backgroundReads aiRouting foodIdeas guidedPhotos smartReminders`.split(/\s+/));
@@ -213,8 +213,8 @@
     const groups=['Access','Nutrition','Workouts','Progress','Shared tools','Reliability'];
     const category = f => {
       if (MODULES.includes(f.key) || f.key==='essentialMode' || f.key==='pauseEnhancements') return 'Access';
-      if (/^(workerControls|aiRouting|scanBudget)$/.test(f.key)) return 'Reliability';
-      if (/^(supportInbox|supportAlerts|gestures|glassUI|sceneMotion|stillBackground|smartReminders|reminders)$/.test(f.key)) return 'Shared tools';
+      if (/^(workerControls|aiRouting|scanBudget|staySignedIn)$/.test(f.key)) return 'Reliability';
+      if (/^(supportInbox|supportAlerts|gestures|glassUI|sceneMotion|stillBackground|finishing|workoutBar|smartReminders|reminders)$/.test(f.key)) return 'Shared tools';
       if (/^(signal\w*|signals|personalReports|csvReports|pdfReports|milestones|smartTargets|guidedPhotos)$/.test(f.key)) return 'Progress';
       if (f.app==='fitness') return 'Workouts';
       if (f.app==='tracker') return 'Nutrition';
@@ -223,8 +223,8 @@
     const TABS=[['Access','Access'],['Nutrition','Food'],['Workouts','Workout'],['Progress','Progress'],['Shared tools','Look & tools'],['Reliability','Admin & safety']];
       const az=(a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'});
       const mods=u=>[['nutrition','Food'],['weight','Weight'],['photos','Photos'],['workouts','Workouts']].filter(([k])=>activeModule(u,k)).map(([,l])=>l);
-      const ver=u=>['tracker','fitness'].map(a=>u.versions?.[a]?(a==='tracker'?'Tracker ':'Fitness ')+u.versions[a]:'').filter(Boolean).join(' · ')||'Version not reported yet';
-      const seen=u=>['tracker','fitness'].map(a=>u.apps?.[a]?(a==='tracker'?'Tracker ':'Fitness ')+when(u.apps[a]):'').filter(Boolean).join(' · ')||(u.last?'Last seen '+when(u.last):'Invited, not signed in yet');
+      const ver=u=>['tracker','fitness'].map(a=>u.versions?.[a]?(a==='tracker'?'Food ':'Workouts ')+u.versions[a]:'').filter(Boolean).join(' · ')||'Version not reported yet';
+      const seen=u=>['tracker','fitness'].map(a=>u.apps?.[a]?(a==='tracker'?'Food ':'Workouts ')+when(u.apps[a]):'').filter(Boolean).join(' · ')||(u.last?'Last seen '+when(u.last):'Invited, not signed in yet');
       const card=(u,i,open)=>{
         const link=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(u.sheet||'');
         return `<div class="pp-card"><div class="pp-top"><span class="nm">${esc(u.name||u.email)}</span>${supported(u)?'<span class="pp-badge">Admin</span>':''}<span class="pp-badge pp-rep" data-reports="${esc(u.email)}" hidden></span></div>

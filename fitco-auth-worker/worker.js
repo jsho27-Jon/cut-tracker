@@ -6,14 +6,16 @@
  * phone), and hands the apps a fresh 1-hour access token whenever they ask.
  *
  * Routes
- *   GET  /login?return=<app url>   → redirects to Google's consent screen
+ *   GET  /login?return=<app url>   → redirects to Google's consent screen. Writes nothing: what it needs later travels in the
+ *                                    encrypted `state`, so strangers opening this address cannot use up the free daily writes
  *   GET  /callback                 → Google sends the user back here; stores the refresh token,
  *                                    then returns to the app with a one-time #fitco_code=…
  *   POST /exchange { code, verifier } → { session, access_token, expires_in }. Only the browser that started the
  *                                    sign-in has the verifier, so a link opened on another device is useless.
  *   POST /token   (Authorization: Bearer <session>) → { access_token, expires_in }
  *   POST /logout  (Authorization: Bearer <session>) → revokes and forgets the refresh token
- *   GET  /health                   → "ok"
+ *   GET  /health                   → "ok" when the storage and both secrets are in place, else 503. The app asks this first and
+ *                                    uses the Google window when it does not get an "ok"
  *
  * Bindings (wrangler.toml): SESSIONS (KV), vars GOOGLE_CLIENT_ID, ALLOWED_ORIGIN, SCOPES
  * Secrets (wrangler secret put): GOOGLE_CLIENT_SECRET, ENC_KEY (32 random bytes, base64)
@@ -21,6 +23,7 @@
 const GOOGLE_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
 const GOOGLE_REVOKE = 'https://oauth2.googleapis.com/revoke';
+const STATE = 600;   // seconds to finish signing in at Google
 const DAY = 86400, IDLE = 45 * DAY, LONGEST = 180 * DAY;   // seconds: forget unused sessions, and never keep one longer than this
 
 export default {
@@ -28,7 +31,7 @@ export default {
     const url = new URL(req.url);
     try {
       if (req.method === 'OPTIONS') return cors(env, req, new Response(null, { status: 204 }));
-      if (url.pathname === '/health') return new Response('ok');
+      if (url.pathname === '/health') return cors(env, req, setUp(env) ? new Response('ok') : new Response('not set up', { status: 503 }));
       if (url.pathname === '/login' && req.method === 'GET') return login(req, env, url);
       if (url.pathname === '/callback' && req.method === 'GET') return callback(req, env, url);
       if (url.pathname === '/exchange' && req.method === 'POST') return cors(env, req, await exchange(req, env));
@@ -47,8 +50,7 @@ async function login(req, env, url) {
   if (!allowedReturn(env, ret)) return page('Sign-in link is not valid', 'This sign-in can only return to the FitCo apps.', 400);
   const challenge = url.searchParams.get('challenge') || '';
   if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) return page('Update the app', 'Close The Fit Company, open it again, and tap Sign in.', 400);
-  const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
-  await env.SESSIONS.put('st:' + state, JSON.stringify({ ret, challenge }), { expirationTtl: 600 });
+  const state = await encrypt(env, JSON.stringify({ for: 'login', ret, challenge, exp: Date.now() + STATE * 1000 }));
   const p = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
     redirect_uri: url.origin + '/callback',
@@ -66,9 +68,9 @@ async function login(req, env, url) {
 
 async function callback(req, env, url) {
   const state = url.searchParams.get('state') || '';
-  const saved = state && await env.SESSIONS.get('st:' + state, 'json');
-  if (!saved) return page('Sign-in expired', 'That sign-in took too long or was already used. Go back to the app and tap Sign in again.', 400);
-  await env.SESSIONS.delete('st:' + state);
+  let saved = null;
+  try { saved = JSON.parse(await decrypt(env, state)); } catch (e) { /* not ours, or changed on the way */ }
+  if (!saved || saved.for !== 'login' || !(Date.now() < saved.exp) || !allowedReturn(env, saved.ret)) return page('Sign-in expired', 'That sign-in took too long. Go back to the app and tap Sign in again.', 400);
   const back = (frag) => Response.redirect(saved.ret.split('#')[0] + '#' + new URLSearchParams(frag).toString(), 302);
   const gErr = url.searchParams.get('error');
   if (gErr) return back({ fitco_auth_error: gErr });
@@ -81,7 +83,8 @@ async function callback(req, env, url) {
   if (!r.ok || !t.refresh_token) return back({ fitco_auth_error: t.error || 'no_refresh_token' });
 
   const code = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  await env.SESSIONS.put('c:' + await sha256(code), JSON.stringify({ rt: await encrypt(env, t.refresh_token), at: await encrypt(env, t.access_token), exp: Date.now() + (Number(t.expires_in) || 3600) * 1000, scope: t.scope || '', challenge: saved.challenge }), { expirationTtl: 300 });
+  try { await env.SESSIONS.put('c:' + await sha256(code), JSON.stringify({ rt: await encrypt(env, t.refresh_token), at: await encrypt(env, t.access_token), exp: Date.now() + (Number(t.expires_in) || 3600) * 1000, scope: t.scope || '', challenge: saved.challenge }), { expirationTtl: 300 }); }
+  catch (e) { return back({ fitco_auth_error: 'server' }); }      // storage full for today: the app uses the Google window
   return back({ fitco_code: code });
 }
 
@@ -129,6 +132,7 @@ async function logout(req, env) {
 }
 
 /* ---------- helpers ---------- */
+function setUp(env) { return !!(env.SESSIONS && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.ENC_KEY && env.ALLOWED_ORIGIN); }
 async function session(req, env) {
   const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+([A-Za-z0-9_-]{20,})$/);
   if (!m) return null;
@@ -143,7 +147,7 @@ function originOk(env, req) { const o = req.headers.get('Origin'); return !o || 
 function cors(env, req, res) {
   const h = new Headers(res.headers);
   h.set('Access-Control-Allow-Origin', env.ALLOWED_ORIGIN);
-  h.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  h.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   h.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
   h.set('Access-Control-Max-Age', '86400');
   h.set('Cache-Control', 'no-store');
