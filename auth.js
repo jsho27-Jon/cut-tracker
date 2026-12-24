@@ -52,7 +52,7 @@
       const j = await res.json();
       set(K_SESSION, j.session); set(K_SINCE, Date.now()); set(K_HINT, 1);
       set(K_TOKEN, { t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 });
-      schedule(); emit();
+      lastError = null; schedule(); emit();
     })().catch((e) => { lastError = e.message; });
   })();
 
@@ -136,7 +136,7 @@
         callback: (r) => {
           if (r.error || !r.access_token) return reject(err(r.error || 'signin'));
           set(K_TOKEN, { t: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 });
-          set(K_HINT, 1); emit(); resolve(r.access_token);
+          set(K_HINT, 1); lastError = null; emit(); resolve(r.access_token);
         },
         error_callback: (e) => reject(err((e && e.type) || 'signin'))
       });

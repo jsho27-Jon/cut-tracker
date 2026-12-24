@@ -7,7 +7,7 @@ window.FitNudges=(()=>{
  const isDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&new Date(d+'T00:00:00Z').toJSON()?.slice(0,10)===d;
  const isTime=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t||''),mins=t=>+t.slice(0,2)*60+ +t.slice(3);
  const clock=t=>(+t.slice(0,2)%12||12)+':'+t.slice(3)+(+t.slice(0,2)<12?' AM':' PM');
- const newId=()=>Date.now().toString(36)+Array.from(crypto.getRandomValues(new Uint8Array(4)),n=>(n%36).toString(36)).join('');
+ const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
  function clean(x){
   const name=String(x?.name??'').trim().slice(0,40),text=String(x?.text??'').trim().slice(0,140),time=String(x?.time??''),id=String(x?.id??'');
   const days=[...new Set((Array.isArray(x?.days)?x.days:[]).map(Number).filter(d=>Number.isInteger(d)&&d>=0&&d<=6))].sort();
