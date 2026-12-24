@@ -14,7 +14,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '3.0.2.20261225'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '3.1.0.20261224'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });

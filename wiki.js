@@ -17,7 +17,9 @@ window.FitWiki=(()=>{
   add('Start here','Change appearance and motion',[
    'System follows your device appearance. Your previous manual theme stays selected. Try Nebula Flight or Windblown Meadow in Background when available.',
    'Open More → Appearance to choose a theme and accent. Appearance choices apply on this device. Available controls depend on your access.',
-   'If moving backgrounds are enabled, choose a scene and try Subtle or Immersive. Choose Off for a still background. Your device’s reduced motion setting takes priority.'
+   'If moving backgrounds are enabled, choose a scene and try Subtle or Immersive. Choose Off for a still background. Your device’s reduced motion setting takes priority.',
+   on('gymFloorScene')&&'Gym Floor is a quiet picture of a gym. Pick it once while you are online, and it also works offline after that.',
+   fit&&on('trainingWelcomeV2')&&'Under Opening screen, Welcome messages, you can write five messages for workout days. They take turns by date. An empty one is skipped.'
   ],[['prefs','Appearance']]);
   if(tracker)add('Start here','Food and progress tour and common questions',[
    'Replay the short walkthrough or open the full help for food, check-ins and setup.'
@@ -91,6 +93,11 @@ window.FitWiki=(()=>{
    photos&&'For a progress photo, confirm the angle and date. Wait for Drive sync to finish before switching phones.',
    photos&&on('finishing')&&'To see the change, tap Compare dates in the Photos card and drag the line across the photo. Side by side shows both, with zoom.'
   ].filter(Boolean),[['cut','Open check-ins']]);
+  if(body&&on('askCoach')&&!on('essentialMode'))add('Progress','Ask the Coach',[
+   'Open More → Ask the Coach and type a question, such as “What was my average weight over the last 60 days?” You can ask for 1 to 365 days, and add “in kg”.',
+   'The answer comes from the weigh-ins on this phone. Days without one are left out, and you see how many days counted.',
+   'It answers only this kind of question for now. Nothing you type is sent or saved.'
+  ],[['ask','Ask the Coach']]);
   if(progress&&food)add('Progress','Read the calorie and protein graphs',[
    'In Trends → Food, choose a time range. The solid line shows intake. The dotted line shows the calorie ceiling or protein minimum. Expand All values for exact numbers.',
    'An incomplete day can lower the average. A missing day leaves a gap. Check meal entries before changing your targets.'
@@ -123,8 +130,16 @@ window.FitWiki=(()=>{
    (body||photos)&&'Choose your weigh-in days or progress photo schedule and set the local time.',
    fit&&'Missed workout checks the previous scheduled day at 8 AM by default. Sync after training so your phone can report it.',
    food&&'Upcoming phase sends a notice at 6 PM by default on the day before a saved phase change. Open the notice to review the new calories. Save any changes yourself.',
+   on('coachNudge')&&'Coaches Nudge is for your own reminders, once or every week, up to 20. Tap a nudge to change or delete it. Tap its check mark to pause it. It can come up to 15 minutes late.',
    'You can enable each available type and adjust its time. If you change phones, check these settings again.'
-  ].filter(Boolean),[['prefs','Appearance']]);
+  ].filter(Boolean),[[tracker?'notifications':'workoutAlerts','Reminders']]);
+  if(on('smartDrift')&&on('reminders')&&food)add('Start here','Smart Drift: one look a day',[
+   'Open More → Reminders → Smart Drift and turn on Check my day. It looks at 6 PM unless you pick another time.',
+   'It speaks up for four things: almost nothing logged, calories used before supper on a cut, protein 35 g or more short once most of the day is logged, and a workout that is still open. You can turn each one off.',
+   'You get one alert a day at most, on the phone you used last. If phone notifications are off, it shows on Today instead. When all is well, or when it cannot be sure, it says nothing. On a day you never open the app it stays quiet.',
+   fit&&'Not training today? Tap Skip next to the workout on Today. The workout stays next in line.',
+   'Going away? Pause today or a few days in the same place. Only you see these alerts.'
+  ],[['notifications','Reminders']]);
   if(on('reminders')&&(body||photos||food||fit))add('Troubleshooting','Notifications missing or delayed',[
    'Check phone and browser permission, the reminder schedule, time zone, quiet hours and snooze. A completed check-in may suppress its reminder.',
    'Open the app online and sign in. In reminder settings, use Send a test and Check delivery. If a subscription has expired, reconnect on this phone. A delivery service accepting a message does not guarantee it appeared on the screen.'

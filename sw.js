@@ -3,6 +3,7 @@ importScripts('./version.js');
 const files={
   "analytics.js": "2959f0cc78dfe8c4e3bb92d73fdabb63f34a40fa8afe8234c49f6ae9247cb61c",
   "apple-touch-icon.png": "7fe78aac6b82f62daf1f10080e1df782e4f77b3d908d822ef76079df644f2476",
+  "ask-coach.js": "ac535b644e4c8accb4159303ff2e4680837181184fe952f5865a81daf3a19722",
   "auth.js": "94b8a263a7834e1ac344873824f653d906c1f790143958d777584aff675ca872",
   "barlow-400.woff2": "b0a8ad37ac45f5fb22ced461576db72e44e295107aad7a9c8a7a4bad728fd03b",
   "barlow-500.woff2": "cd759df8ef9efc98fee14307b4eb5ba27f08b1f8f2f3ad2872432e25c89907a8",
@@ -14,13 +15,14 @@ const files={
   "cards.js": "459ca6255d064563e0c87fe0e31e85783127ee8c4bf7ba68892fb1cffd202ac9",
   "config.js": "c1bceddecd8c4b416b2b8387e863a3e19bee03ca0a8ca515e6bbd2fab283a75a",
   "core.js": "6a41fed17b7f19d5957497d3aeafe7525f5de840c149f55db2bde4eaeb50df67",
+  "drift.js": "383404bb9160bc9cf4a9c5aa64bd46c704b1bf826e6855aa5e20a1289b73e012",
   "engine-glass.css": "561e2d1f5304ec9ce5d5d4dbb3ecef8af08e4a998cd8396dd5a3ccce63326cca",
   "extras.js": "c3cd3476a79489cac5cdfbd51173b3f6565b7521ed35582d5dee91189b39d56f",
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
-  "features.js": "322090e657da8c1a9e578f7e3a76ee1b1e091a9ac374dc1a759a93c2dfffa31e",
+  "features.js": "1936e57840bfc7cca4e73ae489d9ddc9865980a969034d506a4a8633b3d87cd7",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "8920ed4860d9aceed7e9c48430f78b67bc669fc2ad0daaab230306b92931f402",
-  "flags.js": "2f6a70c1c00b9a5c595846b405b44651a4717044b8f12176c2596727ef767b5f",
+  "fitness.html": "357b88c8d512280851d370ab435c163ccb99282c890c48f72476ab0aec30518b",
+  "flags.js": "8cccc3b837db251fd07c467ed6d52f93fdd3eab221c20ffbdbffffc1d38a84ac",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "dbcdf60785fbef0306186600757b58a73e4f00892b676f95294b99af19465c32",
   "food.js": "3dc821e50ce9d5d99deb54fe1d83d84fb18fb64105daf6c83d973bc91b2cc9c1",
@@ -31,53 +33,65 @@ const files={
   "icon-192.png": "3a36170a4ec2afff1ae0a2671f0e2f13b7cfa3d55b05e62ae4b0a12db81bfd2f",
   "icon-512.png": "2c41db8097e5157b06089bd5e6a61af95edec388184ab8dbd6852c2e6e01e6fe",
   "icon-maskable-512.png": "284b3e0aeb20ad980f0fe552b1a173e455ae10ed94382ebf2958bf1a08e324ca",
-  "index.html": "bf8fc4112135976f4cee00d109689be173ad3b1f9c1c2d101d17e7d085405bd3",
+  "index.html": "15d8ed7a08b829c6017a80e54b4655d6e9d060ea48e4c8dacff9f2a80321d3ae",
   "logo.png": "ac2f5ec82eaae0d215bda6bd35724caf9f171f881e493c437d428cf9b28686a5",
   "manifest.webmanifest": "cb3755c5f011f628fc03de8e1c923a6d3d12bf7dfb207cf7c62cb7d2c5594b1c",
+  "nudges.js": "a01922617e3ff3a9736195f06407e59d620b0a1f2b8135781b30628172832c48",
   "planner.js": "25aab46e5c201a88958c749f3af0951626e95e95911d8d877cb1199139b6e116",
-  "privacy.html": "edf896a4c23bc8b07bb95b19e987d1d7727d6f53a12059d2e8e6becd832a09df",
+  "privacy.html": "b6dc9c9641aca5af9b41f9b9d927c840e2906cda095b1a8e625660ef4f5fb781",
   "progression-guide.js": "334db874c230051fbab42546574b64fb19b74a41b0954e1f901376140ba4e1ff",
   "progression-models.js": "189927e1b5fa3fd05d6e362a026eeb5698fdbc4e146f94f6f9648e54a83f5a36",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "ce4ff98369b96008cf8a0f91eaafcb69be8015225c9b79731850a9fba9f2d39f",
+  "qa-tests.js": "afcce7e603157fc2ded03e3f80dd5d93178fd2fd88fcd68a7aa52ca77f6b5e65",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
-  "scenes.js": "bd29ce395d5e7f25805d76245309cbd9b6f586d5105e464b281cf395469fd78b",
+  "scenes.js": "b01e47c218489ddeb5194ad40c0454404f1e603ff1c99a5ac2697c61bea28a72",
   "older.js": "d91acc7a72310c4a6642abd6f4a317290d4efbcc6c8673a9f1bf45eabd4fd7a0",
   "past-workouts.js": "beb2bfe9f62b1165c9217ecb58f09081f2a7383978bc4727551029251a459290",
-  "settings.js": "f720ba1e52344a6c58ef01b8274bedca1b357645ea8f2448736f5a9f9ec35e78",
+  "settings.js": "866da1b318f47f83355c8d7aff3dd085b29e47cb69f66b6be1ed73c1cc2f4956",
   "setup.js": "467b09f686f3c2ad22ee1499157881249ff4cffda7af168d97ea6855ed6f53d8",
   "shell.css": "9a84de56fadd1239ca4182c987212346fb8fe7a4594505d565014ea7a6f2b3e0",
-  "shell.js": "11b146504b828b6651c445d322df6907b752720b9e71e2d0352247c70b25859c",
+  "shell.js": "172ebf7ec778101a1b9d1b2569ec965cb2c3105c5936dce61f8bfe8efd773ad4",
   "signals.js": "19a96b7db95e5583b1a574479ad2008de90f982ca57be15fe6272759b29957ec",
   "still0.webp": "ef57bb3cd113c9d4828f1b6a795bdcead79ba889750f51dfefd268413b0f9fa3",
-  "ui.css": "4aaea85313b61b03314fbec27041b52288350dcec2606b9186a18ae79b8e5348",
+  "ui.css": "0dfee57a2ba1cb6d79fbd10ebdd9baa4416cf16696bd8031f38fe2ad0e3879db",
   "sync-merge.js": "17070644770d0961afda63746f179673247230cc1c6132d5f390ff0adde5c9ef",
   "targets.js": "bca9b88520ddcaf44d9789b38420da6fb8bf38db1d21a4d1f1fffef9fafa3559",
+  "tracker-alerts.js": "391c56ec0c3dc66cfe63b77bc6d1c0fda256754f700f2816ed3eb9d9b7d5f462",
   "tracker-checkins.js": "99ac61c666ad50a7daba6f8976b226111cbdadfad876879859871f1596a1813b",
   "tracker-setup.js": "418c902b98bafcaa57071525af7c0f251daa215d1abc77874543037e46ef78f8",
   "tracker-store.js": "8512c6a511c224f7e26313567c6d8cb5ebd4b7d63043a729a7f268f61d58df06",
-  "tracker.html": "b8df070670dae1f46e2ee62082fa92f45075f0565ff9c2da1d882aeaabe9b4fc",
-  "version.js": "89e2ce719de4c1ddaaa45ef339b0758dd154d0fef7643fa8655861d126abe570",
-  "wiki.js": "f7ecd0c57d514e9a4f612e7cc2c317d53eac2caeefee92d6fc44e09cdda1907d",
+  "tracker.html": "411373916ba4d00b5676b02c7ae01a48f0abf413fb3839bc5f5f0070105456dc",
+  "version.js": "4d8936fa719831f7b8a4a1e3fdd293927be42fbfb5de40a08ea8b7d447c2b3a2",
+  "wiki.js": "676dc32d05b3e505f065ac394b7215eace84ec387e0138a957acb414ea0f2881",
   "workout-clock.js": "c3a2cde91a3eaa86b272f3277624b60c1b7d1b80d18e5b3a013d037fb4654c87",
   "workout-dates.css": "a2840de262ca59b6391269026c9b70fc90704195e339e9a96b46e4aef17e5788",
   "workout-dates.js": "3425589f4775765b2dad7310e041f2f376e84b8cba05f7e6ae36029bf792c7a2",
   "zxing.min.js": "d7cc8f69dd70bdcf3ac00c9ae572bf2acb9f4132ba379c72df842e4db918652d"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-9b37a7844367';
+/* Pictures only some people pick. Fetched the first time one is shown, checked like the rest, then kept for offline. */
+const later={
+  "gym.webp": "b5f4a3c08d5bcb46fbfdb357670c57110f97595ee0918583d68f76e17b30c0f4"
+};
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-51240960a577';
+const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
+async function picture(path,request){
+ const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
+ const r=await fetch(request);
+ if(!r.ok||await sum(r)!==later[path])return Response.error();
+ await c.put(path,r.clone());return r;
+}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(cacheName);
  await Promise.all(Object.entries(files).map(async ([path,want])=>{
    const r=await fetch(path,{cache:'reload'});
    if(!r.ok)throw Error('Missing '+path);
-   const digest=await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer());
-   const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
-   if(hash!==want)throw Error('Mixed release '+path);
+   if(await sum(r)!==want)throw Error('Mixed release '+path);
    await c.put(path,r);
  }));
+ for(const path in later){const have=await caches.match(path);if(have&&await sum(have)===later[path])await c.put(path,have)}   // an update keeps a picked picture
 })()));
 self.addEventListener('message',e=>{if(e.data==='activate')e.waitUntil(self.skipWaiting())});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
@@ -87,14 +101,19 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 self.addEventListener('fetch',e=>{
  const r=e.request;if(r.method!=='GET'||!r.url.startsWith(self.registration.scope))return;
  const path=r.url.slice(self.registration.scope.length).split('?')[0]||'index.html';
+ if(Object.hasOwn(later,path))return e.respondWith(picture(path,r));
  if(!Object.hasOwn(files,path))return;
  e.respondWith(caches.open(cacheName).then(async c=>await c.match(path)||fetch(r)));
 });
-/* Reminders (live push). The push Worker sends an empty push at the set time; this worker asks it what
-   the reminder is and shows it. The Worker's address is saved by the page in the "fitco-push-cfg" cache. */
+/* Reminders (live push). A nudge or a Smart Drift alert carries its own encrypted words. For the fixed reminders the push
+   Worker sends an empty push at the set time; this worker then asks it what the reminder is and shows it. The Worker's address is saved by the page in the "fitco-push-cfg" cache. */
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
-    let msg = { title: 'The Fit Company', body: 'Time for your check-in.', url: './', tag: 'fitco' };
+    let msg = { title: 'The Fit Company', body: 'Time for your check-in.', url: './', tag: 'fitco' }, own = null;
+    try { own = event.data && event.data.json(); } catch (e) { /* no words inside */ }
+    if (own && own.own === true && typeof own.title === 'string') {
+      return self.registration.showNotification(own.title.slice(0, 80), { body: String(own.body || '').slice(0, 300), icon: 'icon-192.png', badge: 'icon-192.png', tag: String(own.tag || 'fitco-own'), renotify: true, data: { url: /^\.\/(#|$)/.test(own.url || '') ? own.url : './' } });
+    }
     try {
       const c = await caches.open('fitco-push-cfg'); const r = await c.match('push-cfg'); const cfg = r && await r.json();
       const sub = await self.registration.pushManager.getSubscription();
@@ -108,7 +127,7 @@ self.addEventListener('notificationclick', (event) => {
   const url = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const w of wins) if (w.frameType==="top-level" && w.url.startsWith(self.registration.scope)) { await w.focus(); try { if(new URL(url).searchParams.get('support')==='1')w.postMessage({support:true}); const remind=new URL(url).hash.split('=')[1];if(['weigh','photo','phase','workout'].includes(remind))w.postMessage({remind}); } catch (e) {} return; }
+    for (const w of wins) if (w.frameType==="top-level" && w.url.startsWith(self.registration.scope)) { await w.focus(); try { if(new URL(url).searchParams.get('support')==='1')w.postMessage({support:true}); const remind=new URL(url).hash.split('=')[1];if(['weigh','photo','phase','workout','food'].includes(remind))w.postMessage({remind}); } catch (e) {} return; }
     await self.clients.openWindow(url);
   })());
 });

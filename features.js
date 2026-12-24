@@ -33,7 +33,12 @@ finishing Finishing touches
 workoutBar Workout bar on every screen`);
   group('app',`
 stillBackground Start with a still background
-staySignedIn Stay signed in for a week`,{def:false,adminDefault:false});
+staySignedIn Stay signed in for a week
+askCoach Ask the Coach
+trainingWelcomeV2 Five workout messages
+gymFloorScene Gym floor background
+coachNudge Coaches Nudge
+smartDrift Smart Drift`,{def:false,adminDefault:false});
   group('tracker',`
 signalDepth Expanded Signals
 signalRecovery Recovery patterns in Signals
@@ -90,6 +95,11 @@ window.FITCO_FLAG_HELP = Object.freeze({
   finishing: "One Fill and Clear button on each exercise, the workout timer in the toolbar, shorter target lines, one row of food buttons, softer screen changes and each reminder only once. Off brings back the 3.0.1 layout.",
   workoutBar: "Shows the sets you have done and the rest timer above the tabs while a workout is under way. Tap it to go back to the workout.",
   staySignedIn: "Signs in through our own server, so a person signs in about once a week instead of every hour. The server keeps an encrypted Google key for them. Needs the sign-in server to be live. Off goes back to one hour.",
+  askCoach: "Adds Ask the Coach to More. It answers one kind of question, the average weight over a number of days, from the weigh-ins on the phone. No AI, and nothing is sent or saved. Needs Weight and waist.",
+  trainingWelcomeV2: "Two more workout-day messages, five in all, and a shorter opening on workout days. Off brings back the three messages and keeps the other two for later.",
+  gymFloorScene: "Adds a gym floor to the backgrounds in Appearance. The picture is downloaded only when somebody picks it. Off falls back to the usual background and remembers the choice.",
+  coachNudge: "Lets a person write their own reminders, once or every week, up to 20. Needs Phone reminders, Worker processing and reminder server 3.1.",
+  smartDrift: "Looks at the day once, at a time the person picks, and sends one alert only when something is off. Each person turns it on in Reminders. Today's totals stay on the reminder server for up to 48 hours. Needs Food, Phone reminders, Worker processing and reminder server 3.1.",
   stillBackground: "Shows a still picture instead of a moving background until the person chooses otherwise. Saves up to 1.4 MB on the first visit.",
   signalDepth: "Private beta for deeper weekly comparisons. Uses logged nutrition, repeated weighted lifts, main sets and retained recovery answers. Requires Signals and both modules. No billing or automatic plan changes.",
   signalRecovery: "Adds personal recovery patterns to Signals. Compares each person's own check-in answers with their weekly sets. Needs Signals and saved check-ins. Shows patterns only and never changes a program.",
