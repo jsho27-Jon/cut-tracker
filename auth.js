@@ -1,52 +1,56 @@
-/* FitCo shared sign-in – the SAME file ships in both repos (cut-tracker and tfc-app).
+/* Google sign-in for the whole app. The outer page owns it; the food and workout pages inside ask the outer page.
  *
- * Both apps live on https://jsho27-jon.github.io, so they share this browser storage: signing in
- * once signs in both apps.
+ * Two ways to sign in:
+ *   - Google window (everyone): Google gives the phone a key for one hour. After that a tap is needed.
+ *   - Stay signed in (flag: staySignedIn, off unless turned on for a person): sign-in goes through our own small server
+ *     (fitco-auth-worker). It keeps Google's long key, encrypted. The phone keeps only
+ *       fitco_auth_session : a random key our server recognises (not a Google key)
+ *       fitco_auth_token   : the current one-hour Google key and when it ends
+ *     A new hour is fetched with a plain request: no window, no tap. Google ends the long key after 7 days while the
+ *     Google app is in Testing, and then the person signs in again.
  *
- * Broker mode (window.FITCO_AUTH.broker set). Each sign-in is tied to the browser that started it: the app keeps a
- * secret, sends only its fingerprint, and trades the returned one-time code plus the secret for a session.
- * Broker mode: sign-in goes through the FitCo Cloudflare Worker,
- * which keeps Google's refresh token. The phone keeps only
- *   - fitco_auth_session : a random session key the Worker recognises (not a Google token)
- *   - fitco_auth_token   : the current 1-hour Google access token + its expiry
- * A new access token is fetched with a plain request – no pop-up, no tap needed – on open, on
- * return from the background, and ~5 minutes before expiry. So refresh, reopen and background
- * never ask him to sign in. Sign-in is asked again only when Google ends the refresh token
- * (every 7 days while the Google app is in Testing).
+ * Each sign-in is tied to the browser that started it: the app keeps a secret, sends only its fingerprint, and trades the
+ * returned one-time code plus the secret for a session.
  *
- * GIS mode (no broker configured): the Round 1 behaviour, kept as a fallback so the apps still
- * work if the Worker is not deployed yet. The token is cached for its hour, so a refresh within
- * the hour no longer signs him out; after that a tap is needed.
+ * If our server does not answer, the app uses the Google window for a while, so our server can never lock anyone out.
  */
 (function () {
   'use strict';
   const C = window.FITCO_AUTH || {};
-  const K_SESSION = 'fitco_auth_session', K_TOKEN = 'fitco_auth_token', K_HINT = 'fitco_auth_consented', K_PROOF = 'fitco_auth_proof';
-  const SKEW = 2 * 60 * 1000;
-  const broker = () => (C.broker ? String(C.broker).replace(/\/$/, '') : '');
+  const K_SESSION = 'fitco_auth_session', K_TOKEN = 'fitco_auth_token', K_HINT = 'fitco_auth_consented', K_PROOF = 'fitco_auth_proof', K_DOWN = 'fitco_auth_down', K_SINCE = 'fitco_auth_since';
+  const SKEW = 2 * 60 * 1000, REST = 15 * 60 * 1000;
+  const outer = window.FITCO_EMBED ? parent.FitcoAuth : null;   // one page renews for all three
+  const server = () => (C.broker ? String(C.broker).replace(/\/$/, '') : '');
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const resting = () => Date.now() < (get(K_DOWN) || 0);
+  /* Our server, or '' when this account uses the Google window (not turned on for them, or the server is not answering). */
+  const broker = () => (server() && window.FitcoFlags?.on('staySignedIn') && !resting() ? server() : '');
   const set = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const listeners = new Set();
   const emit = () => listeners.forEach((f) => { try { f(); } catch (e) {} });
   const err = (code, msg) => { const e = new Error(msg || code); e.code = code; return e; };
-  let inflight = null, timer = null, lastError = null;
+  let inflight = null, timer = null, lastError = null, misses = 0;
+  /* Use the Google window for the next 15 minutes, then try our server again. */
+  function rest() { misses = 0; set(K_DOWN, Date.now() + REST); loadGis(); emit(); }
+  /* Our server, or only a weak signal? If our own site answers, it is our server. */
+  const signal = () => fetch('version.js', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(6000) }).then((r) => r.ok, () => false);
 
   const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   /* Coming back from the sign-in page: #fitco_code=… */
   let arriving = Promise.resolve();
   (function readReturn() {
-    if(!broker()||window.FITCO_SANDBOX)return;
+    if(!server()||window.FITCO_SANDBOX||outer)return;
     const h = location.hash || '';
     if (!/fitco_(code|auth_error)=/.test(h)) return;
     const p = new URLSearchParams(h.slice(1)), proof = get(K_PROOF); set(K_PROOF, null);
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-    if (p.get('fitco_auth_error')) { lastError = p.get('fitco_auth_error'); return; }
+    if (p.get('fitco_auth_error')) { lastError = p.get('fitco_auth_error'); if (lastError !== 'access_denied') set(K_DOWN, Date.now() + REST); return; }
     if (!proof?.v || Date.now() - proof.at > 15 * 60 * 1000) { lastError = 'This sign-in was started on another device. Tap Sign in here.'; return; }
     arriving = (async () => {
-      const res = await fetch(broker() + '/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: p.get('fitco_code'), verifier: proof.v }), cache: 'no-store', signal: AbortSignal.timeout(20000) });
+      const res = await fetch(server() + '/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: p.get('fitco_code'), verifier: proof.v }), cache: 'no-store', signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw err('signin', 'Sign-in did not finish. Tap Sign in again.');
       const j = await res.json();
-      set(K_SESSION, j.session); set(K_HINT, 1);
+      set(K_SESSION, j.session); set(K_SINCE, Date.now()); set(K_HINT, 1);
       set(K_TOKEN, { t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 });
       schedule(); emit();
     })().catch((e) => { lastError = e.message; });
@@ -56,6 +60,8 @@
   function expiresAt() { const v = get(K_TOKEN); return (v && v.exp) || 0; }
   /** True while a sign-in exists that can renew itself without asking (broker) or was given before (GIS). */
   function hasSession() { return broker() ? !!get(K_SESSION) : !!token(); }
+  /** Tell our server to forget a session. Works even after the switch is turned off. */
+  const forget = (sid) => server() && sid ? fetch(server() + '/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + sid }, keepalive: true }).catch(() => {}) : Promise.resolve();
 
   async function refreshViaBroker() {
     const sid = get(K_SESSION);
@@ -64,18 +70,19 @@
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), 15000);
     let res;
-    try { res = await fetch(broker() + '/token', { method: 'POST', headers: { Authorization: 'Bearer ' + sid }, signal: ctrl.signal, cache: 'no-store' }); }
-    catch (e) { throw err('network', e.name === 'AbortError' ? 'Sign-in server timed out' : 'Could not reach the sign-in server'); }
+    try { res = await fetch(server() + '/token', { method: 'POST', headers: { Authorization: 'Bearer ' + sid }, signal: ctrl.signal, cache: 'no-store' }); }
+    catch (e) { if (++misses > 1 && await signal()) rest(); throw err('network', e.name === 'AbortError' ? 'Sign-in server timed out' : 'Could not reach the sign-in server'); }
     finally { clearTimeout(to); }
     if (res.status === 401) { set(K_SESSION, null); set(K_TOKEN, null); lastError = 'expired'; emit(); throw err('signin', 'Google ended the sign-in – sign in again'); }
-    if (!res.ok) throw err('server', 'Sign-in server error ' + res.status);
+    if (!res.ok) { if (++misses > 1) rest(); throw err('server', 'Sign-in server error ' + res.status); }
     const j = await res.json();
     set(K_TOKEN, { t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 });
-    lastError = null; schedule(); emit();
+    lastError = null; misses = 0; schedule(); emit();
     return j.access_token;
   }
   /** A valid access token, renewed if needed. Never opens a window, never needs a tap. */
   function ensure() {
+    if (outer) return outer.ensure();
     const t = token();
     if (t) return Promise.resolve(t);
     if (!broker()) return Promise.reject(err('signin', 'Sign in needed'));
@@ -84,11 +91,11 @@
   }
   function schedule() {
     clearTimeout(timer);
-    if (!broker() || !get(K_SESSION)) return;
+    if (outer || !broker() || !get(K_SESSION)) return;
     const ms = Math.max(30000, expiresAt() - Date.now() - 5 * 60 * 1000);
     timer = setTimeout(() => { if (document.visibilityState === 'visible') ensure().catch(() => {}); else schedule(); }, ms);
   }
-  /** Broker: leaves the page and comes back signed in (no pop-up). GIS: must run inside a tap. */
+  /** With our server: leaves the page and comes back signed in. With the Google window: must run inside a tap. */
   // This is a chooser hint, never proof of identity. The shell still verifies
   // Google Drive identity and linked Sheet ownership after every sign-in.
   function preferredEmail() {
@@ -96,15 +103,23 @@
     const email = window.FitcoGuard?.owner()?.email;
     return email && email === window.FitcoFlags.me()?.email && email === get('fitco-flags-owner') ? email : '';
   }
+  /* To Google and back. First make sure our server answers, so nobody lands on an error page. */
+  async function leave(chooseAccount) {
+    const well = await fetch(server() + '/health', { cache: 'no-store', signal: AbortSignal.timeout(6000) }).then((r) => r.ok, () => false);
+    if (!well) {
+      if (!await signal()) throw err('offline', 'No connection right now. Try again when the signal is better.');
+      rest(); throw err('server', 'The sign-in server is not answering. Tap Sign in again to use the Google window.');
+    }
+    const v = b64(crypto.getRandomValues(new Uint8Array(32))), hint = chooseAccount ? '' : preferredEmail();
+    set(K_PROOF, { v, at: Date.now() });
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v));
+    window.dispatchEvent(new Event('fitco-leaving'));   // the app saves its place and skips the "Leave site?" question
+    location.assign(server() + '/login?' + new URLSearchParams({ return: location.href.split('#')[0], challenge: b64(new Uint8Array(d)), ...(hint ? { hint } : {}) }));
+    return new Promise(() => {});
+  }
   function signIn({chooseAccount = false} = {}) {
     if(window.FITCO_EMBED)return parent.FitcoShell.authenticate();
-    if (broker()) {
-      const v = b64(crypto.getRandomValues(new Uint8Array(32))), hint = chooseAccount ? '' : preferredEmail();
-      set(K_PROOF, { v, at: Date.now() });
-      crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)).then((d) => location.assign(broker() + '/login?' +
-        new URLSearchParams({ return: location.href.split('#')[0], challenge: b64(new Uint8Array(d)), ...(hint ? { hint } : {}) })));
-      return new Promise(() => {});
-    }
+    if (broker()) return leave(chooseAccount);
     const hint = chooseAccount ? '' : preferredEmail();
     const saved = token();
     if (hint && saved) return Promise.resolve(saved);
@@ -131,9 +146,11 @@
   async function signOut() {
     const sid = get(K_SESSION), t = token();
     set(K_SESSION, null); set(K_TOKEN, null); set(K_HINT, null); emit();
-    if (broker() && sid) { try { await fetch(broker() + '/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + sid } }); } catch (e) {} }
+    if (sid) await forget(sid);
     else if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, () => {});
   }
+  /** A different Google account came back: drop it here and on our server. */
+  function dropAccount() { const sid = get(K_SESSION); set(K_SESSION, null); set(K_TOKEN, null); emit(); forget(sid); }
   /** Call when Google answered 401: drop the stored access token (the session stays). */
   function invalidate() { set(K_TOKEN, null); emit(); }
 
@@ -145,17 +162,18 @@
     document.head.appendChild(s);
   }
 
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && broker() && get(K_SESSION) && !token()) ensure().catch(() => {}); });
-  window.addEventListener('online', () => { if (broker() && get(K_SESSION) && !token()) ensure().catch(() => {}); });
-  window.addEventListener('storage', (e) => { if (e.key === K_TOKEN || e.key === K_SESSION) { schedule(); emit(); } }); // the other app renewed
+  const renew = () => { if (document.visibilityState === 'visible' && broker() && get(K_SESSION) && !token()) ensure().catch(() => {}); };
+  if (!outer) { document.addEventListener('visibilitychange', renew); window.addEventListener('online', renew); }
+  window.addEventListener('storage', (e) => { if (e.key === K_TOKEN || e.key === K_SESSION) { schedule(); emit(); } });   // another page renewed
 
   window.FitcoAuth = {
-    mode: broker() ? 'broker' : 'gis',
-    token, ensure, hasSession, preferredEmail, signIn, signOut, invalidate, expiresAt,
-    lastError: () => lastError,
+    get mode() { return broker() ? 'broker' : 'gis'; },
+    token, ensure, hasSession, preferredEmail, signIn, signOut, dropAccount, invalidate, expiresAt,
+    since: () => broker() && get(K_SESSION) ? get(K_SINCE) : null,
+    lastError: () => outer ? outer.lastError() : lastError,
     ready: () => arriving,          // finishes a sign-in that just returned from Google
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); }
   };
   loadGis();
-  if (broker() && get(K_SESSION)) { if (token()) schedule(); else ensure().catch(() => {}); }
+  if (!outer && broker() && get(K_SESSION)) { if (token()) schedule(); else ensure().catch(() => {}); }
 })();

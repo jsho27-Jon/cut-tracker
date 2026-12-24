@@ -27,7 +27,7 @@ window.FitWiki=(()=>{
    'Review the proposal. Save progression applies it to the active program. Cancel leaves the existing method alone.'
   ]);
   add('Troubleshooting','Repeated Google sign-in',[
-   'When the remembered account matches this installation, sign-in can suggest it. Google may still require confirmation. Use Choose Google account to select manually.',
+   on('staySignedIn')?'This phone stays signed in for about a week. Then Google asks you to sign in again. More → Sync shows when you last signed in.':'Google gives the app one hour at a time, then asks for a tap. When the remembered account matches this phone, sign-in can suggest it. Use Choose Google account to pick another one.',
    'Reconnect with the original Google account. Do not clear storage or switch accounts while you have unsynced work.'
   ]);
   if(fit&&on('adaptiveTraining')&&on('autonomousTraining'))add('Training','Automatic progression and recovery',[
@@ -43,7 +43,7 @@ window.FitWiki=(()=>{
   if(food){
    add('Food','Log food and correct a meal',[
     'Check the date in Food. Swipe or use the arrows to change days. Cut, Mini Cut or another phase name describes your current nutrition plan. The adjacent badge shows the training schedule.',
-    'Choose the meal, add a food and check the serving size and quantity. Compare the meal totals with the daily calories and macros.',
+    on('finishing')?'Tap Log food and type, or use the row of buttons: Scan a package, take a Photo, pick one from your Gallery, type only the Macros, or make a New food. To change the meal, tap its name at the top.':'Choose the meal, add a food and check the serving size and quantity. Compare the meal totals with the daily calories and macros.',
     'Tap a logged food to edit it. To remove it, choose Delete entry. If prompted, confirm only after checking the day and meal.'
    ],[['food','Open Food']]);
    add('Food','Scan a barcode or nutrition label',[
@@ -55,11 +55,12 @@ window.FitWiki=(()=>{
   if(fit){
    add('Workout','Save a session without losing a draft',[
     'Open Workout. Check the exercise target and last performance, enter the load and reps and check off completed sets. Use History on a card, when available, to compare earlier attempts.',
-    'Clear all affects the unsaved entries on one exercise. Use Undo immediately if you cleared it by mistake.',
+    on('finishing')?'Fill weights puts in the weights for one exercise and leaves the reps to you. The same button then says Clear and empties that exercise. Tap Undo right away if that was a mistake.':'Clear all affects the unsaved entries on one exercise. Use Undo immediately if you cleared it by mistake.',
+    on('workoutBar')&&'You can leave the workout at any time. A bar above the tabs shows your sets and your rest time. Tap it to go back.',
     'Tap Finish workout and review any missing sets. Check workout history after saving. Previewing a routine does not complete it.'
    ],[['workout','Open Workout'],['history','Workout history']]);
    add('Workout','How hard should I push?',[
-    'Each exercise shows how many reps to stop short. The number drops through the build weeks: 3, 2, 1, then 0. Stopping 2 reps short means you could have done 2 more with good form.',
+    (on('finishing')?'The line under the workout’s name shows how many reps to stop short this week. Tap a target to read the advice for that exercise. ':'Each exercise shows how many reps to stop short. ')+'The number drops through the build weeks: 3, 2, 1, then 0. Stopping 2 reps short means you could have done 2 more with good form.',
     'At 0, stop as soon as you cannot do another clean rep. Use safeties or a spotter for barbell presses and squats.',
     'In the easy week, stop at least 4 reps short. Programs started in version 2.7 or later also do about half the sets.'
    ],[['workout','Open Workout']]);
@@ -87,7 +88,8 @@ window.FitWiki=(()=>{
   if(body||photos)add('Progress','Record a check-in',[
    'Open Progress and choose Check-ins if the section selector is visible. Check the date before you save.',
    body&&'Use the weight and measurement fields for your readings. A seven-day mean uses only the weights you actually logged.',
-   photos&&'For a progress photo, confirm the angle and date. Wait for Drive sync to finish before switching phones.'
+   photos&&'For a progress photo, confirm the angle and date. Wait for Drive sync to finish before switching phones.',
+   photos&&on('finishing')&&'To see the change, tap Compare dates in the Photos card and drag the line across the photo. Side by side shows both, with zoom.'
   ].filter(Boolean),[['cut','Open check-ins']]);
   if(progress&&food)add('Progress','Read the calorie and protein graphs',[
    'In Trends → Food, choose a time range. The solid line shows intake. The dotted line shows the calorie ceiling or protein minimum. Expand All values for exact numbers.',
@@ -107,6 +109,10 @@ window.FitWiki=(()=>{
    'After syncing, open Progress → Reports. Choose your dates, report type and exercise if required. You see only what is switched on for you. No records for the dates? Widen the range and check again.',
    'Review the preview. Save PDF creates a printable report. Save CSV exports the full table for a spreadsheet. If downloads are enabled, look in your browser’s downloads. Keep personal copies private.'
   ],[['reports','Open Reports']],['reports','Combined progress report preview with Save PDF and Save CSV controls']);
+  if(on('finishing'))add('Start here','Open a screen from your Home Screen',[
+   'On Android, press and hold the app’s icon and choose '+[body&&'Weigh in',food&&'Log food',fit&&'Workout'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' or $1')+'. After an update it can take a day or two until the choices appear.',
+   'On iPhone these choices may not appear.'
+  ],[['install','Installation help']]);
   add('Troubleshooting','Sync failed or an entry is missing',[
    'Check your Google account, connection, selected date and waiting counts. If signed out, sign in again with the same account. Pull down to refresh or choose Sync in More.',
    'If a save was interrupted, check the log or history before entering it again. Keep this browser profile while uploads are waiting. Clearing storage or uninstalling can erase unsent entries.',
@@ -127,6 +133,10 @@ window.FitWiki=(()=>{
    'Close any open dialog and dismiss the keyboard. Tap the app name to reopen navigation. Check your access and ask your coach about bottom navigation if the tabs stay hidden.',
    'Finish active edits and sync. Close all copies of the app, reopen online and check the version in More. Keep local storage intact.'
   ],[['updates','Check for updates'],['sync','Check sync']]);
+  if(fit&&on('workoutClock'))add('Workout','Time your workout',[
+   on('finishing')?'Tap Start timer, next to Keep awake. It shows the running time and stops by itself when you finish the workout. Tap it to cancel.':'Tap Start workout timer above the exercises. It stops by itself when you finish the workout.',
+   'Stopped too early? For the rest of that day you can resume the timer or save extra time.'
+  ],[['workout','Open Workout']]);
   if(fit)add('Workout','Build a custom program',['Choose Custom during workout setup or under New program. Name your days, add exercises and set your working sets and rep ranges. Review before saving.']);
   if(admin&&on('supportInbox'))add('Admin','Support inbox',['Open More → Support inbox. Review the report and mark it In progress or Resolved. Check Activity log for earlier reports.','For alerts, enable phone notifications in the main app and check your alert preference in the inbox.']);
   add('What’s new','Release history',[

@@ -152,6 +152,7 @@ function applyStyle(root){
  root.toggleAttribute('data-shared-layout',ready);
  root.toggleAttribute('data-polish240',ready);
  root.toggleAttribute('data-essential',ready&&essential());
+ root.toggleAttribute('data-neat',ready&&on('finishing'));
  const {scene,motion}=look();
  root.dataset.scene=scene;root.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'off':motion;
  root.toggleAttribute('data-glass',ready&&on('glassUI'));
@@ -246,7 +247,7 @@ function startScreen(message=''){
  reveal();
  ready=false;nameScreen('');setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
  $('#progressSwitch').hidden=true;panes.hidden=nav.hidden=true;page.hidden=false;
- page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" style="border-radius:20%" src="icon-192.png?v=8a1" alt=""><br><br>${head('The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per browser profile. Keep the same account for both apps.</small><p>${act('privacy','Privacy')}</p>`;
+ page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" style="border-radius:20%" src="icon-192.png?v=8a1" alt=""><br><br>${head('The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per phone. Keep using the same Google account.</small><p>${act('privacy','Privacy')}</p>`;
 }
 async function welcome(){
  const code=read('fitco-invite');if(!code||!navigator.onLine)return;
@@ -266,9 +267,11 @@ function lockScreen(){
 async function verify(t){
  const email=await G.identity(t),o=G.owner();
  const prior=o?.email||F.me()?.email;
- if(prior&&prior!==email){A.invalidate();throw Error('This phone is set up for a different account. Sign in with the original account or use a separate browser profile.')}
+ if(prior&&prior!==email){A.mode==='broker'?A.dropAccount():A.invalidate();throw Error('This phone is set up for a different account. Sign in with the original account or use a separate browser profile.')}
  return email;
 }
+/* Signed out: no key for this hour and no sign-in that renews itself. */
+const signedOut=()=>!A.token()&&!(A.mode==='broker'&&A.hasSession());
 async function authenticate(options){
  const t=await A.signIn(options);await verify(t);return t;
 }
@@ -361,13 +364,34 @@ function showHome(initial){
  if(initial&&keys.includes(read('fitco-start')))first=read('fitco-start');
  if(initial&&location.hash.startsWith('#photo=')&&keys.includes('food'))first='food';
  if(initial&&/^#remind=(weigh|photo|phase|workout)$/.test(location.hash))first=location.hash.split('=')[1];
+ if(initial)try{const back=sessionStorage.getItem('fitco-back');sessionStorage.removeItem('fitco-back');if(keys.includes(back))first=back}catch{}
+ const wish=initial?shortcut(location.search):'';
+ if(wish){history.replaceState(null,'',location.pathname+location.hash);if(wish==='workout'&&fit)first='workout'}
  if(initial&&new URLSearchParams(location.search).get('support')==='1'){
    history.replaceState(null,'',location.pathname+location.hash);
    if(supportAllowed()){first='more';queueMicrotask(supportInbox)}
  }
  if((isNew()||unfinished())&&initial&&!location.hash)first='setup';
- const loaded=go(first);if(initial)launch(loaded);updatePill();offer();
+ const loaded=go(first);if(initial)wish?loaded.finally(reveal):launch(loaded);updatePill();offer();
+ if(wish&&first!=='setup')loaded.then(()=>openShortcut(wish));
+ // An unfinished workout shows its bar even when the app opens on Food.
+ if(initial&&fit&&on('workoutBar')&&Object.keys(read('cpb-draft')||{}).length)loaded.then(()=>openEngine('fitness')).then(paintGoing).catch(()=>{});
 }
+/* Shortcuts from holding the app icon: ?go=weigh, food or workout (manifest.webmanifest). */
+const shortcut=search=>(new URLSearchParams(search).get('go')||'').match(/^(weigh|food|workout)$/)?.[0]||'';
+function openShortcut(k){
+ if(k==='weigh'&&permits('tracker')&&on('weight'))return go('weigh');
+ if(k==='food'&&permits('tracker')&&on('nutrition'))return go('logFood');
+ if(k==='workout'&&permits('fitness'))return go('workout');
+}
+const born=Date.now();
+window.launchQueue?.setConsumer(p=>{ // the app is already open: stay on this page instead of loading it again
+ const to=p.targetURL&&new URL(p.targetURL);
+ if(!to||Date.now()-born<1500)return;   // a call right away is this page's own start, which already read its address
+ const k=shortcut(to.search);
+ if(k&&ready){dialog.close();openShortcut(k)}
+ else if(to.search||to.hash)location.assign(to);   // an invitation or another link: open it as before
+});
 /* ---- one short setup (flag: easySetup). Only for an account with no Sheet anywhere and nothing on this phone. ---- */
 const isNew=()=>ready&&!link()&&!F.me()?.linked&&!pending().some(Boolean)&&!read('cpb-sessions')?.length&&!read('ct_meta_v1')?.lastSync;
 /* What the person chose in a setup that has not fully reached their Sheet. It survives closing the app and is
@@ -630,13 +654,13 @@ let waitingFrom=0;
 function stuck(){
  if(!pending().some(Boolean)){waitingFrom=0;return false}
  waitingFrom||=Date.now();
- return !A.token()||!navigator.onLine||Date.now()-waitingFrom>20000;
+ return signedOut()||!navigator.onLine||Date.now()-waitingFrom>20000;
 }
 /* Weigh in without leaving Today. Waist, body fat and past weigh-ins stay on Progress. */
-function weighHere(){
+function weighHere(waist){
  const d=date(),at=s=>read('ct_db_v1')?.tables?.Daily?.[s]?.weight||'';
- modal('<h2>Weigh in</h2><form id="weigh-here"><label for="w-lb">Weight (lb)</label><input id="w-lb" inputmode="decimal" autocomplete="off" value="'+esc(at(d))+'"><label for="w-day">Date</label><input id="w-day" type="date" max="'+d+'" value="'+d+'"><p id="w-msg" role="alert"></p><button class="action primary">Save</button></form>'+act('weighFull','Add waist or body fat'));
- const lb=$('#w-lb'),day=$('#w-day');lb.focus();lb.select();
+ modal('<h2>'+(waist?'Add your waist':'Weigh in')+'</h2><form id="weigh-here">'+(waist?'<label for="w-in">Waist at the navel (in)</label><input id="w-in" inputmode="decimal" autocomplete="off">':'')+'<label for="w-lb">Weight (lb)</label><input id="w-lb" inputmode="decimal" autocomplete="off" value="'+esc(at(d))+'"><label for="w-day">Date</label><input id="w-day" type="date" max="'+d+'" value="'+d+'"><p id="w-msg" role="alert"></p><button class="action primary">Save</button></form>'+act('weighFull',waist?'Past weigh-ins and body fat':'Add waist or body fat'));
+ const lb=$('#w-lb'),day=$('#w-day'),first=$('#w-in')||lb;first.focus();first.select();
  day.onchange=()=>{lb.value=at(day.value)};
  $('#weigh-here').oninput=()=>{$('#w-msg').textContent=''};
  $('#weigh-here').onsubmit=async e=>{
@@ -645,8 +669,8 @@ function weighHere(){
    try{
      const b=await openEngine('tracker');
      if(!permits('tracker'))throw Error('Weigh-ins are paused.');
-     b.saveWeight(day.value,lb.value);announce('Weigh-in saved');dialog.close();if(route==='today')today();
-   }catch(err){if($('#w-msg'))$('#w-msg').textContent=err.message;save.disabled=false;lb.focus()}
+     b.saveWeight(day.value,lb.value,$('#w-in')?.value);announce(waist?'Waist saved':'Weigh-in saved');dialog.close();if(route==='today')today();
+   }catch(err){if($('#w-msg'))$('#w-msg').textContent=err.message;save.disabled=false;first.focus()}
  };
 }
 /* One orange button on Today: signing in when something waits, then a workout under way, then food. */
@@ -697,7 +721,7 @@ function today(){
    const w=read('ct_db_v1')?.tables?.Daily?.[date()]?.weight;
    cards.progress='<section class="box"><div class="eyebrow">Progress</div><div class="pair">'+(on('weight')?act('weigh',w?'Weight · '+w+' lb':'Weigh in'):'')+(on('photos')?act('photo','Take photos'):'')+'</div></section>';
  }
- if(on('smartReminders')&&read('fitco-dismiss')!==date()&&stuck()&&!frames.tracker?.contentWindow.Checkins?.silent())h+='<div class="box">Changes are waiting on this phone.'+(A.token()?act('sync','Review sync'):act('login','Sign in to upload',true))+act('dismiss','Dismiss for today')+'</div>';
+ if(on('smartReminders')&&read('fitco-dismiss')!==date()&&stuck()&&!frames.tracker?.contentWindow.Checkins?.silent())h+='<div class="box">Changes are waiting on this phone.'+(!signedOut()?act('sync','Review sync'):act('login','Sign in to upload',true))+act('dismiss','Dismiss for today')+'</div>';
  cards.signals=signals(!progressModes().some(k=>k==='cut'||k==='insights'));
  // Preserve an expanded Signals graph when background refresh replaces the page.
  const expanded=page.querySelector('.sig details[open]')!=null;
@@ -811,7 +835,7 @@ function settingsValues(){
  const r=t?.reminders?.();if(r)v.notifications=r.phone&&r.on?r.on+' on':'Off';
  v.prefs={dark:'Dark',light:'Light',auto:'System',amoled:'Black'}[selectedTheme()]||'';
  const n=pending().reduce((a,b)=>a+b),err=F.status().error||[t,f].some(b=>b?.snapshot()?.error);
- v.sync=!navigator.onLine?(n?'Offline · '+n+' waiting':'Offline'):!A.token()?'Sign in':n?n+' waiting':err?'Check sync':'Up to date';
+ v.sync=!navigator.onLine?(n?'Offline · '+n+' waiting':'Offline'):signedOut()?'Sign in':n?n+' waiting':err?'Check sync':'Up to date';
  v.sheet=link()?'Connected':'Not connected';
  return v;
 }
@@ -832,7 +856,7 @@ async function refreshQuiet(manual=false){
  if(syncing)return syncing;
  if(!ready||dialog.open)return;
  if(!navigator.onLine)return announce('Offline');
- if(!A.token())return manual?syncCenter():announce('Sign in');
+ if(signedOut())return manual?syncCenter():announce('Sign in');
  const task=async()=>{
    if(busy())return 'Finish editing';
    let incomplete=false;
@@ -853,7 +877,7 @@ function updatePill(){
  status.setAttribute('aria-busy',String(!!syncing));
  if(!ready)return;
  const n=pending().reduce((a,b)=>a+b),err=F.status().error||Object.keys(frames).some(m=>bridge(m)?.snapshot()?.error);
- status.textContent=!navigator.onLine?'Offline':!A.token()?'Sign in':n?n+' waiting':err?'Check sync':'Sync';
+ status.textContent=!navigator.onLine?'Offline':signedOut()?'Sign in':n?n+' waiting':err?'Check sync':'Sync';
  if(!navigator.onLine)status.textContent='Offline';else if(syncing)status.textContent='Syncing…';else if(brief)status.textContent=brief;
    status.hidden=status.textContent==='Sync';
  status.classList.toggle('warn',!['Sync','Synced','Syncing…'].includes(status.textContent));
@@ -912,16 +936,17 @@ async function showKept(ask){
 function syncCenter(){
  const s=F.status(),q=pending();
  let h='<h2>Sync</h2><p>'+esc(F.me().email)+' · '+(navigator.onLine?'Online':'Offline')+'</p>';
- if(!A.token()){
+ if(signedOut()){
    const known=A.preferredEmail?.();
    h+=act('login',known?'Continue as '+known:'Sign in again',true)+(known?act('chooseLogin','Choose Google account'):'');
  }
  for(const [i,m] of ['tracker','fitness'].entries()){
      if(!permits(m)&&!q[i])continue;
      const b=bridge(m)?.snapshot(),at=i?read('cpb-sync')?.lastAt:read('ct_meta_v1')?.lastSync;
-     h+='<div class="box"><b>'+(i?'Workouts':'Food and progress')+' · '+q[i]+' waiting</b><p>'+esc(!permits(m)?'Access paused. Contact your coach.':b?.error||(!A.token()?'Sign in to upload':at?'Last sync '+FitDay.time(at):'No confirmed sync yet'))+'</p></div>';
+     h+='<div class="box"><b>'+(i?'Workouts':'Food and progress')+' · '+q[i]+' waiting</b><p>'+esc(!permits(m)?'Access paused. Contact your coach.':b?.error||(signedOut()?'Sign in to upload':at?'Last sync '+FitDay.time(at):'No confirmed sync yet'))+'</p></div>';
    }
    h+='<small>'+esc(s.error||'Access checked '+FitDay.time(s.at))+'</small>';
+ if(A.mode==='broker'&&!signedOut())h+='<div class="box"><b>Stay signed in</b><p>'+(A.hasSession()?'On. You signed in on '+esc(FitDay(new Date(A.since()||Date.now()).toLocaleDateString('sv-SE')))+'. Google asks again after about a week.':'Sign in once more and this phone stays signed in for about a week.')+'</p>'+(A.hasSession()?'':act('login','Stay signed in',true))+'</div>';
  h+='<div class="box"><b>Data on this phone</b><p id="kept" role="status">Checking…</p></div>';
  if(F.isAdmin())h+='<p>Build '+APP_VERSION+' · '+(navigator.locks?'Single editor':'Check other windows')+'</p>';
  if(!essential()){
@@ -969,6 +994,24 @@ function nameScreen(k,name){
  if(has(mine))lit=mine;else if(!has(lit))lit='more';
  for(const b of nav.children)b.dataset.go===lit?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
 }
+/* A new screen fades in with a small rise. On a phone set to less motion it just appears (ui.css). */
+function arrive(from){
+ if(!from||from===route||!on('finishing'))return;
+ const el=panes.hidden?page:panes;el.classList.remove('arrive');void el.offsetWidth;el.classList.add('arrive');
+}
+/* ---- workout bar (flag: workoutBar): the workout under way and its rest timer, above the tabs on every other screen ---- */
+const goingBar=$('#going');
+function paintGoing(){
+ const f=ready&&on('workoutBar')&&permits('fitness')&&!['workout','setup'].includes(route)?bridge('fitness')?.snapshot():null;
+ const count=underWay(f),left=f?.rest?Math.ceil((f.rest-Date.now())/1000):null;
+ goingBar.hidden=!count;if(!count)return;
+ const rest=left==null||left<-60?'':left>0?'Rest '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Rest done',name=f.title||'Workout';
+ const html='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+routes.workout[1]+'"/></svg><span><b>'+esc(name)+'</b><small>'+count+'</small></span>'+(rest?'<i'+(left>0?'':' class="up"')+'>'+rest+'</i>':'')+'<u aria-hidden="true">›</u>';
+ if(goingBar.innerHTML!==html)goingBar.innerHTML=html;
+ goingBar.setAttribute('aria-label','Back to '+name+'. '+count+' done'+(rest?'. '+rest:''));
+}
+goingBar.onclick=()=>{dialog.close();go('workout')};
+setInterval(()=>{if(!document.hidden)paintGoing()},1000);
 async function go(k,name){
  try{
  if(!k)return;
@@ -1023,7 +1066,8 @@ async function go(k,name){
  if(k==='report')return X.report();
  if(k==='dismiss'){save('fitco-dismiss',date());return today()}
  if(k==='refresh'||k==='retry'){
-   if(!A.token())return syncCenter();
+   if(signedOut())return syncCenter();
+   if(!A.token())await A.ensure();
    if(k==='refresh'){await connect(A.token());accessChanged()}
    else for(const m of ['tracker','fitness'])if(permits(m)){const b=await openEngine(m);await b.sync()}
    updatePill();if(ready)syncCenter();return;
@@ -1037,6 +1081,7 @@ async function go(k,name){
    if(k.endsWith('Checks'))return runChecks(k==='ctChecks'?'tracker':'fitness');
  }
  if(k==='weigh'&&on('weight')&&permits('tracker')&&['today','cut','food'].includes(route))return weighHere();
+ if(k==='waist')return on('weight')&&permits('tracker')?weighHere(true):go('cut');
  if(k==='weighFull')k='weigh';
  if(k==='weigh'&&!on('weight')||k==='photo'&&!on('photos')||k==='food'&&!on('nutrition'))k=keys[0];
  if(['cut','reports','trends'].includes(k)&&!progressModes().includes(k))k=progressModes()[0]||'more';
@@ -1061,6 +1106,7 @@ async function go(k,name){
  route=k;document.documentElement.dataset.view=k;progressHeader(k);
  nameScreen(k,name);
  panes.hidden=!engine||k==='more';page.hidden=!panes.hidden;
+ if(panes.hidden){arrive(before);paintGoing()}
  page.scrollTop=0;
  for(const el of Object.values(frames))el.hidden=true;
  if(k==='setup')return await newPerson();
@@ -1088,7 +1134,7 @@ async function go(k,name){
    page.innerHTML=head('Welcome',m==='tracker'?'Set up food and progress':'Set up workouts')+'<p>Connect your Sheet before logging. If you already have one, use its link.</p>'+act(m==='tracker'?'ctSetup':'fitSetup','Get started',true)+act('retry','Check sync');
    return;
  }
- const el=frames[m],win=el.contentWindow;el.hidden=false;
+ const el=frames[m],win=el.contentWindow;el.hidden=false;arrive(before);paintGoing();
  if(m==='tracker'){
    const view=win.document.querySelector('#view');
    if(view)view.hidden=k==='ctSetup';
@@ -1311,12 +1357,14 @@ async function init(){
  if(read('__fitco-qa-backup')){startScreen('An unfinished 1.6.1 check was found. Finish recovery in the previous build before continuing.');page.querySelectorAll('button').forEach(b=>b.remove());return}
  await A.ready?.();
  const cached=!!G.owner()?.email&&G.owner().email===F.me()?.email&&read('fitco-flags-owner')===F.me()?.email&&!read('fitco-invite');
- if(!A.token()||!navigator.onLine){if(!cached){startScreen();welcome();return}}
+ const renews=!A.token()&&cached&&A.mode==='broker'&&A.hasSession();   // stays signed in: open now, renew behind the scenes
+ if(!renews&&(!A.token()||!navigator.onLine)){if(!cached){startScreen(A.lastError()&&A.lastError()!=='expired'?'Sign-in did not finish. Tap Continue with Google to try again.':undefined);welcome();return}}
  else if(cached){
    /* This phone already passed the account check. Open from saved data now, so weak signal cannot lock anyone out,
       and check again in the background. Uploads still wait for the check (guard.js). */
    showHome(true);
-   connect(A.token()).catch(e=>{
+   (renews?A.ensure():Promise.resolve(A.token())).then(connect).catch(e=>{
+     if(renews&&!A.token()&&F.me())return updatePill();   // signed out or no signal: the pill says so, nothing on this phone is lost
      const signal=!e.code&&/^(TypeError|AbortError|TimeoutError)$/.test(e.name)||e.message===F.status().error||/^Cannot verify Google account/.test(e.message);
      if(signal&&F.me()){if(ready)announce('Weak signal. Changes stay on this phone');return}
      startScreen(e.message||'Check your connection.');
@@ -1324,6 +1372,7 @@ async function init(){
    return;
  }else await connect(A.token());
  showHome(true);offerRestore();
+ if(A.lastError()&&A.lastError()!=='expired')announce('Sign-in did not finish');
  }catch(e){startScreen(e.message||'Check your connection.')}
 }
 window.addEventListener('fitco-flags',accessChanged);
@@ -1375,6 +1424,10 @@ window.addEventListener('popstate',()=>{
  if(ready&&route&&route!==homeRoute()){go(homeRoute());return}
  closePrompt();
 });
+/* Going to Google to sign in: skip the browser's own "Leave site?" question and come back to this screen. */
+window.addEventListener('fitco-leaving',()=>{leaving=true;try{sessionStorage.setItem('fitco-back',route||'')}catch{}});
+window.addEventListener('pageshow',e=>{if(e.persisted)leaving=false});
+A.onChange(()=>{if(ready)updatePill()});
 window.addEventListener('beforeunload',e=>{if(!leaving&&pending().some(Boolean)){e.preventDefault();e.returnValue=''}});
 addEventListener('pointerdown',e=>setTimeout(topUp),{capture:true});   // after any close-note tap clears leaving   // keeps two spare entries; each needs a real tap
 addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')topUp()},{capture:true});

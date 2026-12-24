@@ -1,4 +1,4 @@
-/* FitCo. Tracker – built-in checks (Admin › Run checks). Grows with each release: every new or changed
+/* Food and progress – built-in checks (Admin › Run checks). Grows with each release: every new or changed
    feature adds its checks here, tagged with the version it arrived in, so running them all is the full
    regression test. They run in temporary storage with external requests blocked. */
 (function () {
@@ -14,7 +14,7 @@
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '3.0.1.20261223'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '3.0.2.20261225'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -74,7 +74,7 @@
   const asUser = (email) => { if (email) localStorage.setItem('fitco-me', JSON.stringify({ email, name: 'QA', admin: email === FitcoFlags.COACH })); else localStorage.removeItem('fitco-me'); FitcoFlags.apply(); };
   const shown = (el) => !!el && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0;
   const fakeFetch = async (fn, body) => { const real = window.fetch; const calls = []; window.fetch = async (u, o) => { calls.push([String(u), o]); return fn(String(u), o); }; try { return [await body(), calls]; } finally { window.fetch = real; } };
-  A('Header', '1.5.9', 'Header says FitCo. Tracker, without "by JBS"', ({ assert }) => { const t = document.querySelector('.brand .bs').textContent; assert(t === 'FitCo. Tracker', 'header is ' + t); });
+  A('Header', '1.5.9', 'The header names this part of the app', ({ eq }) => eq(document.querySelector('.brand .bs').textContent, 'Food and progress'));
   A('Admin only', '1.5.9', 'Everyone else: no Run checks, no Sheet settings', async ({ assert }) => {
     asUser('beta@example.com'); await go('admin');
     assert(!shown(document.querySelector('[data-act=runChecks]')), 'Run checks showing'); assert(!shown(document.getElementById('ct-sheet-url')), 'Sheet link showing');
@@ -206,7 +206,7 @@
     const before = (JSON.parse(localStorage.getItem('fitco-log') || '[]')).length; FitcoExtras.error('QA test error', 'detail'); const l = JSON.parse(localStorage.getItem('fitco-log') || '[]'); assert(l[0].msg === 'QA test error' && l.length >= Math.min(before + 1, 30), 'not stored');
     FitcoExtras.report(); assert(document.getElementById('fx-note'), 'no report form'); FitcoExtras.close();
   });
-  A('Invites', '1.6.1', 'Invite links open the app with the invite code', ({ eq }) => { eq(FitcoExtras.inviteLink('abc123'), 'https://jsho27-jon.github.io/cut-tracker/?invite=abc123'); eq(FitcoExtras.inviteLink('abc123', 'fitness'), 'https://jsho27-jon.github.io/tfc-app/?invite=abc123'); });
+  A('Invites', '1.6.1', 'Invite links open the app with the invite code', ({ eq }) => { eq(FitcoExtras.inviteLink('abc123'), 'https://jsho27-jon.github.io/cut-tracker/?invite=abc123'); eq(FitcoExtras.inviteLink('abc123', 'fitness'), 'https://jsho27-jon.github.io/cut-tracker/?invite=abc123'); });
   A('Invites', '1.6.1', 'Admin sees Invite someone and the log; others don\'t', async ({ assert }) => {
     asUser('beta@example.com'); await go('admin'); assert(!shown(document.querySelector('[data-act=fxInvite]')), 'user sees Invite'); asUser('fitco.jbs@gmail.com'); await go('admin'); assert(shown(document.querySelector('[data-act=fxInvite]')) && shown(document.querySelector('[data-act=fxLog]')), 'admin can\'t see Invite'); asUser(null);
   });

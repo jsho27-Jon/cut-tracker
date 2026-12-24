@@ -61,6 +61,11 @@ class Fake:
             if path.endswith('/files') and q.method=='POST':return ok({'id':SID})
             if path.endswith('/files'):return ok({'files':[{'id':SID,'ownedByMe':True}] if getattr(s,'drive',False) and 'fitcoSetup' in U.unquote_plus(p.query) else []})
             return ok({'id':'perm1'})
+        if p.netloc.startswith('fitco-auth.'):                       # the sign-in server, with Google already behind it
+            if getattr(s,'auth_down',False):return route.fulfill(status=503,headers=cors,body='not set up')
+            if path=='/health':return route.fulfill(status=200,headers=cors,body='ok')
+            if path=='/login':return route.fulfill(content_type='text/html',body='<title>Google</title><button onclick="location.replace(%s)">Allow</button>'%json.dumps(qs['return'][0]+'#fitco_code='+'c'*43).replace('"','&quot;'))
+            s.hours=getattr(s,'hours',0)+(path in('/exchange','/token'));return ok({'session':'s'*43,'access_token':'synthetic-hour-%d'%s.hours,'expires_in':3600})
         if p.netloc.startswith('fitco-push.'):
             if path=='/me':s.version=json.loads(q.post_data or '{}').get('version')
             if path=='/me':return ok({'ok':True,'email':s.email,'name':'Beta Tester','flags':s.flags,'revision':1,'admin':getattr(s,'admin',False),'linked':s.linked,'sheet':getattr(s,'sheet',''),'profile':None})

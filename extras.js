@@ -6,10 +6,7 @@
      adding the apps to their Home Screen, signing in and setting up.
    Each app calls FitcoExtras.init({ app, version, ... }) once. Nothing here touches the Sheet. */
 (function () {
-  const APPS = {
-    tracker: { name: 'FitCo. Tracker', url: 'https://jsho27-jon.github.io/cut-tracker/' },
-    fitness: { name: 'FitCo. Fitness', url: 'https://jsho27-jon.github.io/tfc-app/' }
-  };
+  const APP_NAME = 'The Fit Company', APP_URL = 'https://jsho27-jon.github.io/cut-tracker/';
   const TEST_USERS_URL = 'https://console.cloud.google.com/auth/audience';
   let C = { app: 'tracker', version: '', whatsNew: {}, tour: [], help: [], onSetup: null, sheetId: () => '', beforeLeave: null, existing: () => false };
   let wasExisting = false;
@@ -113,7 +110,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     ['How do I install it?', 'Android (Chrome): tap ⋮ then "Add to Home screen". iPhone (Safari): tap Share then "Add to Home Screen". Open it from the new icon from then on.'],
     ['How do I get the latest version?', 'Open More and check for updates. Close every app window and reopen to load an installed update. Pull down to sync your data.'],
     ['Something looks wrong', 'Open More, then Report a problem. It sends your note and the app version to your coach.'],
-    ['How do I stop using the apps?', 'Open More and choose Leave, near the bottom. It clears this phone, turns off reminders and stops sharing with your coach. Your Google Sheet stays yours.']
+    ['How do I stop using the app?', 'Open More and choose Leave, near the bottom. It clears this phone, turns off reminders and stops sharing with your coach. Your Google Sheet stays yours.']
   ];
   function help() {
     const items = [...(C.help || []), ...COMMON_FAQ];
@@ -164,7 +161,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
       const b=e.target,msg=box.querySelector('[role=status]');b.disabled=true;
       try{
         if(!token())throw Error('Sign in first to verify removal.');
-        if(['ct_queue_v1','tfc-queue'].some(k=>lsGet(k,[]).length)||FitcoShell.busy())throw Error('Close editors and sync both apps first.');
+        if(['ct_queue_v1','tfc-queue'].some(k=>lsGet(k,[]).length)||FitcoShell.busy())throw Error('Finish what you are editing and sync first.');
         if(!await ask('Remove your data?','Everything The Fit Company saved on this phone goes away. Your Google Sheet stays.','Remove it',true))return;
         const o=FitcoGuard.owner();if(await FitcoGuard.identity(token())!==o?.email)throw Error('Wrong Google account.');
         const reg=await navigator.serviceWorker?.getRegistration('/cut-tracker/'), sub=await reg?.pushManager?.getSubscription();
@@ -328,7 +325,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     }
     form.onsubmit=e=>{e.preventDefault();load()};await load();
   }
-  const inviteLink = (code, app) => (APPS[app || 'tracker'].url) + '?invite=' + encodeURIComponent(code);
+  const inviteLink = (code) => APP_URL + '?invite=' + encodeURIComponent(code);
   /* Starting values a coach can choose. Every field can be left alone; setup then asks the person or suggests a number. */
   const NEW_PERSON=['stillBackground'];
   function startingValues(){

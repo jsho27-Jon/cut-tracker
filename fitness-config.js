@@ -7,12 +7,9 @@ window.TFC_CONFIG = {
 };
 
 
-/* Shared FitCo sign-in (auth.js). Same broker URL as the food tracker's config.js.
-   broker: the FitCo sign-in Worker URL (Muse fills it in after deploying fitco-auth-worker).
-   Leave it '' to fall back to the old Google pop-up sign-in. */
+/* Sign-in (auth.js). Same values as config.js, which explains them. */
 window.FITCO_AUTH = {
-  broker: 'PASTE_WORKER_URL',
+  broker: 'https://fitco-auth.jsho27.workers.dev',
   clientId: window.TFC_CONFIG.clientId,
   scopes: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file'
 };
-if (/PASTE/.test(window.FITCO_AUTH.broker)) window.FITCO_AUTH.broker = '';

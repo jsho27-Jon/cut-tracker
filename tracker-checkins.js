@@ -7,25 +7,42 @@ window.Checkins=(()=>{
     const m=new Date().toTimeString().slice(0,5);
     return q.start<q.end?m>=q.start&&m<q.end:q.start>q.end&&(m>=q.start||m<q.end);
   }
+  /* Two dates, one photo over the other with a line to drag. Side by side adds zoom.
+     A real range input does the dragging, so arrow keys and screen readers can use it too. */
+  const POSES=[['front','Front'],['side','Side'],['back','Back']];
+  function photoSlider(opts){
+    const w=openSheet('Compare photos',
+      '<div class="cmp-bar"><select aria-label="Pose" class="in">'+POSES.map(([k,n])=>'<option value="'+k+'">'+n+'</option>').join('')+'</select><button type="button" class="btn soft sm">Side by side</button></div>'+
+      '<div class="grid2 cmp-pick">'+['Before','After'].map(n=>'<div><label class="f">'+n+'</label><select class="in" aria-label="'+n+' photo date">'+opts+'</select></div>').join('')+'</div>'+
+      '<div class="cmp"><div><img alt=""><small></small></div><div class="after"><img alt=""><small></small></div><i aria-hidden="true"></i><input type="range" min="0" max="100" value="50" aria-label="Line between the before and the after photo"></div>'+
+      '<label class="cmp-zoom" hidden>Zoom both<input type="range" min="1" max="3" step=".1" value="1"></label>');
+    const box=$('.cmp',w),[line,zoom]=$$('input[type=range]',w),side=$('.cmp-bar button',w);
+    const move=()=>{box.style.setProperty('--at',line.value+'%');line.setAttribute('aria-valuetext',line.value+'% before, '+(100-line.value)+'% after')};
+    line.oninput=move;move();
+    zoom.oninput=()=>box.style.setProperty('--zoom',zoom.value);
+    side.onclick=()=>{const on=box.classList.toggle('side');side.textContent=on?'Slider':'Side by side';zoom.parentNode.hidden=!on};
+    return w;
+  }
   async function compare(){
-    const rows=T('PhotoCheckins'),dates=Object.keys(rows).sort().reverse();
+    const rows=T('PhotoCheckins'),dates=Object.keys(rows).sort().reverse(),neat=FitcoFlags.on('finishing');
     if(dates.length<2)return showBanner('Add photos on two dates first.',null,true);
     const opts=dates.map(d=>'<option value="'+esc(d)+'">'+esc(FitDay(d))+'</option>').join('');
-    const w=openSheet('Compare photos','<select aria-label="Pose" class="in"><option>front</option><option>side</option><option>back</option></select><div class="grid2">'+[0,1].map(i=>'<div style="min-width:0;overflow:hidden"><select class="in" aria-label="Date '+(i+1)+'">'+opts+'</select><div style="overflow:hidden"><img width="100%" alt="No photo"></div></div>').join('')+'</div><label>Zoom both<input type="range" min="1" max="3" step=".1" value="1" style="width:100%"></label>');
-    const [pose,left,right]=$$('select',w);left.selectedIndex=1;let generation=0;
+    const w=neat?photoSlider(opts):openSheet('Compare photos','<select aria-label="Pose" class="in"><option>front</option><option>side</option><option>back</option></select><div class="grid2">'+[0,1].map(i=>'<div style="min-width:0;overflow:hidden"><select class="in" aria-label="Date '+(i+1)+'">'+opts+'</select><div style="overflow:hidden"><img width="100%" alt="No photo"></div></div>').join('')+'</div><label>Zoom both<input type="range" min="1" max="3" step=".1" value="1" style="width:100%"></label>');
+    const [pose,left,right]=$$('select',w);left.selectedIndex=neat?dates.length-1:1;let generation=0;   // first photo against the newest
     function paint(){
       const n=++generation,k=pose.value;
       $$('img',w).forEach(async(img,i)=>{
-        img.removeAttribute('src');img.alt='No photo';
-        const r=rows[(i?right:left).value];
+        const day=(i?right:left).value,say=text=>{if(neat){img.alt=text?'':k+' photo, '+FitDay(day);img.nextElementSibling.textContent=text}else if(text)img.alt=text};
+        img.removeAttribute('src');say('No photo');
+        const r=rows[day];
         try{
           const src=r[k+'Pending']?readBlob(r[k+'Pending']):r[k+'Id']?await driveImageUrl(r[k+'Id']):null;
-          if(n===generation&&src)img.src=src;
-        }catch{if(n===generation)img.alt='Reconnect to load';}
+          if(n===generation&&src){img.src=src;say('')}
+        }catch{if(n===generation)say('Reconnect to load')}
       });
     }
     $$('select',w).forEach(x=>x.onchange=paint);paint();
-    $('input',w).oninput=e=>$$('img',w).forEach(img=>img.style.transform='scale('+e.target.value+')');
+    if(!neat)$('input',w).oninput=e=>$$('img',w).forEach(img=>img.style.transform='scale('+e.target.value+')');
   }
   function decorate(v){
     const on=TrackerSetupFlow.module;

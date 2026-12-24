@@ -234,6 +234,10 @@ header.top .pill{font-size:var(--t12,12px);padding:4px 10px;min-height:30px;max-
 .qbar .btn.soft{font:800 var(--t17,17px) var(--cond)}
 .qbar .scanb{flex:none;width:58px;padding:0;display:grid;place-items:center}
 main.withbar{padding-bottom:96px}
+/* A file button: the real input covers its label, so a finger, a keyboard and a screen reader all reach it. */
+label:has(>.pick){position:relative;overflow:hidden}
+.pick{position:absolute!important;inset:0;width:100%!important;height:100%!important;margin:0;opacity:0;cursor:pointer;font-size:0!important}
+label:has(>.pick:focus-visible){outline:2px solid var(--accent,#ffa052);outline-offset:2px}
 .pp{display:inline-flex;gap:8px;flex-wrap:wrap}.pp label{display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .btn.big + .btn.big{margin-top:0}.pp .btn.big{flex:1 1 140px}
 .tp-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--glass-border)}.tp-row:first-of-type{border-top:0}.tp-row b{font:700 var(--t18,18px) var(--cond)}
@@ -305,7 +309,7 @@ html[data-embedded].fc-polish .icon-btn{min-width:44px;min-height:44px}
 <script>(function(){var g=document.getElementById('sp-greet');if(g)g.textContent=(function(){var h=new Date().getHours(),i=h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4,g=['Early morning','Good morning','Good afternoon','Good evening','Late night'],n='';try{var c=JSON.parse(localStorage.getItem('fitco-greet')||'null');if(c&&c[i])g[i]=c[i];n=(localStorage.getItem('fitco-name')||'').trim()}catch(e){}return g[i]+(n?', '+n:'')})();setTimeout(function(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},700)},3000)})()</script>
 <header class="top">
   <button class="menu" id="menu" data-act="menu" aria-label="Menu (The Fit Company logo)" aria-expanded="false" aria-controls="drawer"><img src="icon-192.png?v=8a1" alt=""></button>
-  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">FitCo. Tracker</span></span></a>
+  <a class="brand" href="https://fitco.jsho27.workers.dev" target="_blank" rel="noopener" aria-label="The Fit Company website (opens in your browser)"><span class="bt"><span class="bn">The Fit <b>Company</b></span><span class="bs">Food and progress</span></span></a>
   <button class="pill" id="syncPill" data-act="syncPill">…</button>
   <nav class="drawer hidden" id="drawer" aria-label="Sections">
     <button data-act="tab" data-tab="food">Food</button>
@@ -325,7 +329,7 @@ html[data-embedded].fc-polish .icon-btn{min-width:44px;min-height:44px}
 <script>
 'use strict';
 /* =====================================================================================
-   FitCo. Tracker – single-page, local-first PWA. Google Sheet (the TFC sheet) is the database.
+   Food, weight and photos – single-page, local-first. Google Sheet (the TFC sheet) is the database.
    Sections: 1 utils · 2 schema & local store · 3 upload queue · 4 Google auth · 5 Sheets/Drive I/O
    · 6 sync (flush + pull + stale-session recovery) · 7 domain math · 8 actions (§7 of the brief,
    exposed as window.CT) · 9 Open Food Facts + barcode · 10 photos · 11 UI · 12 boot
@@ -441,6 +445,7 @@ const firstDay = () => Object.keys(T('Daily')).sort()[0] || todayStr();
 function S(key) { const v = T('Settings')[key]?.value;
   return v != null && v !== '' ? String(v) : key === 'start_date' || key === 'photo_anchor_date' ? firstDay() : DEFAULTS[key] ?? ''; }
 function SN(key) { return num(S(key)); }
+function neat() { return FitcoFlags.on('finishing'); }   // the finishing touches
 
 /* Local write = the moment of truth. Writes localStorage first, then queues the upload. */
 function putRec(tab, rec) {
@@ -488,7 +493,7 @@ function signedIn() { return hasToken() || FA.hasSession(); }
 function signIn() {
   if (!CONFIGURED) { toast('Not configured yet – see config.js', 'progress'); return; }
   persist(); writeLS(LS_DRAFT, DRAFTS);
-  if (FA.mode === 'broker') { toast('Opening Google sign-in…', 'progress'); FA.signIn(); return; }
+  if (FA.mode === 'broker') toast('Opening Google sign-in…', 'progress');   // leaves the page and comes back signed in
   FA.signIn().then(() => { setupDone = false; toast('Signed in ✓', 'ok'); renderPill(); syncNow('signin'); flagsRefresh(true); FitcoExtras.activity('Signed in'); })
     .catch((e) => { renderPill(); if (e && e.code !== 'popup_closed') showBanner('Google sign-in did not finish (' + (e.message || e.code) + '). Your changes are safe on this phone.', () => signIn()); });
 }
@@ -1277,7 +1282,7 @@ const CT = {
     return { status: 'ok', booking: rec, removed, message: `Swapped ${b.name} → ${rec.name} (${amountText(rec)}) from ${shortDate(start)} ✓` };
   },
   listbookings() { return Object.values(T('Bookings')).sort((a, b) => a.startDate.localeCompare(b.startDate)); },
-  exportjson() { return { app: 'FitCo. Tracker', version: APP_VERSION, exportedAt: nowIso(), tables: DB.tables }; },
+  exportjson() { return { app: 'The Fit Company', version: APP_VERSION, exportedAt: nowIso(), tables: DB.tables }; },
   /* Import shape (also what Download JSON produces): { tables: { <Tab>: [rows] or {key: row} }, checkinPhotos: [{date, slot, dataUrl}] }.
      Rows use the CT_ column names. Calories are always recomputed from the macros; any kcal in the file is ignored. */
   async importjson(obj) {
@@ -1454,7 +1459,7 @@ async function uploadFoodPhoto(day, meal, file) {
    the photo remains available for review. */
 const aiBase = () => (CFG.AI_URL || CFG.PUSH_URL || '').replace(/\/$/, '');
 function photoPick(takeTxt, chooseTxt, attrs, cls) {
-  return `<span class="pp"><label class="${cls}">${takeTxt}<input type="file" accept="image/*" capture="environment" class="hidden" ${attrs}></label><label class="${cls} soft">${chooseTxt}<input type="file" accept="image/*" class="hidden" ${attrs}></label></span>`;
+  return `<span class="pp"><label class="${cls}">${takeTxt}<input type="file" accept="image/*" capture="environment" class="pick" ${attrs}></label><label class="${cls} soft">${chooseTxt}<input type="file" accept="image/*" class="pick" ${attrs}></label></span>`;
 }
 function aiRead(...args){return FoodKit.track(()=>realAiRead(...args))}
 async function realAiRead(kind, fileOrUrl, hint) {
@@ -1604,7 +1609,7 @@ function render() {
   renderPill();
   const v = $('#view'), title = (t) => `<h1 class="vt">${t}</h1>`;
   $('#qbar').classList.toggle('hidden', UI.tab !== 'food'); v.classList.toggle('withbar', UI.tab === 'food');
-  if (UI.tab === 'food') v.innerHTML = remindersHtml() + viewFood();
+  if (UI.tab === 'food') { v.innerHTML = remindersHtml() + viewFood(); fitPills(); }
   else if (UI.tab === 'cut') { v.innerHTML = title('Progress') + `<div class="checkin-btns"><button class="btn big" data-act="goWeighin">Weigh in</button><button class="btn big" data-act="takePhoto">Take photo</button></div>` + remindersHtml() + `<div id="cutCards">${viewCut()}</div>`; if(TrackerSetupFlow.module('photos'))hydrateCheckinThumbs(); }
   else if(UI.tab==='diet')v.innerHTML=(FitcoFlags.on('nutrition')&&!FitcoFlags.on('essentialMode')?title('Phase &amp; targets')+phasePanels(currentPhase()):'Open Food to review your current plan.');
   else if(UI.tab==='notifications')v.innerHTML=title('Notifications')+remindersAdminHtml();
@@ -1635,6 +1640,12 @@ function macroBar(label, val, target, unit, opts = {}) {
   return `<div class="macro"><div class="lbl"><b>${label}</b><span>${right}${opts.note ? ` · <span class="muted">${opts.note}</span>` : ''}</span></div><div class="bar ${over ? 'over' : ''}"><i style="width:${pct}%"></i>${floor}</div></div>`;
 }
 /* What kind of day it is, in short pills on one row: the phase, a maintenance day, training or rest. Numbers go in dayNote. */
+/* Comfortable pills when they fit on one line, smaller ones when the phone's own font is wide. */
+function fitPills() {
+  const row = $('.day-pills'), all = row ? [...row.children] : []; if (!neat() || all.length < 2) return;
+  row.classList.remove('tight'); if (all.at(-1).offsetTop > all[0].offsetTop + 4) row.classList.add('tight');
+}
+new ResizeObserver(fitPills).observe(document.body);
 function dayPills(tg) {
   const name = esc(PHASE_NAME[tg.phase] || tg.phase);
   const pill = (cls, text) => `<span class="badge ${cls}">${text}</span>`;
@@ -1694,7 +1705,7 @@ function viewCut() {
     <div class="hero-grid">
       <div><b>${s.lost == null ? '–' : (s.lost === 0 ? '' : s.lost > 0 ? '−' : '+') + r1(Math.abs(s.lost))} lb</b><span>since start (${esc(S('start_weight'))} lb)</span></div>
       <div><b>${s.w1 == null ? '–' : r1(s.w1) + ' lb'}</b><span>lost in the 7 days to ${shortDate(s.anchor)} (goal ${esc(S('rate_low'))}${String(S('rate_low'))===String(S('rate_high'))?'':'–'+esc(S('rate_high'))})</span></div>
-      <div><b>${waistTxt}</b><span>${esc(waistDelta)}</span></div>
+      ${neat() && window.FITCO_EMBED && !s.waist ? '<button type="button" class="add-waist" data-act="addWaist"><b>Add waist</b><span>once a week, at the navel</span></button>' : `<div><b>${waistTxt}</b><span>${esc(waistDelta)}</span></div>`}
       <div><b>${s.toGoal == null ? '–' : r1(Math.max(0, s.toGoal)) + ' lb'}</b><span>to goal ${esc(S('goal_low'))}${String(S('goal_low'))===String(S('goal_high'))?'':'–'+esc(S('goal_high'))} lb</span></div>
     </div></section>`;
   const smart = smartCardHtml(); h += smart;   // one verdict: the pace check steps aside while a suggestion is showing
@@ -1748,7 +1759,7 @@ function checkinsHtml() {
   const dates = checkinDates(); const t = todayStr();
   return `<section class="card glass" id="photos" data-card="photos" data-title="Progress photos"><h2>Progress photos</h2><p class="muted small">Front / side / back. Use the same light each time.</p>
   ${dates.map((d) => { const r = T('PhotoCheckins')[d] || {}; return `<div class="mt"><b>${longDate(d)}</b>${d > t ? ' <span class="badge blue">upcoming</span>' : ''}<div class="grid3 mt">${['front', 'side', 'back'].map((s) => `<div class="slot"><div class="ph"><img data-checkin="${d}|${s}" data-act="viewPhoto" role="button" tabindex="0" alt="${s} photo, ${longDate(d)}. Tap to view larger." class="hidden"><div class="empty">${r[s + 'Pending'] ? 'Uploading…' : r[s + 'Id'] ? (signedIn() ? 'Loading…' : 'Sign in to view') : r[s + 'Url'] ? `<a href="${esc(r[s + 'Url'])}" target="_blank" rel="noopener">Open ${s}</a>` : s}</div></div>
-    <label class="btn soft sm" style="display:flex;align-items:center;justify-content:center;width:100%">${r[s + 'Id'] || r[s + 'Pending'] ? 'Replace' : 'Add'}<input type="file" accept="image/*" class="hidden" data-act-change="checkinFile" data-date="${d}" data-slot="${s}"></label>
+    <label class="btn soft sm" style="display:flex;align-items:center;justify-content:center;width:100%">${r[s + 'Id'] || r[s + 'Pending'] ? 'Replace' : 'Add'}<input type="file" accept="image/*" class="pick" data-act-change="checkinFile" data-date="${d}" data-slot="${s}"></label>
     ${r[s + 'Id'] || r[s + 'Pending'] ? `<button class="btn soft sm" style="width:100%" data-act="delCheckin" data-date="${d}" data-slot="${s}">Delete</button>` : ''}</div>`).join('')}</div></div>`; }).join('')}</section>`;
 }
 /* 1.6.0: tap a progress photo to see it full screen. No download: it shows the copy already on the phone.
@@ -1856,7 +1867,7 @@ function viewAdmin() {
     <div class="kv"><span>Last sync</span><b>${META.lastSync ? FitDay.time(META.lastSync) : 'never'}</b></div>
     <div class="kv"><span>Waiting to upload</span><b>${QUEUE.length}</b></div>
     <div class="kv"><span>Google</span><b>${!CONFIGURED ? 'Not configured (config.js)' : signedIn() ? 'Signed in' : 'Signed out'}</b></div>
-    <div class="kv"><span>Sign-in method</span><b>${FA.mode === 'broker' ? 'FitCo sign-in server' : 'Google pop-up (1 hour)'}</b></div>
+    <div class="kv"><span>Sign-in method</span><b>${FA.mode === 'broker' ? 'Stays signed in (about a week)' : 'Google window (1 hour)'}</b></div>
     ${FA.lastError() ? `<p class="muted small">Sign-in note: ${esc(FA.lastError() === 'expired' ? 'Google ended the sign-in (weekly in Testing mode). Sign in again; nothing waiting is lost.' : FA.lastError())}</p>` : ''}
     ${META.lastError ? `<p class="muted small">Last problem: ${esc(META.lastError)}</p>` : ''}
     <div class="row wrap mt"><button class="btn sm" data-act="signIn">${signedIn() ? 'Sync now' : 'Sign in'}</button>${signedIn() ? '<button class="btn soft sm" data-act="signOut">Sign out</button>' : ''}<button class="btn soft sm" data-act="checkUpdate">Check for update</button><button class="btn soft sm" data-act="reloadApp">Reload app</button></div>
@@ -1878,7 +1889,7 @@ function viewAdmin() {
   h += `<section class="card glass"><h2>Custom foods (${cf.length})</h2><button class="btn sm" data-act="newCustom">+ New custom food</button>
     ${cf.map((f) => `<div class="list-row"><div class="grow"><b>${esc(f.name)}</b><span class="muted small">per 100 g: ${fmt(foodKcal(f))} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)}${f.servingLabel ? ` · ${esc(f.servingLabel)} = ${esc(f.servingGrams)} g` : ''}</span></div><button class="btn soft sm" data-act="editCustom" data-id="${f.id}">Edit</button></div>`).join('')}</section>`;
   h += `<section class="card glass"><h2>Back up or bring in data</h2><p class="muted small">Export everything (entries, foods, settings, bookings…) as JSON.</p>
-    <div class="row wrap"><button class="btn sm" data-act="exportJson">Download JSON</button><button class="btn soft sm" data-act="copyJson">Copy JSON</button><label class="btn soft sm" style="display:inline-flex;align-items:center">Import JSON<input type="file" accept="application/json,.json" class="hidden" data-act-change="importJson"></label></div></section>`;
+    <div class="row wrap"><button class="btn sm" data-act="exportJson">Download JSON</button><button class="btn soft sm" data-act="copyJson">Copy JSON</button><label class="btn soft sm" style="display:inline-flex;align-items:center">Import JSON<input type="file" accept="application/json,.json" class="pick" data-act-change="importJson"></label></div></section>`;
   return h;
 }
 /* Calories follow the macros: protein floor × 4 + carbs × 4 + fat × 9. When all three are filled in,
@@ -2123,6 +2134,7 @@ const MealShortcuts = (() => {
   }
   function mount(w,meal){
     if(!enabled())return;
+    w.quickMacros=()=>{const day=UI.day,id=scope();macros(day,w.dataset.meal,()=>{if(!enabled()||scope()!==id||day!==UI.day||!w.isConnected)throw Error('Reopen this meal before logging.')})};
     const day=UI.day, id=scope(), area=$('.meal-shortcuts',w);
     const valid=()=>enabled() && scope()===id && day===UI.day && w.isConnected;
     const ensure=()=>{if(!valid())throw Error('Reopen this meal before logging.');};
@@ -2138,7 +2150,7 @@ const MealShortcuts = (() => {
       };
       area.innerHTML=suggestions.map(row).join('')+
         (saved.length?'<details><summary>Saved meals · '+saved.length+'</summary>'+saved.map((r,i)=>row(r,i+suggestions.length)).join('')+'</details>':'')+
-        '<div class="qm-row"><button class="btn soft sm" data-qm-macros>Quick macros</button>'+
+        '<div class="qm-row">'+(neat()?'':'<button class="btn soft sm" data-qm-macros>Quick macros</button>')+
         (current.length?'<button class="btn soft sm" data-qm-save>Save this meal</button>':'')+'</div>';
       area.onclick=async ev=>{
         const btn=ev.target.closest('button');if(!btn||!valid())return;
@@ -2198,20 +2210,34 @@ const MealShortcuts = (() => {
 /* Add-food panel: quick foods, library-first search, OFF, barcode, custom, photo */
 /* Any date but today is named wherever a food is about to be saved. */
 const onDay=d=>d===todayStr()?'':' · '+relDay(d);
+/* Line icons for the row under the food search, in the same style as the settings list. */
+const TILE = { scan: 'M4 7.5V5.5A1.5 1.5 0 0 1 5.5 4h2M16.5 4h2A1.5 1.5 0 0 1 20 5.5v2M20 16.5v2a1.5 1.5 0 0 1-1.5 1.5h-2M7.5 20h-2A1.5 1.5 0 0 1 4 18.5v-2M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7',
+  photo: 'M4 9a1.5 1.5 0 0 1 1.5-1.5h2.3L9.2 5.5h5.6l1.4 2h2.3A1.5 1.5 0 0 1 20 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM12 16.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',
+  gallery: 'M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4zM4.4 17.5 9 12.4l3.4 3.7 2.6-2.5 4.6 4.4M15.6 8.8v.1',
+  macros: 'M13 3.5 5.5 13.8h6L10.6 20.5 18.5 10h-6.2z', custom: 'M12 5v14M5 12h14' };
+const tileIn = (k, label) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TILE[k]}"/></svg><span>${label}</span>`;
+function addTiles(meal) {
+  const photo = (k, label, how) => `<label class="tile">${tileIn(k, label)}<input type="file" accept="image/*" ${how} class="pick" data-act-change="mealPhoto" data-meal="${meal}"></label>`;
+  return `<div class="tiles" role="group" aria-label="Other ways to add food"><button type="button" class="tile" data-act="scan">${tileIn('scan', 'Scan')}</button>${photo('photo', 'Photo', 'capture="environment"')}${photo('gallery', 'Gallery', '')}` +
+    `${MealShortcuts.enabled() ? `<button type="button" class="tile" data-act="quickMacros">${tileIn('macros', 'Macros')}</button>` : ''}<button type="button" class="tile" data-act="newCustom">${tileIn('custom', 'New food')}</button></div>`;
+}
 function openAdd(meal) {
   const quick=MealShortcuts.enabled();
   const body = `<label class="f" for="addMeal">Meal</label><select class="in" id="addMeal" data-noaz>${MEALS.map(([k,n])=>`<option value="${k}"${k===meal?' selected':''}>${n}</option>`).join('')}</select><label class="f" for="q">Find a food</label>${quick?'<div class="meal-shortcuts"></div>':''}<input class="in" id="q" placeholder="Search your foods, then Open Food Facts" autocomplete="off" enterkeyhint="search">
     <div class="row wrap mt"><button class="btn soft sm" data-act="scan">📷 Scan barcode</button><button class="btn soft sm" data-act="typeBarcode">Type barcode</button><button class="btn soft sm" data-act="newCustom">+ Custom food</button>
     ${photoPick('📷 Meal photo', 'Choose photo', `data-act-change="mealPhoto" data-meal="${meal}"`, 'btn soft sm')}</div>
     <div id="results"></div>`;
-  const w = openSheet(`Add to ${MEAL_NAME[meal]}${onDay(UI.day)}`, body, (w) => { w.dataset.meal = meal; renderQuick(w); });
+  const tidy = neat(), names = MEALS.map(([k, n]) => `<option value="${k}"${k === meal ? ' selected' : ''}>${n}</option>`).join('');
+  const short = `<input class="in" id="q" aria-label="Find a food" placeholder="Search foods" autocomplete="off" enterkeyhint="search">${addTiles(meal)}${quick ? '<div class="meal-shortcuts"></div>' : ''}<div id="results"></div>`;
+  const w = openSheet(`Add to ${MEAL_NAME[meal]}${onDay(UI.day)}`, tidy ? short : body, (w) => { w.dataset.meal = meal; renderQuick(w); });
+  if (tidy) $('.sheet-head h3', w).innerHTML = `Add to <select id="addMeal" aria-label="Meal" data-noaz>${names}</select>${esc(onDay(UI.day))}`;
   /* Search is what most taps are for: it comes first and is ready to type in. Repeats follow, then the meal. */
   const box=$('#q',w),tools=box.nextElementSibling,again=$('.meal-shortcuts',w),pick=$('#addMeal',w);
-    if(pick){pick.previousElementSibling.classList.add('mt');$('label[for=q]',w).remove();box.setAttribute('aria-label','Find a food')}
-    box.parentElement.prepend(box,tools,...(again?[again]:[]),...(pick?[pick.previousElementSibling,pick]:[]));
+    if(!tidy){pick.previousElementSibling.classList.add('mt');$('label[for=q]',w).remove();box.setAttribute('aria-label','Find a food');
+      box.parentElement.prepend(box,tools,...(again?[again]:[]),pick.previousElementSibling,pick)}
     box.focus({preventScroll:true});
   if(quick)MealShortcuts.mount(w,meal);
-  $('#addMeal',w).onchange=(e)=>{w.dataset.meal=e.target.value;$('.sheet-head h3',w).textContent='Add to '+MEAL_NAME[w.dataset.meal]+onDay(UI.day);const p=$('[data-act-change=mealPhoto]',w);if(p)p.dataset.meal=w.dataset.meal;if(quick)MealShortcuts.mount(w,w.dataset.meal);if(!$('#q',w).value.trim())renderQuick(w)};
+  $('#addMeal',w).onchange=(e)=>{w.dataset.meal=e.target.value;const title='Add to '+MEAL_NAME[w.dataset.meal]+onDay(UI.day);if(tidy)$('.sheet',w).setAttribute('aria-label',title);else $('.sheet-head h3',w).textContent=title;for(const p of $$('[data-act-change=mealPhoto]',w))p.dataset.meal=w.dataset.meal;if(quick)MealShortcuts.mount(w,w.dataset.meal);if(!$('#q',w).value.trim())renderQuick(w)};
   const input = $('#q', w); let deb = null, seq = 0;
   input.addEventListener('input', () => {
     clearTimeout(deb); const qs = input.value.trim(); const my = ++seq;
@@ -2425,7 +2451,7 @@ function dueReminders() {
 }
 function remKey() { return dueReminders().join(',') + '|' + todayStr(); }
 function remindersHtml() {
-  if (!FitcoFlags.on('reminders')) return '';
+  if (!FitcoFlags.on('reminders') || neat() && window.FITCO_EMBED) return '';   // Today's plan already lists both
   return dueReminders().map((k) => k === 'weigh'
     ? `<section class="card glass remind tap" data-act="quickWeigh"><div class="grow" data-act="quickWeigh" role="button" tabindex="0"><b>Time to weigh in</b><span class="muted small">Fasted, after the bathroom, before food. Tap to weigh in.</span></div><button class="x" data-act="remDismiss" data-k="weigh" aria-label="Dismiss for today">✕</button></section>`
     : `<section class="card glass remind tap" data-act="goPhotos"><div class="grow" data-act="goPhotos" role="button" tabindex="0"><b>Progress photos today</b><span class="muted small">Front, side and back. Same spot and light each time. Tap to add photos.</span></div><button class="x" data-act="remDismiss" data-k="photo" aria-label="Dismiss for today">✕</button></section>`).join('');
@@ -2483,7 +2509,7 @@ function appSettingsHtml() {
     <button class="btn soft big mt" data-act="resetCards">Reset card layout</button><p class="muted small">Puts the Progress cards back in their original order, with every card showing.</p>
     <div class="admin-only"><button class="btn soft big mt" data-act="runChecks">Run checks</button><p class="muted small">Tests every feature on a safe copy (your data and Sheet aren't touched), then restarts the app. Only you see this.</p></div>
     <label class="f">Your first name (for the greeting when the app opens)</label><input class="in" id="gName" maxlength="30" value="${esc(nameGet())}" placeholder="e.g. Alex">
-    <details class="mt"><summary>Greeting wording</summary><div class="grid2">${greetGet().map((g, i) => `<div><label class="f">${['3–7 am', '7 am–noon', 'Noon–5 pm', '5–10 pm', '10 pm–3 am'][i]}</label><input class="in" data-greet="${i}" maxlength="40" value="${esc(g)}"></div>`).join('')}</div><p class="muted small">Shared by both apps. Clear a box to go back to the original wording.</p></details></section>`;
+    <details class="mt"><summary>Greeting wording</summary><div class="grid2">${greetGet().map((g, i) => `<div><label class="f">${['3–7 am', '7 am–noon', 'Noon–5 pm', '5–10 pm', '10 pm–3 am'][i]}</label><input class="in" data-greet="${i}" maxlength="40" value="${esc(g)}"></div>`).join('')}</div><p class="muted small">Clear a box to go back to the original wording.</p></details></section>`;
 }
 function applyTheme() { let t = 'dark'; try { t = localStorage.getItem('fitco-theme') || 'auto'; } catch (e) {}
   const m = t === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : (t === 'light' ? 'light' : 'dark');
@@ -2678,7 +2704,7 @@ function openLabelScan() {
 function openTakePhoto() {
   const d = todayStr(), r = T('PhotoCheckins')[d] || {};
   const w = openSheet('Progress photos · ' + shortDate(d), `<p class="muted">Same spot, light and time of day each time.</p>
-    ${['front', 'side', 'back'].map((s) => `<div class="tp-row"><b>${r[s + 'Id'] || r[s + 'Pending'] ? '✓ ' : ''}${s[0].toUpperCase() + s.slice(1)}</b>${photoPick('📷 Take', 'Choose', `data-tp-slot="${s}"`, 'btn sm' + (r[s + 'Id'] || r[s + 'Pending'] ? ' soft' : ''))}</div>`).join('')}
+    ${['front', 'side', 'back'].map((s) => `<div class="tp-row"><b>${r[s + 'Id'] || r[s + 'Pending'] ? '✓ ' : ''}${s[0].toUpperCase() + s.slice(1)}</b>${photoPick(neat() ? 'Take' : '📷 Take', 'Choose', `data-tp-slot="${s}"`, 'btn sm' + (r[s + 'Id'] || r[s + 'Pending'] ? ' soft' : ''))}</div>`).join('')}
     <p class="muted small">A photo you've already added for today is replaced.</p>`);
   w.addEventListener('change', (ev) => { const el = ev.target.closest('[data-tp-slot]'); const f = el && el.files && el.files[0]; if (!f) return; tapAuth(); const slot = el.dataset.tpSlot;
     run('Saving photo…', () => CT.uploadcheckinphoto(d, slot, f), () => { closeAllSheets();if(photosDone(d))pushDone('photo',d);else openTakePhoto(); }); });
@@ -2761,13 +2787,13 @@ function flagsRefresh(force) {
 }
 FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => TrackerSetup(name), sheetId: () => (ownSheet() ? SHEET_ID() : ''),
   existing: () => Object.keys(T('FoodEntries') || {}).length > 0 || Object.keys(T('Daily') || {}).length > 0,
-  tour: [['Log your food', 'Tap + on the Food screen to add what you eat. Swipe left or right, or use the arrows, to move between days. Your calories, protein, carbs, fat and fiber fill up as you go.'],
+  tour: [['Log your food', 'Tap Log food on the Food screen to add what you eat. Swipe left or right, or use the arrows, to move between days. Your calories, protein, carbs, fat and fiber fill up as you go.'],
     ['Weigh in', 'Weigh in each morning: fasted, after the bathroom, before food. Tap Weigh in on Progress. The trend matters more than any single day.'],
     ['Progress photos', 'Every two weeks, take front, side and back photos on Progress. Same mirror, same light. They stay private to you and your coach.']],
-  help: [['How do I log food?', 'On Food, tap + to search your foods, scan a nutrition label or take a photo of your meal. Swipe left and right to change days.'],
+  help: [['How do I log food?', 'On Food, tap Log food to search your foods, scan a barcode or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
-  whatsNew:{'3.0.1.20261223':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -2817,7 +2843,7 @@ const ACT = {
   loadPeople: () => { const t = FA.token(); const go = () => FitcoFlags.renderPeople($('#fcPeople'), async () => FA.token() || FA.ensure()); if (!t && !signedIn()) { toast('Sign in first', 'ok'); return; } go(); },
   testLabel: () => fetch('qa-label.jpg').then((r) => r.blob()).then((b) => aiTest('label', b)).catch((e) => { const o = $('#aiTestOut'); if (o) o.textContent = 'Couldn\'t load the sample: ' + e.message; }),
   shareCoach: () => { tapAuth(); const m = $('#coachMsg'); if (m) m.textContent = 'Sharing…'; FitcoFlags.shareWithCoach(FA.token(), SHEET_ID()).then((r) => { if (r === 'ok' || r === 'self') { toast('Shared with your coach ✓', 'ok'); render(); } else if (m) m.textContent = r === 'noaccess' ? FitcoFlags.shareHelp : 'Couldn\'t share right now. Sign in, then try again.'; }); },
-  runChecks: () => FitcoQA.run('FitCo. Tracker', APP_VERSION),
+  runChecks: () => FitcoQA.run('Food and progress', APP_VERSION),
   smartApply: () => { const sg = smartSuggestion(); if (!sg || !sg.change) return; tapAuth(); run('Updating targets…', () => { const r = CT.updatetargets(sg.phase, { carbs: sg.newCarbs, kcal: sg.newKcal }); CT.updatesettings({ smart_done: sg.checkin }); return { status: 'ok', message: `Targets updated: ${fmt(sg.newKcal)} kcal, carbs ${fmt(sg.newCarbs)} g ✓` }; }); },
   smartSkip: () => { const sg = smartSuggestion(); if (!sg) return; CT.updatesettings({ smart_done: sg.checkin }); render(); setTimeout(() => syncNow('settings'), 30); },
   resetCards: async () => { if (!(await confirmBox('Reset card layout?', 'Put the Progress cards back in their original order, with every card showing?', 'Reset'))) return; FitcoCards.reset('ct-progress'); toast('Card layout reset ✓', 'ok'); },
@@ -2837,7 +2863,7 @@ const ACT = {
   syncPill: () => { if(window.FITCO_EMBED)return parent.FitcoShell.refreshQuiet(true); if (!signedIn()) { signIn(); return; } const failed = QUEUE.filter((o) => o.failed); failed.forEach((o) => { o.failed = false; o.tries = 0; }); persist(); toast('Syncing…', 'progress'); syncNow('pill').then(ok => toast(ok ? 'Synced ✓' : QUEUE.length ? `${QUEUE.length} still waiting` : 'Sync incomplete. Check settings.', ok?'ok':'warn')); },
   signIn: () => { if (signedIn()) ACT.syncPill(); else signIn(); },
   signOut: async () => { if (await confirmBox('Sign out?', 'Food and workouts on this phone will both be signed out. Anything not yet uploaded stays on the phone and uploads after you sign in again.', 'Sign out', true)) { await FA.signOut(); FitcoFlags.signedOut(); toast('Signed out', 'ok'); render(); } },
-  sheetSave: () => { tapAuth(); const el = $('#ct-sheet-url'); const msg = $('#ct-sheet-msg'); const url = el.value.trim(); if (url && !parseSheetId(url)) { msg.textContent = 'That doesn’t look like a Google Sheets link.'; return; } if (parseSheetId(url||CFG.SHEET_URL)!==SHEET_ID() && TrackerSetupFlow.occupied()) {msg.textContent='This phone already has a linked account or saved data. Back up, sync and disconnect before switching.'; return;} if (QUEUE.length) { msg.textContent = 'Upload the waiting changes first (Sync now), then change the sheet link.'; return; } writeLS(LS_SHEET_URL, url); try { localStorage.setItem('fitco-sheet-url', url); } catch (e) {} msg.textContent = 'Sheet link saved (for both apps on this phone).'; setupDone = false; SHEETMETA = {}; syncNow('sheet').then(() => { render(); if (META.lastError) showBanner('Couldn’t read that sheet (' + META.lastError + '). Check the link and that the sheet is shared with the Google account signed in here.', null); else toast('Sheet changed – loaded from the new sheet ✓', 'ok'); }); },
+  sheetSave: () => { tapAuth(); const el = $('#ct-sheet-url'); const msg = $('#ct-sheet-msg'); const url = el.value.trim(); if (url && !parseSheetId(url)) { msg.textContent = 'That doesn’t look like a Google Sheets link.'; return; } if (parseSheetId(url||CFG.SHEET_URL)!==SHEET_ID() && TrackerSetupFlow.occupied()) {msg.textContent='This phone already has a linked account or saved data. Back up, sync and disconnect before switching.'; return;} if (QUEUE.length) { msg.textContent = 'Upload the waiting changes first (Sync now), then change the sheet link.'; return; } writeLS(LS_SHEET_URL, url); try { localStorage.setItem('fitco-sheet-url', url); } catch (e) {} msg.textContent = 'Sheet link saved on this phone.'; setupDone = false; SHEETMETA = {}; syncNow('sheet').then(() => { render(); if (META.lastError) showBanner('Couldn’t read that sheet (' + META.lastError + '). Check the link and that the sheet is shared with the Google account signed in here.', null); else toast('Sheet changed – loaded from the new sheet ✓', 'ok'); }); },
   sheetSetup: () => run('Setting up the sheet…', async () => { tapAuth(); setupDone = false; await ensureSetup(); return { message: 'CT tabs are ready ✓' }; }),
   dayPrev: () => setDay(addDays(UI.day, -1)), dayNext: () => setDay(addDays(UI.day, 1)),
   reloadDay: () => { $('#reloadDay').classList.add('hidden'); SYNC.pulling = false; toast('Reloading this day…', 'progress'); syncNow('day').then(() => toast('Day reloaded ✓', 'ok')); },
@@ -2855,6 +2881,8 @@ const ACT = {
   fav: (el, ev) => { ev.stopPropagation(); tapAuth(); try { const r = CT.togglefavorite(el.dataset.id); el.textContent = r.favorite ? '★' : '☆'; toast(r.message, 'ok'); syncNow('fav'); } catch (e) { showBanner(e.message, null); } },
   retrySearch: (el) => { const i = $('#q', el.closest('.sheet')); i.dispatchEvent(new Event('input')); },
   scan: (el) => openScanner(sheetMeal(el)), typeBarcode: (el) => {const meal=sheetMeal(el);if(el.closest('.sheet-wrap')?.querySelector('video'))closeSheet();openTypeBarcode(meal)},
+  quickMacros: (el) => el.closest('.sheet-wrap')?.quickMacros?.(),
+  addWaist: () => parent.FitcoShell.go('waist'),
   newCustom: () => openCustom(null), editCustom: (el) => openCustom(T('Foods')[el.dataset.id]),
   openPhoto: (el) => openPhoto(el.dataset.id),
   closeSheet: () => closeSheet(),
@@ -2863,8 +2891,10 @@ const ACT = {
   checkUpdate: () => checkForUpdate(true),
   swapBooking: (el) => openSwapBooking(el.dataset.id),
   saveWeigh: () => { tapAuth(); const d = { weight: DRAFTS['w.weight'] ?? '', waist: DRAFTS['w.waist'] ?? '', bodyFat: DRAFTS['w.bf'] ?? '' }; const date = DRAFTS['w.date'] || todayStr();
-    if (!num(d.weight)) { showBanner('Enter a weight first.', null, true); return; }
-    const payload = { weight: d.weight }; if (d.waist !== '') payload.waist = d.waist; if (d.bodyFat !== '') payload.bodyFat = d.bodyFat;
+    // A waist or body fat on its own is fine once that day has a weight.
+    const has = num(T('Daily')[normDate(date)]?.weight) > 0;
+    if (!num(d.weight) && !(has && (num(d.waist) || num(d.bodyFat)))) { showBanner(d.waist !== '' || d.bodyFat !== '' ? 'Enter that day’s weight too.' : 'Enter a weight first.', null, true); return; }
+    const payload = num(d.weight) ? { weight: d.weight } : {}; if (d.waist !== '') payload.waist = d.waist; if (d.bodyFat !== '') payload.bodyFat = d.bodyFat;
     run('Saving…', () => CT.upsertdaily(date, payload), () => { for (const k of ['w.weight', 'w.waist', 'w.bf', 'w.date']) delete DRAFTS[k]; writeLS(LS_DRAFT, DRAFTS); render(); pushDone('weigh', normDate(date)); }); },
   delWeigh: async (el) => { tapAuth(); if (await confirmBox('Delete weigh-in?', `Delete the weigh-in for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletedaily(el.dataset.date)); },
   delCheckin: async (el) => { tapAuth(); if (await confirmBox('Delete photo?', `Delete the ${el.dataset.slot} photo for ${longDate(el.dataset.date)}?`, 'Delete', true)) run('Deleting…', () => CT.deletecheckinphoto(el.dataset.date, el.dataset.slot)); },
@@ -2906,7 +2936,7 @@ const CHANGE = {
   tgPhase: (el) => { UI.tgPhase = el.value; render(); },
   mealPhoto: (el) => { const f = el.files && el.files[0]; if (!f) return; tapAuth(); const meal = el.dataset.meal; const day = UI.day; run('Saving photo…', () => CT.uploadfoodphoto(day, meal, f), (r) => { closeAllSheets(); if (r && r.photo && FoodKit.canRead()) readMeal(r.photo.id, f);else if(r?.photo)openPhoto(r.photo.id); }); },
   checkinFile: (el) => { const f = el.files && el.files[0]; if (!f) return; tapAuth(); const d = el.dataset.date; run('Saving photo…', () => CT.uploadcheckinphoto(d, el.dataset.slot, f), () => pushDone('photo', normDate(d))); },
-  setTheme: (el) => { try { localStorage.setItem('fitco-theme', el.value); } catch (e) {} applyTheme(); toast('Appearance saved for both apps', 'ok'); },
+  setTheme: (el) => { try { localStorage.setItem('fitco-theme', el.value); } catch (e) {} applyTheme(); toast('Appearance saved', 'ok'); },
   importJson: (el) => { const f = el.files && el.files[0]; if (!f) return; run('Importing…', async () => { const obj = JSON.parse(await f.text()); if (!(await confirmBox('Import data?', 'Rows in the file are added or replace rows with the same id. Nothing else is deleted.', 'Import', false))) return { status: 'ok', message: 'Import cancelled' }; return CT.importjson(obj); }); }
 };
 document.addEventListener('click', (e) => {
@@ -2914,7 +2944,7 @@ document.addEventListener('click', (e) => {
   const fn = ACT[el.dataset.act]; if (fn) { if (el.tagName === 'BUTTON') e.preventDefault(); fn(el, e); }
 });
 document.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.testmeal) { const f = e.target.files && e.target.files[0]; if (f) aiTest('meal', f); return; } const el = e.target.closest('[data-act-change]'); if (el && CHANGE[el.dataset.actChange]) { CHANGE[el.dataset.actChange](el, e); return; }
-  if (e.target.id === 'gName') { nameSet(e.target.value); toast('Name saved for both apps', 'ok'); return; }
+  if (e.target.id === 'gName') { nameSet(e.target.value); toast('Name saved', 'ok'); return; }
   if (e.target.dataset && e.target.dataset.greet != null) { greetSet(Number(e.target.dataset.greet), e.target.value); e.target.value = greetGet()[Number(e.target.dataset.greet)]; toast('Greeting saved', 'ok'); return; }
   const rt = e.target.closest('[data-remtime]'); if (rt) { tapAuth(); saveRem({ [rt.dataset.remtime]: readTimePick(rt.dataset.remtime) }); return; }
   const rs = e.target.closest('[data-remset]'); if (rs) { const v = rs.value.trim(); if (!v) return; tapAuth(); saveRem({ [rs.dataset.remset]: v }); } });
@@ -2970,11 +3000,12 @@ window.TrackerBridge={
  /* Opened from the Today screen, so it always means today, even if Food was left on another date. */
  logFood(){if(!FitcoFlags.on('nutrition')||document.querySelector('.sheet-wrap'))return;if(UI.day!==todayStr())setDay(todayStr());openAdd(guessMeal())},
  /* The small weigh-in on Today. Throws a plain error if it cannot be saved. */
- saveWeight(day,lb){
-   const d=normDate(day),w=num(lb);
-   if(w==null)throw Error('Enter a weight first.');
+ saveWeight(day,lb,waist){
+   const d=normDate(day),w=num(lb),z=num(waist);
+   if(waist!==undefined&&!(z>15&&z<100))throw Error('Enter your waist in inches.');
+   if(w==null)throw Error(waist===undefined?'Enter a weight first.':'Enter your weight for that day too.');
    if(!d||d>todayStr())throw Error('Pick today or an earlier date.');
-   TrackerStore.batch(()=>CT.upsertdaily(d,{weight:w}));
+   TrackerStore.batch(()=>CT.upsertdaily(d,{weight:w,...(waist!==undefined&&{waist:z})}));
    render();pushDone('weigh',d);setTimeout(()=>syncNow('action'),30);
  },
  planStatus(){
@@ -3036,7 +3067,7 @@ if(window.FITCO_EMBED){
    const c=document.querySelector('#cutCards')||document.querySelector('#v-history');
    if(!c||!c.querySelector('[data-card]')||c.querySelector('[data-customize]')||!FitcoFlags.on('gestures'))return;
    const b=document.createElement('button');b.className='btn soft sm';b.dataset.customize='1';b.textContent='Customize cards';
-   b.onclick=()=>FitcoCards.startEdit(c,c.id==='cutCards'?'ct-progress':'tfc-history');c.prepend(b);
+   b.onclick=()=>FitcoCards.startEdit(c,c.id==='cutCards'?'ct-progress':'tfc-history');FitcoFlags.on('finishing')?c.append(b):c.prepend(b);
  }
  new MutationObserver(customize).observe(document.body,{childList:true,subtree:true});customize();
 }

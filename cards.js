@@ -93,6 +93,8 @@
       if (hid.length) { const f = document.createElement('div'); f.className = 'fc-foot'; f.innerHTML = `<button type="button" class="fc-add" data-fc-addmenu><b>+</b> Add card (${hid.length} hidden)</button>`; container.appendChild(f); }
       if (!load(key).hinted) { const h = document.createElement('p'); h.className = 'fc-hint'; h.textContent = 'Tip: press and hold a card to move, hide or add cards.'; container.appendChild(h); }
     }
+    const own = container.querySelector(':scope > [data-customize]');
+    if (own && window.FitcoFlags && FitcoFlags.on('finishing')) container.append(own);   // the Customize button stays below the cards
     if (!container.dataset.fcInit) { container.dataset.fcInit = '1'; wire(container, key); }
     document.dispatchEvent(new CustomEvent('fitco-cards-edit', { detail: { key, editing: st.editing } }));
   }

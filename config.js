@@ -21,12 +21,11 @@ MIN_KCAL:1200,
 WARN_KCAL:1500
 };
 // Shared FitCo sign-in (auth.js). Same values in both apps' config.js.
-// broker: the FitCo sign-in Worker URL (Muse fills it in after deploying fitco-auth-worker).
-// Leave it as is to keep the one-hour Google pop-up sign-in. Steps: HANDOFF.md, AUTH-01.
+// broker: our sign-in server (fitco-auth-worker). Used only by people who have "Stay signed in for a week" turned on.
+// Everyone else, and everyone when the server does not answer, uses the one-hour Google window.
 window.FITCO_AUTH={
-broker:'PASTE_WORKER_URL',
+broker:'https://fitco-auth.jsho27.workers.dev',
 clientId:window.CT_CONFIG.GOOGLE_CLIENT_ID,
 scopes:'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file'
 };
-if (/PASTE/.test(window.FITCO_AUTH.broker)) window.FITCO_AUTH.broker = '';
 window.CT_CONFIG.PUSH_URL = 'https://fitco-push.jsho27.workers.dev';
