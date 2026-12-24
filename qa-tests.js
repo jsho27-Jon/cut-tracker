@@ -4,12 +4,17 @@
 (function () {
   if (!window.FitcoQA) return;
   const A = FitcoQA.add;
+  // A made-up person, so the checks have a plan to work with.
+  if (window.FITCO_QA) for (const [key, value] of Object.entries({ start_weight: '200', start_date: addDays(todayStr(), -42), start_bodyfat: '20', goal_low: '180', goal_high: '182', training_days: '1,3,5',
+    maintenance_days: addDays(todayStr(), 3), photo_anchor_date: addDays(todayStr(), -10), cut_kcal: '2000', cut_protein_min: '160', cut_protein_max: '170', cut_carbs: '225', cut_fat: '60',
+    maintenance_kcal: '2600', maintenance_protein_min: '165', maintenance_protein_max: '165', bulk_kcal: '2900', bulk_kcal_high: '3000', bulk_protein_min: '160', bulk_protein_max: '170',
+    minicut_kcal: '1900', minicut_protein_min: '165', minicut_protein_max: '175', minicut_carbs: '205', minicut_fat: '55' })) T('Settings')[key] = { key, value };
   const clean = () => { try { closeAllSheets(); setMenu(false); } catch (e) {} };
   const go = async (tab, day) => { clean(); UI.tab = tab; if (day) UI.day = day; render(); await new Promise((r) => setTimeout(r, 30)); };
   const rect = (el) => el.getBoundingClientRect();
 
   A('Safety', '1.5.8', 'Checks never sync or reach Google', ({ assert }) => { assert(window.FITCO_QA === true, 'QA mode is off'); assert(canNet() === false, 'sync would run'); });
-  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '3.0.0+20261227'));
+  A('Safety', '1.5.8', 'App version matches this release', ({ eq }) => eq(APP_VERSION, '3.0.1.20261223'));
 
   A('Food math', '1.0', 'Calories from macros (4/4/9)', ({ eq }) => eq(kcalPer100(10, 20, 5), 165));
   A('Food math', '1.4', 'Fiber counts 2 kcal/g, capped at carbs', ({ eq }) => { eq(kcalPer100(10, 20, 5, 6), 153); eq(kcalPer100(0, 2, 0, 9), 4); });
@@ -214,15 +219,15 @@
  test('Checks use temporary storage only',({assert})=>assert(window.FITCO_SANDBOX&&!(localStorage instanceof Storage)));
  test('A new client sees no modules by default',({assert})=>{
    localStorage.setItem('fitco-me',JSON.stringify({email:'new@example.com'}));localStorage.removeItem('fitco-flags');
-   assert(['nutrition','weight','photos','workouts','combined'].every(x=>!FitcoFlags.on(x)));
+   assert(['nutrition','weight','photos','workouts'].every(x=>!FitcoFlags.on(x)));
  });
  test('Both admin addresses get initial access',({assert})=>{
-   for(const email of ['admin@example.com']){localStorage.setItem('fitco-me',JSON.stringify({email,admin:true}));assert(['nutrition','weight','photos','workouts','combined'].every(FitcoFlags.on))}
+   for(const email of ['admin@example.com']){localStorage.setItem('fitco-me',JSON.stringify({email,admin:true}));assert(['nutrition','weight','photos','workouts'].every(FitcoFlags.on))}
    localStorage.removeItem('fitco-me');
  });
  test('Emergency pause keeps modules and account checks',({assert})=>{
    localStorage.setItem('fitco-flags',JSON.stringify({nutrition:true,pauseEnhancements:true}));
-   assert(FitcoFlags.on('nutrition')&&FitcoFlags.on('accountGuard')&&!FitcoFlags.on('foodUndo'));
+   assert(FitcoFlags.on('nutrition')&&!FitcoFlags.on('signals')&&!FitcoFlags.on('prCheers')&&FitcoFlags.on('restTimer')&&FitcoFlags.on('photoRead'));
    localStorage.removeItem('fitco-flags');
  });
  test('Planned meal counts after confirmation only when enabled',({eq})=>{

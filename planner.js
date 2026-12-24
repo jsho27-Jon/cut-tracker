@@ -4,7 +4,7 @@ window.ProgramPreview=(()=>{
     const host=$('#plan-review'),base=TEMPLATES[tpl];
     const days=base?clone(base.days):labels.map((name,i)=>({name,key:'d'+(i+1),label:name.slice(0,6),ex:[],mins:60}));
     const title=name||base?.name||'New program';
-    const selected=window.FITCO_EMBED&&FitcoFlags.on('trainingDay')?parent.FitcoShell.schedule():null;
+    const selected=window.FITCO_EMBED?parent.FitcoShell.schedule():null;
     const count=selected?.length,weekScale=count/days.length;
     const weeks=base?.weeks||5,deload=base?.deload||5;
     const minutes=d=>d.ex.length?8+d.ex.reduce((sum,e)=>sum+e.sets*(e.lo<=8?3:2)+(e.drops||0),0):0;

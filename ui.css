@@ -50,7 +50,6 @@ html[data-one] :is(button,.btn,.save):disabled{opacity:.5}
 
 html[data-one] :is(#page .exports button,#page .box>button:not(.action),.quick-set button,.phase-tags button,.su-go button){border-radius:var(--one-radius)!important;box-shadow:none!important}
 html[data-one] #page .exports button{min-height:50px;font:700 var(--t16,16px)/1.25 var(--one-face)!important}
-html[data-one] .quick-set button{background:var(--one-soft)!important;color:var(--one-text)!important;border:1px solid var(--one-line)!important}
 html[data-one] [data-customize]{margin-bottom:12px}
 
 html[data-one] .day-buttons .btn{border-radius:12px!important}

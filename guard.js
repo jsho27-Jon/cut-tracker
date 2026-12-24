@@ -49,7 +49,6 @@
   async function check(token,id) {
     if(window.FITCO_SANDBOX)return true;
     if(window.FITCO_EMBED)return parent.FitcoGuard.check(token,id);
-    if(!FitcoFlags.on('accountGuard'))fail('Uploads paused by the account safety switch.');
     const email=await identity(token);
     const o=owner();
     if(!o||o.email!==email||email!==FitcoFlags.me()?.email)fail('Account mismatch. Upload paused.');

@@ -4,12 +4,13 @@ One installable web app for food, weight and workouts. Plain HTML, CSS and JavaS
 
 | Part | Where |
 |---|---|
-| Outer app: navigation, Today, account | `index.html`, `shell.js` |
+| Outer app: navigation, Today, settings, account | `index.html`, `shell.js`, `settings.js` |
 | Food, weight, photos | `tracker.html`, `food.js`, `tracker-*.js` |
-| Workouts | `fitness.html`, `planner.js`, `workout-*.js` |
-| Safe saving across devices | `sync-merge.js` |
+| Workouts | `fitness.html`, `planner.js`, `past-workouts.js`, `workout-*.js`, `progression-*.js` |
+| Safe saving across devices | `sync-merge.js`, `tracker-store.js`, `older.js` |
 | Sign-in | `auth.js`, `guard.js`, `fitco-auth-worker/` |
-| Feature flags | `features.js`, `flags.js` |
+| Switches | `features.js`, `flags.js` |
+| Look | `ui.css` first. `shell.css` for the outer app, `engine-glass.css`, `food.css` and `workout-dates.css` for the two pages inside it |
 | Offline files and updates | `sw.js` |
 | Accounts, reminders, photo reading | separate repo, `fitco-push` |
 

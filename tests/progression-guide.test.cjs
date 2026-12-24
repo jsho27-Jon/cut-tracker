@@ -1,4 +1,4 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),H=require('../progression-guide.js');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),H=require('../progression-guide.js');
 const base={method:'standard',goal:'Hypertrophy',min:10,max:20,on:false,step:1,every:2,blockStep:1,muscles:['Chest']};
 test('all four existing methods appear and remain explicitly selectable',()=>{
  assert.deepEqual(H.MODELS.map(x=>x.id),['standard','scheduled','feedback','auto']);
@@ -31,9 +31,8 @@ test('form transfer only and guard: no writes in wizard, existing Save progressi
  assert.match(s,/Finish your open workout before switching progression/);
  assert.match(s,/guidedProgressionV2/);
 });
-test('flag defaults OFF, respects kill switch and existing wizard dependency',()=>{
- const f=fs.readFileSync('features.js','utf8'),flags=fs.readFileSync('flags.js','utf8');
- assert.match(f,/guidedProgressionV2 Guided progression setup',\{def:false\}/);
- assert.match(flags,/guidedProgressionV2:'progressionWizard'/);
- assert.match(flags,/const canPause = new Set\(\[[^\]]*'guidedProgressionV2'/);
+test('guided setup is off by default and can be paused',()=>{
+ const f=(()=>{const w={};vm.runInNewContext(fs.readFileSync('features.js','utf8'),{window:w});return Object.fromEntries(w.FITCO_FEATURES.map(f=>[f.key,f]))})(),flags=fs.readFileSync('flags.js','utf8');
+ assert.equal(f.guidedProgressionV2.def,false);
+ assert.match(flags,/const canPause = new Set\(`[^`]*\bguidedProgressionV2\b/);
 });

@@ -82,20 +82,20 @@ test('Undo of an active resume clears only its timer; unrelated timers are retai
   const other=C.start(before,'other-slot',day,19000);
   assert.equal(C.undo(other,'s','a',26000).run.target,'other-slot');
 });
-test('actual history button cancels a resume without saving it and guards long time',()=>{
+test('actual history button cancels a resume without saving it and guards long time',async()=>{
   const action=src.slice(src.indexOf('function workoutClockAction('),src.indexOf('function latestSession('));
   const state={saved:{s:10000}};
   const active=C.start(state,'session:s',day,1000,10000);
   let wrote=null, confirmations=0, accept=false;
   const ctx={clockAllowed:()=>true,saving:false,clockBook:()=>({owner:active}),clockRead:(b,k)=>b[k],clockScope:()=> 'owner',
     clockDay:()=>day,Date:{now:()=>8*3600000},mySessions:()=>[{id:'s',ts:1000}],ymd:()=>day,clock:C,
-    window:{confirm(){confirmations++;return accept}},clockWrite:(_b,_k,n)=>{wrote=n},tab:'history',renderSessions(){},paintWorkoutClock(){},
+    window:{},FitcoExtras:{ask:async()=>{confirmations++;return accept}},clockWrite:(_b,_k,n)=>{wrote=n},tab:'history',renderSessions(){},paintWorkoutClock(){},
     document:{querySelectorAll:()=>[]}};
   vm.createContext(ctx);vm.runInContext(action,ctx);
-  const click=(cancel)=>ctx.workoutClockAction({dataset:{clockSession:'s'},hasAttribute:k=>cancel&&k==='data-clock-cancel'});
-  click(false);assert.equal(confirmations,1);assert.equal(wrote,null);
-  click(true);assert.equal(confirmations,1);assert.equal(wrote.saved.s,10000);assert.equal(wrote.run,null);
-  accept=true;click(false);assert.equal(confirmations,2);assert.ok(wrote.saved.s>8*3600000);
+  const click=async cancel=>{ctx.workoutClockAction({dataset:{clockSession:'s'},hasAttribute:k=>cancel&&k==='data-clock-cancel'});await new Promise(setImmediate)};
+  await click(false);assert.equal(confirmations,1);assert.equal(wrote,null);
+  await click(true);assert.equal(confirmations,1);assert.equal(wrote.saved.s,10000);assert.equal(wrote.run,null);
+  accept=true;await click(false);assert.equal(confirmations,2);assert.ok(wrote.saved.s>8*3600000);
 });
 test('actual Undo commits timer cleanup alongside the existing history rollback',async()=>{
   const action=src.slice(src.indexOf('function undoneFrom('),src.indexOf('/* ---------- Analytics'));

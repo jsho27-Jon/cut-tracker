@@ -86,22 +86,21 @@ test('Finish auto applies complete inline answers using existing proposal map; a
   if(!auto){accept.checked=true;box.onchange({target:accept});assert.equal(approved.has(e.id),true);}
  }
 });
-test('release flag is default-on and pausable, compact flag stays on after rollout; SW verifies every file and cache digest',()=>{
- const features=fs.readFileSync('features.js','utf8'),flags=fs.readFileSync('flags.js','utf8'),sw=fs.readFileSync('sw.js','utf8');
- assert.match(features,/inlineExerciseFeedback Exercise check-ins during workout',\{def:true\}/);
- assert.match(features,/compactExerciseCards Compact workout cards',\{def:true\}/);
- assert.match(flags,/const canPause = new Set\(\['inlineExerciseFeedback','compactExerciseCards'/);
+test('exercise check-ins are on by default and can be paused; SW verifies every file and cache digest',()=>{
+ const flags=fs.readFileSync('flags.js','utf8'),sw=fs.readFileSync('sw.js','utf8');
+ const list=(()=>{const w={};vm.runInNewContext(fs.readFileSync('features.js','utf8'),{window:w});return Object.fromEntries(w.FITCO_FEATURES.map(f=>[f.key,f]))})();assert.equal(list.inlineExerciseFeedback.def,true);
+ assert.match(flags,/const canPause = new Set\(`[^`]*\binlineExerciseFeedback\b/);
  const raw=sw.match(/const files=(\{[\s\S]*?\});/)[1],crypto=require('crypto');
  for(const [file,want] of Object.entries(JSON.parse(raw)))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),want,file);
  assert.equal(crypto.createHash('sha256').update(raw).digest('hex').slice(0,12),sw.match(/self\.APP_VERSION\+'-([0-9a-f]+)'/)[1]);
 });
 
-test('both released flags default on; inline kill switch and emergency pause preserve independent settings',()=>{
+test('two switches are on by default; one off and emergency pause preserve independent settings',()=>{
  const storage=new Map(),env={window:null,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},document:{documentElement:{dataset:{}},head:{appendChild(){}},getElementById(){return null},createElement(){return {}}},Event:class{},dispatchEvent(){},addEventListener(){}};
  env.window=env;vm.createContext(env);vm.runInContext(fs.readFileSync('features.js','utf8'),env);vm.runInContext(fs.readFileSync('flags.js','utf8'),env);
  const F=env.FitcoFlags;
- assert.equal(F.on('inlineExerciseFeedback'),true);assert.equal(F.on('compactExerciseCards'),true);
- storage.set('fitco-flags',JSON.stringify({inlineExerciseFeedback:false}));assert.equal(F.on('inlineExerciseFeedback'),false);assert.equal(F.on('compactExerciseCards'),true);
- storage.set('fitco-flags',JSON.stringify({compactExerciseCards:false}));assert.equal(F.on('inlineExerciseFeedback'),true);assert.equal(F.on('compactExerciseCards'),false);
- storage.set('fitco-flags',JSON.stringify({pauseEnhancements:true}));assert.equal(F.on('inlineExerciseFeedback'),false);assert.equal(F.on('compactExerciseCards'),false);
+ assert.equal(F.on('inlineExerciseFeedback'),true);assert.equal(F.on('focusMode'),true);
+ storage.set('fitco-flags',JSON.stringify({inlineExerciseFeedback:false}));assert.equal(F.on('inlineExerciseFeedback'),false);assert.equal(F.on('focusMode'),true);
+ storage.set('fitco-flags',JSON.stringify({focusMode:false}));assert.equal(F.on('inlineExerciseFeedback'),true);assert.equal(F.on('focusMode'),false);
+ storage.set('fitco-flags',JSON.stringify({pauseEnhancements:true}));assert.equal(F.on('inlineExerciseFeedback'),false);assert.equal(F.on('focusMode'),false);
 });

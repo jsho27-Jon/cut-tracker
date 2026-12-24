@@ -127,14 +127,14 @@ function model(d,r,type,key,on){
  if(!types(d).includes(type))throw Error('This report needs a feature that is not switched on for you.');
  const m=r.m,metrics=[],charts=[],tables=[],notes=[];
  const all=type==='combined',food=d.canFood&&(all||type==='nutrition'||type==='diary'),body=d.canBody&&(all||type==='body'),fit=d.canFit&&(all||['workouts','lifts','records'].includes(type));
- const compare=on('comparePeriods')&&r.a>d.first;
+ const compare=r.a>d.first;
  const metricFor=(...args)=>({...m(...args),...(!compare?{detail:''}:{})});
  if(food){
    metrics.push(metricFor('kcal','Avg calories','kcal'),metricFor('protein','Avg protein','g'));
    if(!all)metrics.push(metricFor('food','Logged days'),metricFor('hit','Calorie target','%'));
    charts.push(series(r,'food','Calories on logged days','kcal',x=>x.kcal));
    if(!all)charts.push(series(r,'food','Protein on logged days','g',x=>x.protein));
-   if(on('coverageNotes'))notes.push(r.food.length+' of '+r.n+' days with food. '+r.food.filter(f=>f.meals<2).length+' days have only one meal category. Averages use logged days.');
+   notes.push(r.food.length+' of '+r.n+' days with food. '+r.food.filter(f=>f.meals<2).length+' days have only one meal category. Averages use logged days.');
    if(type==='nutrition')tables.push(table('Daily nutrition',['Date','Phase','Kcal','Kcal goal','Protein g','Carbs g','Fat g','Status'],r.food.map(x=>[x.date,x.t.maintenanceDay?'Maintenance day':x.t.phase,x.kcal,x.t.kcalHigh?x.t.kcal+'–'+x.t.kcalHigh:x.t.kcal,x.protein,x.carbs,x.fat,x.hit==null?'':x.hit?'Met':'Outside'])));
    if(type==='diary')tables.push(table('Food entries',['Date','Meal','Food','Grams','Kcal','Protein g','Carbs g','Fat g'],r.entries.map(x=>[x.date,x.meal,x.name,x.grams,round(x.kcal),round(x.protein),round(x.carbs),round(x.fat)])));
    notes.push('Food follows the log’s booking settings. A single calorie target is a ceiling. Ranges use both limits.');
@@ -143,7 +143,7 @@ function model(d,r,type,key,on){
    metrics.push(metricFor('weight','Avg weight','lb'),metricFor('waist','Avg waist','in'));
    charts.push(series(r,'weights','Weight','lb',x=>x.weight));
    if(!all)charts.push(series(r,'body','Waist','in',x=>x.waist));
-   if(on('coverageNotes'))notes.push(r.weights.length+(r.weights.length===1?' weigh-in':' weigh-ins')+'. Seven-day averages include available weigh-ins over the trailing seven days.');
+   notes.push(r.weights.length+(r.weights.length===1?' weigh-in':' weigh-ins')+'. Seven-day averages include available weigh-ins over the trailing seven days.');
    if(!all)tables.push(table('Measurements',['Date','Phase','Weight lb','7-day avg lb','Waist in','Body fat %'],r.body.map(x=>[x.date,d.targets[x.date]?.phase,x.weight,x.mean,x.waist,x.bodyFat])));
  }
  if(fit){

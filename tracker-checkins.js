@@ -40,11 +40,11 @@ window.Checkins=(()=>{
       if((!on('nutrition')&&/^(Bookings|Custom foods|Targets|Plan settings|Pending photos|Photo reader)/.test(name))||(!on('nutrition')&&!on('weight')&&/^(Phase|Plan settings)/.test(name))||(!on('weight')&&!on('photos')&&!on('nutrition')&&!on('workouts')&&name==='Reminders'))s.remove();
     }
     const card=$('[data-card=photos]',v);
-    if(card&&on('photos')&&FitcoFlags.on('comparePhotos')){
+    if(card&&on('photos')){
       const b=document.createElement('button');b.className='btn soft sm';b.textContent='Compare dates';b.onclick=compare;card.prepend(b);
     }
     const cut=$('#cutCards',v);
-    if(cut&&on('workouts')&&FitcoFlags.on('clientSummary')){
+    if(cut&&on('workouts')){
       const ses=(loadJSON('cpb-sessions')||[]).sort((a,b)=>b.ts-a.ts).slice(0,3);
       cut.insertAdjacentHTML('beforeend','<section class="card glass" data-title="Recent workouts" data-card="recentTraining"><h2>Recent workouts</h2>'+ (ses.map(x=>'<p>'+esc([x.date,x.dayName||x.name||x.day].filter(Boolean).join(' · '))+'</p>').join('')||'No completed workouts on this phone.')+'</section>');
     }
@@ -60,7 +60,7 @@ window.Checkins=(()=>{
       });
       action(p.snoozeUntil>Date.now()?'Resume reminders':'Snooze for one hour',async()=>{writeLS('ct_quiet',{...p,snoozeUntil:p.snoozeUntil>Date.now()?0:Date.now()+3600000});render();await pushSync()});
     }
-    if(FitcoFlags.on('ctPush')&&pushState()==='on')action('Check delivery',async()=>{
+    if(pushState()==='on')action('Check delivery',async()=>{
       const sub=await pushSub();if(!sub)throw Error('Turn notifications on again.');
       const r=await pushFetch('/status',{endpoint:sub.endpoint}),a=r.lastAttempt;
       if(pushRecovery()&&expiredPush(a?.status)){

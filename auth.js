@@ -92,7 +92,7 @@
   // This is a chooser hint, never proof of identity. The shell still verifies
   // Google Drive identity and linked Sheet ownership after every sign-in.
   function preferredEmail() {
-    if (!window.FitcoFlags?.on('preferredLogin') || !get(K_HINT) || get('fitco-invite')) return '';
+    if (!get(K_HINT) || get('fitco-invite')) return '';
     const email = window.FitcoGuard?.owner()?.email;
     return email && email === window.FitcoFlags.me()?.email && email === get('fitco-flags-owner') ? email : '';
   }

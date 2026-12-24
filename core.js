@@ -11,7 +11,6 @@ window.FitcoCore = (()=>{
     const marker=await digest('fitco-setup-v1:'+email), key='fitco-create-'+marker;
     function check(){
       const owner=root.FitcoGuard.owner();
-      if(!FitcoFlags.on('sheetRecovery')||!FitcoFlags.on('accountGuard'))throw Error('New Sheet creation paused. Link an existing Sheet.');
       if(!email||owner?.email!==email||owner.id||FitcoFlags.me()?.email!==email||root.FitcoAuth.token()!==token)throw Error('Setup changed. Check the signed-in account and Sheet.');
     }
     async function api(query,data){
@@ -80,29 +79,25 @@ window.FitcoPolish = (() => {
     sel.append(...order); sel.value = keep;
     return true;
   }
-  function sortAll(root) { if (on('alphaLists')) (root || document).querySelectorAll('select').forEach(sortSelect); }
+  function sortAll(root) { (root || document).querySelectorAll('select').forEach(sortSelect); }
   let queued = false;
   const observer = new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; sortAll(); }); });
   function taps() {
     let st = document.getElementById('fc-smooth-taps');
-    if (on('smoothTaps')) {
-      if (st) return;
+    if (st) return;
       st = document.createElement('style'); st.id = 'fc-smooth-taps';
       st.textContent = '*,*::before,*::after{-webkit-tap-highlight-color:transparent!important}' +
         ':is(button,a,summary,label,select,[role=button],[role=switch],[role=tab]):focus:not(:focus-visible){outline:none!important}';
       (document.head || document.documentElement).appendChild(st);
-    } else if (st) st.remove();
   }
   /* 2.3.4 pressEffect: buttons shrink slightly while pressed; skipped for reduced motion. */
   function press() {
     let st = document.getElementById('fc-press');
-    if (on('pressEffect')) {
-      if (st) return;
+    if (st) return;
       st = document.createElement('style'); st.id = 'fc-press';
       st.textContent = '@media (prefers-reduced-motion:no-preference){:is(button,[role=button],a.btn,.btn,.action):not(:disabled){transition:transform .12s ease,filter .12s ease}' +
         ':is(button,[role=button],a.btn,.btn,.action):not(:disabled):active{transform:scale(.96);filter:brightness(.94)}}';
       (document.head || document.documentElement).appendChild(st);
-    } else if (st) st.remove();
   }
   /* Screen readers: connect each visible label to the field beside it. */
   function nameFields(root) {
@@ -117,8 +112,7 @@ window.FitcoPolish = (() => {
   function apply() {
     nameFields(); nameSoon.observe(document.documentElement, { childList: true, subtree: true });
     taps(); press();
-    if (on('alphaLists')) { sortAll(); observer.observe(document.documentElement, { childList: true, subtree: true }); }
-    else observer.disconnect();
+    sortAll(); observer.observe(document.documentElement, { childList: true, subtree: true });
   }
   const start = () => { apply(); addEventListener('fitco-flags', apply); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start);

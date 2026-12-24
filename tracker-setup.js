@@ -7,7 +7,6 @@ window.TrackerSetupFlow=(()=>{
   function problem(message){return new NetError(message,'guard');}
   async function verify(token,id){
     if(window.FITCO_QA)return;
-    if(!FitcoFlags.on('ctAccount')) throw problem('Your coach has paused uploads for food and progress.');
     if(!token||!id)throw problem('Sign in and connect your own Sheet.');
     try{await window.FitcoGuard.check(token,id);}
     catch(e){throw problem(e.message||'Check the Google account and linked Sheet.');}
@@ -20,7 +19,7 @@ window.TrackerSetupFlow=(()=>{
     return t;
   }
   function prefill(w,name){
-    const profile=FitcoFlags.on('clientProfiles') && !FitcoFlags.isAdmin() ? FitcoFlags.profile?.() || {} : {};
+    const profile=!FitcoFlags.isAdmin() ? FitcoFlags.profile?.() || {} : {};
     const person=FitcoFlags.me()?.email || '';
     const hide=(id)=>{ $('#'+id,w).closest('.grid2').hidden=true; $('#'+id,w).closest('.grid2').classList.add('hidden'); };
     if(!module('weight')) hide('suW');
@@ -46,7 +45,7 @@ window.TrackerSetupFlow=(()=>{
     if(ownSheet() && META.lastSync) select.value='restore';
   }
   async function start(name=''){
-    if(!FitcoFlags.on('ctSetup') || window.FITCO_QA){openSetup(false,name); return;}
+    if(window.FITCO_QA){openSetup(false,name); return;}
     try{
       await auth();
       if(!['nutrition','weight','photos'].some(module)) throw problem('Ask your coach to turn on food, weight or photos first.');
@@ -54,7 +53,7 @@ window.TrackerSetupFlow=(()=>{
     }catch(e){showBanner(e.message||'Sign in before setup.',()=>start(name));}
   }
   function configure(o){
-    const t=todayStr(),profile=FitcoFlags.on('clientProfiles') && !FitcoFlags.isAdmin()?FitcoFlags.profile?.()||{}:{};
+    const t=todayStr(),profile=!FitcoFlags.isAdmin()?FitcoFlags.profile?.()||{}:{};
     const values={phase:o.phase, start_date:t, photo_anchor_date:t};
     if(module('weight')) Object.assign(values,{start_weight:String(o.weight),goal_low:String(o.goal||o.weight),goal_high:String(o.goal||o.weight)});
     if(!FitcoFlags.isAdmin() && !window.FITCO_QA){
@@ -113,7 +112,7 @@ window.TrackerSetupFlow=(()=>{
   function synced(){
     if(!sent && !window.FITCO_QA && hasToken()){
       sent=true;
-      if(FitcoFlags.on('ctPush') && pushState()==='on') pushSync().catch(()=>{sent=false;});
+      if(pushState()==='on') pushSync().catch(()=>{sent=false;});
       if(FitcoExtras.step) Promise.resolve(FitcoExtras.step('sync')).catch(()=>{sent=false;});
     }
   }

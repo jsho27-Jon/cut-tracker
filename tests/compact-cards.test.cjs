@@ -21,11 +21,6 @@ function context({compact=true,drops=0,clear=true,tap=true,saveOkay=true}={}){
  vm.runInContext(src.slice(src.indexOf('function recoveryField('),src.indexOf('function feedbackMarkup(')),ctx);
  return {ctx,list,draft,before,undoHost,fallback};
 }
-test('flag off preserves full cards, old recovery label and inline history',()=>{
- const {ctx,list}=context({compact:false});ctx.renderList();const h=list.innerHTML;
- assert.ok(!h.includes('compact-ex'));assert.match(h,/Recovery before training/);assert.match(h,/Check in now or at finish/);
- assert.equal((h.match(/class="last-set"/g)||[]).length,3);assert.match(h,/>Clear all<\/button>/);
-});
 test('regular card shows Target and Last once with accessible overflow and Note cue',()=>{
  const {ctx,list}=context();ctx.renderList();const h=list.innerHTML;
  assert.match(h,/class="ex compact-ex"/);
@@ -49,10 +44,8 @@ test('clear and undo preserve notes, targets, and recovery, including drop entri
  assert.equal(ctx.notes.curl,'Keep elbows still.');assert.equal(undoHost.button.textContent,'Undo clear');assert.equal(undoHost.button.focused,true);
  assert.equal(ctx.delay,15000);undoHost.button.onclick();assert.deepEqual(draft.curl,before);
 });
-test('clear does not discard inputs if saving fails; disabled clear still uses the original Fill action',()=>{
+test('clear does not discard inputs if saving fails',()=>{
  const bad=context({saveOkay:false});bad.ctx.clearExercise(0);assert.deepEqual(bad.draft.curl,bad.before);
- const off=context({clear:false,tap:false});off.ctx.renderList();assert.doesNotMatch(off.list.innerHTML,/data-clear-ex=/);
- assert.match(off.list.innerHTML,/data-fill="curl"/);assert.match(off.list.innerHTML,/data-dot="curl-m0"/);
 });
 test('compact Recovery carries the original values and Skip for now clears instead of picking a value',()=>{
  const {ctx,draft}=context();const first=ctx.recoveryField({id:'curl'},0,true);
@@ -67,20 +60,19 @@ test('compact Recovery carries the original values and Skip for now clears inste
  assert.equal(draft._readiness.curl,undefined);
  assert.match(src,/accept=box.querySelector\('input'\),ready=dd\(\)._readiness\?\.\[e.id\]/);
 });
-test('inline scripts parse, flag defaults on, and cache matches every shipped asset',()=>{
+test('inline scripts parse, and the cache matches every shipped asset',()=>{
  for(const [,js] of src.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))new vm.Script(js);
- assert.match(fs.readFileSync('features.js','utf8'),/compactExerciseCards Compact workout cards',\{def:true\}/);
  const files=JSON.parse(fs.readFileSync('sw.js','utf8').match(/const files=(\{[\s\S]*?\});/)[1]);
  for(const [file,want] of Object.entries(files))assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'),want,file);
 });
 
-test('actual flag policy defaults on, honors per-account off and emergency pause',()=>{
+test('a switch is on by default, honors per-account off and emergency pause',()=>{
  const storage=new Map();
  const env={window:null,localStorage:{getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   document:{documentElement:{dataset:{}},head:{appendChild(){}},getElementById(){return null},createElement(){return {}}},Event:class{},dispatchEvent(){},addEventListener(){}};
  env.window=env;vm.createContext(env);vm.runInContext(fs.readFileSync('features.js','utf8'),env);vm.runInContext(fs.readFileSync('flags.js','utf8'),env);
- assert.equal(env.FitcoFlags.on('compactExerciseCards'),true);
- storage.set('fitco-flags',JSON.stringify({compactExerciseCards:false}));assert.equal(env.FitcoFlags.on('compactExerciseCards'),false);
- storage.set('fitco-flags',JSON.stringify({compactExerciseCards:true,pauseEnhancements:true}));assert.equal(env.FitcoFlags.on('compactExerciseCards'),false);
- storage.set('fitco-flags',JSON.stringify({compactExerciseCards:true}));assert.equal(env.FitcoFlags.on('compactExerciseCards'),true);
+ assert.equal(env.FitcoFlags.on('prCheers'),true);
+ storage.set('fitco-flags',JSON.stringify({prCheers:false}));assert.equal(env.FitcoFlags.on('prCheers'),false);
+ storage.set('fitco-flags',JSON.stringify({prCheers:true,pauseEnhancements:true}));assert.equal(env.FitcoFlags.on('prCheers'),false);
+ storage.set('fitco-flags',JSON.stringify({prCheers:true}));assert.equal(env.FitcoFlags.on('prCheers'),true);
 });

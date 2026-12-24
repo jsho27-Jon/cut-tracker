@@ -41,7 +41,7 @@ test('answers survive the Sheet. Older rows and damaged cells still load',()=>{
   assert.equal(load(rows.map(r=>r.slice(0,20))).answers,undefined);rows[0][20]='Reps left 9, pump 2, workload 2, recovery 1';assert.deepEqual(load(rows).answers,{row:OK});
 });
 test('the Signals section is behind its own flag and cannot change a program',()=>{
-  assert.match(fs.readFileSync('features.js','utf8'),/signalRecovery Recovery patterns in Signals',\{def:false,adminDefault:true\}/);
+  const own=(()=>{const w={};vm.runInNewContext(fs.readFileSync('features.js','utf8'),{window:w});return Object.fromEntries(w.FITCO_FEATURES.map(f=>[f.key,f]))})().signalRecovery;assert.equal(own.def,false);assert.equal(own.adminDefault,true);
   assert.match(fs.readFileSync('shell.js','utf8'),/full&&on\('signalRecovery'\)\?TrainingSignals\.recovery/);
   assert.ok(!/localStorage|fetch\(|commitWork/.test(fs.readFileSync('signals.js','utf8')));
 });

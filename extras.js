@@ -74,14 +74,15 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     return o.querySelector('.fx-card');
   }
   function close() { const o = document.getElementById('fx'); if (o) { draft = o.querySelector('#fx-note')?.value || ''; o.remove(); } }
-  /* A question inside the app instead of a browser pop-up. Resolves true or false. Back, Escape and a tap beside it mean no. */
+  /* A question inside the app instead of a browser pop-up. Resolves true or false. Give a list of [value, label] instead of one
+     label to offer several answers; it then resolves to the value. Back, Escape and a tap beside it mean no. */
   function ask(title, text, yes, danger) {
-    css();
+    css(); const many = Array.isArray(yes);
     return new Promise((done) => {
       const box = document.createElement('dialog'); box.className = 'fx-ask'; box.setAttribute('aria-labelledby', 'fx-ask-t');
-      box.innerHTML = `<form method="dialog" class="fx-card"><h2 id="fx-ask-t">${esc(title)}</h2><p>${esc(text)}</p><button class="fx-b ${danger ? 'danger' : 'pri'}" value="yes">${esc(yes)}</button><button class="fx-b" value="" autofocus>Cancel</button></form>`;
+      box.innerHTML = `<form method="dialog" class="fx-card"><h2 id="fx-ask-t">${esc(title)}</h2><p>${esc(text)}</p>${(many ? yes : [['yes', yes]]).map(([v, l], i) => `<button class="fx-b ${i ? '' : danger ? 'danger' : 'pri'}" value="${esc(v)}">${esc(l)}</button>`).join('')}<button class="fx-b" value="" autofocus>Cancel</button></form>`;
       box.addEventListener('click', (e) => { if (e.target === box) box.close(''); });
-      box.onclose = () => { box.remove(); done(box.returnValue === 'yes'); };
+      box.onclose = () => { box.remove(); done(many ? box.returnValue : box.returnValue === 'yes'); };
       document.body.append(box); box.showModal();
     });
   }
@@ -156,7 +157,6 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
   function leave(){
     if(window.FITCO_EMBED)return parent.FitcoShell.go('leave');
-    if(!FitcoFlags.on('safeLeave'))return;
     const box=open('<h2>Leave The Fit Company</h2><p>Remove your data from this browser, including drafts, photos waiting for review and preferences. Your Sheet and Drive files stay in Google. Shared access for the coach will be removed for client accounts, and your records on our server will be deleted. Back up first.</p><button class="fx-b danger" id="fx-del">Remove from this browser</button><button id="fx-cancel" class="fx-b">Cancel</button><p role="status"></p>');
     box.querySelector('#fx-cancel').onclick=close;
     box.querySelector('#fx-del').onclick=async e=>{
@@ -185,7 +185,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
   async function trackStep(step){
     const invite=lsGet('fitco-last-invite','');
-    if(!invite||!token()||window.FITCO_QA||!FitcoFlags.on('inviteTracking'))return;
+    if(!invite||!token()||window.FITCO_QA)return;
     try{await request('/invite/step',{invite,step})}catch(e){lsSet('fitco-step-error',e.message)}
   }
   function setupDone({shared,synced}={}){
@@ -243,7 +243,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
       const row=document.createElement('details');
       row.innerHTML=`<summary><span></span><strong>${esc((r.note||r.msg||'Report').slice(0,100))}</strong>
          <small>${esc(r.email)} · ${FitDay.time(r.t)}</small></summary>
-         <p>${esc(r.note||r.msg)}</p>${FitcoFlags.on('fewerSteps')&&/^[^\s@]+@[^\s@]+$/.test(r.email||'')?`<div class="pair"><a class="action" href="mailto:${encodeURIComponent(r.email).replace('%40','@')}?subject=${encodeURIComponent('Your report in The Fit Company')}">Email</a><button class="action" type="button" data-their-page>Open their page</button></div>`:''}
+         <p>${esc(r.note||r.msg)}</p>${/^[^\s@]+@[^\s@]+$/.test(r.email||'')?`<div class="pair"><a class="action" href="mailto:${encodeURIComponent(r.email).replace('%40','@')}?subject=${encodeURIComponent('Your report in The Fit Company')}">Email</a><button class="action" type="button" data-their-page>Open their page</button></div>`:''}
          <label>Status <select>${Object.entries(labels).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></label>
          <small role="status"></small>
          <details><summary>Diagnostics</summary><small>${esc(r.app)} · ${esc(r.version)}</small><p>${esc(r.ua)}</p><p>${esc(r.detail||'No recent errors recorded.')}</p></details>`;
@@ -277,24 +277,22 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     refresh.onclick=()=>load();next.onclick=()=>load(true);load();
   }
   async function renderLogs(host){
-    const advanced=FitcoFlags.on('logTools');
     host.innerHTML=`<form><input placeholder="Search this log" aria-label="Search log"><select aria-label="Type"><option value="">All events</option><option>activity</option><option>report</option><option>error</option></select><button>Search</button></form><div class="events"></div><button class="next">Load older events</button><p role="status"></p>`;
     const form=host.querySelector('form'),area=host.querySelector('.events'),next=host.querySelector('.next'),msg=host.querySelector('[role=status]');
-    const separate=FitcoFlags.on('invitePages');
+    const separate=true;
     function drawInvites(data,area,msg,seen=new Set()){
         for(const inv of data.invites||[]){
           if(seen.has(inv.code))continue;seen.add(inv.code);
           const d=document.createElement('details');
           d.innerHTML=`<summary>Invite · ${esc(inv.name)}</summary><p>${esc(inv.email)} · ${esc(inv.steps.join(' · ')||'Waiting')}</p><a href="${esc(inviteLink(inv.code))}" target="_blank" rel="noopener">Invitation</a>`;
-          if(!inv.steps.includes('testReady')&&FitcoFlags.on('inviteTracking')){
+          if(!inv.steps.includes('testReady')){
             const b=document.createElement('button');b.textContent='Mark Google test user added';d.append(b);
             b.onclick=()=>request('/admin/invite/update',{code:inv.code}).then(()=>b.textContent='Marked ready').catch(e=>msg.textContent=e.message);
           }
           area.append(d)
         }
     }
-    if(separate){
-      const box=document.createElement('details'),seen=new Set();
+    const box=document.createElement('details'),seen=new Set();
       box.innerHTML='<summary>Invitations</summary><div></div><p role="status"></p><button>Load invitations</button>';
       host.prepend(box);
       const more=box.querySelector('button'),status=box.querySelector('p');
@@ -309,25 +307,23 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
         }catch(e){status.textContent=e.message}finally{more.disabled=false}
       };
       box.ontoggle=()=>{if(box.open&&!seen.size&&!more.disabled&&!more.hidden)more.click()};
-    }
-    form.hidden=!advanced;
+    form.hidden=false;
     async function load(cursor){
       msg.textContent='Loading…';next.disabled=true;
       try{
         const data=await request('/admin/logs',{cursor,separate,kind:form.querySelector('select').value,query:form.querySelector('input').value});
         if(!cursor)area.replaceChildren();
-        if(!separate)drawInvites(data,area,msg);
         for(const x of data.logs){
           const d=document.createElement('details');
           d.innerHTML=`<summary>${x.resolved?'✓ ':''}${esc(x.kind)} · ${esc(x.msg)}</summary><p>${esc(x.email)} · ${esc(x.app)} ${esc(x.version)} · ${FitDay.time(x.t)}</p><p>${esc(x.detail)} ${esc(x.note)}</p>`;
-          if(advanced&&!x.resolved&&x.kind!=='activity'){
+          if(!x.resolved&&x.kind!=='activity'){
             const b=document.createElement('button');b.textContent='Mark resolved';d.append(b);
             b.onclick=()=>request('/admin/log/resolve',{id:x.id}).then(()=>b.textContent='Resolved').catch(e=>msg.textContent=e.message)
           }
           area.append(d)
         }
         msg.textContent=data.logs.length?'':'No matching events on this page.';
-        next.hidden=!data.cursor||!advanced;next.onclick=()=>load(data.cursor);
+        next.hidden=!data.cursor;next.onclick=()=>load(data.cursor);
       }catch(e){msg.textContent=e.message}finally{next.disabled=false}
     }
     form.onsubmit=e=>{e.preventDefault();load()};await load();
@@ -351,9 +347,9 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
       <label for="fx-ie">Their Gmail (the Google account they'll sign in with)</label><input id="fx-ie" type="email" inputmode="email" autocomplete="off" placeholder="name@gmail.com">
       <button class="fx-b pri" type="button" id="fx-go">Make invite link</button><div id="fx-out" aria-live="polite"></div>`);
     c.querySelector('#fx-go').insertAdjacentHTML('beforebegin',`<p>Choose what they can use. This replaces any access they already have.</p>
-    ${['combined','nutrition','weight','photos','workouts'].map(k=>'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" data-grant="'+k+'">'+esc(FitcoFlags.FEATURES.find(f=>f.key===k).label)+'</label>').join('')}
-    ${FitcoFlags.on('easySetup')?'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" id="fx-easy" checked>Start with a still background. It uses less data</label>':''}
-    ${FitcoFlags.on('clientProfiles')?startingValues():''}`);
+    ${['nutrition','weight','photos','workouts'].map(k=>'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" data-grant="'+k+'">'+esc(FitcoFlags.FEATURES.find(f=>f.key===k).label)+'</label>').join('')}
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" style="width:24px;flex:none" id="fx-easy" checked>Start with a still background. It uses less data</label>
+    ${startingValues()}`);
     c.querySelector('#fx-go').addEventListener('click', async () => {
       const name = c.querySelector('#fx-in').value.trim(), email = c.querySelector('#fx-ie').value.trim(), out = c.querySelector('#fx-out');
       if(!c.querySelector('[data-grant]:checked')&&!await ask('Nothing is switched on','This person will be able to sign in but see nothing yet.','Make the link anyway'))return;
@@ -377,6 +373,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
         if(revision&&differences.length&&!await ask('Replace their access?',target+' already has access. Changes: '+differences.map(k=>k+(flags[k]?' on':' off')).join(', ')+'.','Replace access')){
           out.textContent='Cancelled. No access changed.';return;
         }
+        flags.combined=true;   // every app does everything now; phones that have not updated yet still ask for this
         out.textContent='Making the link…';
         const j=await request('/admin/invite',{name,email:target,flags,profile,revision});
         let easy='';

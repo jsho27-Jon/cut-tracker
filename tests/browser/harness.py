@@ -62,6 +62,7 @@ class Fake:
             if path.endswith('/files'):return ok({'files':[{'id':SID,'ownedByMe':True}] if getattr(s,'drive',False) and 'fitcoSetup' in U.unquote_plus(p.query) else []})
             return ok({'id':'perm1'})
         if p.netloc.startswith('fitco-push.'):
+            if path=='/me':s.version=json.loads(q.post_data or '{}').get('version')
             if path=='/me':return ok({'ok':True,'email':s.email,'name':'Beta Tester','flags':s.flags,'revision':1,'admin':getattr(s,'admin',False),'linked':s.linked,'sheet':getattr(s,'sheet',''),'profile':None})
             if path.startswith('/admin/'):
                 b=json.loads(q.post_data or '{}');s.calls=getattr(s,'calls',[]);s.calls.append((path,{k:v for k,v in b.items() if k!='token'}))
@@ -119,4 +120,5 @@ def context(b,fake,w=412,h=915,sheet=True,auth=True,**k):
 def launch(p):
     import os
     exe=os.environ.get('CHROME') or next((x for x in ('/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') if os.path.exists(x)),None)
-    return p.chromium.launch(executable_path=exe,args=['--no-sandbox'])
+    # A last lock on the door: no other address can be reached, even by a request that slips past the fake server
+    return p.chromium.launch(executable_path=exe,args=['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])

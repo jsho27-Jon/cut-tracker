@@ -4,7 +4,7 @@
    Next targets change only when the workout was the lift's latest one, and only if they still are what it produced. */
 window.FitPast = A => {
 const {fitOpt,workoutAccess,progress,is531,isWave,managedLift,modelLift,modelOf,modelTargets,answersOf,feedbackProposal,newBudget,exOf,mySessions,undoneRows,pidOf,advance,clone,commitWork,addOperation,sessionRows,notifyWorkout,renderAll,flush,fmt,esc,$,openModal,closeModal,ymd,setsFor,isEasy,showTab} = A;
-const pastOn = () => fitOpt('editHistory') && workoutAccess();
+const pastOn = () => workoutAccess();
 const pastSame = (a,b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const mainLifts = s => [...new Set((s?.sets || []).filter(x => x.k === 'm').map(x => x.ex))];
 

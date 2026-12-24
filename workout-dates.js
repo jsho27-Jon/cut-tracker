@@ -1,7 +1,7 @@
 /* The date browser never changes the rotation or the workout draft. */
 window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,finished,notify,past}){
  const bar=document.querySelector('#fit-date'),box=document.querySelector('#fit-preview'),work=document.querySelector('#v-workout');
- const enabled=()=>!!window.FITCO_EMBED&&!window.FITCO_QA&&on('workoutDates')&&on('workouts');
+ const enabled=()=>!!window.FITCO_EMBED&&!window.FITCO_QA&&on('workouts');
  const today=()=>ymd(Date.now()),parse=s=>new Date(s+'T12:00:00');
  const move=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
  const weekday=s=>parse(s).getDay();
@@ -25,7 +25,7 @@ window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,
  function resume(){run.end=Date.now()+run.ms;tick=setInterval(paintTimer,250);paintTimer()}
  function paintTimer(){
   const panel=box.querySelector('#recovery');
-  if(!run||!panel||!on('recoveryGuide')||!enabled()){stop();return}
+  if(!run||!panel||!enabled()){stop();return}
   const list=routines[run.kind],remaining=tick?Math.max(0,run.end-Date.now()):run.ms;
   if(!remaining){stop();panel.innerHTML='<p role="status">Recovery complete. Enjoy the rest of your day.</p><button class="btn" data-browse="end">Done</button>';return}
   const i=list.length-Math.ceil(remaining/60000);
@@ -38,8 +38,7 @@ window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,
   if(toggle.textContent!==label)toggle.textContent=label;
  }
  function restCard(){
-  return '<h2>Rest day</h2><p>Try some active recovery and get ready for your next training day.</p>'+
-   (on('recoveryGuide')?'<div id="recovery"><p>Choose a seated routine. Use a sturdy chair without wheels. Take breaks whenever you need.</p><div class="fit-actions"><button class="btn" data-browse="stretch">5 min stretch</button><button class="btn" data-browse="yoga">10 min beginner yoga</button></div></div>':'');
+  return '<h2>Rest day</h2><p>Try some active recovery and get ready for your next training day.</p><div id="recovery"><p>Choose a seated routine. Use a sturdy chair without wheels. Take breaks whenever you need.</p><div class="fit-actions"><button class="btn" data-browse="stretch">5 min stretch</button><button class="btn" data-browse="yoga">10 min beginner yoga</button></div></div>';
  }
  function render(){
   const t=today(),day=selected||t,show=enabled()&&active();
@@ -50,11 +49,11 @@ window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,
    bar.dataset.day=day;bar.dataset.today=t;
    bar.innerHTML='<button class="icon-btn" data-browse="prev" aria-label="Previous day">‹</button><div class="d"><span aria-live="polite">'+label+'<small>'+short(day)+'</small></span><input type="date" min="1900-01-01" max="9999-12-31" aria-label="Pick a date" value="'+day+'">'+(day!==t?'<button class="daytoday" data-browse="today">↩ Today</button>':'')+'</div><button class="icon-btn" data-browse="next" aria-label="Next day">›</button>';
   }
-  const days=on('trainingDay')?parent.FitcoShell.schedule():null,scheduled=Array.isArray(days)&&days.length>0;
+  const days=parent.FitcoShell.schedule(),scheduled=Array.isArray(days)&&days.length>0;
   const rest=scheduled&&!days.includes(weekday(day));
   if(day===t&&(!rest||train===t||finished())){stop();return}
   work.classList.add('browsing');box.hidden=false;
-  if(run&&rest&&on('recoveryGuide'))return;
+  if(run&&rest)return;
   stop();
   const saved=day<=t?history().filter(s=>s.date===day):[];
   let html='';
@@ -77,7 +76,7 @@ window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,
   if(!persist()){notify('Unable to save your draft. Check device storage and try again.');return}
   const old=selected||today();stop();selected=day===today()?'':day;train=edit?today():'';
   render();window.scrollTo(0,0);
-  if(day!==old&&on('dayMotion')&&document.documentElement.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(day!==old&&document.documentElement.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const el=box.hidden?work:box;
    el.animate([{transform:'translateX('+(day>old?32:-32)+'px)',opacity:.55},{transform:'none',opacity:1}],{duration:230,easing:'ease-out'});
   }
@@ -88,7 +87,7 @@ window.FitDates = function({on,ymd,esc,active,editable,persist,history,rotation,
   if(!action||!enabled())return;
   if(action==='toggle'&&run){tick?pause():resume();return}
   if(action==='end'){stop();render();return}
-  if(['stretch','yoga'].includes(action)&&on('recoveryGuide')){
+  if(['stretch','yoga'].includes(action)){
    stop();run={kind:action,ms:routines[action].length*60000};resume();return
   }
   if(action==='prev'||action==='next')jump(move(selected||today(),action==='next'?1:-1));

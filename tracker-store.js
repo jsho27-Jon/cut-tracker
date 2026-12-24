@@ -27,7 +27,6 @@ window.TrackerStore = (() => {
      What to write: the database without its packed days, and the new pack if one is needed. */
   function layout(){
     const all=DB.tables.FoodEntries, today=todayStr();
-    if(!FitcoFlags.on('roomyHistory') && !(DB.older && Object.keys(all).length>4000)) return {tables:DB.tables, older:'', cut:''};
     let cut=DB.cut||''; if(!cut || cut<addDays(today,-MOVE)) cut=addDays(today,-KEEP);
     const old=[], recent={};
     for (const [id,e] of Object.entries(all)) if(e.day && e.day<cut) old.push(e); else recent[id]=e;
@@ -55,10 +54,6 @@ window.TrackerStore = (() => {
   function save(){
     if(level){dirty=true;return;}
     if(stopped) throw new Error('Close the other window with this app, then reopen before making changes.');
-    if(!FitcoFlags.on('ctSafeSave')){
-      delete DB.older;delete DB.cut;delete DB.lost;packed=null;
-      writeLS(LS_Q,QUEUE);writeLS(LS_DB,DB);writeLS(LS_META,META);for (const x of ['a','b']) localStorage.removeItem(slot(x));return;
-    }
     try {
       const old=JSON.parse(localStorage.getItem(LS_DB)||'{}');
       if (old.commit!==DB.commit || localStorage.getItem(key)) {
@@ -83,7 +78,7 @@ window.TrackerStore = (() => {
     }
   }
   function batch(fn){
-    if(!FitcoFlags.on('ctSafeSave') || level) return fn();
+    if(level) return fn();
     level++; dirty=false; cleanup=[];
     let result;
     try { result=fn(); }
@@ -95,9 +90,8 @@ window.TrackerStore = (() => {
   }
   function poll(){
     if(document.visibilityState!=='visible'||window.FITCO_QA||window.FITCO_QA_HOLD||!navigator.onLine) return;
-    const adaptive=FitcoFlags.on('ctAdaptive');
-    if(!adaptive || (!SYNC.pending && (QUEUE.some(o=>!o.failed)||Date.now()-Date.parse(META.lastSync||'1970-01-01')>=300000))) syncNow('tick');
-    if(!adaptive || Date.now()-lastCheck>=900000){lastCheck=Date.now();checkForUpdate(false);}
+    if(!SYNC.pending && (QUEUE.some(o=>!o.failed)||Date.now()-Date.parse(META.lastSync||'1970-01-01')>=300000)) syncNow('tick');
+    if(Date.now()-lastCheck>=900000){lastCheck=Date.now();checkForUpdate(false);}
   }
   return {open,touch,save,batch,restore,poll,locked:()=>stopped,afterCommit:fn=>level?cleanup.push(fn):fn()};
 })();
