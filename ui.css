@@ -173,7 +173,7 @@ html[data-one] #going[hidden]{display:none}
 
 /* Workout: one even row of tools, and a menu that fits on one row */
 html[data-neat] #work-tools.even{gap:8px}
-html[data-neat] #work-tools.even .btn{flex:1 1 auto;min-width:0;padding:8px 6px;white-space:nowrap;text-align:center;font-size:14px!important;font-variant-numeric:tabular-nums}
+html[data-neat] #work-tools.even .btn{flex:1 1 0px;min-width:0;align-self:stretch;padding:8px 6px;white-space:normal;overflow-wrap:anywhere;text-align:center;font-size:14px!important;font-variant-numeric:tabular-nums}
 html[data-neat] #work-tools.even select{flex:1 0 100%}
 html[data-neat] #h-push{margin:-4px 0 8px;font-size:14px;font-weight:600;color:var(--one-text)}
 html[data-neat] #h-push:empty{display:none}
