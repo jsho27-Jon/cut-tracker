@@ -234,7 +234,8 @@ function reveal(){
 function opening(firstPage,words){
  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let skip;
  $('#hello b').textContent=words;hello.hidden=false;hello.className='single short'+(calm?' calm':'');
- const moment=new Promise(done=>{skip=done;setTimeout(done,words?800:0)});
+ // The welcome holds 2.5 seconds, then fades; reduced-motion holds three seconds without a fade.
+ const moment=new Promise(done=>{skip=done;setTimeout(done,words?(calm?3000:2500):0)});
  if(words){
    hello.setAttribute('role','button');hello.tabIndex=0;hello.setAttribute('aria-label',words+'. Skip welcome');
    hello.onclick=e=>{if(!e.target.closest('a'))skip()};

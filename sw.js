@@ -21,7 +21,7 @@ const files={
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
   "features.js": "c03b76a268bb41e623c41f3eb98672693810f260487df6e2dc5d986d7ded8971",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "90eea5f1a4dadbe28b5fce68d0e2b8748ffc1c0c212d7770d5eeef81829363d4",
+  "fitness.html": "2920a67a73f75e5948292b986096abdb47104b5eb6151f50e52b4abf42d14939",
   "flags.js": "edc24f2a700158ea0d6f378b627ac35c1e68f48fa9c4d443465ae557c57aa681",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "dbcdf60785fbef0306186600757b58a73e4f00892b676f95294b99af19465c32",
@@ -38,12 +38,12 @@ const files={
   "manifest.webmanifest": "cb3755c5f011f628fc03de8e1c923a6d3d12bf7dfb207cf7c62cb7d2c5594b1c",
   "nudges.js": "f880fdd1b5cd8112189e5815be64d4a46dcba5ee4ec4198b615898a48f40b429",
   "planner.js": "25aab46e5c201a88958c749f3af0951626e95e95911d8d877cb1199139b6e116",
-  "privacy.html": "885d0b729aa073a1a138f2df4818e83678f67fbb892dc3c872ff5ca031e130c9",
+  "privacy.html": "aa5436b63400a7d91ca75f0fe0f41ce895b93c3136c412f29d941fc94406f939",
   "progression-guide.js": "334db874c230051fbab42546574b64fb19b74a41b0954e1f901376140ba4e1ff",
   "progression-models.js": "189927e1b5fa3fd05d6e362a026eeb5698fdbc4e146f94f6f9648e54a83f5a36",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "f19045a6882b882cb95a85afa605e4bbbb7adfce3ae1f304002ff6d8aaf9f6eb",
+  "qa-tests.js": "839d3e96e5a473d5bc8782be048cfd852dc857381c29004f476dd8435dd6e725",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
@@ -53,7 +53,7 @@ const files={
   "settings.js": "c9c6ffec0af7b0f61d903fad4a597c63d7b4e35d2ff8deddb37299477f293245",
   "setup.js": "467b09f686f3c2ad22ee1499157881249ff4cffda7af168d97ea6855ed6f53d8",
   "shell.css": "2dc09ab03e1f1bd9c0c2cbceb8f6a9580a7d127c2759522a4d41fade84851b5f",
-  "shell.js": "77bd9226b86b21510737622e7f83f8d8378fe9d21d668b685fbf965877defe7a",
+  "shell.js": "1ce2df824dc9e7291723f1f9c6422f709a50bce91f91e42939a2aec70686d10d",
   "signals.js": "19a96b7db95e5583b1a574479ad2008de90f982ca57be15fe6272759b29957ec",
   "still0.webp": "ef57bb3cd113c9d4828f1b6a795bdcead79ba889750f51dfefd268413b0f9fa3",
   "ui.css": "f4bcf2ba3f8cfb518d5e482095fa24abeede8e6d8e2e7e4c641249bb8ee882b9",
@@ -63,8 +63,8 @@ const files={
   "tracker-checkins.js": "99ac61c666ad50a7daba6f8976b226111cbdadfad876879859871f1596a1813b",
   "tracker-setup.js": "418c902b98bafcaa57071525af7c0f251daa215d1abc77874543037e46ef78f8",
   "tracker-store.js": "8512c6a511c224f7e26313567c6d8cb5ebd4b7d63043a729a7f268f61d58df06",
-  "tracker.html": "fad753aaf9129f32db0ca3d6a41648c0457fcfdcc6847dfacef3572dd4596a9d",
-  "version.js": "9bc379e16a5f400e468f6ac77a74b9b33159ce70548b467efeab5128b0b36453",
+  "tracker.html": "b5884904f28b19d07a362bd5a8fa133fbe7b88acc4d176dd254cb4d90fc2f37a",
+  "version.js": "4960a103719d5c809e8195e03b915542c9ff90d3112efadb8614e9b7ea922c4f",
   "wiki.js": "d7e3982c412436b264243c0066014382dd9834c9865a3afb182e96b3a425d10e",
   "workout-clock.js": "c3a2cde91a3eaa86b272f3277624b60c1b7d1b80d18e5b3a013d037fb4654c87",
   "workout-dates.css": "a2840de262ca59b6391269026c9b70fc90704195e339e9a96b46e4aef17e5788",
@@ -75,7 +75,7 @@ const files={
 const later={
   "gym.webp": "b5f4a3c08d5bcb46fbfdb357670c57110f97595ee0918583d68f76e17b30c0f4"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-c2cf79ff5bb6';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-17c3830823bf';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
