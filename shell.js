@@ -38,7 +38,7 @@ const availableScenes=()=>{
  ...{ekg:'EKG · Mint pulse',ekgGrid:'EKG · Monitor grid',ekgAccent:'EKG · Accent pulse'}};
  delete scenes.ekg;delete scenes.lagoon
  delete scenes.ekgGrid;scenes.sky='Daytime Sky'
- if(on('gymFloorScene'))scenes.gym='Gym Floor';   // off: choice() falls back and the saved pick stays
+ // Gym Floor is retired. choice() falls back to Pacific and preserves the old saved preference for rollback.
  return scenes;
 };
 const motionNames={off:'Off',subtle:'Subtle',immersive:'Immersive'};
@@ -360,7 +360,7 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','gymFloorScene','coachNudge','smartDrift'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','coachNudge','smartDrift'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
