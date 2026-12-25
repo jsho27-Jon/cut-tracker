@@ -39,7 +39,7 @@
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(`finishing workoutBar askCoach coachQuestions coachWording trainingWelcomeV2 coachNudge smartDrift inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers focusMode quietWorkout daySwap recordTypes
+  const canPause = new Set(`finishing workoutBar askCoach coachQuestions coachWording trainingWelcomeV2 freshGreetings coachNudge smartDrift inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers focusMode quietWorkout daySwap recordTypes
     plateauGuide setChecks setCounter workoutClock progressionModels guidedProgressionV2 approveProgram stillBackground signalDepth
     signalRecovery signalPreview essentialMode compactMacros resumeScans signalAdvice signals gestures glassUI sceneMotion
     personalReports csvReports pdfReports milestones mealMacros backgroundReads aiRouting foodIdeas guidedPhotos smartReminders`.split(/\s+/));

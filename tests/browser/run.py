@@ -1250,12 +1250,12 @@ def _(b):
 @test('WEL-02 the workout-day welcome is readable, can be skipped and never blocks the app','fail','pass')
 def _(b):
     WATCH="""(()=>{const log=window.__open={seen:[]};new MutationObserver(()=>{const h=document.querySelector('#hello');if(!h)return;const c=h.className,s=log.seen.at(-1);if(c!==s?.c||h.hidden!==s?.h)log.seen.push({c,h:h.hidden,t:Math.round(performance.now()),w:h.querySelector('b').textContent,p:getComputedStyle(h).pointerEvents,page:document.querySelector('#page')?.innerText.length||0})}).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']})})()"""
-    f,p,g=daily(b,flags={**STILL,'trainingWelcomeV2':True});g.evaluate("localStorage['fitco-greet-splash']='true'");p.c.add_init_script(WATCH)
+    f,p,g=daily(b,flags={**STILL,'trainingWelcomeV2':True,'freshGreetings':False});g.evaluate("localStorage['fitco-greet-splash']='true'");p.c.add_init_script(WATCH)
     def run(q=g):q.goto(B);q.wait_for_timeout(5500);return q.evaluate("__open.seen")
     s=run();a=next(x for x in s if 'short' in x['c']);z=next(x for x in s if 'gone' in x['c']);assert ', Beta' in a['w'],a;assert 2400<=z['t']-a['t']<=4200,(z['t']-a['t'],'readable hold, unless the page itself takes longer');eq((z['p'],z['page']>100),('none',True),'taps reach a page that is already there');eq(s[-1]['h'],True);eq(sum('short' in x['c'] and 'gone' not in x['c'] for x in s),1,'once')
     g.evaluate("FitcoShell.go('food')");p.wait(600);g.evaluate("FitcoShell.go('today')");p.wait(600);eq(len(g.evaluate("__open.seen")),len(s),'not again while moving around')
     g.evaluate("localStorage['fitco-greet-splash']='false'");s=run();a=next(x for x in s if 'short' in x['c']);eq(a['w'],'','the welcome is turned off, so no words and no wait');g.evaluate("localStorage['fitco-greet-splash']='true'")
-    q=daily(b,flags={**STILL,'trainingWelcomeV2':True},reduced_motion='reduce')[2];q.evaluate("localStorage['fitco-greet-splash']='true'");q.context.add_init_script(WATCH);s=run(q);a=next(x for x in s if 'short' in x['c']);assert 'calm' in a['c'],a;z=next(x for x in s if 'gone' in x['c']);assert 2900<=z['t']-a['t']<=5200,(z['t']-a['t'],'reduced-motion readable hold');eq(s[-1]['h'],True)
+    q=daily(b,flags={**STILL,'trainingWelcomeV2':True,'freshGreetings':False},reduced_motion='reduce')[2];q.evaluate("localStorage['fitco-greet-splash']='true'");q.context.add_init_script(WATCH);s=run(q);a=next(x for x in s if 'short' in x['c']);assert 'calm' in a['c'],a;z=next(x for x in s if 'gone' in x['c']);assert 2900<=z['t']-a['t']<=5200,(z['t']-a['t'],'reduced-motion readable hold');eq(s[-1]['h'],True)
     g.evaluate("FitcoShell.setSchedule([(new Date().getDay()+1)%7])");p.wait(700);s=run();eq(any('short' in x['c'] for x in s),False,'rest days open as before');g.evaluate("FitcoShell.setSchedule([0,1,2,3,4,5,6])");p.wait(700)
     p.c.route('**/tracker.html*',lambda r:None);g.goto(B,wait_until='commit');g.wait_for_selector('#launchRetry:not([hidden])',timeout=14000);assert g.locator('#launchRetry').is_visible();p.c.unroute_all(behavior='ignoreErrors');eq(p.err,[],'page errors')
 @test('GYM-01 retired Gym Floor falls back on old preferences without changing saved data','fail','pass')
@@ -1364,6 +1364,48 @@ def _(b):
     a.click();p.wait(700);eq(a.get_attribute('aria-checked'),'true');assert person.is_visible()
     f.reject_save=True;a.click();p.wait(700);eq(a.get_attribute('aria-checked'),'true');assert 'Could not save' in person.locator('.fc-msg').inner_text();assert person.is_visible()
     eq(len([c for c in f.calls if c[0]=='/admin/flag']),3,'one write per tap');g.keyboard.press('Escape');p.wait(400);assert g.locator('.pp-list').is_visible();eq(p.err,[],'page errors')
+
+@test('GREET-01 default-on fresh greeting fits all approved wording at 320px and is stable across tabs','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL},w=320,h=700)
+    title=g.locator('#page h1.fresh-welcome');assert title.is_visible(),title.count()
+    shown=title.inner_text()
+    g.evaluate("FitcoShell.go('food')");p.wait(600);g.evaluate("FitcoShell.go('today')");p.wait(600);eq(title.inner_text(),shown,'stable while switching tabs')
+    widths=g.evaluate("""()=>{const el=document.querySelector('#page h1.fresh-welcome'),miss=[];for(const m of FitGreetingData.messages){const msg=FitGreetings.message(m,'ABCDEFGHIJK');FitGreetings.paint(el,msg);FitGreetings.fit(el);if(el.scrollWidth>el.clientWidth+1)miss.push([m.id,el.scrollWidth,el.clientWidth])}return miss}""")
+    eq(widths,[],'no clipped greeting');eq(p.err,[],'page errors')
+
+@test('GREET-02 birthday is optional/private and holiday preference, emergency switch and custom messages survive','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL},w=320,h=700)
+    g.evaluate("FitcoShell.go('prefs')");p.wait(500)
+    prefs=g.locator('#content details',has_text='Welcome messages');prefs.locator('summary').click()
+    eq(g.locator('#birthdayMonth').input_value(),'');eq(g.locator('#birthdayDay').input_value(),'')
+    g.select_option('#birthdayMonth','2');g.select_option('#birthdayDay','29')
+    eq(g.evaluate("JSON.parse(localStorage['"+VIEW+"greeting-birthday'])"),{'month':2,'day':29})
+    g.click('#greetingHoliday');eq(g.evaluate("JSON.parse(localStorage['"+VIEW+"greeting-holiday'])"),False)
+    g.click('#clearBirthday');eq(g.evaluate("localStorage.getItem('"+VIEW+"greeting-birthday')"),None)
+    g.fill('[data-welcome="0"]','Custom greeting stays');g.keyboard.press('Tab')
+    eq(g.locator('#greetingMode').input_value(),'own')
+    g.click('#close');g.evaluate("FitcoShell.go('today')");p.wait(500)
+    eq(g.locator('#page h1.fresh-welcome').count(),0)
+    g.evaluate("(()=>{const f=JSON.parse(localStorage['fitco-flags']);f.freshGreetings=false;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))})()");p.wait(500)
+    eq(g.evaluate("JSON.parse(localStorage['fitco-greet'])[0]"),'Custom greeting stays')
+    eq(g.locator('#page h1.fresh-welcome').count(),0);eq(p.err,[],'page errors')
+
+@test('GREET-03 actual Today greeting clears a record after saved local history is corrected or undone','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL})
+    # No real accounts or records: the app harness intercepts all network and uses an invented Sheet.
+    # Seed a prior baseline, then the current saved log. The Today header consumes the same Reports rule.
+    g.evaluate("""()=>{const day=Date.now(),set=w=>({ex:'greet-test',name:'Synthetic press',w,r:8,k:'m'});localStorage['cpb-sessions']=JSON.stringify([{id:'today',ts:day,sets:[set(110)]},{id:'baseline',ts:day-86400000,sets:[set(100)]}]);dispatchEvent(new Event('fit-workout-changed'))}""")
+    p.wait(100)
+    last=lambda:g.evaluate("JSON.parse(localStorage['"+VIEW+"greeting-history']).last")
+    assert last().startswith('new_pr'),last()
+    g.evaluate("""()=>{const log=JSON.parse(localStorage['cpb-sessions']);log[0].sets[0].w=90;localStorage['cpb-sessions']=JSON.stringify(log);dispatchEvent(new Event('fit-workout-changed'))}""")
+    p.wait(100);assert last().startswith('workout_completed'),last()
+    g.evaluate("""()=>{localStorage['cpb-sessions']=JSON.stringify(JSON.parse(localStorage['cpb-sessions']).slice(1));dispatchEvent(new Event('fit-workout-changed'))}""")
+    p.wait(100);assert not last().startswith(('new_pr','workout_completed')),last()
+    eq(p.err,[],'page errors')
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
