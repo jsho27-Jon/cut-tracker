@@ -79,6 +79,81 @@ function trainingWelcome(){
  return options[Math.abs(day)%options.length];
 
 }
+// The library never writes the existing five regular/workout messages. A custom profile stays in legacy mode.
+const FG=window.FitGreetings;
+let freshSession=null,hiddenAt=0,greetingLogCache=null;
+const freshOwner=()=>ready&&F.me()?.email===G.owner()?.email&&read('fitco-flags-owner')===F.me()?.email?F.me()?.email:'';
+function freshMode(){
+ const owner=freshOwner();if(!owner)return 'own';
+ const mode=ls.getItem(prefKey('greeting-mode'));if(mode==='fresh'||mode==='own')return mode;
+ return FG?.hasCustom({regular:read('fitco-greet'),first:ls.getItem(prefKey('welcome')),alternates:read(prefKey('trainLines')),extra:read(prefKey('trainLinesV2')),slots:read(prefKey('trainSlots'))})?'own':'fresh';
+}
+const freshEnabled=()=>!!FG&&!!freshOwner()&&on('freshGreetings')&&!essential()&&freshMode()==='fresh';
+function freshFacts(){
+ try{
+ if(!permits('fitness'))return {};
+ // Match the workout engine's trusted Sheet check, and use only saved local rows. Older packed
+ // rows participate in report PRs so the first set of a new cache is never called a record.
+ const url=read('cpb-sync')?.url||ls.getItem('fitco-sheet-url')||'';
+ const id=String(url).match(/\/d\/([a-zA-Z0-9_-]{20,})/)?.[1]||(/^[a-zA-Z0-9_-]{30,}$/.test(url)?url:null);
+ const raw=ls.getItem('cpb-sessions'),packed=ls.getItem('cpb-older'),today=date(),owner=freshOwner();
+ if(raw==null||!id||read('tfc-read-sheet')!==id)return {};
+ // Avoid re-scoring years of saved sessions on each Today repaint.
+ if(!greetingLogCache||greetingLogCache.owner!==owner||greetingLogCache.id!==id||greetingLogCache.raw!==raw||greetingLogCache.packed!==packed||greetingLogCache.today!==today){
+   let recent,older;
+   try{recent=JSON.parse(raw);const archive=JSON.parse(packed);if(archive&&archive.v!==1)return {};older=FitOlder.unpackWorkouts(archive)}catch{return {}}
+   if(!Array.isArray(recent)||!Array.isArray(older))return {};
+   const ids=new Set(recent.map(x=>x.id)),sessions=[...recent,...older.filter(x=>!ids.has(x.id))].filter(x=>Number.isFinite(+x.ts)&&+x.ts>0).sort((a,b)=>a.ts-b.ts);
+   const rows=sessions.map(s=>({id:s.id,date:FG.dayKey(new Date(+s.ts)),programId:s.program||'cpb',program:s.program||'cpb',sets:(s.sets||[]).filter(x=>Number.isFinite(+x.w)&&Number.isInteger(+x.r)&&+x.r>0).map(x=>({id:String(x.ex||x.name||''),name:String(x.name||'Exercise'),w:+x.w,r:+x.r,drop:x.k==='d',bw:!!x.bw}))})).filter(s=>s.sets.length);
+   const finished=rows.filter(s=>s.date===today),records=FitAnalysis.dataset({canFit:true,sessions:rows},today).records;
+   greetingLogCache={owner,id,raw,packed,today,completed:finished.length>0,completion:finished.map(s=>s.id).join('|'),pr:records.some(r=>r.type==='PR'&&r.date===today)};
+ }
+ const {completed,completion,pr}=greetingLogCache;
+ let days=schedule();if(!Array.isArray(days)&&permits('tracker')&&on('nutrition')&&read('ct_meta_v1')?.lastSync){
+   const raw=read('ct_db_v1')?.tables?.Settings?.training_days?.value;
+   if(raw!=null)days=String(raw).split(',').filter(x=>/^[0-6]$/.test(x.trim())).map(Number);
+ }
+ const program=read('cpb-prog3'),state=read('cpb-state'),muscles=(program?.[state?.dayIdx]?.ex||[]).flatMap(e=>e.m||[]);
+ return {workoutKnown:true,completed,completion,pr,days,
+ full:muscles.some(m=>['Chest','Back'].includes(m))&&muscles.some(m=>['Quads','Hamstrings','Glutes'].includes(m))};
+ }catch{return {}} // a corrupt or uncertain cache is never a reason to claim a fact
+}
+function freshMessage(force=false){
+ if(!freshEnabled()){freshSession=null;greetingLogCache=null;return null}
+ const owner=freshOwner(),now=new Date(),prior=read(prefKey('greeting-history'))||{},facts=freshFacts();
+ const ctx={...facts,now,name:(ls.getItem('fitco-name')||F.me().name||'').trim().split(/\s+/)[0],birthday:read(prefKey('greeting-birthday')),
+ holiday:read(prefKey('greeting-holiday'))!==false,lastOpen:!force&&freshSession?.owner===owner?freshSession.lastOpen:prior.opened,zone:Intl.DateTimeFormat().resolvedOptions().timeZone};
+ const current=freshSession?.owner===owner?freshSession:null;
+ const category=current?.message?.category,invalid=category&&(category==='birthday'||category.startsWith('holiday_')||['new_pr','workout_completed','rest_day','training_day','training_full'].includes(category))&&!FG.eligible(ctx).includes(category);
+ if(current&&!force&&!invalid&&!(facts.completed&&current.completion!==facts.completion))return current.message;
+ const result=FG.choose(ctx,prior,Math.random);
+ freshSession={owner,message:result.message,completion:facts.completion,lastOpen:ctx.lastOpen};
+ try{save(prefKey('greeting-history'),{...result.history,opened:now.getTime()})}catch{} // optional UI, storage failure cannot block opening
+ return result.message;
+}
+function freshPrefs(greet){
+ if(!FG||!freshOwner()||!on('freshGreetings'))return;
+ const birthday=read(prefKey('greeting-birthday'))||{},monthOpts=Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'">'+new Date(2000,i,1).toLocaleDateString(undefined,{month:'long'})+'</option>').join('');
+ greet.querySelector('summary').insertAdjacentHTML('afterend','<label class="rule">Greeting style<select id="greetingMode"><option value="fresh">Fresh greetings</option><option value="own">My own messages</option></select></label><label class="rule">Holiday greetings<input id="greetingHoliday" type="checkbox" '+(read(prefKey('greeting-holiday'))!==false?'checked':'')+'></label><fieldset id="greetingBirthday"><legend>Birthday (optional)</legend><label class="rule">Month<select id="birthdayMonth"><option value="">Not set</option>'+monthOpts+'</select></label><label class="rule">Day<select id="birthdayDay"><option value="">Not set</option>'+Array.from({length:31},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('')+'</select></label><button type="button" id="clearBirthday">Clear birthday</button><small id="birthdayNote" role="status">Month and day only, kept on this phone.</small></fieldset>');
+ const month=greet.querySelector('#birthdayMonth'),day=greet.querySelector('#birthdayDay'),mode=greet.querySelector('#greetingMode'),note=greet.querySelector('#birthdayNote');
+ mode.value=freshMode();month.value=birthday.month||'';day.value=birthday.day||'';
+ const clear=()=>{ls.removeItem(prefKey('greeting-birthday'));month.value=day.value='';note.textContent='Birthday cleared.';freshSession=null;if(route==='today')today()};
+ greet.querySelector('#clearBirthday').onclick=clear;
+ function setBirthday(){
+   if(!month.value||!day.value){ls.removeItem(prefKey('greeting-birthday'));note.textContent='Choose both month and day to save.'}
+   else{const b={month:Number(month.value),day:Number(day.value)};if(!FG.trueBirthday(b)){note.textContent='Choose a valid month and day.';return}save(prefKey('greeting-birthday'),b);note.textContent='Birthday saved on this phone.'}
+   freshSession=null;if(route==='today')today();
+ }
+ month.onchange=day.onchange=setBirthday;
+ mode.onchange=()=>{ls.setItem(prefKey('greeting-mode'),mode.value);freshSession=null;if(route==='today')today()};
+ greet.querySelector('#greetingHoliday').onchange=e=>{save(prefKey('greeting-holiday'),e.target.checked);freshSession=null;if(route==='today')today()};
+ greet.addEventListener('change',e=>{if(e.target.matches('[data-welcome],[data-five],[data-work-slot],[data-work-line],#trainingWelcome')){ls.setItem(prefKey('greeting-mode'),'own');mode.value='own';freshSession=null}});
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){hiddenAt=Date.now();if(freshSession&&freshOwner()===freshSession.owner)try{save(prefKey('greeting-history'),{...(read(prefKey('greeting-history'))||{}),opened:hiddenAt})}catch{}}
+ else if(hiddenAt&&Date.now()-hiddenAt>=14400000){freshMessage(true);if(route==='today')today()}
+});
+window.addEventListener('resize',()=>{for(const el of document.querySelectorAll('.fresh-welcome'))FG?.fit(el)});
 function meterChoices(){
  return {water:'Liquid gauge',bar:'Bar',...{graph:'Rising graph',ring:'Progress ring'}};
 }
@@ -125,6 +200,7 @@ function styleSettings(){
      });
    $('#trainingWelcome').onchange=e=>ls.setItem(prefKey('welcome'),e.target.value.trim());
  }
+ if(greet&&!greet.hidden)freshPrefs(greet);
  const panel=document.createElement('div');panel.className='settings-hub';
  panel.innerHTML='<input type="search" id="prefSearch" aria-label="Search settings" placeholder="Search settings"><p hidden role="status">No matching settings.</p>';
  function group(title,path,color,rows){
@@ -233,11 +309,12 @@ function reveal(){
    the words have had a moment. Tap or press a key to skip. While it fades, taps already reach the page. */
 function opening(firstPage,words){
  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let skip;
- $('#hello b').textContent=words;hello.hidden=false;hello.className='single short'+(calm?' calm':'');
+ const line=$('#hello b'),fresh=typeof words==='object'&&words;line.classList.toggle('fresh-welcome',!!fresh);if(fresh)FG.paint(line,words);else line.textContent=words;hello.hidden=false;hello.className='single short'+(calm?' calm':'');
+ if(fresh)FG.fit(line);
  // The welcome holds 2.5 seconds, then fades; reduced-motion holds three seconds without a fade.
  const moment=new Promise(done=>{skip=done;setTimeout(done,words?(calm?3000:2500):0)});
  if(words){
-   hello.setAttribute('role','button');hello.tabIndex=0;hello.setAttribute('aria-label',words+'. Skip welcome');
+   hello.setAttribute('role','button');hello.tabIndex=0;hello.setAttribute('aria-label',(fresh?FG.spoken(words):words)+'. Skip welcome');
    hello.onclick=e=>{if(!e.target.closest('a'))skip()};
    hello.onkeydown=e=>{if(e.key==='Enter'||e.key===' '||e.key==='Escape'){e.preventDefault();skip()}};
  }
@@ -249,7 +326,10 @@ function opening(firstPage,words){
 }
 const withName=(line,name)=>line.replace(/([?!.]*)$/,(name?', '+name:'')+'$1');
 function launch(firstPage){
- const greet=read('fitco-greet-splash'),words=five()&&trainingWelcome();
+ const greet=read('fitco-greet-splash'),fresh=freshMessage();
+ if(fresh){if(greet)return opening(firstPage,fresh);firstPage.finally(reveal);return}
+ $('#hello b').classList.remove('fresh-welcome');
+ const words=five()&&trainingWelcome();
  if(words)return opening(firstPage,greet?withName(words,ls.getItem('fitco-name')||F.me().name?.split(' ')[0]||''):'');
  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(!greet){
@@ -286,7 +366,7 @@ function launch(firstPage){
 function startScreen(message=''){
  clearPath();
  reveal();
- ready=false;nameScreen('');setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
+ ready=false;freshSession=null;greetingLogCache=null;nameScreen('');setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
  $('#progressSwitch').hidden=true;panes.hidden=nav.hidden=true;page.hidden=false;
  page.innerHTML=`<div style="margin-top:10vh"><img width="72" height="72" style="border-radius:20%" src="icon-192.png?v=8a1" alt=""><br><br>${head('The Fit Company',read('fitco-invite')?'Accept your invitation':'Welcome')}</div><section class="box"><p>${esc(message||'Use the Google account linked to your Sheet. Your coach chooses which tools appear here.')}</p>${act('login','Continue with Google',true)}${read('fitco-invite')?act('cancelInvite','Close this invitation'):''}</section><small>One person per phone. Keep using the same Google account.</small><p>${act('privacy','Privacy')}</p>`;
 }
@@ -361,7 +441,7 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','coachNudge','smartDrift'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','freshGreetings','coachNudge','smartDrift'].map(on)])}
 function accessChanged(){
  if(!ready)return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
@@ -395,7 +475,7 @@ const routes={
  more:['More','M4 6H20 M4 12H20 M4 18H20']
 };
 function showHome(initial,keepPeople=false){
- ready=true;status.hidden=false;grants=signature();theme();
+ ready=true;status.hidden=false;grants=signature();theme();if(initial){freshSession=null;freshMessage()}
  if(initial&&G.owner()?.id)navigator.storage?.persist?.().catch(()=>{});   // ask the phone not to clear saved workouts when space runs low
  const ct=permits('tracker'),fit=permits('fitness');
  if(initial&&!read('fitco-start-version')&&ls.getItem('fitco-name')&&read('fitco-greet')&&!ls.getItem('fitco-greet-splash'))save('fitco-greet-splash',true);
@@ -756,7 +836,8 @@ function today(){
  const cards={};
  const ct=permits('tracker'),fit=permits('fitness'),day=bridge('tracker')?.snapshot().day,train=bridge('fitness')?.snapshot();
  const name=ls.getItem('fitco-name')||F.me().name?.split(' ')[0]||'';
- let h=head(new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}),trainingWelcome()?withName(trainingWelcome(),name):(name?'Hi, '+name:'Today'));
+ const fresh=freshMessage(),label=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+ let h=fresh?'<div class="eyebrow">'+esc(label)+'</div><h1 class="fresh-welcome"></h1>':head(label,trainingWelcome()?withName(trainingWelcome(),name):(name?'Hi, '+name:'Today'));
  if(unfinished()){
    h+='<section class="box"><h2>Finish setting up</h2><p>Part of your setup has not reached your Google Sheet yet. Your answers are safe on this phone.</p>'+act('setup','Finish setup',true)+'</section>';
  }else if(isNew()){
@@ -797,6 +878,7 @@ function today(){
  // Preserve an expanded Signals graph when background refresh replaces the page.
  const expanded=page.querySelector('.sig details[open]')!=null;
  page.innerHTML=h+driftBox()+dailyPlan(day,train)+todayCards(cards);
+ if(fresh){const title=page.querySelector('.fresh-welcome');FG.paint(title,fresh);FG.fit(title)}
  leadAction();
  if(expanded)page.querySelector('.sig details')?.setAttribute('open','');
  if(water && lastWater?.key===water.key && document.documentElement.dataset.motion!=='off' &&
@@ -1334,7 +1416,7 @@ function notifyWorkouts(){
    }catch{if(ready)updatePill()}
  },650)
 }
-window.addEventListener('fit-workout-changed',notifyWorkouts);
+window.addEventListener('fit-workout-changed',()=>{freshMessage();if(route==='today')today();notifyWorkouts()});
 window.FitcoShell={trainingState,permitsReminderFrame:w=>onlyWorkoutAlerts()&&w===$('#workout-alerts')?.contentWindow,workoutDays,schedule,setSchedule,signals,refreshQuiet,permits,authenticate,runChecks,finish,busy,updates,go};
 // Only retain navigation context. Never cache form values or authenticated markup.
 const trail=[];

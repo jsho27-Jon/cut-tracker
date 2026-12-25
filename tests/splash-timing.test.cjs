@@ -6,8 +6,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(calm=false){
  const timers=[],attrs=new Map(),states=[];
  const hello={hidden:false,className:'',classList:{add:k=>states.push(k)},setAttribute:(k,v)=>attrs.set(k,v)};
- const root={classList:{remove:k=>states.push('remove:'+k)}},line={textContent:''};
- const w={hello,root,$:()=>line,matchMedia:()=>({matches:calm}),setTimeout:(fn,ms)=>{timers.push({fn,ms});},reveal:()=>{hello.hidden=true;}};
+ const root={classList:{remove:k=>states.push('remove:'+k)}},line={textContent:'',classList:{toggle(){} }};
+ const w={hello,root,$:()=>line,FG:{paint:(el,m)=>{el.textContent=m.text},fit:()=>{},spoken:m=>m.text.replace(m.emoji,'').trim()},matchMedia:()=>({matches:calm}),setTimeout:(fn,ms)=>{timers.push({fn,ms});},reveal:()=>{hello.hidden=true;}};
  vm.createContext(w);vm.runInContext(source.slice(start,end)+'\nthis.open=opening;',w);
  return {w,timers,hello,states,attrs,line};
 }
@@ -33,4 +33,14 @@ test('skip by tap or keyboard never reveals before the first page is ready',asyn
 test('disabled greeting has no words and no deliberate hold',async()=>{
  const x=fixture();x.w.open(Promise.resolve(),'');assert.equal(x.timers[0].ms,0);assert.equal(x.line.textContent,'');assert.equal(x.attrs.has('role'),false);
  x.timers[0].fn();await tick();x.timers.at(-1).fn();assert.equal(x.hello.hidden,true);
+});
+
+test('fresh contextual splash keeps the approved hold and accessible skip label',async()=>{
+ for(const calm of [false,true]) {
+  const x=fixture(calm);x.w.open(Promise.resolve(),{text:'Happy holidays 🎄',emoji:'🎄'});
+  assert.equal(x.line.textContent,'Happy holidays 🎄');assert.equal(x.attrs.get('aria-label'),'Happy holidays. Skip welcome');
+  assert.equal(x.timers[0].ms,calm?3000:2500);await tick();assert.deepEqual(x.states,[]);
+  x.timers[0].fn();await tick();assert.deepEqual(x.states,['remove:boot','gone']);
+  assert.equal(x.timers[1].ms,calm?0:280);x.timers[1].fn();assert.equal(x.hello.hidden,true);
+ }
 });
