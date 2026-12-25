@@ -87,16 +87,41 @@ jobs:
           git worktree add --quiet --detach "$RUNNER_TEMP/live" "$BASE_SHA"
           "$RUNNER_TEMP/qa/bin/python" tests/browser/upgrade.py --old "$RUNNER_TEMP/live" --new .
 
+  proof:
+    name: Prove the tests catch planted bugs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install the test browser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install --quiet --disable-pip-version-check -r tools/browser-qa/requirements.txt
+          test -x /usr/bin/google-chrome || "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
+      - name: Uploads off, food deleted, fat miscounted and more. Each one must fail its own test
+        shell: bash
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/qa/bin/python" tests/browser/prove.py --app . | tee "$RUNNER_TEMP/proof.log"
+      - name: List the results
+        if: always()
+        shell: bash
+        run: |
+          { echo '~~~text'; cat "$RUNNER_TEMP/proof.log" 2>/dev/null || echo 'The proof did not start.'; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+
   gate:
     # The one result to require before a merge. It is red if anything above failed, was cancelled or did not run.
     name: QA gate
-    needs: [logic, app, update]
+    needs: [logic, app, update, proof]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       LOGIC: ${{ needs.logic.result }}
       APP: ${{ needs.app.result }}
+      PROOF: ${{ needs.proof.result }}
       UPDATE: ${{ github.event_name == 'pull_request' && needs.update.result || 'success' }}
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -109,7 +134,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          { echo "**Logic and built-in checks:** $LOGIC. **Full app:** $APP. **Update and back:** $UPDATE."; echo; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "**Logic and built-in checks:** $LOGIC. **Full app:** $APP. **Update and back:** $UPDATE. **Planted bugs caught:** $PROOF."; echo; } >> "$GITHUB_STEP_SUMMARY"
           if test -n "$BASE_SHA"; then
             # Use the plan already on main, so a change cannot lower its own risk.
             git show "$BASE_SHA:tools/qa_plan.py" > "$RUNNER_TEMP/qa_plan.py" 2>/dev/null || cp tools/qa_plan.py "$RUNNER_TEMP/qa_plan.py"
@@ -117,4 +142,4 @@ jobs:
             echo "Commit tested: \`$HEAD_SHA\`" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Pass only if everything passed
-        run: test "$LOGIC" = success && test "$APP" = success && test "$UPDATE" = success
+        run: test "$LOGIC" = success && test "$APP" = success && test "$UPDATE" = success && test "$PROOF" = success

@@ -27,6 +27,7 @@ python3 -m http.server 8000                      # then open http://localhost:80
 node --test tests/*.test.cjs tests/*.test.mjs
 python3 tests/browser/run.py --app .             # full app in Chrome with a fake Google. Needs: pip install playwright
 python3 tests/browser/builtin.py --app .         # the 130 built-in checks
+python3 tests/browser/prove.py --app .           # plants 12 bugs, one at a time. Each must fail its own test
 python3 tools/qa_plan.py origin/main HEAD        # how risky is this change, and what needs a person?
 ```
 
