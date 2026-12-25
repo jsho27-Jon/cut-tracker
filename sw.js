@@ -53,7 +53,7 @@ const files={
   "settings.js": "c9c6ffec0af7b0f61d903fad4a597c63d7b4e35d2ff8deddb37299477f293245",
   "setup.js": "467b09f686f3c2ad22ee1499157881249ff4cffda7af168d97ea6855ed6f53d8",
   "shell.css": "2dc09ab03e1f1bd9c0c2cbceb8f6a9580a7d127c2759522a4d41fade84851b5f",
-  "shell.js": "77bd9226b86b21510737622e7f83f8d8378fe9d21d668b685fbf965877defe7a",
+  "shell.js": "92a26ba795279e1874f1c1f3ad3c2862df87a246f5c97f45639f8727bd706a21",
   "signals.js": "19a96b7db95e5583b1a574479ad2008de90f982ca57be15fe6272759b29957ec",
   "still0.webp": "ef57bb3cd113c9d4828f1b6a795bdcead79ba889750f51dfefd268413b0f9fa3",
   "ui.css": "f4bcf2ba3f8cfb518d5e482095fa24abeede8e6d8e2e7e4c641249bb8ee882b9",
@@ -75,7 +75,7 @@ const files={
 const later={
   "gym.webp": "b5f4a3c08d5bcb46fbfdb357670c57110f97595ee0918583d68f76e17b30c0f4"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-c2cf79ff5bb6';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-e2273cdc730e';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
