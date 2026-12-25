@@ -1,7 +1,7 @@
 """Full-app regression tests in Chrome. Fake Google account, Sheet and server. Every other address is blocked.
    python3 tests/browser/run.py --app .
    Each test lists what should happen on the audited commit and after the patches."""
-import argparse,json,os,sys,copy,datetime
+import argparse,json,os,re,sys,copy,datetime
 from harness import *
 a=argparse.ArgumentParser();a.add_argument('--app',required=True);a.add_argument('--expect',choices=['base','patched'],default='patched');a.add_argument('--only',default='');a.add_argument('--shard',default='1/1',help='2/6 runs the second sixth of the tests');A=a.parse_args()
 SHARD,OF=map(int,A.shard.split('/'));assert 1<=SHARD<=OF,'--shard must look like 2/6'
@@ -164,6 +164,52 @@ def _(b):
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');q=Phone(b,f);note=lambda z,t,i:z.js("(notes[PG[0].ex[%d].id]='%s',queueNotes())"%(i,t))
     note(p,'Seat 4',0);p.wait(2500);note(q,'Wide grip',0);note(q,'Slow',1);q.wait(3500);n={r[1]:r[2] for r in f.tabs['TFC Notes'][1:] if r and r[0]};assert 'Seat 4' in n['Barbell Bench Press'] and 'Wide grip' in n['Barbell Bench Press'] and len(n)==2,n
+@test('REL-02 the same thing changed on two phones: one copy, both phones agree, workouts and notes are never lost','pass','pass')
+def _(b):
+    # Today the last save wins when both phones change the very same field, and nobody is asked. This holds that line until Jonathan decides otherwise.
+    f=Fake(flags=dict(FLAGS));p=Eater(b,f);p.setup('ul');p.fsetup();i=lunch(p,'Apple')[0];p.fj("syncNow('x')");p.wait(2500);q=Eater(b,f);q.openfood()
+    p.fj("(CT.updateentry('%s',{grams:200}),CT.updatetargets('cut',{fat:65}),syncNow('x'))"%i);p.log3(100);p.wait(1500);q.fj("(CT.updateentry('%s',{grams:300}),CT.updatetargets('cut',{fat:70}),syncNow('x'))"%i);q.log3(130);q.wait(2500)
+    eq(meals(f),[('Apple','300')],'one food, the last amount');eq([r[1] for r in f.tabs['CT_Settings'] if r and r[0]=='cut_fat'],['70'],'one target')
+    log=[r for r in f.tabs['TFC Log'][1:] if r and r[0]!=''];eq(sorted({r[14] for r in log}),[100,130],'both workouts, every set');eq([len({r[0] for r in log}),len(log)],[2,22],'both workouts, once each')
+    targets_=[r for r in f.tabs['TFC Targets'][1:] if r and r[0]];eq(len(targets_),len({r[0] for r in targets_}),'one target for each lift')
+    p.fj("syncNow('x')");p.js('loadAll(true)');p.wait(3000);both=lambda z:[z.fj("[num(entriesFor(todayStr())[0].grams),num(settingsTargets('cut').fat)]"),z.js('[sessions.length,state.week,state.dayIdx,queue.length]'),z.js('state.targets')]
+    q.js('loadAll(true)');q.wait(1500);eq(both(p),both(q),'both phones agree');eq(both(p)[0],[300,70]);eq(p.err+q.err,[],'page errors')
+@test('TST-01 every set of a finished workout reaches the Sheet, also after a failed try','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);p.wait(1500);rows=lambda:[(r[10],r[12],r[13],r[14],r[15]) for r in f.tabs['TFC Log'][1:] if r and r[0]!='']
+    want=[tuple(x) for x in p.js("sessions.flatMap(s=>sessionRows(s)).map(r=>[r[10],r[12],r[13],r[14],r[15]])")];assert len(want)>=9,want;eq(sorted(rows()),sorted(want),'sets in the Sheet')
+    f.fail=lambda q,u,path:500 if 'sheets.googleapis' in u.netloc and q.method=='POST' else None;p.log3(105);p.wait(1500);assert p.js('queue.length')>0,'it must wait on the phone';eq(len(rows()),len(want));f.fail=None;p.js('flush()');p.wait(3500)
+    eq(sorted(rows()),sorted(tuple(x) for x in p.js("sessions.flatMap(s=>sessionRows(s)).map(r=>[r[10],r[12],r[13],r[14],r[15]])")),'sets in the Sheet after trying again');eq(p.js('queue.length'),0);p.c.close()
+    q=Phone(b,f);eq(q.js('[sessions.length,sessions.flatMap(s=>s.sets).length]'),[2,len(rows())],'a new phone gets every set')
+@test('TST-01 a sync never removes a food that is not in the Sheet yet, and does remove one deleted elsewhere','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Eater(b,f);p.fsetup();old=lunch(p,'Apple')[0];p.fj("syncNow('x')");p.wait(2500);names=lambda z:sorted(z.fj("entriesFor(todayStr()).map(e=>e.name)"))
+    f.fail=lambda q,u,path:500 if 'sheets.googleapis' in u.netloc and q.method=='POST' else None;lunch(p,'Bread','Cheese');p.fj("(void pull(false),0)");p.wait(3500);eq(names(p),['Apple','Bread','Cheese'],'foods on the phone after reading the Sheet');eq([m[0] for m in meals(f)],['Apple']);f.fail=None
+    p.fj("(void syncNow('x'),0)");p.wait(6000);p.fj("syncNow('x')");p.wait(2500);eq([m[0] for m in meals(f)],['Apple','Bread','Cheese'],'foods in the Sheet')
+    q=Eater(b,f);q.openfood();q.fj("(CT.deleteentry('%s'),syncNow('x'))"%old);q.wait(3000);p.fj("syncNow('x')");p.wait(3000);eq([names(p),names(q),[m[0] for m in meals(f)]],[['Bread','Cheese']]*3,'a food deleted on the other phone');eq(p.err+q.err,[],'page errors')
+@test('TST-01 calories count fat at 9, with and without fiber, on the phone, on Today and in the Sheet','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Eater(b,f);p.fsetup();add="CT.addentry({day:todayStr(),meal:'lunch',grams:100,food:{id:'%s',name:'%s',p100:10,c100:20,f100:10,fib100:%s}}).entry.kcal"
+    eq(p.fj(add%('a','Plain',"''")),210,'10x4 + 20x4 + 10x9');eq(p.fj(add%('b','Fiber','4')),202,'10x4 + 16x4 + 10x9 + 4x2');p.fj("syncNow('x')");p.wait(2500);h=f.tabs['CT_FoodEntries'][0]
+    eq(sorted(float(r[h.index('kcal')]) for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]),[202,210],'calories in the Sheet');p.pg.evaluate("FitcoShell.go('today')");p.wait(1500);assert re.search(r'\b(412|1,488)\b',p.pg.inner_text('#page')),p.pg.inner_text('#page')[:300]   # 412 eaten, or 1,488 of 1,900 left
+@test('SEC-02 code in any text of the Sheet never runs, on any screen','fail','pass')
+def _(b):
+    f=Fake(flags={**FLAGS,**{k:True for k in('signals','signalDepth','signalRecovery','personalReports','askCoach','coachQuestions','inlineExerciseFeedback','compactExerciseCards','workoutBar','finishing')}});p=Eater(b,f);p.setup('ul');p.fsetup()
+    for n in range(4):p.log3(100+n*5)
+    p.fj("(saveFoodToLibrary({id:'lib',name:'Saved',brand:'Made up',p100:1,c100:1,f100:1}),CT.addentry({day:todayStr(),meal:'lunch',grams:100,food:{id:'lib',name:'Saved',p100:1,c100:1,f100:1}}),syncNow('x'))");p.js("(notes[PG[0].ex[0].id]='Seat 4',queueNotes())");p.wait(3500);planted=set()
+    keys={'id','key','date','day','startDate','meal','phase','foodId','createdAt','updatedAt','lastUsed','clientRequestId','Session ID','Exercise ID','Program ID','Setting','Day key','Program'}
+    for tab,rows in f.tabs.items():
+        for r in rows[1:]:
+            for j,h in enumerate(rows[0][:len(r)]):
+                if h in keys or not isinstance(r[j],str) or not re.search('[A-Za-z]{3}',r[j]) or r[j].startswith('{') or r[j] in('TRUE','FALSE','Set','Drop','Yes'):continue
+                r[j]+='<img src=x onerror="top.__hit=(top.__hit||[]).concat(\'%s\')">'%(tab+' '+h);planted.add((tab,h))
+    assert {('CT_FoodEntries','name'),('CT_Foods','name'),('TFC Program','Day label'),('TFC Program','Exercise'),('TFC Notes','Note'),('TFC Programs','Name')}<=planted,planted
+    p.pg.evaluate("localStorage.setItem('fitco-name','Bo<img src=x onerror=top.__hit=[1]>')");p.reload();p.openfood();p.js('loadAll(true)');p.wait(2500);assert p.js("JSON.stringify([PG,sessions,notes]).split('onerror').length")>20 and p.fj("JSON.stringify([T('Foods'),T('FoodEntries')]).split('onerror').length")>2,'the code never reached the phone'
+    for screen in('today','food','diet','workout','history','program','fitAdmin','ctAdmin','cut','trends','reports','insights','more','sync'):
+        p.pg.evaluate("s=>FitcoShell.go(s)",screen);p.wait(700)
+        for x in p.pg.frames:x.evaluate("()=>document.querySelectorAll('details:not([open])').forEach(d=>d.open=true)")
+        p.wait(200)
+    p.js('openModal&&reviewFinish()');p.wait(300);p.fj("openAmount(Object.values(T('Foods'))[0],{day:todayStr(),meal:'lunch'})");p.wait(500);eq(p.pg.evaluate('[...new Set(window.__hit||[])]'),[],'code from these ran')
 @test('REL-02 a program change on one phone survives a workout on the other','pass','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');q=Phone(b,f);p.js("putProg(clone(PG).map((d,i)=>i?d:{...d,ex:d.ex.map((e,j)=>j?e:{...e,lo:4})}))");p.wait(2000);q.log3(80);q.wait(2500);p.reload();eq(p.js('PG[0].ex[0].lo'),4);eq(p.js('sessions.length'),1)
@@ -196,6 +242,44 @@ def _(b):
 @test('REL-06 a half-written report still counts as editing','pass','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.show();p.js('FitcoExtras.report()');p.wait(500);assert p.pg.evaluate('FitcoShell.busy()')
+def let_go(routes):
+    for r in routes:
+        try:r.abort()
+        except Exception:pass                                                # the page that asked is gone
+# How long after a cold open the app can be used: tabs on screen, first page drawn, and a tap on Workout would reach it.
+USABLE="""if(top===self){const look=()=>{const w=[...document.querySelectorAll('nav button')].find(b=>b.dataset.go==='workout'),r=w&&!document.querySelector('nav').hidden&&w.getBoundingClientRect();
+  if(r&&r.width&&w.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))&&document.querySelector('#page').innerText.trim().length>20&&!window.__usable)window.__usable=Math.round(performance.now());if(!window.__usable)requestAnimationFrame(look)};requestAnimationFrame(look)}"""
+@test('REL-05 with Google and our servers hanging, a phone that was set up opens within 2 seconds and logs a workout','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);p.wait(1500);p.c.add_init_script(USABLE);held=[];stuck=[]
+    f.fail=lambda q,u,path:(held.append(u.netloc),'hang')[1];p.c.unroute('**/*');p.c.route('**/*',lambda r:(held.append(U.urlsplit(r.request.url).netloc),stuck.append(r))[0] if 'accounts.google.com' in r.request.url else f.handle(r))   # the sign-in script hangs too
+    took=[]
+    for _ in range(3):p.pg.goto(B,wait_until='commit');p.pg.wait_for_function('window.__usable',timeout=25000);took.append(p.pg.evaluate('__usable'))
+    print('         usable after',took,'ms, while these hung:',sorted(set(held)),flush=True);assert 'www.googleapis.com' in held,'nothing was hanging';assert sorted(took)[1]<=2000,f'usable after {took} ms'
+    p.pg.locator('nav button[data-go=workout]').click();p.pg.wait_for_function("document.querySelector('iframe[src*=fitness]')&&!document.querySelector('iframe[src*=fitness]').hidden");p.wait(700);p.log3(105);eq(p.js('[sessions.length,queue.length>0]'),[2,True],'logged and waiting');eq(sheet(f)['workouts'],1,'nothing uploads before the account check')
+    f.fail=None;let_go(stuck+f.held);p.c.unroute('**/*');p.c.route('**/*',f.handle);p.reload();p.wait(3000);eq([sheet(f)['workouts'],p.js('queue.length')],[2,0],'uploaded once when the signal came back');eq(p.err,[],'page errors')
+@test('REL-06 a real update installs while a help pop-up is open, keeps everything, and still waits for real edits','fail','pass')
+def _(b):
+    import re,shutil,subprocess,tempfile
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);p.wait(1500);kept="Object.fromEntries(['cpb-sessions','cpb-state','cpb-prog3','cpb-notes','cpb-settings','fitco-theme','fitco-flags'].map(k=>[k,localStorage.getItem(k)]))"
+    phone=p.c.storage_state();p.c.close();made=[]
+    def build(tag):                                                      # a real next version of the same app, with its own fingerprints
+        d=tempfile.mkdtemp(prefix='fitco-next-');made.append(d);d=os.path.join(d,'app');shutil.copytree(A.app,d,ignore=shutil.ignore_patterns('.git'));now=re.search(r"VERSION='([^']+)'",open(os.path.join(d,'version.js')).read())[1]
+        for n in('version.js','qa-tests.js','tracker.html','fitness.html'):
+            z=os.path.join(d,n);s=open(z,encoding='utf-8').read();open(z,'w',encoding='utf-8').write(s.replace(now,tag))
+        subprocess.run([sys.executable,'tools/offline.py'],cwd=d,check=True,capture_output=True);return d,now
+    try:
+        new,now=build('9.9.9.991231');H.real=os.path.abspath(A.app);c=context(b,f,service_workers='allow',storage_state=phone);g=c.new_page();err=[];g.on('pageerror',lambda e:err.append(str(e)[:200]));g.on('dialog',lambda d:d.accept())
+        g.goto(B);g.evaluate("navigator.serviceWorker.ready");g.wait_for_function("navigator.serviceWorker.controller",timeout=30000);g.reload();g.wait_for_timeout(4000);eq(g.evaluate('APP_VERSION'),now,'the old version runs from the phone')
+        g.evaluate("FitcoShell.go('workout')");g.wait_for_timeout(1500);w=fit(g);w.evaluate("FitcoExtras.whatsNew(true)");g.wait_for_timeout(500);assert w.locator('#fx').is_visible(),'help is not open'
+        H.real=new;g.evaluate("FitcoShell.updates()");g.locator('#update button').first.wait_for(timeout=30000);eq(g.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)"),True,'a real update is waiting')
+        w.evaluate("FitcoExtras.close?.()");w.evaluate("FitcoExtras.report()");g.wait_for_timeout(400);w.locator('#fx textarea').first.fill('Half written');g.locator('#update button').first.click();g.wait_for_timeout(1500);eq(g.evaluate('APP_VERSION'),now,'a half-written report holds the update');assert 'Finish editing' in g.inner_text('#content');g.click('#close');w.evaluate("FitcoExtras.close()")
+        w.evaluate("FitcoExtras.whatsNew(true)");g.wait_for_timeout(500);was=g.evaluate(kept);assert w.locator('#fx').is_visible(),'help is open while Apply is tapped'
+        g.locator('#update button').first.click();g.wait_for_function("window.APP_VERSION==='9.9.9.991231'",timeout=30000);g.wait_for_timeout(3500);eq(g.evaluate(kept),was,'nothing on the phone changed');eq(len([k for k in g.evaluate("caches.keys()") if 'verified' in k]),1,'the old copy is gone')
+        c.set_offline(True);g.reload();g.wait_for_timeout(2500);eq(g.evaluate('[APP_VERSION,document.querySelector("nav").hidden]'),['9.9.9.991231',False],'the new version opens offline');eq(err,[],'page errors')
+    finally:
+        H.real=None
+        for d in made:shutil.rmtree(d,ignore_errors=True)
 CONTRAST="""()=>{const e=document.querySelector('.day-buttons .btn[aria-pressed=true]');if(!e)return 'no selected day';const n=c=>{const m=c.match(/[\\d.]+/g).map(Number);const k=/^color\\(/.test(c)?1:255;return m.slice(0,3).map(v=>{v/=k;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4})},L=c=>{const [r,g,b]=n(c);return .2126*r+.7152*g+.0722*b},s=getComputedStyle(e),a=L(s.color),b=L(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}"""
 @test('UI-01 selected training days are readable in light and dark','fail','pass')
 def _(b):
