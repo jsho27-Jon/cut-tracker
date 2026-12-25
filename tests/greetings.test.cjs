@@ -64,3 +64,11 @@ test('cached copies of the original default wording do not opt anyone out; custo
  assert.ok(G.hasCustom({...defaults,first:'Custom'}));assert.ok(G.hasCustom({...defaults,alternates:['','Ready for your session?']}));
  assert.ok(G.hasCustom({...defaults,extra:{...defaults.extra,no1:true}}));assert.ok(G.hasCustom({...defaults,slots:[false,true]}));
 });
+
+test('greeting fit stays on the shared type scale, wraps if needed and resets on resize',()=>{
+ const values=new Map(),el={clientWidth:100,style:{removeProperty:k=>values.delete(k),setProperty:(k,v)=>values.set(k,v)}};
+ Object.defineProperty(el,'scrollWidth',{get(){return values.get('--fresh-wrap')==='normal'?el.clientWidth:10*parseInt(values.get('--fresh-size')||'18px')}});
+ G.fit(el);assert.equal(values.get('--fresh-size'),'12px');assert.equal(values.get('--fresh-wrap'),'normal');
+ el.clientWidth=150;G.fit(el);assert.equal(values.get('--fresh-size'),'14px');assert.equal(values.has('--fresh-wrap'),false);
+ el.clientWidth=300;G.fit(el);assert.equal(values.has('--fresh-size'),false);assert.equal(values.has('--fresh-wrap'),false);
+});

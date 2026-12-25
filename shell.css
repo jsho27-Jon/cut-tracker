@@ -538,6 +538,6 @@ html[data-polish240] #status[aria-busy=true] {box-shadow:inset 0 -3px currentCol
 .wiki figcaption{font-size:var(--t12,12px);color:var(--sub);margin:8px auto}
 
 /* Fit the approved greeting without clipping; decorative emoji stays out of spoken text. */
-html[data-one] #page>h1.fresh-welcome,#page>h1.fresh-welcome,#hello.single b.fresh-welcome{font-size:var(--fresh-size,clamp(14px,4.5vw,24px))!important;white-space:nowrap;overflow-wrap:normal;max-width:100%;min-width:0;letter-spacing:-.03em}
+html[data-one] #page>h1.fresh-welcome,#page>h1.fresh-welcome,#hello.single b.fresh-welcome{font-size:var(--fresh-size,var(--t18,18px))!important;white-space:var(--fresh-wrap,nowrap);overflow-wrap:anywhere;max-width:100%;min-width:0;letter-spacing:-.03em}
 #greetingBirthday{border:1px solid var(--line);border-radius:12px;padding:8px;margin:8px 0;min-width:0}
 #greetingBirthday button{min-height:44px}

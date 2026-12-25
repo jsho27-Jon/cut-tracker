@@ -72,8 +72,15 @@ function paint(el,m){
  const icon=el.ownerDocument.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent=emoji;
  el.append(el.ownerDocument.createTextNode(m.text.slice(0,i)),icon,el.ownerDocument.createTextNode(m.text.slice(i+emoji.length)));
 }
-function fit(el){if(!el?.clientWidth)return;el.style.removeProperty('--fresh-size');
- let size=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>el.clientWidth&&size>11){size-=.5;el.style.setProperty('--fresh-size',size+'px')}}
+function fit(el){if(!el?.clientWidth)return;
+ el.style.removeProperty('--fresh-size');el.style.removeProperty('--fresh-wrap');
+ // Step down only through the existing shared typography scale; wrap rather than clip if necessary.
+ for(const size of [16,14,12]){
+   if(el.scrollWidth<=el.clientWidth)return;
+   el.style.setProperty('--fresh-size',size+'px');
+ }
+ if(el.scrollWidth>el.clientWidth)el.style.setProperty('--fresh-wrap','normal');
+}
 const api={hasCustom,eligible,choose,message,dayKey,trueBirthday,spoken,paint,fit};
 if(typeof module==='object')module.exports=api;else root.FitGreetings=api;
 })(globalThis);

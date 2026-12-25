@@ -1371,8 +1371,11 @@ def _(b):
     title=g.locator('#page h1.fresh-welcome');assert title.is_visible(),title.count()
     shown=title.inner_text()
     g.evaluate("FitcoShell.go('food')");p.wait(600);g.evaluate("FitcoShell.go('today')");p.wait(600);eq(title.inner_text(),shown,'stable while switching tabs')
-    widths=g.evaluate("""()=>{const el=document.querySelector('#page h1.fresh-welcome'),miss=[];for(const m of FitGreetingData.messages){const msg=FitGreetings.message(m,'ABCDEFGHIJK');FitGreetings.paint(el,msg);FitGreetings.fit(el);if(el.scrollWidth>el.clientWidth+1)miss.push([m.id,el.scrollWidth,el.clientWidth])}return miss}""")
-    eq(widths,[],'no clipped greeting');eq(p.err,[],'page errors')
+    for w in (320,390,412):
+        g.set_viewport_size({'width':w,'height':700});p.wait(200)
+        widths=g.evaluate("""()=>{const el=document.querySelector('#page h1.fresh-welcome'),miss=[];for(const m of FitGreetingData.messages){const msg=FitGreetings.message(m,'ABCDEFGHIJK');FitGreetings.paint(el,msg);FitGreetings.fit(el);const size=getComputedStyle(el).fontSize;if(el.scrollWidth>el.clientWidth+1||!['12px','14px','16px','18px'].includes(size))miss.push([m.id,el.scrollWidth,el.clientWidth,size])}return miss}""")
+        eq(widths,[],f'no clipped or off-scale greeting at {w}px')
+    eq(p.err,[],'page errors')
 
 @test('GREET-02 birthday is optional/private and holiday preference, emergency switch and custom messages survive','fail','pass')
 def _(b):
