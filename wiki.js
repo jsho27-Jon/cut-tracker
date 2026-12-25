@@ -18,7 +18,6 @@ window.FitWiki=(()=>{
    'System follows your device appearance. Your previous manual theme stays selected. Try Nebula Flight or Windblown Meadow in Background when available.',
    'Open More → Appearance to choose a theme and accent. Appearance choices apply on this device. Available controls depend on your access.',
    'If moving backgrounds are enabled, choose a scene and try Subtle or Immersive. Choose Off for a still background. Your device’s reduced motion setting takes priority.',
-   on('gymFloorScene')&&'Gym Floor is a quiet picture of a gym. Pick it once while you are online, and it also works offline after that.',
    fit&&on('trainingWelcomeV2')&&'Under Opening screen, Welcome messages, you can write five messages for workout days. They take turns by date. An empty one is skipped.'
   ],[['prefs','Appearance']]);
   if(tracker)add('Start here','Food and progress tour and common questions',[

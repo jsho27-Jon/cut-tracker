@@ -1174,16 +1174,30 @@ def _(b):
     q=daily(b,flags={**STILL,'trainingWelcomeV2':True},reduced_motion='reduce')[2];q.evaluate("localStorage['fitco-greet-splash']='true'");q.context.add_init_script(WATCH);s=run(q);a=next(x for x in s if 'short' in x['c']);assert 'calm' in a['c'],a;eq(s[-1]['h'],True)
     g.evaluate("FitcoShell.setSchedule([(new Date().getDay()+1)%7])");p.wait(700);s=run();eq(any('short' in x['c'] for x in s),False,'rest days open as before');g.evaluate("FitcoShell.setSchedule([0,1,2,3,4,5,6])");p.wait(700)
     p.c.route('**/tracker.html*',lambda r:None);g.goto(B,wait_until='commit');g.wait_for_selector('#launchRetry:not([hidden])',timeout=14000);assert g.locator('#launchRetry').is_visible();p.c.unroute_all(behavior='ignoreErrors');eq(p.err,[],'page errors')
-@test('GYM-01 the gym floor is one more background, and nothing else changes','fail','pass')
+@test('GYM-01 retired Gym Floor falls back on old preferences without changing saved data','fail','pass')
 def _(b):
-    f,p,g=daily(b,flags={**STILL,'stillBackground':False,'gymFloorScene':False},w=320,h=700);got=[];g.on('request',lambda r:got.append(r.url) if 'gym.webp' in r.url else None);flag=lambda v:(g.evaluate("v=>{const f=JSON.parse(localStorage['fitco-flags']);f.gymFloorScene=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}",v),f.flags.update(gymFloorScene=v),p.wait(500))
-    scene=lambda:g.evaluate("document.documentElement.dataset.scene");options=lambda:(g.evaluate("FitcoShell.go('prefs')"),p.wait(400),g.evaluate("[...document.querySelector('[data-look=scene]').options].map(o=>o.value)"),g.click('#close'))[2];pic=lambda:g.evaluate("(()=>{const i=document.querySelector('#scenery .scene-photo');return i&&[i.className,i.naturalWidth,getComputedStyle(i).animationName]})()")
-    was=options();assert 'gym' not in was,was;flag(True);eq(sorted(options()),sorted(was+['gym']));g.reload();p.wait(4500);eq(got,[],'not downloaded before somebody picks it');enter(p,3);draft=p.js("JSON.stringify(dd())");before=json.loads(keep(g))
-    g.evaluate("FitcoShell.go('prefs')");p.wait(400);g.select_option('[data-look=scene]','gym');p.wait(900);g.click('#close');eq((scene(),pic()),('gym',['scene-photo drift',900,'stroll']));m=g.evaluate("getComputedStyle(document.querySelector('.scene-photo')).transform");p.wait(2500);assert g.evaluate("getComputedStyle(document.querySelector('.scene-photo')).transform")!=m,'actual visible image movement';after=json.loads(keep(g));eq({k for k in after if after[k]!=before.get(k)},{VIEW+'scene'},'only the choice is saved');eq(p.js("JSON.stringify(dd())"),draft)
-    g.reload();p.wait(4500);eq((scene(),pic()[1]),('gym',900),'kept after a reload');eq(g.evaluate("[document.documentElement.scrollWidth<=innerWidth,getComputedStyle(document.querySelector('#scenery')).pointerEvents]"),[True,'none'])
-    g.emulate_media(reduced_motion='reduce');p.wait(500);eq(pic()[2],'none','stops while it is showing');g.emulate_media(reduced_motion='no-preference');p.wait(400);eq(pic()[2],'stroll');g.evaluate("FitcoShell.go('prefs')");p.wait(400);g.select_option('[data-look=motion]','off');p.wait(500);g.click('#close');eq(pic(),['scene-photo',900,'none'],'Motion off')
-    flag(False);eq((scene(),g.evaluate("v=>localStorage[v+'scene']",VIEW),pic()),('pacific','gym',None),'off: the usual background, and the choice is remembered');flag(True);eq(scene(),'gym');n=json.loads(re.search(r'const later=(\{[\s\S]*?\})',open(A.app+'/sw.js',encoding='utf-8').read())[1]);import hashlib;eq(n['gym.webp'],hashlib.sha256(open(A.app+'/gym.webp','rb').read()).hexdigest());eq(p.err,[],'page errors')
-    q=Phone(b,f,w=390);q.pg.add_init_script("Object.defineProperty(navigator,'connection',{value:{saveData:true}})");q.pg.evaluate("v=>{localStorage[v+'scene']='gym'}",VIEW);q.reload();eq(q.pg.evaluate("document.querySelector('#scenery .scene-photo').className"),'scene-photo','data saver: no movement')
+    f,p,g=daily(b,flags={**STILL,'stillBackground':False,'gymFloorScene':True},w=390,h=844)
+    got=[];g.on('request',lambda r:got.append(r.url) if 'gym.webp' in r.url else None)
+    scene=lambda:g.evaluate("document.documentElement.dataset.scene")
+    options=lambda:(g.evaluate("FitcoShell.go('prefs')"),p.wait(400),g.evaluate("[...document.querySelector('[data-look=scene]').options].map(o=>o.value)"),g.click('#close'))[2]
+    was=options();assert 'gym' not in was and 'pacific' in was,was
+    eq(g.evaluate("FitcoFlags.on('gymFloorScene')"),False,'legacy override cannot restore scene')
+    enter(p,3);draft=p.js("JSON.stringify(dd())")
+    g.evaluate("v=>{localStorage[v+'scene']='gym';localStorage[v+'motion']='immersive'}",VIEW)
+    g.reload();p.wait(4500);eq((scene(),g.evaluate("v=>[localStorage[v+'scene'],localStorage[v+'motion']]",VIEW)),('pacific',['gym','immersive']),'legacy saved preference retained, supported scene displayed')
+    eq(p.js("JSON.stringify(dd())"),draft,'unsaved workout unchanged')
+    assert 'gym' not in options()
+    for val in (False,True):
+        g.evaluate("v=>{const f=JSON.parse(localStorage['fitco-flags']);f.gymFloorScene=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}",val)
+        f.flags.update(gymFloorScene=val);p.wait(500);eq(scene(),'pacific');eq(options(),was)
+    g.emulate_media(reduced_motion='reduce');g.reload();p.wait(4500);eq(g.evaluate("document.documentElement.dataset.motion"),'off')
+    g.emulate_media(reduced_motion='no-preference');g.reload();p.wait(4500)
+    g.evaluate("FitcoShell.go('prefs')");p.wait(300);g.select_option('[data-look=scene]','classic');g.select_option('[data-look=motion]','off');g.click('#close')
+    p.wait(500);eq((scene(),g.evaluate("v=>[localStorage[v+'scene'],localStorage[v+'motion']]",VIEW)),('classic',['classic','off']))
+    g.reload();p.wait(4500);eq(scene(),'classic');eq(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),True)
+    eq(got,[],'never fetch retired image');eq(p.err,[],'page errors')
+    # The prior image remains available to the old client/cache, without fetching it on the new UI.
+    n=json.loads(re.search(r'const later=(\{[\s\S]*?\})',open(A.app+'/sw.js',encoding='utf-8').read())[1]);import hashlib;eq(n['gym.webp'],hashlib.sha256(open(A.app+'/gym.webp','rb').read()).hexdigest())
 def nudge(p,x,name,text='',days=None,time=None,date=None):
     x.locator('[data-act=nudgeNew]').click();p.wait(250);x.fill('#nd-name',name);x.fill('#nd-text',text)
     if days is not None:x.click('[data-kind=week]');[x.click(f'[data-day="{d}"]') for d in days]
@@ -1239,7 +1253,7 @@ def _(b):
 @test('321-01 default availability respects opt-in and the logo is static with website in Help','fail','pass')
 def _(b):
     f,p,g=daily(b,flags={**STILL},w=340,h=760)
-    eq(g.evaluate("[...['trainingWelcomeV2','gymFloorScene','coachNudge','smartDrift','askCoach','coachQuestions','coachWording'].map(k=>FitcoFlags.on(k))]"),[True,True,True,True,False,False,False])
+    eq(g.evaluate("[...['trainingWelcomeV2','gymFloorScene','coachNudge','smartDrift','askCoach','coachQuestions','coachWording'].map(k=>FitcoFlags.on(k))]"),[True,False,True,True,False,False,False])
     eq(g.evaluate("document.querySelector('#home').tagName"),'DIV');eq(g.locator('#home button,#home .ar').count(),0);g.locator('#home').click();eq(g.locator('#dialog[open]').count(),0)
     g.click('nav [data-go=more]');p.wait(500);link=g.locator('[data-row=website]');eq(link.get_attribute('href'),'https://fitco.jsho27.workers.dev');eq(link.get_attribute('rel'),'noopener noreferrer');assert link.is_visible()
     eq(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),True);eq(getattr(f,'drifts',[]),[],'no Drift opt-in');assert not any(s.get('settings',{}).get('nudges') for s in getattr(f,'subs',[])),'no unsolicited nudges'
@@ -1262,7 +1276,7 @@ def _(b):
     g.click('nav [data-go=more]');p.wait(400);g.click('[data-row=people]');g.wait_for_selector('.pp-list [data-open="0"]');g.click('.pp-list [data-open="0"]')
     person=g.locator('.pp-person:not([hidden])');person.locator('[role=tab]',has_text='Look & tools').click()
     switch=lambda k:person.locator(f'[role=switch][data-fc-key="{k}"]')
-    a=switch('gymFloorScene');eq(a.get_attribute('aria-checked'),'true');a.click();p.wait(700);assert person.is_visible();eq(a.get_attribute('aria-checked'),'false');eq(route(g),'more')
+    eq(switch('gymFloorScene').count(),0,'retired switch absent');a=switch('sceneMotion');eq(a.get_attribute('aria-checked'),'true');a.click();p.wait(700);assert person.is_visible();eq(a.get_attribute('aria-checked'),'false');eq(route(g),'more')
     a.click();p.wait(700);eq(a.get_attribute('aria-checked'),'true');assert person.is_visible()
     f.reject_save=True;a.click();p.wait(700);eq(a.get_attribute('aria-checked'),'true');assert 'Could not save' in person.locator('.fc-msg').inner_text();assert person.is_visible()
     eq(len([c for c in f.calls if c[0]=='/admin/flag']),3,'one write per tap');g.keyboard.press('Escape');p.wait(400);assert g.locator('.pp-list').is_visible();eq(p.err,[],'page errors')
