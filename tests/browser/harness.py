@@ -4,9 +4,11 @@ from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
 PORT=int(os.environ.get('FITCO_TEST_PORT','8765'));B=f'http://127.0.0.1:{PORT}/';SID='FAKE-SHEET-ID-FOR-TESTS-ONLY-C';ROOT=None
 class H(http.server.SimpleHTTPRequestHandler):
+    real=None                              # a folder: serve it byte for byte, because the offline worker checks every file's fingerprint
     def log_message(self,*a):pass
     def do_GET(self):                      # adds a test hook to the copy sent to the browser. Files on disk are not changed
         n=self.path.split('?')[0].lstrip('/')
+        if H.real:self.directory=H.real;return super().do_GET()
         if n not in('fitness.html','tracker.html'):return super().do_GET()
         import os;d=open(os.path.join(self.directory,n),encoding='utf-8').read();a="\nwindow.TrackerBridge={" if n=='tracker.html' else "\naddEventListener('pagehide',persistEdits);\n"
         assert d.count(a)==1;d=d.replace(a,"\nwindow.__t=c=>eval(c);"+a).encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
@@ -24,7 +26,7 @@ def rng(r):
     return t,int(f[2] or 1)-1,(int(e[2])-1 if e[2] else None),(col(f[1]) if f[1] else 0),(col(e[1]) if e[1] else None)
 class Fake:
     def __init__(s,email='beta.tester@example.com',flags=None,linked=True,revision=1):
-        s.email=email;s.tabs={};s.ids={};s.log=[];s.blocked=set();s.fail=None;s.delay=0;s.linked=linked
+        s.email=email;s.tabs={};s.ids={};s.log=[];s.blocked=set();s.fail=None;s.delay=0;s.linked=linked;s.held=[]
         s.flags={'combined':True,'nutrition':True,'weight':True,'photos':True,'workouts':True} if flags is None else flags
     def add(s,t):s.tabs.setdefault(t,[]);s.ids.setdefault(t,len(s.ids)+1);return {'addSheet':{'properties':{'title':t,'sheetId':s.ids[t]}}}
     def get(s,r):
@@ -56,6 +58,7 @@ class Fake:
         if s.fail:
             f=s.fail(q,p,path)
             if f=='abort':return route.abort()
+            if f=='hang':s.held.append(route);return                 # no answer at all, like one bar of signal
             if f:return ok({'error':'This request could not finish. Try again shortly.'} if 'fitco-push' in p.netloc else {'error':{'message':'synthetic failure'}},f)
         if p.netloc=='www.googleapis.com':
             if path.endswith('/about'):return ok({'user':{'emailAddress':s.email,'displayName':'Beta Tester'}})

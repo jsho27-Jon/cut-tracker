@@ -35,7 +35,16 @@ MUTATIONS = {
     'schedule adds the wrong sets':('fitness.html','(blk-1)*v.blockStep+','(blk-1)*v.step+','scheduled','set preview'),
     'saved schedule never reaches the workout':('fitness.html','e.sets+(isProg(e)?vpAdd(wk,blk):0))','e.sets)','scheduled','planned sets in the workout'),
     'History ignores the saved range':('fitness.html','vs the ${G.min}–${G.max} range','vs the 10–20 range','standard','History'),
-    'History strength estimate wrong':('fitness.html','w*(1+r/30)*10','w*(1+r/36)*10','auto','History')}
+    'History strength estimate wrong':('fitness.html','w*(1+r/30)*10','w*(1+r/36)*10','auto','History'),
+    # The pilot's gaps, closed on 3.2.2. The fourth value names one of the GAPS below.
+    'Strength fills in the wrong high end':('fitness.html',"Strength:[6,12]","Strength:[6,10]",'untouched strength','untouched range'),
+    'extra sets ignore the switch':('fitness.html',"d.on=FitcoProgressionGuide.volumeFor(d.method,$('#pg-on')?.checked)","d.on=d.method!=='standard'",'feedback, extra sets off','switch reaches Review'),
+    'switch shows the wrong side':('fitness.html',"$('#pg-volume-inputs').hidden=!e.target.checked","$('#pg-volume-inputs').hidden=e.target.checked",'auto, extra sets on','switch shows its fields'),
+    'Still sore is ignored':('fitness.html',"if(recovery===2||work===2||history.fatigue){","if(work===2||history.fatigue){",'recovery, assisted','sore muscle'),
+    'recovery answer is not kept':('fitness.html',"x===i?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'","x===9?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'",'recovery, automatic','recovery answer kept'),
+    'one set at the top is enough for more weight':('fitness.html','main.every(x=>x.r>=e.hi)','main.some(x=>x.r>=e.hi)','double progression','each lift on its own'),
+    'light theme stays dark inside Workouts':('shell.js','r.dataset.theme=root.dataset.theme',"r.dataset.theme='dark'",'standard, light theme','theme'),
+    'preview table pushes out of its box':('fitness.html','<div class="scroll" tabindex="0" role="region" aria-label="Sets added each week">','<div tabindex="0" role="region" aria-label="Sets added each week">','preview table','preview stays in its box')}
 class CheckFailed(AssertionError): pass
 @contextlib.contextmanager
 def check(name):
@@ -92,8 +101,18 @@ def open_progression(page, origin, *, first=False, theme='dark'):
     frame.wait_for(state='visible',timeout=15000)
     return next(f for f in page.frames if 'fitness.html' in f.url)
 
-def exercise_case(browser, origin, method, evidence):
-    theme='light' if method in ('standard','feedback') else 'dark'
+READABLE = """sel=>{const L=c=>{const k=/^color\\(/.test(c)?1:255,[r,g,b]=c.match(/[\\d.]+/g).slice(0,3).map(v=>{v/=k;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b},A=c=>{const n=c.match(/[\\d.]+/g).map(Number);return n.length>3?n[3]:1};
+ return [...document.querySelectorAll(sel)].filter(e=>e.offsetParent&&e.textContent.trim()).map(e=>{let n=e,bg='';while(n&&A(bg=getComputedStyle(n).backgroundColor)<.9)n=n.parentElement;const a=L(getComputedStyle(e).color),b=n?L(bg):document.documentElement.dataset.theme==='light'?1:0;return [e.textContent.trim().slice(0,30),+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2)]})}"""
+def themed(page,f,theme):
+    """The theme is on in the app and in Workouts, and the guide's words can be read in it."""
+    with check('theme'):
+        same([page.evaluate('document.documentElement.dataset.theme'),f.evaluate('document.documentElement.dataset.theme')],[theme,theme])
+        words=f.evaluate(READABLE,'#ovl .modal h2,#ovl .modal p,#ovl .modal strong,#ovl .modal small,#ovl .modal label,#ovl .modal .btn')
+        assert words,'nothing to read'
+        assert all(c>=4.5 for _,c in words),f'hard to read in {theme}: {[w for w in words if w[1]<4.5][:4]}'
+
+def exercise_case(browser, origin, method, evidence, theme=None):
+    theme=theme or ('light' if method in ('standard','feedback') else 'dark')
     ctx=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=1,service_workers='block')
     blocked=[]; errors=[]; console=[]; response_errors=[]
     ctx.route('**/*',lambda r: r.continue_() if r.request.url.startswith(origin) and r.request.method in ('GET','HEAD') else (blocked.append({'method':r.request.method,'url':r.request.url.split('?')[0]}),r.abort())[1])
@@ -130,11 +149,13 @@ def exercise_case(browser, origin, method, evidence):
         f.locator(f'[data-pg-method="{method}"]').click()
         expect(f.locator(f'[data-pg-method="{method}"]')).to_have_attribute('aria-pressed','true')
         expect(f.locator('[data-pg-method][aria-pressed=true]')).to_have_count(1)
+        themed(page,f,theme)
         shot('models')
         f.locator('[data-act=pgNext]').click()
         f.locator('#pg-goal').select_option('Strength')
         f.locator('[data-act=pgNext]').click()
         expect(f.locator('#pg-min')).to_have_value('6')
+        with check('untouched range'): expect(f.locator('#pg-max')).to_have_value('12')
         f.locator('#pg-min').fill('12'); f.locator('#pg-max').fill('8')
         f.locator('[data-act=pgNext]').click()
         with check('invalid range'): expect(f.locator('#pg-error')).to_contain_text('valid')
@@ -257,11 +278,141 @@ def exercise_case(browser, origin, method, evidence):
         (evidence/f'{method}-diagnostics.json').write_text(json.dumps({'blocked':blocked,'page_errors':errors,'console':console,'local_http_errors':response_errors},indent=2))
         ctx.close()
 
+# ---- What the first pilot opened but never used. One small case each, in fresh phones with the same made-up data. ----
+@contextlib.contextmanager
+def phone(browser,origin,name,evidence,theme):
+    ctx=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=1,service_workers='block'); errors=[]
+    ctx.route('**/*',lambda r: r.continue_() if r.request.url.startswith(origin) and r.request.method in ('GET','HEAD') else r.abort())
+    ctx.add_init_script("Object.defineProperty(navigator,'onLine',{get:()=>false})"); ctx.add_init_script(path=str(HERE/'fixture.js'))
+    page=ctx.new_page(); page.set_default_timeout(6000); page.on('pageerror',lambda e: errors.append(str(e)))
+    file=re.sub(r'\W+','-',name)
+    try:
+        f=open_progression(page,origin,first=True,theme=theme); layout(page,f)
+        yield page,f,lambda part:page.screenshot(path=str(evidence/f'{file}-{part}.png'),animations='disabled')
+        now=next(x for x in page.frames if 'fitness.html' in x.url)          # a reload makes a new one
+        layout(page,now); assert not errors, f'Uncaught JS: {errors}'
+    except Exception:
+        page.screenshot(path=str(evidence/f'{file}-FAIL.png')); raise
+    finally: ctx.close()
+settings=lambda f:f.evaluate("JSON.parse(localStorage.getItem('cpb-settings'))")
+targets=lambda f:{k:v.get('w') for k,v in f.evaluate("JSON.parse(localStorage.getItem('cpb-state')).targets").items()}
+def next_step(f): f.locator('[data-act=pgNext]').click()
+
+def untouched_strength(page,f,shot,theme):
+    """Pick Strength and change nothing: 6 to 12 has to arrive everywhere."""
+    f.locator('#guide-method').click(); f.locator('[data-pg-method=standard]').click(); themed(page,f,theme); next_step(f)
+    f.locator('#pg-goal').select_option('Strength'); next_step(f)
+    with check('untouched range'): expect(f.locator('#pg-min')).to_have_value('6'); expect(f.locator('#pg-max')).to_have_value('12')
+    next_step(f); next_step(f); rows=dict(review(f)['rows'])
+    with check('untouched range on Review'): same([rows['Goal'],rows['Weekly target']],['Strength','6–12 sets'])
+    shot('review'); f.locator('[data-act=pgReview]').click()
+    with check('untouched range in the form'): same([f.locator('#'+i).input_value() for i in ('p-goal','p-min','p-max')],['Strength','6','12'])
+    f.locator('#p-save').click(); f.wait_for_function("JSON.parse(localStorage.getItem('cpb-settings')).goal?.name==='Strength'")
+    page.reload(); f=open_progression(page,page.url.split('cut-tracker')[0])
+    with check('untouched range after a reload'): same(settings(f)['goal'],{'name':'Strength','min':6,'max':12})
+
+def extra_sets(method,on):
+    def case(page,f,shot,theme):
+        """Adaptive methods: the switch for extra sets, on both sides, from the guide to the saved plan."""
+        f.locator('#guide-method').click(); f.locator(f'[data-pg-method={method}]').click(); next_step(f); next_step(f); next_step(f)
+        box,inputs=f.locator('#pg-on'),f.locator('#pg-volume-inputs')
+        with check('switch shows its fields'):
+            for side in (not on,on,not on,on):
+                box.set_checked(side); expect(inputs).to_be_visible() if side else expect(inputs).to_be_hidden()
+        themed(page,f,theme); shot('switch')
+        if on:
+            f.locator('#pg-step').fill('2'); f.locator('#pg-every').fill('3'); f.locator('#pg-block').fill('0'); next_step(f)
+            with check('switch asks for muscles'): expect(f.locator('[data-pg-muscle]').first).to_be_visible()
+            while f.locator('[data-pg-muscle]:checked').count(): f.locator('[data-pg-muscle]:checked').first.uncheck()
+            f.locator('[data-pg-muscle="Back"]').check()
+        next_step(f)
+        with check('switch reaches Review'): expect(f.locator('#m-title')).to_have_text('Review your progression setup'); same(dict(review(f)['rows'])['Scheduled volume'],'+2 sets every 3 build week(s); +0 per new block. Back' if on else 'Off')
+        f.locator('[data-act=pgReview]').click()
+        with check('switch reaches the form'): same([f.locator('#p-method').input_value(),f.locator('#p-on').is_checked()],[method,on]); expect(f.locator('#p-volume-fields')).to_be_visible() if on else expect(f.locator('#p-volume-fields')).to_be_hidden()
+        f.locator('#p-save').click(); expect(f.locator('#p-msg')).not_to_have_text('Unsaved changes'); vp=settings(f)['vp']
+        with check('switch is saved'): same([vp['on'],vp['adaptive'],vp['auto']],[on,True,method=='auto']); same([vp['step'],vp['every'],vp['blockStep'],vp['muscles']] if on else 'off',[2,3,0,['Back']] if on else 'off')
+    return case
+
+def train(page,f,sets,recovery=None,method=None):
+    """Type a whole workout the way a person does. sets: {lift: (weight, [reps])}."""
+    if method: f.locator('#p-method').select_option(method); f.locator('#p-save').click(); expect(f.locator('#p-msg')).not_to_have_text('Unsaved changes')
+    page.evaluate("window.FitcoShell.go('workout')"); expect(f.locator('article.compact-ex').first).to_be_visible(timeout=10000)
+    if f.locator('#fx-ok').is_visible(): f.locator('#fx-ok').click()
+    for n,v in (recovery or {}).items(): f.locator(f'[data-recovery="{n}"]').select_option(label=v)
+    for lift,(w,reps) in sets.items():
+        ws,rs=f.locator(f'input[data-ex={lift}][data-f=w]'),f.locator(f'input[data-ex={lift}][data-f=r]')
+        expect(rs).to_have_count(len(reps))
+        for i,n in enumerate(reps): ws.nth(i).fill(str(w)); rs.nth(i).fill(str(n))
+def saved_workout(f,before):
+    f.wait_for_function("JSON.parse(localStorage.getItem('cpb-sessions')).length===20")
+    with check('older workouts unchanged'): same(f.evaluate("JSON.parse(localStorage.getItem('cpb-sessions')).filter(s=>s.id.startsWith('synthetic-')).map(s=>[s.id,s.sets])"),before)
+older=lambda f:f.evaluate("JSON.parse(localStorage.getItem('cpb-sessions')).map(s=>[s.id,s.sets])")
+
+def recovery(method):
+    def case(page,f,shot,theme):
+        """Answer Recovery before two lifts, finish, and see each answer change that lift only.
+           QA Press is Still sore: 2 sets become 1. QA Cable Fly is fully recovered with 3 left, low pump and light work: 2 sets become 3."""
+        before=older(f); train(page,f,{'qa_press':(45,[10,10]),'qa_fly':(30,[10,10,12])},{0:'Still sore',1:'Fully recovered'},method)
+        with check('recovery answer kept'):
+            same(f.evaluate("Object.values(JSON.parse(localStorage.getItem('cpb-draft')))[0]._readiness"),{'qa_press':2,'qa_fly':0})
+            page.reload(); f=open_progression(page,page.url.split('cut-tracker')[0]); page.evaluate("window.FitcoShell.go('workout')"); expect(f.locator('[data-recovery="0"]')).to_be_visible(timeout=10000)
+            same([f.locator(f'[data-recovery="{n}"]').input_value() for n in (0,1)],['2','0'])
+        shot('answers'); f.locator('#save').click(); expect(f.locator('#m-title')).to_have_text('Review workout')
+        for n,answers in ((0,('2','Good','Right')),(1,('3','Low','Light'))):
+            box=f.locator(f'[data-feedback="{n}"]')
+            if box.get_attribute('open') is None: box.locator('summary').click()
+            for i,v in enumerate(answers): box.locator('label.fld select').nth(i).select_option(label=v)
+        with check('sore muscle'): expect(f.locator('[data-feedback="0"] p')).to_contain_text('1 set'); expect(f.locator('[data-feedback="0"] p')).to_contain_text('Still sore')
+        with check('rested muscle'): expect(f.locator('[data-feedback="1"] p')).to_contain_text('3 sets'); expect(f.locator('[data-feedback="1"] p')).to_contain_text('full recovery')
+        shot('finish')
+        for n in (0,1):
+            tick=f.locator(f'[data-feedback="{n}"] input[type=checkbox]')
+            with check('who decides'): same(tick.is_checked(),method=='auto')     # Assisted waits for a yes, Automatic does not
+            tick.check()
+        f.get_by_role('button',name='Save workout').click(); saved_workout(f,before)
+        with check('next sets'): same(targets(f),{'qa_press':[45],'qa_fly':[30,30,30]})
+    return case
+
+def double_progression(page,f,shot,theme):
+    """Each lift moves on by itself. QA Press reaches 12 on both sets: 45 becomes 50. QA Cable Fly gets 12 and 11: it stays at 30."""
+    before=older(f); train(page,f,{'qa_press':(45,[12,12]),'qa_fly':(30,[12,11,12])},method='standard'); f.locator('#save').click(); saved_workout(f,before); shot('finish'); got=targets(f)
+    with check('each lift on its own'): same([got['qa_press'],got['qa_fly']],[[50,50],[30,30]])
+    page.reload(); f=open_progression(page,page.url.split('cut-tracker')[0]); page.evaluate("window.FitcoShell.go('workout')"); f.get_by_role('button',name='Next day').click(); expect(f.locator('#v-workout')).to_contain_text('Synthetic QA day 2')
+    with check('next workout shows it'):
+        words=f.locator('#v-workout').inner_text(); assert re.search(r'QA Press[\s\S]*?\b50\b[\s\S]*?QA Cable Fly[\s\S]*?\b30\b',words),words[:500]
+    shot('next')
+
+def preview_table(page,f,shot,theme):
+    """The set preview is wider than a phone. It must scroll inside its own box, with every cell whole and reachable."""
+    f.locator('#p-method').select_option('scheduled'); expect(f.locator('#p-prev')).to_be_visible()
+    for big in ('1','10','99'):
+        f.locator('#p-step').fill(big); f.locator('#p-block').fill(big); f.locator('#p-prev').scroll_into_view_if_needed()
+        x=f.evaluate("""()=>{const t=document.querySelector('#p-prev'),s=t.parentElement,p=s.closest('.panel'),b=e=>e.getBoundingClientRect(),cells=[...t.querySelectorAll('th,td')];s.scrollLeft=0;const start=b(cells[1]).left>=b(s).left-1;s.scrollLeft=9999;const last=[...t.rows].every(r=>b(r.lastElementChild).right<=b(s).right+1);s.scrollLeft=0;
+          return {panel:b(p).right<=innerWidth+1&&b(p).left>=-1,box:b(s).left>=b(p).left-1&&b(s).right<=b(p).right+1,held:['auto','scroll'].includes(getComputedStyle(s).overflowX)||b(t).right<=b(s).right+1,start,last,cut:cells.filter(c=>c.scrollWidth>c.clientWidth+1).length,
+            over:[...t.rows].filter(r=>[...r.cells].some((c,i)=>i&&b(c).left<b(r.cells[i-1]).right-1)).length,others:[...p.querySelectorAll('*')].filter(e=>e.offsetParent&&!s.contains(e)&&b(e).right>innerWidth+1).length}}""")
+        with check('preview stays in its box'): same(x,{'panel':True,'box':True,'held':True,'start':True,'last':True,'cut':0,'over':0,'others':0})
+        layout(page,f)
+    shot('table')
+# name: (case, theme). Both themes run all four methods too: see OTHER_THEME.
+GAPS = {'untouched strength':(untouched_strength,'dark'),'feedback, extra sets on':(extra_sets('feedback',True),'dark'),'feedback, extra sets off':(extra_sets('feedback',False),'light'),
+    'auto, extra sets on':(extra_sets('auto',True),'light'),'auto, extra sets off':(extra_sets('auto',False),'dark'),'recovery, assisted':(recovery('feedback'),'dark'),'recovery, automatic':(recovery('auto'),'light'),
+    'double progression':(double_progression,'light'),'preview table':(preview_table,'dark'),'preview table, light':(preview_table,'light')}
+OTHER_THEME = {'standard, light theme':('standard','light'),'standard, dark theme':('standard','dark'),'scheduled, light theme':('scheduled','light'),'feedback, dark theme':('feedback','dark'),'auto, light theme':('auto','light')}
+CASES = (*METHODS,*(n for n in OTHER_THEME if n!='standard, light theme'),*GAPS)      # the first pilot already runs standard in light
+def one_case(browser,origin,name,evidence):
+    if name in METHODS: return exercise_case(browser,origin,name,evidence)
+    if name in OTHER_THEME:
+        method,theme=OTHER_THEME[name]; where=evidence/re.sub(r'\W+','-',name); where.mkdir(); return {**exercise_case(browser,origin,method,where,theme),'method':name}
+    case,theme=GAPS[name]
+    with phone(browser,origin,name,evidence,theme) as (page,f,shot): case(page,f,shot,theme)
+    return {'method':name,'theme':theme,'result':'PASS'}
+
 def main():
     arg=argparse.ArgumentParser()
     arg.add_argument('--sha',required=True)
     arg.add_argument('--output',required=True,type=pathlib.Path)
     arg.add_argument('--chromium-path')
+    arg.add_argument('--only',default='',help='Run the cases whose name contains this. For working on a test, never for a release.')
     proof=arg.add_mutually_exclusive_group()
     proof.add_argument('--prove-regression',action='store_true',help='Run with one seeded bug. Must exit nonzero.')
     proof.add_argument('--prove-all',action='store_true',help='Run every seeded bug. Exits zero only if the right check catches each one.')
@@ -287,7 +438,7 @@ def main():
             try:
                 for method in methods:
                     t=time.monotonic()
-                    try: result=exercise_case(browser,f'http://127.0.0.1:{server.server_port}/',method,where)
+                    try: result=one_case(browser,f'http://127.0.0.1:{server.server_port}/',method,where)
                     except Exception as e:
                         if not mutation or a.prove_regression: traceback.print_exc()
                         result={'method':method,'result':'FAIL','error':str(e)}
@@ -308,11 +459,12 @@ def main():
                     print('caught ' if caught else 'MISSED ',title,'->',report['tests'][-1]['caught_by'].split('\n')[0],flush=True)
             else:
                 mutation=MUTATIONS['invalid weekly range accepted'] if a.prove_regression else None
-                for result in run(browser,METHODS,evidence,mutation):
+                cases=[n for n in CASES if a.only in n]; report['cases']=cases
+                for result in run(browser,METHODS if mutation else cases,evidence,mutation):
                     report['tests'].append(result); print(result,flush=True)
             browser.close()
-        wanted=len(MUTATIONS) if a.prove_all else len(METHODS)
-        report['result']='PASS' if len(report['tests'])==wanted and all(t['result']=='PASS' for t in report['tests']) else 'FAIL'
+        wanted=len(MUTATIONS) if a.prove_all else len(METHODS) if a.prove_regression else len(cases)
+        report['result']='PASS' if wanted and len(report['tests'])==wanted and all(t['result']=='PASS' for t in report['tests']) else 'FAIL'
     finally:
         report['seconds']=round(time.monotonic()-start,2)
         report['evidence_sha256']={str(p.relative_to(evidence)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(evidence.rglob('*')) if p.is_file()}
