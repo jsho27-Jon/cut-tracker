@@ -38,7 +38,7 @@ const files={
   "manifest.webmanifest": "cb3755c5f011f628fc03de8e1c923a6d3d12bf7dfb207cf7c62cb7d2c5594b1c",
   "nudges.js": "f880fdd1b5cd8112189e5815be64d4a46dcba5ee4ec4198b615898a48f40b429",
   "planner.js": "25aab46e5c201a88958c749f3af0951626e95e95911d8d877cb1199139b6e116",
-  "privacy.html": "885d0b729aa073a1a138f2df4818e83678f67fbb892dc3c872ff5ca031e130c9",
+  "privacy.html": "aa5436b63400a7d91ca75f0fe0f41ce895b93c3136c412f29d941fc94406f939",
   "progression-guide.js": "334db874c230051fbab42546574b64fb19b74a41b0954e1f901376140ba4e1ff",
   "progression-models.js": "189927e1b5fa3fd05d6e362a026eeb5698fdbc4e146f94f6f9648e54a83f5a36",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
@@ -53,7 +53,7 @@ const files={
   "settings.js": "c9c6ffec0af7b0f61d903fad4a597c63d7b4e35d2ff8deddb37299477f293245",
   "setup.js": "467b09f686f3c2ad22ee1499157881249ff4cffda7af168d97ea6855ed6f53d8",
   "shell.css": "2dc09ab03e1f1bd9c0c2cbceb8f6a9580a7d127c2759522a4d41fade84851b5f",
-  "shell.js": "92a26ba795279e1874f1c1f3ad3c2862df87a246f5c97f45639f8727bd706a21",
+  "shell.js": "1ce2df824dc9e7291723f1f9c6422f709a50bce91f91e42939a2aec70686d10d",
   "signals.js": "19a96b7db95e5583b1a574479ad2008de90f982ca57be15fe6272759b29957ec",
   "still0.webp": "ef57bb3cd113c9d4828f1b6a795bdcead79ba889750f51dfefd268413b0f9fa3",
   "ui.css": "f4bcf2ba3f8cfb518d5e482095fa24abeede8e6d8e2e7e4c641249bb8ee882b9",
@@ -75,7 +75,7 @@ const files={
 const later={
   "gym.webp": "b5f4a3c08d5bcb46fbfdb357670c57110f97595ee0918583d68f76e17b30c0f4"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-e2273cdc730e';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-ed120fe28882';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;

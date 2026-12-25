@@ -234,8 +234,8 @@ function reveal(){
 function opening(firstPage,words){
  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let skip;
  $('#hello b').textContent=words;hello.hidden=false;hello.className='single short'+(calm?' calm':'');
- // Restore the original three-second readable welcome; the animated text finishes in 440 ms.
- const moment=new Promise(done=>{skip=done;setTimeout(done,words?(calm?3000:3500):0)});
+ // The welcome holds 2.5 seconds, then fades; reduced-motion holds three seconds without a fade.
+ const moment=new Promise(done=>{skip=done;setTimeout(done,words?(calm?3000:2500):0)});
  if(words){
    hello.setAttribute('role','button');hello.tabIndex=0;hello.setAttribute('aria-label',words+'. Skip welcome');
    hello.onclick=e=>{if(!e.target.closest('a'))skip()};

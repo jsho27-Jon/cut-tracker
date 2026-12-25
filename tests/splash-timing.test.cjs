@@ -11,10 +11,10 @@ function fixture(calm=false){
  vm.createContext(w);vm.runInContext(source.slice(start,end)+'\nthis.open=opening;',w);
  return {w,timers,hello,states,attrs,line};
 }
-test('visible workout greeting holds 3500 ms (3000 with reduced motion), then fades',async()=>{
+test('visible workout greeting holds 2500 ms (3000 with reduced motion), then fades',async()=>{
  for(const calm of [false,true]){
   const x=fixture(calm);x.w.open(Promise.resolve(),'Lift time');
-  assert.equal(x.timers[0].ms,calm?3000:3500);
+  assert.equal(x.timers[0].ms,calm?3000:2500);
   assert.equal(x.line.textContent,'Lift time');assert.equal(x.hello.hidden,false);
   await tick();assert.deepEqual(x.states,[]);
   x.timers[0].fn();await tick();assert.deepEqual(x.states,['remove:boot','gone']);
