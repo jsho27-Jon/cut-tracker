@@ -1522,6 +1522,30 @@ def _(b):
     eq(p.err,[],'page errors')
 
 
+@test('R1-C1 Save repairs historical calorie mismatch and matching Save has no writes','fail','pass')
+def _(b):
+    p,frame=r1_target_fixture(b)
+    p.fj("""TrackerStore.batch(()=>{const t=todayStr();CT.updatesettings({photo_anchor_date:t,smart_done:'',stall_slow_lb_wk:0.5,stall_fast_lb_wk:1.5,maintenance_days:''});CT.updatetargets('cut',{kcal:2000,kcalHigh:null,proteinMin:160,proteinMax:null,carbs:205,fat:60});putRec('Phases',{...currentPhase(),startDate:addDays(t,-40)});
+      for(let i=0;i<30;i++){const d=addDays(t,-i);CT.upsertdaily(d,{weight:150});if(!entriesFor(d).length)for(const meal of ['breakfast','lunch'])CT.addentry({day:d,meal,grams:100,food:{id:'r1-c1-fixture',name:'Synthetic meal',p100:50,c100:80,f100:20}})}
+      putRec('Settings',{key:'cut_kcal',value:'2003'});putRec('Phases',{...currentPhase(),kcal:2003});
+    })""")
+    p.fj("UI.tab='diet';UI.tgPhase='cut';render()")
+    eq(frame.locator('#tg_kcal').input_value(),'2003')
+    assert 'tap Save to use 2,000' in frame.locator('#tg_break').inner_text()
+    eq(p.fj("smartSuggestion().change"),0)
+    assert 'Review your calorie and macro targets' in p.fj("smartSuggestion().why")
+    foodQueue=lambda:p.fj("JSON.stringify(QUEUE.filter(o=>o.tab==='FoodEntries'))")
+    pending=foodQueue();assert len(json.loads(pending))>0,'synthetic food uploads are pending'
+    save=lambda:(frame.locator('[data-act=saveTargets]').click(),p.wait(500))
+    save()
+    eq(p.fj("[targetsFor(todayStr()).kcal,settingsTargets('cut').kcal]"),[2000,2000],'repair effective phase and defaults')
+    eq(foodQueue(),pending,'unrelated food queue kept')
+    eq(p.fj("(()=>{const s=smartSuggestion();return [s.kcal,s.newKcal,s.change]})()"),[2000,1860,-140],'Smart Targets uses repaired effective target')
+    version=lambda:p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE,localStorage.getItem(LS_DB),localStorage.getItem(LS_Q)])")
+    before=version();save();eq(version(),before,'matching Save has no writes')
+    eq(p.err,[],'page errors')
+
+
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')

@@ -3059,7 +3059,9 @@ const ACT = {
     if(stale())return refuseStale();
     const rawChanged=FitTargets.targetKeys.some(k=>raw[k]!==String(snapshot.values[k]??''));
     const fiberChanged=fib!=null&&fib.trim()!==snapshot.fiber;
-    if(!rawChanged&&!fiberChanged&&!updateFuture){toast('No changes to save','ok');return;}
+    // The form says "tap Save to use" when saved calories and macros disagree, so Save must do it.
+    const v=snapshot.values,worked=macroKcal(v.proteinMin,v.carbs,v.fat),repair=worked!=null&&worked!==v.kcal;
+    if(!rawChanged&&!fiberChanged&&!updateFuture&&!repair){toast('No changes to save','ok');return;}
     const checked=FitTargets.validateTargets({...raw,...(fiberChanged?{fiber:fib}:{})},{min:MIN_KCAL});
     const {fiber,...t}=checked.values, errors=checked.errors;
     if(!Object.keys(errors).length){
@@ -3084,7 +3086,7 @@ const ACT = {
         putRec('Phases',values);
       }
       if(fiberChanged)CT.updatesettings({fiber_g:fiber??''});
-      if(rawChanged||updateFuture)return CT.updatetargets(phase,t);
+      if(rawChanged||updateFuture||repair)return CT.updatetargets(phase,t);
       return {status:'ok',message:'Targets saved ✓'};
     },null,{verifyWrites:true});
   },
