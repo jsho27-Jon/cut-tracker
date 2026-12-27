@@ -9,11 +9,12 @@ a=argparse.ArgumentParser();a.add_argument('--app',required=True);a.add_argument
 SETS='TST-01 every set of a finished workout';FOOD='TST-01 a sync never removes a food';FAT='TST-01 calories count fat at 9'
 # name: (file, original text, broken text, test that must fail, words its message must contain). The first three are the audit's own bugs.
 BUGS={
- 'workout uploads turned off':('fitness.html',"if(op.t==='append')await appendRows(op.rows);","if(op.t==='append'){}",SETS,'sets in the Sheet'),
+ 'workout uploads turned off':('fitness.html',"if(op.t==='append')await appendRows(op.rows,reviewedOp===op);","if(op.t==='append'){}",SETS,'sets in the Sheet'),
+ 'legacy workout blindly replayed without review':('fitness.html','if(current().appendAttempted!==false){','if(false){','RECOVERY-01 no blind replay','must not upload without review'),
  'food not uploaded yet is deleted by a sync':('tracker.html',"if (!srv[k] && !pend.has(k) && isSynced(tab, k))","if (!srv[k])",FOOD,'foods on the phone'),
  'fat counted at 4 calories':('tracker.html','4 * (c - fiber) + 9 * f + 2 * fiber','4 * (c - fiber) + 4 * f + 2 * fiber',FAT,'10x4 + 16x4'),
- 'the first set of each workout is not uploaded':('fitness.html','const todo=rows.filter(r=>!ids.has(String(r[0])));','const todo=rows.slice(1).filter(r=>!ids.has(String(r[0])));',SETS,'sets in the Sheet'),
- 'an upload that failed is thrown away':('fitness.html','}catch(e){flushing=false;activeUpload=null;lastFailure=','}catch(e){queue=[];ls.set("tfc-queue",[]);flushing=false;activeUpload=null;lastFailure=',SETS,'must wait on the phone'),
+ 'the first set of each workout is not uploaded':('fitness.html',"await addRows('log',todo)","await addRows('log',todo.slice(1))",SETS,'sets in the Sheet'),
+ 'an upload that failed is thrown away':('fitness.html','}catch(e){\n    // A timed-out write may have reached Google.','}catch(e){queue=[];ls.set("tfc-queue",[]);\n    // A timed-out write may have reached Google.',SETS,'must wait on the phone'),
  'a food deleted elsewhere stays here':('tracker.html',"if (!srv[k] && !pend.has(k) && isSynced(tab, k))","if (false)",FOOD,'deleted on the other phone'),
  'fat counted at 4 calories when fiber is unknown':('tracker.html','return 4 * p + 4 * c + 9 * f;','return 4 * p + 4 * c + 4 * f;',FAT,'10x4 + 20x4'),
  'a second copy of a food is made on every save':('tracker.html','if (rec && !at.has(k)) fresh.push','if (rec) fresh.push','REL-02 the same thing changed','one food'),

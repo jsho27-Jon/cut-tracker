@@ -16,7 +16,7 @@ class Sheet{
 }
 function phone(sheet,random,wait=async()=>{}){
   const store=new Map(),box={SHEETS:'s/',SHEET_ID:()=>'X',CFG:{},DATE_KEYED:new Set(),SCHEMA:{F:{key:'id',cols}},SHEETMETA:{F:{headers:cols}},colL:n=>String.fromCharCode(65+n),q:t=>t,Map,Set,Math:Object.assign(Object.create(Math),{random}),JSON,String,Promise,encodeURIComponent,Error,
-    NetError:class extends Error{},sleep:async()=>{},sheetRow:async(t,rec)=>cols.map(c=>String(rec[c]??'')),loadJSON:k=>store.has(k)?JSON.parse(store.get(k)):null,localStorage:{setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
+    NetError:class extends Error{},sleep:async()=>{},sheetRow:async(t,rec)=>cols.map(c=>String(rec[c]??'')),loadJSON:k=>store.has(k)?JSON.parse(store.get(k)):null,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
     gfetch:async(url,opts={})=>{
       await wait();sheet.between();sheet.requests++;const u=decodeURIComponent(url),b=opts.body&&JSON.parse(opts.body);
       if(sheet.fail(u,b,'before'))throw Error('closed');let out={};
@@ -65,4 +65,36 @@ test('a row that was emptied keeps its place, and a quiet save takes few request
   assert.deepEqual(sheet.rows[2],['','(removed)','','']);assert.equal(await p.sheetDelete('F','e1'),'already-gone');
   sheet.requests=0;await p.changeRows('F',new Map([['e9',record('e9','1')]]));assert.equal(sheet.requests,2);assert.equal(sheet.live().length,3);
   sheet.requests=0;await p.changeRows('F',new Map([['e0',record('e0','2')]]));assert.equal(sheet.requests,4);
+});
+test('DS-01 food checkpoint quota: no positional overwrite or unrelated row loss',async()=>{
+ const sheet=new Sheet([0,1,2,3].map(n=>food(n))),p=phone(sheet,seeded(1));let writes=0;const before=sheet.live().map(r=>r.slice()),set=p.store.set.bind(p.store);
+ p.store.set=(k,v)=>{if(k===p.LS_RESCUE)throw Error('fixture quota exceeded');return set(k,v)};
+ sheet.fail=(u,b,when)=>{if(u.includes('values:batchUpdate')&&when==='before'){writes++;sheet.rows.splice(1,1)}return u.includes('values:batchUpdate')&&when==='after'};
+ await assert.rejects(p.changeRows('F',new Map([['e1',record('e1','250')]])));
+ assert.equal(writes,0,'destructive write must not dispatch after checkpoint failure');assert.deepEqual(sheet.live(),before);
+ p.store.set=set;sheet.fail=()=>false;await p.changeRows('F',new Map([['e1',record('e1','250')]]));assert.deepEqual(sheet.live().map(r=>r[0]+r[3]),['e0100','e1250','e2100','e3100']);
+});
+test('DS-01 food checkpoint silent storage loss is not permission to overwrite a row',async()=>{
+ const sheet=new Sheet([0,1,2].map(n=>food(n))),p=phone(sheet,seeded(1)),before=sheet.live().map(r=>r.slice()),set=p.store.set.bind(p.store);let writes=0;
+ p.store.set=(k,v)=>{if(k!==p.LS_RESCUE)return set(k,v)};
+ sheet.fail=(u,b,when)=>{if(u.includes('values:batchUpdate')&&when==='before')writes++;return false};
+ await assert.rejects(p.changeRows('F',new Map([['e1',record('e1','250')]])),/recovery record/i);assert.equal(writes,0);assert.deepEqual(sheet.live(),before);
+});
+test('DS-01 food rescue append not actually visible: keep durable evidence until readback',async()=>{
+ const sheet=new Sheet([0,1,2,3].map(n=>food(n))),p=phone(sheet,seeded(1));let hit=false;
+ sheet.between=()=>{if(!hit&&p.store.has(p.LS_RESCUE)){hit=true;sheet.rows.splice(1,1)}};
+ sheet.fail=(u,b,when)=>when==='after'&&u.includes('values:batchUpdate');
+ await assert.rejects(p.changeRows('F',new Map([['e1',record('e1','250')]])));assert.ok(!sheet.live().some(r=>r[0]==='e2'));assert.ok(p.store.has(p.LS_RESCUE));
+ sheet.fail=()=>false;const add=sheet.add.bind(sheet);sheet.add=()=>{};
+ await assert.rejects(p.changeRows('F',new Map([['e1',record('e1','250')]])),/recovery is not confirmed/i);assert.ok(p.store.has(p.LS_RESCUE));
+ // Reopen with the same durable checkpoint, complete repair and update.
+ sheet.add=add;const q=phone(sheet,seeded(2));q.store.set(p.LS_RESCUE,p.store.get(p.LS_RESCUE));await q.changeRows('F',new Map([['e1',record('e1','250')]]));
+ assert.deepEqual(sheet.live().map(r=>r[0]+r[3]).sort(),['e1250','e2100','e3100']);assert.equal(q.store.has(p.LS_RESCUE),false);
+});
+test('DS-01 invalid or wrong-Sheet food recovery is preserved, no overwrite',async()=>{
+ for(const raw of ['{broken',JSON.stringify({sheet:'different',tab:'F',near:[],wrote:[]})]){
+  const sheet=new Sheet([0,1,2].map(n=>food(n))),p=phone(sheet,seeded(1)),before=sheet.live().map(r=>r.slice());p.store.set(p.LS_RESCUE,raw);
+  await assert.rejects(p.changeRows('F',new Map([['e1',record('e1','250')]])),/recovery record/i);
+  assert.equal(p.store.get(p.LS_RESCUE),raw);assert.deepEqual(sheet.live(),before);
+ }
 });

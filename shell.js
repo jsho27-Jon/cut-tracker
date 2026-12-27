@@ -292,7 +292,8 @@ function theme(){
  root.toggleAttribute('data-amoled',!!night||t==='amoled');
  applyStyle(root);fitTabs();
  for(const el of Object.values(frames)){
-   const r=el.contentDocument.documentElement;r.dataset.theme=root.dataset.theme;applyStyle(r);
+   const r=el.contentDocument?.documentElement;if(!r)continue;   // still loading: it reads the theme itself when it opens
+   r.dataset.theme=root.dataset.theme;applyStyle(r);
    if(root.hasAttribute('data-amoled'))r.dataset.amoled='1';else delete r.dataset.amoled;
  }
 }
@@ -479,6 +480,9 @@ function showHome(initial,keepPeople=false){
  if(initial&&G.owner()?.id)navigator.storage?.persist?.().catch(()=>{});   // ask the phone not to clear saved workouts when space runs low
  const ct=permits('tracker'),fit=permits('fitness');
  if(initial&&!read('fitco-start-version')&&ls.getItem('fitco-name')&&read('fitco-greet')&&!ls.getItem('fitco-greet-splash'))save('fitco-greet-splash',true);
+ /* Before 3.2.6 the app sent workouts without marking them. If such a version ran here last (a rollback), "not sent yet" cannot be
+    trusted any more. Say so before this version puts its own name down; the workout screen then checks instead of sending again. */
+ {const [a,b,c]=String(read('fitco-start-version')||'').split('.').map(Number);if((a-3||b-2||c-6)<0)save('tfc-append-doubt',true)}
  save('fitco-start-version',APP_VERSION);
  keys=[(ct||fit)&&'today',ct&&on('nutrition')&&'food',fit&&'workout',progressModes().length&&'cut',fit&&!ct&&'history','more'].filter(Boolean);
  nav.innerHTML=keys.map(k=>`<button data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${routes[k][1]}"/></svg>${routes[k][0]}</button>`).join('');
