@@ -1,6 +1,6 @@
-/* Ask the Coach: more questions (switch: coachQuestions). Works out what was asked, and shows the answer.
-   Step 1 is plain rules on this phone. Step 2 (switch: coachWording) sends only the typed question to our server, which asks Google
-   Gemini which question on the list was meant. The numbers always come from coach-answers.js, never from an AI. */
+/* Ask the Coach: more questions (switch: coachQuestions). Plain rules on this phone
+   work out what was asked. External wording help is paused: unknown text must never
+   leave the phone. Offer local question choices instead. */
 window.FitCoach=(()=>{
  'use strict';
  const A=window.CoachAnswers,FACTS=window.CoachFacts;
@@ -115,34 +115,26 @@ window.FitCoach=(()=>{
   const paras=a=>(a||[]).map(p=>'<p>'+esc(p)+'</p>').join('');
   const show=(html,done=true)=>{out.innerHTML=html;if(done){more.open=false;root.classList.add('coach-done');const d=form.closest('dialog');if(d)d.scrollTop=0}};
   const unsure=(text,why)=>show('<p class="ask-no">'+esc(why||trouble.topic)+'</p>'+chips(closest(text,can())));
-  const paint=(a,read)=>show('<p class="coach-as">'+esc(a.as||'')+'</p><strong>'+esc(a.head)+'</strong>'+(a.sub?'<p class="coach-sub">'+esc(a.sub)+'</p>':'')+(a.rows?.length?rows(a.rows):'')+(a.groups||[]).map(g=>'<h3>'+esc(g.title)+'</h3>'+(g.rows.length?rows(g.rows):'<p>'+esc(g.none||'')+'</p>')).join('')+paras(a.points)+(a.foot?'<p class="coach-foot">'+esc(a.foot)+'</p>':'')+(read?'<p class="coach-foot">Google Gemini matched your words to this question. The numbers come from your log on this phone.</p>':'')+(a.next?.length?'<h3>Ask next</h3>'+chips(a.next):''));
-  function tellHelp(){const s=wording?.on()?wording.choice():null;help.innerHTML=s==null?'':'Wording help from Google Gemini is '+(s?'on':'off')+'. <button type="button" class="link" id="coach-help-flip">Turn it '+(s?'off':'on')+'</button>'}
+  const paint=a=>show('<p class="coach-as">'+esc(a.as||'')+'</p><strong>'+esc(a.head)+'</strong>'+(a.sub?'<p class="coach-sub">'+esc(a.sub)+'</p>':'')+(a.rows?.length?rows(a.rows):'')+(a.groups||[]).map(g=>'<h3>'+esc(g.title)+'</h3>'+(g.rows.length?rows(g.rows):'<p>'+esc(g.none||'')+'</p>')).join('')+paras(a.points)+(a.foot?'<p class="coach-foot">'+esc(a.foot)+'</p>':'')+(a.next?.length?'<h3>Ask next</h3>'+chips(a.next):''));
+  function tellHelp(){help.innerHTML='External wording help is paused for privacy. Your questions stay on this phone. Pain and illness guidance and the questions you can tap still work.'+(wording?.choice?.()&&wording?.revoke? ' <button type="button" class="link" id="coach-help-revoke">Forget wording permission</button>':'')}
   function v1(q,D){const a=window.FitAsk.answer('average weight last '+q.days+' days',{rows:D.weighIns,today:today(),say});return a.none?{as:'Average weight, last '+q.days+' days',head:'No weigh-ins',points:[a.none]}:{as:'Average weight, last '+q.days+(q.days===1?' day':' days'),head:a.big,sub:a.also+' · '+a.span,rows:[],points:[a.days+'.',...(a.note?[a.note]:[])],next:can().weight?['Am I losing faster than last month?']:[]}}
   async function run(text){
    const now=++turn,live=()=>form.isConnected&&now===turn,urgent=care(text);
    if(urgent)return paint(urgent);
    let D;try{out.innerHTML='';D=await load()}catch(e){if(live())show('<p class="ask-no">'+esc(e.message)+'</p>',false);return}
    if(!live())return;
-   let q=understand(text,D),read=false;
-   if(q.error==='topic'&&wording?.on()&&navigator.onLine){
-    if(wording.choice()==null)await wording.ask();
-    if(!live())return;tellHelp();
-    if(wording.choice()){
-     show('<p class="coach-as">One moment…</p>',false);
-     try{const got=checked(await wording.send(text),text,can());if(got){q=got;read=true}}
-     catch(e){if(live())unsure(text,e.message+' Try one of these:');return}
-     if(!live())return;
-    }
-   }
+   const q=understand(text,D);
+   // DS-02: not recognizing a question is not a safe basis for transmitting it.
+   // No external send or consent prompt, even when old wording flags/consent are on.
    if(q.error)return q.error==='topic'?unsure(text):show('<p class="ask-no">'+esc(trouble[q.error])+'</p>',false);
    const missing=A.NEED[q.topic].filter(k=>!can()[k]);
    if(missing.length)return unsure(text,'That needs '+missing.map(k=>OFF[k]).join(' and ')+', which is off for you. Try one of these:');
    if(q.topic==='weightAverage'&&!q.days)q.days=30;
    const a=q.topic==='weightAverage'?v1(q,D):A.answer(q,D,say);
-   if(a)paint(a,read);else unsure(text);
+   if(a)paint(a);else unsure(text);
   }
   form.onsubmit=e=>{e.preventDefault();const t=box.value;if(!clean(t))return show('<p class="ask-no">'+trouble.empty+'</p>',false);box.blur();return run(t)};
-  root.addEventListener('click',e=>{const b=e.target.closest?.('[data-coach]');if(b&&form.isConnected){box.value=b.dataset.coach;run(box.value)}else if(e.target.id==='coach-help-flip'){wording.set(!wording.choice());tellHelp()}});
+  root.addEventListener('click',e=>{const b=e.target.closest?.('[data-coach]');if(b&&form.isConnected){box.value=b.dataset.coach;run(box.value)}else if(e.target.id==='coach-help-revoke'){wording?.revoke?.();tellHelp()}});
   tellHelp();
  }
  return {understand,care,closest,checked,offered,open,EXAMPLES};

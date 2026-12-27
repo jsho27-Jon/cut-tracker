@@ -100,7 +100,7 @@ window.FitWiki=(()=>{
    body&&'Weight: your average, your pace, and when you may reach your goal.',
    'It counts what is in your log, so missing days and sets change the answer. It suggests, and never changes your plan or targets.',
    'It does not answer questions about pain, injuries, health conditions or medicines. Ask a doctor.',
-   on('coachWording')&&'If it does not understand you, it can ask Google Gemini which question you mean. It asks you first, and sends only the question you typed.'
+   on('coachWording')&&'External wording help is paused for privacy. If the app does not understand a question, try one of the local choices.'
   ].filter(Boolean),[['ask','Ask the Coach']]);
   else if(body&&on('askCoach')&&!on('essentialMode'))add('Progress','Ask the Coach',[
    'Open More → Ask the Coach and type a question, such as “What was my average weight over the last 60 days?” You can ask for 1 to 365 days, and add “in kg”.',

@@ -10,7 +10,7 @@ const world=()=>{const env={SESSIONS:new KV(),GOOGLE_CLIENT_ID:'id',GOOGLE_CLIEN
 const browser=(w,{store=new Map(),on=true,site=true,gis=null}={})=>{const nav=[],flags={on:()=>b.on,me:()=>null},loaded=[];const open=(hash='',outer=null)=>{const location={href:PAGE+hash,hash,pathname:'/cut-tracker/',search:'',assign:u=>nav.push(u)};
   const c={Date,URLSearchParams,TextEncoder,crypto,btoa,AbortController,AbortSignal,setTimeout:()=>0,clearTimeout(){},console,location,history:{replaceState(){}},navigator:{onLine:true},Event,document:{addEventListener(){},visibilityState:'visible',querySelector:()=>null,createElement:()=>({dataset:{}}),head:{appendChild:s=>loaded.push(s.src)}},
     localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},fetch:(u,o)=>u==='version.js'?(b.site?Promise.resolve(new Response('')):Promise.reject(new TypeError('Failed to fetch'))):w.call(String(u).slice(BROKER.length),o)};
-  if(gis)c.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback(gis)})}}};c.window=c;c.FITCO_AUTH={broker:BROKER,clientId:'id'};c.FitcoFlags=flags;c.addEventListener=()=>{};c.dispatchEvent=()=>true;if(outer){c.FITCO_EMBED='food';c.parent={FitcoAuth:outer}}
+  if(gis)c.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>gis instanceof Promise?gis.then(o.callback):o.callback(gis)})}}};c.window=c;c.FITCO_AUTH={broker:BROKER,clientId:'id'};c.FitcoFlags=flags;c.addEventListener=()=>{};c.dispatchEvent=()=>true;if(outer){c.FITCO_EMBED='food';c.parent={FitcoAuth:outer}}
   vm.createContext(c);vm.runInContext(fs.readFileSync('auth.js','utf8'),c);return c.FitcoAuth};const b={open,nav,store,on,site,loaded};return b};
 async function google(w,url){const r=await w.call(url.slice(BROKER.length));assert.equal(r.status,302);const state=new URL(r.headers.get('Location')).searchParams.get('state');const back=await w.call('/callback?code=x&state='+encodeURIComponent(state));return new URL(back.headers.get('Location')).hash}
 const start=async b=>{const n=b.nav.length;b.open().signIn();for(let i=0;i<500&&b.nav.length===n;i++)await new Promise(r=>setTimeout(r,10));return b.nav.at(-1)};
@@ -79,4 +79,55 @@ test('AUTH-321 a successful Google window fallback clears a previous broker erro
   const w=world(),b=browser(w,{gis:{access_token:'synthetic-gis',expires_in:3600}}),a=b.open('#fitco_auth_error=no_refresh_token');
   assert.equal(a.lastError(),'no_refresh_token');assert.equal(a.token(),null);assert.equal(await a.signIn(),'synthetic-gis');assert.equal(a.lastError(),null);assert.equal(b.open('',a).lastError(),null);
   const denied=browser(w,{gis:{error:'access_denied'}}).open('#fitco_auth_error=no_refresh_token');await assert.rejects(denied.signIn(),/access_denied/);assert.equal(denied.token(),null);assert.equal(denied.lastError(),'no_refresh_token');
+});
+
+// Controlled response timing: no real accounts or requests.
+const hold=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
+test('AUDIT SEC-01 a late renewal must stay signed out (including another tab)',async()=>{
+  const w=world(),b=browser(w),a=await signedIn(w,b),other=b.open(),gate=hold(),entered=hold(),real=w.call;
+  w.call=async(p,o)=>{if(p==='/token'){entered.resolve();return gate.promise}return real(p,o)};
+  expire(b);const pending=a.ensure(),observed=pending.catch(e=>e);await entered.promise;
+  await other.signOut();gate.resolve(Response.json({access_token:'late-token',expires_in:3600}));
+  await assert.rejects(pending);await observed;assert.equal(a.token(),null);assert.equal(other.token(),null);assert.equal(b.store.has('fitco_auth_session'),false);
+});
+test('AUDIT SEC-01 a late exchange cannot replace a newer sign-in or logout',async()=>{
+  const w=world(),b=browser(w),hash=await google(w,await start(b)),gate=hold(),entered=hold(),real=w.call;
+  w.call=async(p,o)=>{if(p==='/exchange'){entered.resolve();return gate.promise}return real(p,o)};
+  const a=b.open(hash);await entered.promise;await b.open().signOut();
+  gate.resolve(Response.json({session:'late-session',access_token:'late-token',expires_in:3600}));await a.ready();
+  assert.equal(a.token(),null);assert.equal(b.store.has('fitco_auth_session'),false);
+});
+test('AUDIT SEC-01 GIS callback is ignored after logout',async()=>{
+  const gate=hold(),w=world(),b=browser(w,{on:false,gis:gate.promise}),a=b.open();
+  // browser mock accepts the same token result asynchronously when requested.
+  const pending=a.signIn(),observed=pending.catch(e=>e);await a.signOut();gate.resolve({access_token:'late-gis',expires_in:3600});
+  await assert.rejects(pending);await observed;assert.equal(a.token(),null);
+});
+test('AUDIT SEC-03 successful status without access token does not become a successful renewal',async()=>{
+  const w=world(),b=browser(w),a=await signedIn(w,b),real=w.call,sid=b.store.get('fitco_auth_session');
+  w.call=(p,o)=>p==='/token'?Promise.resolve(Response.json({})):real(p,o);
+  expire(b);await assert.rejects(a.ensure());assert.equal(b.store.get('fitco_auth_session'),sid);
+});
+test('AUDIT SEC-07 permanent provider misconfiguration holds fallback longer than transient outages',async()=>{
+  const w=world(),b=browser(w),a=b.open('#fitco_auth_error=invalid_client');assert.equal(a.mode,'gis');
+  const now=Date.now;Date.now=()=>now()+16*60e3;try{assert.equal(a.mode,'gis','not back into known failure after 15 minutes')}finally{Date.now=now}
+});
+test('AUDIT SEC-01 a late expiry from an older renewal does not erase a newer successful sign-in',async()=>{
+ const w=world(),b=browser(w),a=await signedIn(w,b),gate=hold(),entered=hold(),real=w.call;
+ w.call=async(p,o)=>{if(p==='/token'){entered.resolve();return gate.promise}return real(p,o)};
+ expire(b);const pending=a.ensure(),observed=pending.catch(e=>e);await entered.promise;
+ const newer=await signedIn(w,b),token=newer.token(),session=b.store.get('fitco_auth_session');
+ assert.ok(token);assert.ok(session);
+ gate.resolve(Response.json({error:'reauth'},{status:401}));await assert.rejects(pending);await observed;
+ assert.equal(newer.token(),token);assert.equal(b.store.get('fitco_auth_session'),session);
+});
+test('AUDIT SEC-03 malformed GIS success fails without writing a token',async()=>{
+ const w=world(),b=browser(w,{on:false,gis:{access_token:'invalid-expiry',expires_in:0}}),a=b.open();
+ await assert.rejects(a.signIn());assert.equal(a.token(),null);
+});
+test('AUDIT SEC-07 classified renewal failure enters bounded backoff immediately, preserving session',async()=>{
+ const w=world(),b=browser(w),a=await signedIn(w,b),real=w.call,sid=b.store.get('fitco_auth_session');
+ w.call=(p,o)=>p==='/token'?Promise.resolve(Response.json({error:'invalid_client'},{status:502})):real(p,o);
+ expire(b);await assert.rejects(a.ensure());assert.equal(a.mode,'gis');assert.equal(a.lastError(),'invalid_client');assert.equal(b.store.get('fitco_auth_session'),sid);
+ const now=Date.now;Date.now=()=>now()+7*3600e3;try{assert.equal(a.mode,'broker')}finally{Date.now=now}
 });

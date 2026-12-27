@@ -1213,18 +1213,19 @@ def _(b):
     flag(coachQuestions=False,askCoach=True);g.evaluate("FitcoShell.go('ask')");p.wait(400);eq((g.locator('#ask').count(),g.locator('#coach-more').count(),g.locator('[data-ask="7"]').count()),(1,0,1),'the 3.1 version stays when only that switch is on');g.click('#close');flag(coachQuestions=True,askCoach=False)
     g.evaluate("FitcoShell.go('ask')");p.wait(400);own=g.evaluate("localStorage['fitco-owner-v2']");g.evaluate("localStorage['fitco-owner-v2']=JSON.stringify({email:'other@example.com',id:'x'})");t=asked(p,g)('What lifts are stalled?');assert 'not available' in t,('another account on this phone',t);g.evaluate("o=>{localStorage['fitco-owner-v2']=o}",own);g.click('#close');eq(p.err,[],'page errors')
     q=daily(b)[2];q.evaluate("FitcoShell.go('more')");q.wait_for_timeout(500);eq(q.locator('[data-row=ask]').count(),0,'off for everyone at first');q=daily(b,admin=True)[2];q.evaluate("FitcoShell.go('more')");q.wait_for_timeout(500);eq(q.locator('[data-row=ask]').count(),0,'and for admins')
-@test('COA-03 wording help asks first, sends only the question, and is never needed','fail','pass')
+@test('COA-03 external wording paused; local answers and consent revocation work','fail','pass')
 def _(b):
-    f,p,g=daily(b,flags={**STILL,'coachQuestions':True,'coachWording':True});fed(p,20);fresh(p);sent=lambda:[{k:v for k,v in a.items() if k!='token'} for a in getattr(f,'asks',[])];opened=lambda:(g.evaluate("FitcoShell.go('ask')"),p.wait(500))
-    opened();ask=asked(p,g);f.said={'topic':'foodAverage','nutrient':'kcal','days':20};ask('What are my average calories over the last 20 days?');eq((sent(),len([a for a in p.asked if 'Gemini' in a])),([],0),'it understands this by itself')
-    p.no=True;t=ask('how big were my dinners lately');p.wait(600);t=g.inner_text('#ask-a');assert 'not sure' in t,t;eq(sent(),[],'no means nothing is sent');assert any('Only the question you type is sent' in a for a in p.asked),p.asked;n=len(p.asked);ask('how big were my dinners lately');p.wait(500);eq((len(p.asked),sent()),(n,[]),'asked once, and it stays no');assert 'is off' in g.inner_text('#coach-help')
-    p.no=False;g.click('#coach-help-flip');ask('how big were my dinners lately');p.wait(600);t=g.inner_text('#ask-a');assert 'calories a day' in t and '20 of 20' in t and 'Gemini matched your words' in t and 'numbers come from your log' in t,t;eq(sent(),[{'q':'how big were my dinners lately'}],'the question and nothing else')
-    for said,x in (({'topic':'none'},'not sure'),({'topic':'<b>'},'not sure'),({'topic':'bestLift','lift':'zercher'},'not sure'),(429,'Daily wording help is used up'),(500,'not available right now')):
-        f.said=said;ask('mystery words here');p.wait(600);t=g.inner_text('#ask-a');assert x in t and 'Try' in t,(said,t)
-    n=len(sent())
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True,'coachWording':True});fed(p,20);fresh(p);sent=lambda:getattr(f,'asks',[]);opened=lambda:(g.evaluate("FitcoShell.go('ask')"),p.wait(500))
+    g.evaluate("FitcoConsent.save({ask:1})");opened();ask=asked(p,g)
+    assert 'calories a day' in ask('What are my average calories over the last 20 days?')
+    for q in ('how big were my dinners lately','I feel feverish today. Should I train?','mystery words here'):
+        t=ask(q);assert 'not sure' in t and g.locator('#ask-a [data-coach]').count()==3,t
     for q in ('my shoulder hurts, what now','can i live on 700 calories a day','i want to hurt myself'):t=ask(q);assert 'not sure' not in t,t
-    eq(len(sent()),n,'health and crisis questions are never sent');p.c.set_offline(True);ask('mystery words here');eq(len(sent()),n,'offline it does not try');assert 'calories a day' in ask('What are my average calories over the last 20 days?'),'and still answers';p.c.set_offline(False)
-    g.evaluate("(()=>{const f=JSON.parse(localStorage['fitco-flags']);f.aiMode='manual';localStorage['fitco-flags']=JSON.stringify(f)})()");ask('mystery words here');eq(len(sent()),n,'a person set to manual never uses Gemini');eq(p.err,[],'page errors')
+    eq((sent(),len([a for a in p.asked if 'Gemini' in a])),([],0),'no wording requests or consent prompts even with prior consent')
+    assert 'paused' in g.inner_text('#coach-help');eq(g.evaluate('FitcoConsent.get().ask'),1,'existing permission kept')
+    g.click('#coach-help-revoke');eq(g.evaluate('FitcoConsent.get().ask'),0);eq(g.locator('#coach-help-revoke').count(),0)
+    ask('mystery words here');eq(sent(),[],'revoked means no send');p.c.set_offline(True);ask('mystery words here');eq(sent(),[]);assert 'calories a day' in ask('What are my average calories over the last 20 days?');p.c.set_offline(False)
+    g.evaluate("(()=>{const f=JSON.parse(localStorage['fitco-flags']);f.aiMode='manual';localStorage['fitco-flags']=JSON.stringify(f)})()");ask('mystery words here');eq(sent(),[],'manual never sends');eq(p.err,[],'page errors')
 @test('UPD-01 the app looks for an update when somebody comes back to it, and says so','fail','pass')
 def _(b):
     f,p,g=daily(b);g.context.add_init_script("""if(top===self){const reg={waiting:null,installing:null,looks:0,async update(){this.looks++;if(this.next)this.waiting={postMessage:m=>window.__sent=m}}};window.__reg=reg;const real=Date.now;window.__ahead=0;Date.now=()=>real.call(Date)+window.__ahead*6e4;

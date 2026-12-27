@@ -17,8 +17,8 @@
 (function () {
   'use strict';
   const C = window.FITCO_AUTH || {};
-  const K_SESSION = 'fitco_auth_session', K_TOKEN = 'fitco_auth_token', K_HINT = 'fitco_auth_consented', K_PROOF = 'fitco_auth_proof', K_DOWN = 'fitco_auth_down', K_SINCE = 'fitco_auth_since';
-  const SKEW = 2 * 60 * 1000, REST = 15 * 60 * 1000;
+  const K_SESSION = 'fitco_auth_session', K_TOKEN = 'fitco_auth_token', K_HINT = 'fitco_auth_consented', K_PROOF = 'fitco_auth_proof', K_DOWN = 'fitco_auth_down', K_SINCE = 'fitco_auth_since', K_EPOCH = 'fitco_auth_epoch';
+  const SKEW = 2 * 60 * 1000, REST = 15 * 60 * 1000, CONFIG_REST = 6 * 60 * 60 * 1000;
   const outer = window.FITCO_EMBED ? parent.FitcoAuth : null;   // one page renews for all three
   const server = () => (C.broker ? String(C.broker).replace(/\/$/, '') : '');
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -29,12 +29,26 @@
   const listeners = new Set();
   const emit = () => listeners.forEach((f) => { try { f(); } catch (e) {} });
   const err = (code, msg) => { const e = new Error(msg || code); e.code = code; return e; };
-  let inflight = null, timer = null, lastError = null, misses = 0;
-  /* Use the Google window for the next 15 minutes, then try our server again. */
-  function rest() { misses = 0; set(K_DOWN, Date.now() + REST); loadGis(); emit(); }
+  let inflight = null, generation = 0, timer = null, lastError = null, misses = 0;
+  /* Back off 15 minutes for outages, or 6 hours for known configuration faults. */
+  function rest(code = '') { misses = 0; set(K_DOWN, Date.now() + (permanent(code) ? CONFIG_REST : REST)); loadGis(); emit(); }
   /* Our server, or only a weak signal? If our own site answers, it is our server. */
   const signal = () => fetch('version.js', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(6000) }).then((r) => r.ok, () => false);
 
+  const permanent = code => ['invalid_client', 'unauthorized_client', 'redirect_uri_mismatch', 'invalid_scope'].includes(code);
+  const nonempty = v => typeof v === 'string' && v.trim().length > 0;
+  const validAccess = j => j && nonempty(j.access_token) && (typeof j.expires_in === 'number' || typeof j.expires_in === 'string') && Number.isFinite(Number(j.expires_in)) && Number(j.expires_in) > 0;
+  // Local generation fences callbacks in this page; a shared opaque marker fences
+  // other tabs and the redirect round trip. No account data or credentials in it.
+  const stamp = () => ({ generation, epoch: get(K_EPOCH) });
+  const current = s => generation === s.generation && get(K_EPOCH) === s.epoch;
+  function check(s) { if (!current(s)) throw err('signin', 'Sign-in changed. Try again.'); }
+  function advance() {
+    generation++; inflight = null; clearTimeout(timer); set(K_PROOF, null);
+    const epoch = b64(crypto.getRandomValues(new Uint8Array(16)));
+    set(K_EPOCH, epoch);
+    return { generation, epoch };
+  }
   const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   /* Coming back from the sign-in page: #fitco_code=… */
   let arriving = Promise.resolve();
@@ -44,16 +58,19 @@
     if (!/fitco_(code|auth_error)=/.test(h)) return;
     const p = new URLSearchParams(h.slice(1)), proof = get(K_PROOF); set(K_PROOF, null);
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-    if (p.get('fitco_auth_error')) { lastError = p.get('fitco_auth_error'); if (lastError !== 'access_denied') set(K_DOWN, Date.now() + REST); return; }
-    if (!proof?.v || Date.now() - proof.at > 15 * 60 * 1000) { lastError = 'This sign-in was started on another device. Tap Sign in here.'; return; }
+    if (p.get('fitco_auth_error')) { lastError = p.get('fitco_auth_error'); if (lastError !== 'access_denied') set(K_DOWN, Date.now() + (permanent(lastError) ? CONFIG_REST : REST)); return; }
+    if (!proof?.v || proof.epoch !== get(K_EPOCH) || Date.now() - proof.at > 15 * 60 * 1000) { lastError = 'This sign-in was started on another device. Tap Sign in here.'; return; }
+    const attempt = stamp();
     arriving = (async () => {
       const res = await fetch(server() + '/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: p.get('fitco_code'), verifier: proof.v }), cache: 'no-store', signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw err('signin', 'Sign-in did not finish. Tap Sign in again.');
       const j = await res.json();
+      check(attempt);
+      if (!validAccess(j) || !nonempty(j.session)) throw err('signin', 'Sign-in did not finish. Tap Sign in again.');
       set(K_SESSION, j.session); set(K_SINCE, Date.now()); set(K_HINT, 1);
       set(K_TOKEN, { t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 });
       lastError = null; schedule(); emit();
-    })().catch((e) => { lastError = e.message; });
+    })().catch((e) => { if (current(attempt)) lastError = 'Sign-in did not finish. Tap Sign in again.'; });
   })();
 
   function token() { const v = get(K_TOKEN); return v && v.t && Date.now() < v.exp - SKEW ? v.t : null; }
@@ -64,19 +81,31 @@
   const forget = (sid) => server() && sid ? fetch(server() + '/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + sid }, keepalive: true }).catch(() => {}) : Promise.resolve();
 
   async function refreshViaBroker() {
-    const sid = get(K_SESSION);
+    const sid = get(K_SESSION), attempt = stamp(), before = get(K_TOKEN)?.t;
+    const still = () => { check(attempt); if (get(K_SESSION) !== sid || get(K_TOKEN)?.t !== before) throw err('signin', 'Sign-in changed. Try again.'); };
     if (!sid) throw err('signin', 'Sign in needed');
     if (!navigator.onLine) throw err('offline', 'Offline');
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), 15000);
-    let res;
-    try { res = await fetch(server() + '/token', { method: 'POST', headers: { Authorization: 'Bearer ' + sid }, signal: ctrl.signal, cache: 'no-store' }); }
-    catch (e) { if (++misses > 1 && await signal()) rest(); throw err('network', e.name === 'AbortError' ? 'Sign-in server timed out' : 'Could not reach the sign-in server'); }
+    let res, j;
+    try {
+      res = await fetch(server() + '/token', { method: 'POST', headers: { Authorization: 'Bearer ' + sid }, signal: ctrl.signal, cache: 'no-store' });
+      j = await res.json().catch(() => null);
+    }
+    catch (e) {
+      still();
+      if (++misses > 1 && await signal()) { still(); rest(); }
+      throw err('network', e.name === 'AbortError' ? 'Sign-in server timed out' : 'Could not reach the sign-in server');
+    }
     finally { clearTimeout(to); }
-    if (res.status === 401) { set(K_SESSION, null); set(K_TOKEN, null); lastError = 'expired'; emit(); throw err('signin', 'Google ended the sign-in – sign in again'); }
-    if (!res.ok) { if (++misses > 1) rest(); throw err('server', 'Sign-in server error ' + res.status); }
-    const j = await res.json();
-    set(K_TOKEN, { t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 });
+    still();
+    if (res.status === 401 && j?.error === 'reauth') { advance(); set(K_SESSION, null); set(K_TOKEN, null); lastError = 'expired'; emit(); throw err('signin', 'Google ended the sign-in – sign in again'); }
+    if (!res.ok || !validAccess(j)) {
+      if (permanent(j?.error)) { lastError = j.error; rest(j.error); }
+      else if (++misses > 1) rest();
+      throw err('server', 'Sign-in server error ' + res.status);
+    }
+    set(K_TOKEN, { t: j.access_token, exp: Date.now() + Number(j.expires_in) * 1000 });
     lastError = null; misses = 0; schedule(); emit();
     return j.access_token;
   }
@@ -86,7 +115,7 @@
     const t = token();
     if (t) return Promise.resolve(t);
     if (!broker()) return Promise.reject(err('signin', 'Sign in needed'));
-    if (!inflight) inflight = refreshViaBroker().finally(() => { inflight = null; });
+    if (!inflight) { const request = refreshViaBroker(); inflight = request; request.finally(() => { if (inflight === request) inflight = null; }).catch(() => {}); }
     return inflight;
   }
   function schedule() {
@@ -104,25 +133,29 @@
     return email && email === window.FitcoFlags.me()?.email && email === get('fitco-flags-owner') ? email : '';
   }
   /* To Google and back. First make sure our server answers, so nobody lands on an error page. */
-  async function leave(chooseAccount) {
+  async function leave(chooseAccount, attempt) {
     const well = await fetch(server() + '/health', { cache: 'no-store', signal: AbortSignal.timeout(6000) }).then((r) => r.ok, () => false);
+    check(attempt);
     if (!well) {
       if (!await signal()) throw err('offline', 'No connection right now. Try again when the signal is better.');
+      check(attempt);
       rest(); throw err('server', 'The sign-in server is not answering. Tap Sign in again to use the Google window.');
     }
     const v = b64(crypto.getRandomValues(new Uint8Array(32))), hint = chooseAccount ? '' : preferredEmail();
-    set(K_PROOF, { v, at: Date.now() });
+    set(K_PROOF, { v, at: Date.now(), epoch: attempt.epoch });
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v));
+    check(attempt);
     window.dispatchEvent(new Event('fitco-leaving'));   // the app saves its place and skips the "Leave site?" question
     location.assign(server() + '/login?' + new URLSearchParams({ return: location.href.split('#')[0], challenge: b64(new Uint8Array(d)), ...(hint ? { hint } : {}) }));
     return new Promise(() => {});
   }
   function signIn({chooseAccount = false} = {}) {
     if(window.FITCO_EMBED)return parent.FitcoShell.authenticate();
-    if (broker()) return leave(chooseAccount);
+    if (broker()) return leave(chooseAccount, advance());
     const hint = chooseAccount ? '' : preferredEmail();
     const saved = token();
     if (hint && saved) return Promise.resolve(saved);
+    const attempt = advance();
     return new Promise((resolve, reject) => {
       if (!window.google?.accounts?.oauth2 || !C.clientId || window.FITCO_SANDBOX) {
         loadGis();
@@ -134,7 +167,8 @@
         client_id: C.clientId, scope: C.scopes,
         ...(hint ? {login_hint: hint} : {}),
         callback: (r) => {
-          if (r.error || !r.access_token) return reject(err(r.error || 'signin'));
+          if (!current(attempt)) return reject(err('signin', 'Sign-in changed. Try again.'));
+          if (!validAccess(r) || r.error) return reject(err(r?.error || 'signin'));
           set(K_TOKEN, { t: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 });
           set(K_HINT, 1); lastError = null; emit(); resolve(r.access_token);
         },
@@ -145,14 +179,14 @@
   }
   async function signOut() {
     const sid = get(K_SESSION), t = token();
-    set(K_SESSION, null); set(K_TOKEN, null); set(K_HINT, null); emit();
+    advance(); set(K_SESSION, null); set(K_TOKEN, null); set(K_HINT, null); emit();
     if (sid) await forget(sid);
     else if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, () => {});
   }
   /** A different Google account came back: drop it here and on our server. */
-  function dropAccount() { const sid = get(K_SESSION); set(K_SESSION, null); set(K_TOKEN, null); emit(); forget(sid); }
+  function dropAccount() { const sid = get(K_SESSION); advance(); set(K_SESSION, null); set(K_TOKEN, null); emit(); forget(sid); }
   /** Call when Google answered 401: drop the stored access token (the session stays). */
-  function invalidate() { set(K_TOKEN, null); emit(); }
+  function invalidate() { advance(); set(K_TOKEN, null); emit(); }
 
   function loadGis() {
     if(window.FITCO_EMBED||window.FITCO_SANDBOX)return;
