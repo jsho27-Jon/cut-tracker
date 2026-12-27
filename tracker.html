@@ -28,7 +28,7 @@ document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElemen
 <script src="auth.js"></script><script src="food.js"></script><link rel="stylesheet" href="food.css">
 <script src="older.js"></script><script src="tracker-store.js"></script>
 <script src="tracker-checkins.js"></script>
-<script src="tracker-setup.js"></script>
+<script src="targets.js"></script><script src="tracker-setup.js"></script>
 <script src="nudges.js"></script><script src="drift.js"></script><script src="tracker-alerts.js"></script>
 <style>.sheet:focus{outline:none}.consent{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:var(--t15,15px);line-height:1.4}.consent input{width:24px;height:24px;flex:none;margin:0}.consent a{color:inherit;text-decoration:underline}
 
@@ -1097,9 +1097,23 @@ function settingsTargets(phase) {
 function maintenanceDays() { return S('maintenance_days').split(',').map((s) => normDate(s.trim())).filter(Boolean); }
 function trainingDays() { return S('training_days').split(',').filter(x=>x.trim()).map((s) => Number(s.trim())).filter((n) => n >= 0 && n <= 6); }
 function isTrainingDay(day) { return trainingDays().includes(dow(day)); }
+const TARGET_SETTING_KEYS={kcal:'kcal',kcalHigh:'kcal_high',proteinMin:'protein_min',proteinMax:'protein_max',carbs:'carbs',fat:'fat'};
+function targetInputValues(phase,ph=null){
+  const raw={};
+  for(const [k,sk]of Object.entries(TARGET_SETTING_KEYS)){
+    const v=ph?.[k], chosen=v!=null&&String(v).trim()!==''?v:S(phase+'_'+sk);
+    const parsed=FitTargets.targetNumber(chosen);
+    raw[k]=Number.isNaN(parsed)?String(chosen):parsed;
+  }
+  return raw;
+}
+function phaseTargets(ph) {
+  const base = settingsTargets(ph.phase || 'cut'), t = {};
+  for (const k of FitTargets.targetKeys) t[k] = num(ph[k]) ?? base[k];
+  return t;
+}
 function targetsFor(day) {
-  const ph = phaseOn(day); const base = settingsTargets(ph.phase || 'cut'); const t = { phase: ph.phase || 'cut' };
-  for (const k of ['kcal', 'kcalHigh', 'proteinMin', 'proteinMax', 'carbs', 'fat']) t[k] = num(ph[k]) ?? base[k];
+  const ph = phaseOn(day); const t = { phase: ph.phase || 'cut', ...phaseTargets(ph) };
   /* 1.6.0: a maintenance day works like any other day of the phase: same protein and fat, only the calorie
      allowance goes up to maintenance, and the extra calories go to carbs. */
   if (maintenanceDays().includes(day)) {
@@ -1264,13 +1278,24 @@ const CT = {
     return { favorites: fav, recent, custom };
   },
   togglefavorite(id) { const f = T('Foods')[id]; if (!f) throw new Error('Save the food first.'); const v = !bool(f.favorite); putRec('Foods', Object.assign({}, f, { favorite: v })); return { status: 'ok', favorite: v, message: v ? 'Added to favorites ✓' : 'Removed from favorites ✓' }; },
-  updatetargets(phase, t) {
-    const map = { kcal: 'kcal', kcalHigh: 'kcal_high', proteinMin: 'protein_min', proteinMax: 'protein_max', carbs: 'carbs', fat: 'fat' };
-    for (const [k, sk] of Object.entries(map)) if (t[k] !== undefined) putRec('Settings', { key: `${phase}_${sk}`, value: t[k] === null ? '' : String(t[k]) });
-    const cur = currentPhase();
-    if (cur.phase === phase && !cur.virtual) { const n = Object.assign({}, cur); for (const k of Object.keys(map)) if (t[k] !== undefined) n[k] = t[k] ?? ''; putRec('Phases', n); }
-    else if (cur.virtual && cur.phase === phase) ensurePhaseRow();
-    return { status: 'ok', message: `${PHASE_NAME[phase]} targets saved ✓` };
+  updatetargets(phase, t, {updateDefaults=true}={}) {
+    const map=TARGET_SETTING_KEYS;
+    const cur = currentPhase(), active=cur.phase===phase, defaults=targetInputValues(phase);
+    const input=Object.fromEntries(Object.keys(map).filter(k=>t[k]!==undefined).map(k=>[k,t[k]]));
+    const checked=FitTargets.validateTargets(input,{min:MIN_KCAL});
+    if(Object.keys(checked.errors).length)throw Error(Object.values(checked.errors).join(' '));
+    t=checked.values;
+    for(const base of [ ...(active?[targetInputValues(phase,cur)]:[]), ...(updateDefaults?[defaults]:[]) ]){
+      const errors=FitTargets.validateTargets({...base,...t},{min:MIN_KCAL}).errors;
+      if(Object.keys(errors).length)throw Error(Object.values(errors).join(' '));
+    }
+    if(!updateDefaults&&(!active||cur.virtual))throw Error('The current phase changed. Reopen Targets and review it.');
+    return TrackerStore.batch(()=>{
+      if(updateDefaults)for (const [k, sk] of Object.entries(map)) if (t[k] !== undefined) putRec('Settings', { key: `${phase}_${sk}`, value: t[k] === null ? '' : String(t[k]) });
+      if (active && !cur.virtual) { const n = Object.assign({}, cur); for (const k of Object.keys(map)) if (t[k] !== undefined) n[k] = t[k] ?? ''; putRec('Phases', n); }
+      else if (cur.virtual && active) ensurePhaseRow();
+      return { status: 'ok', message: `${PHASE_NAME[phase]} targets saved ✓` };
+    },{verifyWrites:true});
   },
   updatesettings(obj) { for (const [k, v] of Object.entries(obj)) putRec('Settings', { key: k, value: v == null ? '' : String(v) }); return { status: 'ok', message: 'Settings saved ✓' }; },
   switchphase(phase, startDate, restart) {
@@ -1628,14 +1653,14 @@ function showBanner(msg, retry, here = false) { const b = $('#banner'); b.datase
 function hideBanner() { $('#banner').classList.add('hidden'); bannerRetry = null; }
 function clearLocalError() { if ($('#banner').dataset.here) hideBanner(); }
 /* Every action: immediate progress → clear result, or a plain error with a Retry that resends the same values. */
-function run(progress, fn, onDone) {
+function run(progress, fn, onDone, storeOptions) {
   hideBanner(); toast(progress, 'progress');
   let res;
-  try { res = TrackerStore.batch(fn); }
-  catch (err) { toast('', 'ok', 1); showBanner(err.message || String(err), () => run(progress, fn, onDone), true); return null; }
+  try { res = TrackerStore.batch(fn,storeOptions); }
+  catch (err) { toast('', 'ok', 1); showBanner(err.message || String(err), () => run(progress, fn, onDone,storeOptions), true); return null; }
   if (res && typeof res.then === 'function') {
     const guard = setTimeout(() => showBanner('Still working… this is taking longer than usual.', null), 20000);
-    res.then((r) => { clearTimeout(guard); hideBanner(); finish(r); }).catch((err) => { clearTimeout(guard); toast('', 'ok', 1); showBanner(err.message || String(err), () => run(progress, fn, onDone)); });
+    res.then((r) => { clearTimeout(guard); hideBanner(); finish(r); }).catch((err) => { clearTimeout(guard); toast('', 'ok', 1); showBanner(err.message || String(err), () => run(progress, fn, onDone,storeOptions)); });
     return res;
   }
   finish(res); return res;
@@ -1663,7 +1688,7 @@ function renderPill() {
 let dayHintTimer = null;
 function scheduleDayHint() { clearTimeout(dayHintTimer); dayHintTimer = setTimeout(() => { const el = $('#reloadDay'); if (el && SYNC.pulling) el.classList.remove('hidden'); }, 4000); }
 function inputBusy() { const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName); }
-function softRender() { if (inputBusy() || (window.FitcoCards && FitcoCards.isEditing('ct-progress') && UI.tab === 'cut')) { UI.pendingRender = true; renderPill(); return; } render(); }
+function softRender() { if (inputBusy() || editorHasDraft() || (window.FitcoCards && FitcoCards.isEditing('ct-progress') && UI.tab === 'cut')) { UI.pendingRender = true; renderPill(); return; } render(); }
 const adminOpen=new Set();
 /* With one settings list, anything that has its own row there is not repeated inside Food settings. */
 const ownRow=key=>!!{Phase:true,Targets:true,Reminders:FitcoFlags.on('reminders'),Help:true}[key]&&!FitcoFlags.on('essentialMode');
@@ -1978,15 +2003,18 @@ function lastCheckin(d) { const r = remSettings().photo; if (!r.anchor) return n
 const MIN_KCAL = Number(CFG.MIN_KCAL) > 0 ? Number(CFG.MIN_KCAL) : 1200, WARN_KCAL = Math.max(MIN_KCAL, Number(CFG.WARN_KCAL) || 1500);
 /* Whole grams can land 2 kcal either side of the number a person typed, so compare in steps of 5. */
 const kcalUnder = (k, limit) => k != null && Math.round(k / 5) * 5 < limit;
-const kcalBlocked = (...all) => all.some((k) => kcalUnder(k, MIN_KCAL)) ? `The lowest target you can save is ${fmt(MIN_KCAL)} kcal a day. If you think you need less, talk with a doctor or dietitian.` : '';
+const kcalBlocked = (...all) => all.some((k) => k != null && k < MIN_KCAL) ? `The lowest target you can save is ${fmt(MIN_KCAL)} kcal a day. If you think you need less, talk with a doctor or dietitian.` : '';
 const lowKcal = async (k) => kcalUnder(k, WARN_KCAL) && !(await FitcoExtras.ask('That is a low target', `${fmt(k)} calories a day is low for most adults. Check with a doctor or dietitian before eating this little.`, 'Use this target'));
 function smartSuggestion() {
   const today = todayStr(), ci = lastCheckin(today); if (!ci || S('smart_done') === ci) return null;
-  const s = computeStats(), ph = s.phase, t = settingsTargets(ph.phase);
+  const s = computeStats(), ph = s.phase, t = phaseTargets(ph), defaults=targetInputValues(ph.phase);
   if (!t || t.carbs == null || t.proteinMin == null || t.fat == null) return null;
   /* Judged on the same two weeks as the rest of Progress, not on the day the check-in fell on. */
   const end = s.anchor, from = addDays(end, -13); let logged = 0; for (let d = from; d <= end; d = addDays(d, 1)) if (entriesFor(d).length) logged++;
-  const base = { checkin: ci, phase: ph.phase, logged, w1: s.w1, w2: s.w2, kcal: macroKcal(t.proteinMin, t.carbs, t.fat), carbs: t.carbs };
+  const base = { checkin: ci, phase: ph.phase, logged, w1: s.w1, w2: s.w2, kcal: t.kcal ?? macroKcal(t.proteinMin,t.carbs,t.fat), carbs: t.carbs, kcalHigh:t.kcalHigh,
+    source:JSON.stringify([today,ph.id,ph.startDate,t,defaults]), updateDefaults: sameTargets(t,defaults) };
+  if(Object.keys(FitTargets.validateTargets(targetInputValues(ph.phase,ph),{min:MIN_KCAL}).errors).length || base.kcal!==macroKcal(t.proteinMin,t.carbs,t.fat))
+    return {...base,change:0,why:'Review your calorie and macro targets before applying a suggestion.'};
   if (!s.lastDate) return null;
   if (!s.fresh) return { ...base, change: 0, weigh: true, why: staleWeigh(s.lastDate) };
   const evidence=FitcoFlags.on('smartTargets')?FoodKit.evidence(end,ph):null;
@@ -2010,31 +2038,63 @@ function smartSuggestion() {
     else if (lossWk < -0.5) { change = -100; why = `You're gaining ${r1(-lossWk)} lb/week; maintenance should hold steady.`; }
     else why = `Your weight is steady (${r1(-lossWk)} lb/week). No change needed.`;
   }
-  let newCarbs = Math.max(50, Math.round((t.carbs + change / 4) / 5) * 5);
-  /* Never suggest a cut below the warning level (config.js, WARN_KCAL). */
-  if (change < 0 && kcalUnder(macroKcal(t.proteinMin, newCarbs, t.fat), WARN_KCAL)) { change = 0; newCarbs = t.carbs; why += ` A cut would go below ${fmt(WARN_KCAL)} kcal a day, so none is suggested. For a lower target, talk with a doctor or dietitian.`; }
-  if (change && newCarbs === t.carbs) { change = 0; why += ' Carbs are already at the 50 g floor, so no carb change is suggested.'; }
+  let newCarbs = change ? Math.max(50, Math.round((t.carbs + change / 4) / 5) * 5) : t.carbs;
+  if(change < 0 && newCarbs >= t.carbs){change=0;newCarbs=t.carbs;why+=' Carbs are already at or under the 50 g floor, so no carb decrease is suggested.';}
+  let newKcal=macroKcal(t.proteinMin,newCarbs,t.fat), delta=newKcal-base.kcal;
+  if(change && newKcal<WARN_KCAL){
+    change=0;why+=` The proposal would go below ${fmt(WARN_KCAL)} kcal a day, so none is suggested. For a lower target, talk with a doctor or dietitian.`;
+  }
+  if(change && Math.sign(delta)!==Math.sign(change)){change=0;why+=' The rounded change would move in the wrong direction, so none is suggested.';}
+  let newKcalHigh=t.kcalHigh==null?null:t.kcalHigh+delta;
+  if(change && Object.keys(FitTargets.validateTargets({...t,kcal:newKcal,kcalHigh:newKcalHigh,carbs:newCarbs},{min:MIN_KCAL}).errors).length){change=0;why+=' The proposed targets are outside the allowed range.';}
+  if(!change){newCarbs=t.carbs;newKcal=base.kcal;newKcalHigh=t.kcalHigh;delta=0;}
   why = `In the ${evidence ? 7 : 14} days to ${shortDate(end)}, ${why[0].toLowerCase()}${why.slice(1)}`;
-  return { ...base, change, why, newCarbs, newKcal: macroKcal(t.proteinMin, newCarbs, t.fat) };
+  return { ...base, change:delta, why, newCarbs, newKcal,newKcalHigh };
 }
 function smartCardHtml() {
   if (!FitcoFlags.on('smartTargets')) return '';
   const sg = smartSuggestion(); if (!sg) return '';
   return `<section class="card glass smart" data-card="smart" data-title="Check-in suggestion"><h2>Check-in suggestion</h2>
     <p>${esc(sg.why)}</p><p class="muted small">Logged food ${sg.logged}/14 days · phase: ${PHASE_NAME[sg.phase]}</p>
-    ${sg.change ? `<div class="row wrap"><div><span class="muted small" style="display:block">Now</span><b class="big">${fmt(sg.kcal)}</b> kcal · carbs ${fmt(sg.carbs)} g</div><div><span class="muted small" style="display:block">Suggested</span><b class="big">${fmt(sg.newKcal)}</b> kcal · carbs ${fmt(sg.newCarbs)} g</div></div>
-    <div class="row mt"><button class="btn big" data-act="smartApply">Apply</button><button class="btn soft big" data-act="smartSkip">Not now</button></div>`
+    ${sg.change ? `<div class="row wrap"><div><span class="muted small" style="display:block">Now</span><b class="big">${fmt(sg.kcal)}${sg.kcalHigh==null?'':'–'+fmt(sg.kcalHigh)}</b> kcal · carbs ${fmt(sg.carbs)} g</div><div><span class="muted small" style="display:block">Suggested (${sg.change>0?'+':''}${fmt(sg.change)} kcal)</span><b class="big">${fmt(sg.newKcal)}${sg.newKcalHigh==null?'':'–'+fmt(sg.newKcalHigh)}</b> kcal · carbs ${fmt(sg.newCarbs)} g</div></div>
+    <div class="row mt"><button class="btn big" data-act="smartApply" data-suggestion="${esc(JSON.stringify(sg))}">Apply</button><button class="btn soft big" data-act="smartSkip">Not now</button></div>`
     : `<div class="row mt">${sg.weigh ? '<button class="btn big" data-act="goWeighin">Weigh in</button>' : '<button class="btn soft big" data-act="smartSkip">Got it</button>'}</div>`}</section>`;
 }
 function macroKcal(pMin, c, f) { return pMin == null || c == null || f == null ? null : Math.round(pMin * 4 + c * 4 + f * 9); }
 function macroBreakdown(pMin, c, f, saved) {
+  if([pMin,c,f].some(x=>x!=null&&Number.isNaN(FitTargets.targetNumber(x))))return 'Calories cannot be worked out until the invalid number is corrected.';
   const k = macroKcal(pMin, c, f);
   if (k == null) return 'Fill in protein floor, carbs and fat to have calories worked out for you.';
   return `Protein ${fmt(pMin)} g × 4 = ${fmt(pMin * 4)} · Carbs ${fmt(c)} g × 4 = ${fmt(c * 4)} · Fat ${fmt(f)} g × 9 = ${fmt(f * 9)} → <b>${fmt(k)} kcal</b>${saved != null && Math.abs(saved - k) >= 1 ? ` <span style="color:var(--warn)">(saved target is ${fmt(saved)} – tap Save to use ${fmt(k)})</span>` : ' ✓'}`;
 }
+function targetEditorState(phase){
+  const cur=currentPhase(),defaults=targetInputValues(phase),active=cur.phase===phase;
+  const next=upcomingPhases().find(d=>phaseOn(d).phase===phase);
+  return {day:todayStr(),current:[cur.id,cur.phase,cur.startDate],values:active?targetInputValues(phase,cur):defaults,
+    defaults,active,next:next??null,future:next?phaseOn(next):null,fiber:S('fiber_g').trim()};
+}
+function sameTargets(a,b){return FitTargets.targetKeys.every(k=>a[k]===b[k]);}
+function editorRaw(){return Object.fromEntries(FitTargets.targetKeys.map(k=>[k,$('#tg_'+k)?.value.trim()??'']));}
+function editorErrors(errors){
+  for(const k of [...FitTargets.targetKeys,'fiber']){
+    const el=$(k==='fiber'?'#fiberT':'#tg_'+k);
+    if(!el)continue;
+    const id=k==='fiber'?'fiberT':'tg_'+k;
+    let detail=$('#'+id+'Error');
+    if(!detail){detail=document.createElement('small');detail.id=id+'Error';detail.className='small';detail.style.color='var(--warn)';el.after(detail);}
+    detail.textContent=errors[k]||'';el.setAttribute('aria-invalid',errors[k]?'true':'false');el.setAttribute('aria-describedby',detail.id);
+  }
+}
+function editorHasDraft(){
+  const button=$('[data-act=saveTargets]');if(!button?.dataset.targetSnapshot)return false;
+  try{const snapshot=JSON.parse(button.dataset.targetSnapshot),raw=editorRaw();
+    return FitTargets.targetKeys.some(k=>raw[k]!==String(snapshot.values[k]??''))||($('#fiberT')?.value.trim()??snapshot.fiber)!==snapshot.fiber||!!$('#tgFuture')?.checked;
+  }catch(_){return false;}
+}
 function tgRecalc() {
-  const n = (id) => { const el = $('#tg_' + id); if (!el) return null; const v = el.value.trim(); return v === '' ? null : num(v); };
+  const n = id=>FitTargets.targetNumber($('#tg_'+id)?.value);
   const k = macroKcal(n('proteinMin'), n('carbs'), n('fat')), kin = $('#tg_kcal'), br = $('#tg_break'); if (!kin || !br) return;
+  if(['proteinMin','carbs','fat','kcal'].some(id=>Number.isNaN(n(id)))){br.textContent='Calories cannot be worked out until the invalid number is corrected.';return;}
   const saved = num(kin.dataset.saved);
   if (k != null && document.activeElement !== kin) kin.value = k; kin.readOnly = false;
   br.innerHTML = macroBreakdown(n('proteinMin'), n('carbs'), n('fat'), saved);
@@ -2042,23 +2102,24 @@ function tgRecalc() {
 }
 /* Typing calories: keep protein floor and fat, set carbs so the macros add up (kcal = 4P + 4C + 9F). */
 function tgFromKcal() {
-  const n = (id) => { const el = $('#tg_' + id); const v = el ? el.value.trim() : ''; return v === '' ? null : num(v); };
-  const kcal = n('kcal'), p = n('proteinMin'), f = n('fat'), c = $('#tg_carbs'); if (kcal == null || p == null || f == null || !c) return;
-  const carbs = Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4));
+  const n = id=>FitTargets.targetNumber($('#tg_'+id)?.value);
+  const kcal = n('kcal'), p = n('proteinMin'), f = n('fat'), c = $('#tg_carbs');
+  if([kcal,p,f].some(Number.isNaN)){ $('#tg_break').textContent='Calories cannot be worked out until the invalid number is corrected.';return; }
+  if (kcal == null || p == null || f == null || !c) return;
+  const carbs = FitTargets.carbsForCalories(kcal,p,f,MIN_KCAL);
   c.value = carbs; $('#tg_break').innerHTML = macroBreakdown(p, carbs, f, num($('#tg_kcal').dataset.saved)) + (carbs === 0 && kcal < 4 * p + 9 * f ? ' <span style="color:var(--warn)">– that\'s fewer calories than protein and fat alone; lower fat or raise calories.</span>' : '');
 }
 function targetsForm(phase) {
-  const next=upcomingPhases().find(d=>phaseOn(d).phase===phase);
-  const t = settingsTargets(phase); const v = (x) => (x == null ? '' : x);
-  const auto = macroKcal(t.proteinMin, t.carbs, t.fat);
-  return `<div class="grid2"><div><label class="f" id="tg_kcal_l">Calories (type a number and carbs adjust)</label><input class="in" inputmode="numeric" id="tg_kcal" data-saved="${v(t.kcal)}" value="${auto != null ? auto : v(t.kcal)}"></div><div><label class="f">Calories high (range, optional)</label><input class="in" inputmode="numeric" id="tg_kcalHigh" value="${v(t.kcalHigh)}"></div></div>
+  const snapshot=targetEditorState(phase), next=snapshot.next;
+  const t=snapshot.values, v=x=>esc(x??'');
+  return `${snapshot.active&&!sameTargets(t,snapshot.defaults)?'<p class="muted small">Showing your current phase targets. Your saved defaults for this phase differ.</p>':''}<div class="grid2"><div><label class="f" id="tg_kcal_l">Calories (type a number and carbs adjust)</label><input class="in" inputmode="numeric" id="tg_kcal" data-saved="${v(t.kcal)}" value="${v(t.kcal)}"></div><div><label class="f">Calories high (range, optional)</label><input class="in" inputmode="numeric" id="tg_kcalHigh" value="${v(t.kcalHigh)}"></div></div>
   <div class="grid2"><div><label class="f">Protein floor (g)</label><input class="in" inputmode="numeric" id="tg_proteinMin" value="${v(t.proteinMin)}"></div><div><label class="f">Protein top (g)</label><input class="in" inputmode="numeric" id="tg_proteinMax" value="${v(t.proteinMax)}"></div></div>
   <div class="grid2"><div><label class="f">Carbs (g)</label><input class="in" inputmode="numeric" id="tg_carbs" value="${v(t.carbs)}"></div><div><label class="f">Fat (g)</label><input class="in" inputmode="numeric" id="tg_fat" value="${v(t.fat)}"></div></div>
   ${next&&FitcoFlags.on('reminders')?`<label class="toggle-row glass"><input type="checkbox" id="tgFuture" data-date="${esc(next)}"> Also update the saved targets for ${esc(PHASE_NAME[phase])} starting ${longDate(next)}</label>`:''}
   <p class="muted small" id="tg_break">${macroBreakdown(t.proteinMin, t.carbs, t.fat, t.kcal)}</p>
   <div class="grid2"><div><label class="f">Fiber target (g/day, every phase)</label><input class="in" inputmode="numeric" id="fiberT" value="${esc(S('fiber_g'))}"></div></div>
   <p class="muted small">Fiber doesn't change the calorie target; it gets its own bar on the Food tab.</p>
-  <button class="btn big mt" data-act="saveTargets" data-phase="${phase}">Save ${PHASE_NAME[phase]} targets</button>`;
+  <button class="btn big mt" data-act="saveTargets" data-phase="${phase}" data-target-snapshot="${esc(JSON.stringify(snapshot))}">Save ${PHASE_NAME[phase]} targets</button>`;
 }
 function settingsForm() {
   const f = (k, label, mode = 'decimal', full) => `<div${full ? ' class="full"' : ''}><label class="f">${label}</label><input class="in" ${mode === 'date' ? 'type="date"' : `inputmode="${mode}"`} data-setting="${k}" value="${esc(S(k))}"></div>`;
@@ -2868,7 +2929,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap Log food to search your foods, scan a barcode or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
-  whatsNew:{'3.2.8.261227':["Workout Undo and uploads recover more safely after a weak signal or an update.","Uncertain uploads stay pending while recovery checks run.","Theme switching is safe while screens load."],'3.2.7.261227':["Undo and destructive food changes require a verified recovery record before starting.","If local storage cannot safely hold recovery data, the change stays pending instead of risking unrelated history."],'3.2.6.261227':["Uploads with uncertain replies stay pending until their exact rows are checked.","Old uncertain workout uploads have a review and recovery option.","Setup will not create a second Sheet while a prior create is unresolved."],'3.2.5.261227':["A failed old upload cannot delete a newer entry when retried.","Safer sign-out and sign-in recovery.","Optional external wording help is paused for privacy; supported Coach questions still work locally."],'3.2.4.261225':['A fresh welcome matches the day, time and your training; your own greetings stay yours.','Optional holiday greetings and birthday month/day are under Appearance.'],'3.2.3.261225':['The workout welcome now stays readable for 2.5 seconds.','Privacy page last updated December 25, 2026.'],'3.2.2.261224':['Gym Floor has been retired. If you had it selected, Moonlit Pacific appears instead. Other backgrounds and your saved records are unchanged.'],'3.2.1.261224':['Five workout messages, Gym Floor, Coaches Nudge and Smart Drift are available by default. Reminder opt-in stays the same.','People & features stays open when a setting changes. The logo is no longer a duplicate menu, the gym scene moves more visibly, and successful Google sign-ins clear old sign-in errors.'],'3.2.0.20261224':['Ask the Coach now answers questions about your training, food and weight. Your coach can turn it on for you.','When you come back to the app, it tells you if an update is ready.'],'3.1.0.20261224':['Five new features are ready: Ask the Coach, your own reminders, Smart Drift, five workout messages and a gym background.','Your coach can turn them on for you.'],'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'3.2.9.261227':['Targets use your current phase. An unchanged Save keeps your numbers.','Invalid target entries are refused without changing your records.','Smart Targets shows the actual rounded calorie change and moves your calorie range with it.'],'3.2.8.261227':["Workout Undo and uploads recover more safely after a weak signal or an update.","Uncertain uploads stay pending while recovery checks run.","Theme switching is safe while screens load."],'3.2.7.261227':["Undo and destructive food changes require a verified recovery record before starting.","If local storage cannot safely hold recovery data, the change stays pending instead of risking unrelated history."],'3.2.6.261227':["Uploads with uncertain replies stay pending until their exact rows are checked.","Old uncertain workout uploads have a review and recovery option.","Setup will not create a second Sheet while a prior create is unresolved."],'3.2.5.261227':["A failed old upload cannot delete a newer entry when retried.","Safer sign-out and sign-in recovery.","Optional external wording help is paused for privacy; supported Coach questions still work locally."],'3.2.4.261225':['A fresh welcome matches the day, time and your training; your own greetings stay yours.','Optional holiday greetings and birthday month/day are under Appearance.'],'3.2.3.261225':['The workout welcome now stays readable for 2.5 seconds.','Privacy page last updated December 25, 2026.'],'3.2.2.261224':['Gym Floor has been retired. If you had it selected, Moonlit Pacific appears instead. Other backgrounds and your saved records are unchanged.'],'3.2.1.261224':['Five workout messages, Gym Floor, Coaches Nudge and Smart Drift are available by default. Reminder opt-in stays the same.','People & features stays open when a setting changes. The logo is no longer a duplicate menu, the gym scene moves more visibly, and successful Google sign-ins clear old sign-in errors.'],'3.2.0.20261224':['Ask the Coach now answers questions about your training, food and weight. Your coach can turn it on for you.','When you come back to the app, it tells you if an update is ready.'],'3.1.0.20261224':['Five new features are ready: Ask the Coach, your own reminders, Smart Drift, five workout messages and a gym background.','Your coach can turn them on for you.'],'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -2919,7 +2980,16 @@ const ACT = {
   testLabel: () => fetch('qa-label.jpg').then((r) => r.blob()).then((b) => aiTest('label', b)).catch((e) => { const o = $('#aiTestOut'); if (o) o.textContent = 'Couldn\'t load the sample: ' + e.message; }),
   shareCoach: () => { tapAuth(); const m = $('#coachMsg'); if (m) m.textContent = 'Sharing…'; FitcoFlags.shareWithCoach(FA.token(), SHEET_ID()).then((r) => { if (r === 'ok' || r === 'self') { toast('Shared with your coach ✓', 'ok'); render(); } else if (m) m.textContent = r === 'noaccess' ? FitcoFlags.shareHelp : 'Couldn\'t share right now. Sign in, then try again.'; }); },
   runChecks: () => FitcoQA.run('Food and progress', APP_VERSION),
-  smartApply: () => { const sg = smartSuggestion(); if (!sg || !sg.change) return; tapAuth(); run('Updating targets…', () => { const r = CT.updatetargets(sg.phase, { carbs: sg.newCarbs, kcal: sg.newKcal }); CT.updatesettings({ smart_done: sg.checkin }); return { status: 'ok', message: `Targets updated: ${fmt(sg.newKcal)} kcal, carbs ${fmt(sg.newCarbs)} g ✓` }; }); },
+  smartApply: (el) => {
+    const sg=smartSuggestion(), shown=el?.dataset.suggestion;
+    if(!FitcoFlags.on('smartTargets')||!sg?.change||shown!==JSON.stringify(sg)){render();showBanner('Your targets or check-in changed. Review the refreshed suggestion.',null,true);return;}
+    tapAuth();run('Updating targets…',()=>{
+      if(!FitcoFlags.on('smartTargets')||shown!==JSON.stringify(smartSuggestion()))throw Error('Your targets or check-in changed. Review the refreshed suggestion.');
+      CT.updatetargets(sg.phase,{carbs:sg.newCarbs,kcal:sg.newKcal,kcalHigh:sg.newKcalHigh},{updateDefaults:sg.updateDefaults});
+      CT.updatesettings({smart_done:sg.checkin});
+      return {status:'ok',message:`Targets updated: ${fmt(sg.newKcal)} kcal, carbs ${fmt(sg.newCarbs)} g ✓`};
+    },null,{verifyWrites:true});
+  },
   smartSkip: () => { const sg = smartSuggestion(); if (!sg) return; CT.updatesettings({ smart_done: sg.checkin }); render(); setTimeout(() => syncNow('settings'), 30); },
   resetCards: async () => { if (!(await confirmBox('Reset card layout?', 'Put the Progress cards back in their original order, with every card showing?', 'Reset'))) return; FitcoCards.reset('ct-progress'); toast('Card layout reset ✓', 'ok'); },
   goPhotos: () => { UI.tab = 'cut'; render(); const s = $('#photos'); if (s) s.scrollIntoView({ block: 'start' }); },
@@ -2980,22 +3050,44 @@ const ACT = {
       showBanner(`Set and save your ${PHASE_NAME[p]} targets first, then switch.`, null, true); return;
     }
     if (await confirmBox('Switch phase?', `Switch to ${PHASE_NAME[p]} from ${longDate(d)}? Targets change; history is kept.`, 'Switch', false)) run('Switching…', () => CT.switchphase(p, d),refreshReminders); },
-  saveTargets: async (el) => { tapAuth(); const g = (id) => { const v = $('#tg_' + id).value.trim(); return v === '' ? null : num(v); }; const t = { kcal: g('kcal'), kcalHigh: g('kcalHigh'), proteinMin: g('proteinMin'), proteinMax: g('proteinMax'), carbs: g('carbs'), fat: g('fat') };
-    const auto = macroKcal(t.proteinMin, t.carbs, t.fat); if (auto != null) t.kcal = auto;
-    const low = kcalBlocked(t.kcal, t.kcalHigh); if (low) { showBanner(low, null, true); return; }
-    if (await lowKcal(t.kcal)) return;
-    if (FitcoFlags.isAdmin() && t.proteinMin != null && t.proteinMin < 170 && el.dataset.phase === 'cut') { showBanner('The cut protein floor is 170 g – never lower.', null, true); return; }
-    const fb = ($('#fiberT') || {}).value; if (fb != null && fb.trim() !== S('fiber_g')) { const n = num(fb); if (fb.trim() !== '' && !(n >= 0 && n <= 150)) { showBanner('Fiber target should be between 0 and 150 g.', null, true); return; } CT.updatesettings({ fiber_g: fb.trim() }); }
-    run('Saving…', () => {
-      const future=$('#tgFuture');
-      if(future?.checked){
+  saveTargets: async (el) => {
+    const phase=el.dataset.phase, shown=el.dataset.targetSnapshot;
+    const raw=editorRaw(), fib=($('#fiberT')||{}).value, future=$('#tgFuture'), updateFuture=!!future?.checked;
+    let snapshot;try{snapshot=JSON.parse(shown);}catch(_){return showBanner('Reopen Targets and review your values.',null,true);}
+    const stale=()=>shown!==JSON.stringify(targetEditorState(phase));
+    const refuseStale=()=>showBanner('Your phase or targets changed. Current values: '+FitTargets.targetKeys.map(k=>targetEditorState(phase).values[k]??'–').join(' / ')+'. Reopen Targets to review. Your typed values have been kept.',()=>render(),true);
+    if(stale())return refuseStale();
+    const rawChanged=FitTargets.targetKeys.some(k=>raw[k]!==String(snapshot.values[k]??''));
+    const fiberChanged=fib!=null&&fib.trim()!==snapshot.fiber;
+    if(!rawChanged&&!fiberChanged&&!updateFuture){toast('No changes to save','ok');return;}
+    const checked=FitTargets.validateTargets({...raw,...(fiberChanged?{fiber:fib}:{})},{min:MIN_KCAL});
+    const {fiber,...t}=checked.values, errors=checked.errors;
+    if(!Object.keys(errors).length){
+      const auto=macroKcal(t.proteinMin,t.carbs,t.fat);
+      if(auto!=null)t.kcal=auto;
+      Object.assign(errors,FitTargets.validateTargets(t,{min:MIN_KCAL}).errors);
+      if(FitcoFlags.isAdmin()&&t.proteinMin!=null&&t.proteinMin<170&&phase==='cut')errors.proteinMin='The cut protein floor is 170 g – never lower.';
+    }
+    editorErrors(errors);
+    if(Object.keys(errors).length){
+      const first=Object.keys(errors)[0];$(first==='fiber'?'#fiberT':'#tg_'+first)?.focus();
+      showBanner(Object.values(errors).join(' '),null,true);return;
+    }
+    if(await lowKcal(t.kcal))return;
+    if(stale())return refuseStale();
+    tapAuth();run('Saving…',()=>{
+      if(stale())throw Error('Your phase or targets changed. Reopen Targets and review it again.');
+      if(updateFuture){
         const date=future.dataset.date,row=phaseOn(date);
-        if(date<=todayStr()||row.startDate!==date||row.phase!==el.dataset.phase)throw Error('Your phase changed. Reopen Targets and review it again.');
-        const values={...row};for(const [k,v] of Object.entries(t))values[k]=v??'';
+        if(date<=todayStr()||row.startDate!==date||row.phase!==phase)throw Error('Your phase changed. Reopen Targets and review it again.');
+        const values={...row};for(const [k,v]of Object.entries(t))values[k]=v??'';
         putRec('Phases',values);
       }
-      return CT.updatetargets(el.dataset.phase,t);
-    }); },
+      if(fiberChanged)CT.updatesettings({fiber_g:fiber??''});
+      if(rawChanged||updateFuture)return CT.updatetargets(phase,t);
+      return {status:'ok',message:'Targets saved ✓'};
+    },null,{verifyWrites:true});
+  },
   saveSettings: () => { tapAuth(); const o = {}; for (const i of $$('[data-setting]')) if (i.value !== S(i.dataset.setting)) o[i.dataset.setting] = i.value; if (!Object.keys(o).length) { toast('No changes to save', 'ok'); return; } run('Saving…', () => CT.updatesettings(o)); },
   tdToggle: (el) => { tapAuth(); const set = new Set(trainingDays()); const d = Number(el.dataset.dow); set.has(d) ? set.delete(d) : set.add(d); run('Saving…', () => CT.updatesettings({ training_days: [...set].join(',')||'none' }),refreshReminders); },
   mdRemove: (el) => { tapAuth(); run('Saving…', () => CT.updatesettings({ maintenance_days: maintenanceDays().filter((d) => d !== el.dataset.date).join(',') })); },
@@ -3026,7 +3118,7 @@ document.addEventListener('change', (e) => { if (e.target.dataset && e.target.da
   const rs = e.target.closest('[data-remset]'); if (rs) { const v = rs.value.trim(); if (!v) return; tapAuth(); saveRem({ [rs.dataset.remset]: v }); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').classList.contains('hidden')) { setMenu(false); $('#menu').focus(); } });
 document.addEventListener('input', (e) => { const el = e.target; clearLocalError(); if (el.id === 'tg_kcal') tgFromKcal(); else if (el.id && el.id.startsWith('tg_')) tgRecalc(); if (el.dataset && el.dataset.draft) { DRAFTS[el.dataset.draft] = el.value; writeLS(LS_DRAFT, DRAFTS); } });
-document.addEventListener('focusout', () => setTimeout(() => { if (UI.pendingRender && !inputBusy() && !SHEETSTACK.length) render(); }, 50));
+document.addEventListener('focusout', () => setTimeout(() => { if (UI.pendingRender && !inputBusy() && !editorHasDraft() && !SHEETSTACK.length) render(); }, 50));
 /* 1.6.1: swipe the Food screen left for the next day, right for the day before. The arrows stay.
    Only clear sideways swipes count; not inside inputs, sheets or anything that scrolls sideways. */
 (() => { let x0 = null, y0 = 0, t0 = 0;

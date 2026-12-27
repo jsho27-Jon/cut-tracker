@@ -35,7 +35,7 @@ window.TrackerStore = (() => {
     if(DB.older && cut===DB.cut && !stale && packed===old.length) return {tables, older:DB.older, cut};
     return {tables, older:DB.older==='a'?'b':'a', cut, count:old.length, raw:JSON.stringify(FitOlder.packFoods(old))};
   }
-  let level=0, dirty=false, stopped=false, lastCheck=Date.now(), cleanup=[];
+  let level=0, dirty=false, stopped=false, lastCheck=Date.now(), cleanup=[], verifyBatch=false;
   function restore(){
     const raw=localStorage.getItem(key);
     if (!raw) return;
@@ -51,8 +51,10 @@ window.TrackerStore = (() => {
     QUEUE=loadJSON(LS_Q)||[];
     META=loadJSON(LS_META)||{lastSync:null,synced:{},consented:false,lastError:null};
   }
-  function save(){
+  function save(verifyWrites=false){
     if(level){dirty=true;return;}
+    // Target transactions request readback so a silently dropped storage write cannot be called saved.
+    const write=(k,v)=>{localStorage.setItem(k,v);if(verifyWrites&&localStorage.getItem(k)!==v)throw Error("Local storage did not retain the change.");};
     if(stopped) throw new Error('Close the other window with this app, then reopen before making changes.');
     try {
       const old=JSON.parse(localStorage.getItem(LS_DB)||'{}');
@@ -61,12 +63,12 @@ window.TrackerStore = (() => {
       }
       const id=uid('commit'), next=layout();
       if(next.raw!=null && next.raw===localStorage.getItem(slot(DB.older))) { next.older=DB.older; next.raw=null; }
-      if(next.raw!=null) localStorage.setItem(slot(next.older),next.raw);
-      localStorage.setItem(key,JSON.stringify({id,[LS_Q]:localStorage.getItem(LS_Q),[LS_META]:localStorage.getItem(LS_META)}));
-      localStorage.setItem(LS_Q,JSON.stringify(QUEUE,(k,v)=>k==='inFlight'?undefined:v));
-      localStorage.setItem(LS_META,JSON.stringify(META));
+      if(next.raw!=null) write(slot(next.older),next.raw);
+      write(key,JSON.stringify({id,[LS_Q]:localStorage.getItem(LS_Q),[LS_META]:localStorage.getItem(LS_META)}));
+      write(LS_Q,JSON.stringify(QUEUE,(k,v)=>k==='inFlight'?undefined:v));
+      write(LS_META,JSON.stringify(META));
       const {tables,older,cut}=next, {older:_,cut:__,lost:___,packedAt:____,...rest}=DB;
-      localStorage.setItem(LS_DB,JSON.stringify({...rest,tables,...(older?{older,cut,packedAt:id}:{}),commit:id}));
+      write(LS_DB,JSON.stringify({...rest,tables,...(older?{older,cut,packedAt:id}:{}),commit:id}));
       DB.commit=id;
       localStorage.removeItem(key);
       if(older){DB.older=older;DB.cut=cut;if(next.count!=null)packed=next.count}else{delete DB.older;delete DB.cut;packed=null}
@@ -77,14 +79,14 @@ window.TrackerStore = (() => {
       showBanner(msg,null); throw new Error(msg);
     }
   }
-  function batch(fn){
-    if(level) return fn();
-    level++; dirty=false; cleanup=[];
+  function batch(fn,{verifyWrites=false}={}){
+    if(level){verifyBatch ||= verifyWrites;return fn();}
+    level++; dirty=false; cleanup=[];verifyBatch=verifyWrites;
     let result;
     try { result=fn(); }
     catch(e){ if(dirty) resetMemory(); throw e; }
     finally { level--; }
-    if(dirty) save();
+    if(dirty) save(verifyBatch);
     const jobs=cleanup;cleanup=[];jobs.forEach(f=>f());
     return result;
   }

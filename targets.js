@@ -13,6 +13,36 @@ window.FitTargets = (() => {
   const lbsAt = (bmi,inches) => bmi*inches*inches/703;
   const num = v => {const n = Number(String(v ?? '').replace(',','.'));return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null};
   const sum = (p,c,f) => Math.round(4*p+4*c+9*f);
+  // Strict only at target entry boundaries. Old records are not rewritten.
+  const targetKeys=['kcal','kcalHigh','proteinMin','proteinMax','carbs','fat'];
+  const targetLabels={kcal:'Calories',kcalHigh:'Calories high',proteinMin:'Protein floor',proteinMax:'Protein top',carbs:'Carbs',fat:'Fat',fiber:'Fiber'};
+  function targetNumber(v){
+    if(v==null||String(v).trim()==='')return null;
+    if(typeof v!=='string'&&typeof v!=='number')return NaN;
+    const raw=String(v).trim();
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw))return NaN;
+    const n=Number(raw.replace(/,/g,''));return Number.isFinite(n)?n:NaN;
+  }
+  function validateTargets(raw,limits={}){
+    const min=limits.min||1200, values={},errors={};
+    const bounds={kcal:8000,kcalHigh:8000,proteinMin:400,proteinMax:400,carbs:2000,fat:300,fiber:150};
+    for(const k of Object.keys(bounds)){
+      if(!Object.hasOwn(raw,k))continue;
+      const n=targetNumber(raw[k]);values[k]=n;
+      if(Number.isNaN(n))errors[k]=targetLabels[k]+': enter a valid non-negative number.';
+      else if(n!=null&&n>bounds[k])errors[k]=targetLabels[k]+': must be no more than '+bounds[k]+'.';
+      else if((k==='kcal'||k==='kcalHigh')&&n!=null&&n<min)errors[k]='The lowest target you can save is '+min.toLocaleString('en-US')+' kcal a day. If you think you need less, talk with a doctor or dietitian.';
+    }
+    for(const [lo,hi] of [['kcal','kcalHigh'],['proteinMin','proteinMax']]){
+      if(values[lo]!=null&&values[hi]!=null&&values[hi]<values[lo])errors[hi]=targetLabels[hi]+' cannot be lower than '+targetLabels[lo].toLowerCase()+'.';
+    }
+    return {values,errors};
+  }
+  function carbsForCalories(kcal,protein,fat,min=1200){
+    let carbs=Math.max(0,Math.round((kcal-4*protein-9*fat)/4));
+    if(kcal>=min&&sum(protein,carbs,fat)<min)carbs=Math.max(carbs,Math.ceil((min-4*protein-9*fat)/4));
+    return carbs;
+  }
 
   function read(o) {
     const feet = num(o.feet), inches = num(o.inches) ?? 0;
@@ -59,13 +89,14 @@ window.FitTargets = (() => {
   }
   /* What is wrong with numbers someone typed. '' means fine. low: allowed, but ask first. */
   function review(raw,limits = {}) {
-    const min = limits.min || 1200, warn = limits.warn || 1500, kcal = num(raw.kcal), protein = num(raw.protein), fat = num(raw.fat);
+    const min = limits.min || 1200, warn = limits.warn || 1500, kcal = targetNumber(raw.kcal), protein = targetNumber(raw.protein), fat = targetNumber(raw.fat);
     if (!(kcal > 0) || !(protein > 0) || !(fat > 0)) return {error:'Enter calories, protein and fat.'};
     if (kcal < min) return {error:`The lowest target you can save is ${min.toLocaleString('en-US')} calories a day. If you think you need less, talk with a doctor or dietitian.`};
     if (kcal > 8000 || protein > 400 || fat > 300) return {error:'Check the numbers. One of them looks too high.'};
     if (4*protein+9*fat > kcal) return {error:'Protein and fat already add up to more than your calories. Raise calories, or lower one of them.'};
-    const carbs = Math.round((kcal-4*protein-9*fat)/4);
-    return {error:'', low:kcal < warn, kcal:sum(protein,carbs,fat), protein, fat, carbs};
+    const carbs = carbsForCalories(kcal,protein,fat,min), total=sum(protein,carbs,fat);
+    if(total>8000)return {error:'Check the numbers. One of them looks too high.'};
+    return {error:'', low:Math.round(total/5)*5 < warn, kcal:total, protein, fat, carbs};
   }
-  return {ACTIVITY, check, suggest, review, sum};
+  return {ACTIVITY, check, suggest, review, sum, targetKeys, targetNumber, validateTargets, carbsForCalories};
 })();

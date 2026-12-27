@@ -63,8 +63,9 @@ window.TrackerSetupFlow=(()=>{
     }
     CT.updatesettings(values);
     if(module('nutrition')){
-      const carbs=Math.max(0,Math.round((o.kcal-4*o.protein-9*o.fat)/4));
-      CT.updatetargets(o.phase,{kcal:macroKcal(o.protein,carbs,o.fat),proteinMin:o.protein,proteinMax:o.protein+10,carbs,fat:o.fat});
+      const reviewed=FitTargets.review({kcal:o.kcal,protein:o.protein,fat:o.fat},{min:MIN_KCAL,warn:WARN_KCAL});
+      if(reviewed.error)throw Error(reviewed.error);
+      CT.updatetargets(o.phase,{kcal:reviewed.kcal,proteinMin:reviewed.protein,proteinMax:Math.min(400,reviewed.protein+10),carbs:reviewed.carbs,fat:reviewed.fat});
     }
     if(module('weight')) CT.upsertdaily(t,{weight:String(o.weight)});
   }

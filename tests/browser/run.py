@@ -398,9 +398,9 @@ def _(b):
 @test('NUT-02 no suggestion goes below the calorie minimum','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Eater(b,f);p.fsetup(kcal=1550,protein=110,fat=45)
-    go=lambda carbs:p.fj("""(()=>{const t=todayStr();CT.updatesettings({photo_anchor_date:t});CT.updatetargets('cut',{carbs:%d});for(let i=0;i<30;i++){const d=addDays(t,-i);CT.upsertdaily(d,{weight:150});if(!entriesFor(d).length)for(const meal of ['breakfast','lunch'])CT.addentry({day:d,meal,grams:100,food:{id:'f',name:'x',p100:50,c100:80,f100:20}})}
-      for(const r of Object.values(T('Phases')))delete T('Phases')[r.id];putRec('Phases',{id:'p0',startDate:addDays(t,-40),phase:'cut'});const s=smartSuggestion();return s&&[s.change,s.newKcal??null,s.why]})()"""%carbs)
-    low=go(170);assert low and low[0]==0 and 'below 1,500' in low[2],low;ok=go(300);assert ok[0]==-150 and ok[1]>=1500,ok
+    go=lambda carbs:p.fj("""(()=>{const t=todayStr();CT.updatesettings({photo_anchor_date:t});CT.updatetargets('cut',{carbs:%d,kcal:845+4*%d});for(let i=0;i<30;i++){const d=addDays(t,-i);CT.upsertdaily(d,{weight:150});if(!entriesFor(d).length)for(const meal of ['breakfast','lunch'])CT.addentry({day:d,meal,grams:100,food:{id:'f',name:'x',p100:50,c100:80,f100:20}})}
+      for(const r of Object.values(T('Phases')))delete T('Phases')[r.id];putRec('Phases',{id:'p0',startDate:addDays(t,-40),phase:'cut'});const s=smartSuggestion();return s&&[s.change,s.newKcal??null,s.why]})()"""%(carbs,carbs))
+    low=go(170);assert low and low[0]==0 and 'below 1,500' in low[2],low;ok=go(300);assert ok[0]==-140 and ok[1]==1905,ok
 
 @test('NUT-02 targets under 1,500 warn first, and targets under 1,200 cannot be saved','fail','pass')
 def _(b):
@@ -1441,6 +1441,86 @@ def _(b):
     g.evaluate("""()=>{localStorage['cpb-sessions']=JSON.stringify(JSON.parse(localStorage['cpb-sessions']).slice(1));dispatchEvent(new Event('fit-workout-changed'))}""")
     p.wait(100);assert not last().startswith(('new_pr','workout_completed')),last()
     eq(p.err,[],'page errors')
+
+def r1_target_fixture(b):
+    f,p,g=daily(b,flags={'combined':True,'nutrition':True,'weight':True,'photos':True,'workouts':True,'smartTargets':True},w=390,h=844)
+    p.openfood()
+    p.c.set_offline(True)
+    p.fj("""TrackerStore.batch(()=>{CT.updatetargets('cut',{kcal:1980,kcalHigh:null,proteinMin:140,proteinMax:null,carbs:220,fat:60});CT.updatesettings({fiber_g:'30'});
+        const r=currentPhase();putRec('Phases',{...r,kcal:2400,kcalHigh:'',proteinMin:170,proteinMax:'',carbs:250,fat:80});})""")
+    p.fj("UI.tab='diet';UI.tgPhase='cut';render()")
+    return p,food(g)
+@test('R1-M4 active form Save no-op, changed Save and no history rewrite','fail','pass')
+def _(b):
+    p,frame=r1_target_fixture(b)
+    eq(frame.locator('#tg_kcal').input_value(),'2400')
+    before=p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])")
+    frame.locator('[data-act=saveTargets]').click()
+    eq(p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])"),before,'unchanged Save has no write')
+    frame.locator('#tg_fat').fill('65')
+    frame.locator('[data-act=saveTargets]').click()
+    eq(p.fj("[targetsFor(todayStr()).kcal,settingsTargets('cut').kcal,targetsFor(todayStr()).proteinMin]"),[2265,2265,170])
+    eq(p.err,[],'page errors')
+@test('R1-M6 malformed target and a stale Save preserve inputs and rows','fail','pass')
+def _(b):
+    p,frame=r1_target_fixture(b)
+    before=p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])")
+    for bad in ['6O','62,5','abc','-10','1e9']:
+        frame.locator('#tg_fat').fill(bad);frame.locator('[data-act=saveTargets]').click()
+        eq(frame.locator('#tg_fat').input_value(),bad)
+        eq(frame.locator('#tg_fat').get_attribute('aria-invalid'),'true')
+        eq(p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])"),before)
+    frame.locator('#tg_fat').fill('65')
+    p.fj("TrackerStore.batch(()=>putRec('Phases',{...currentPhase(),kcal:2440,carbs:260}))")
+    changed=p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])")
+    frame.locator('[data-act=saveTargets]').click()
+    eq(frame.locator('#tg_fat').input_value(),'65')
+    eq(p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])"),changed)
+    eq(p.err,[],'page errors')
+@test('R1-DS7 typing the exact 1200 floor raises carbs to 189','fail','pass')
+def _(b):
+    p,frame=r1_target_fixture(b)
+    frame.locator('#tg_proteinMin').fill('60')
+    frame.locator('#tg_fat').fill('23')
+    frame.locator('#tg_kcal').fill('1200')
+    eq(frame.locator('#tg_carbs').input_value(),'189')
+    frame.locator('[data-act=saveTargets]').click()
+    p.wait(400)
+    eq(p.fj("[targetsFor(todayStr()).kcal,targetsFor(todayStr()).carbs]"),[1203,189])
+    eq(p.err,[],'page errors')
+
+
+@test('R1-AT lost DB commit preserves fiber, phase and queued uploads','fail','pass')
+def _(b):
+    p,frame=r1_target_fixture(b)
+    before=p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])")
+    frame.locator('#tg_carbs').fill('260')
+    frame.locator('#fiberT').fill('40')
+    p.fj("(()=>{const original=Storage.prototype.setItem;window.__r1Restore=()=>Storage.prototype.setItem=original;let drop=true;Storage.prototype.setItem=function(k,v){if(k===LS_DB&&drop){drop=false;return;}return original.call(this,k,v)}})()")
+    try:
+        frame.locator('[data-act=saveTargets]').click()
+        assert 'Could not save' in frame.locator('#banner').inner_text()
+        eq(p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])"),before)
+    finally:
+        p.fj("window.__r1Restore()")
+    p.fj("(()=>{TrackerStore.restore();DB=TrackerStore.open();QUEUE=loadJSON(LS_Q)||[];META=loadJSON(LS_META)||{};})()")
+    eq(p.fj("JSON.stringify([T('Settings'),T('Phases'),QUEUE])"),before,'reopened journal')
+    eq(p.err,[],'page errors')
+
+
+@test('R1-M3 actual range shifts both ends and the card shows the rounded change','fail','pass')
+def _(b):
+    p,frame=r1_target_fixture(b)
+    p.fj("""TrackerStore.batch(()=>{const t=todayStr();CT.updatesettings({photo_anchor_date:t,smart_done:'',stall_slow_lb_wk:0.5,stall_fast_lb_wk:1.5,maintenance_days:''});CT.updatetargets('cut',{kcal:2000,kcalHigh:2100,proteinMin:160,proteinMax:null,carbs:205,fat:60});putRec('Phases',{...currentPhase(),startDate:addDays(t,-40)});
+      for(let i=0;i<30;i++){const d=addDays(t,-i);CT.upsertdaily(d,{weight:150});if(!entriesFor(d).length)for(const meal of ['breakfast','lunch'])CT.addentry({day:d,meal,grams:100,food:{id:'r1-fixture',name:'Synthetic meal',p100:50,c100:80,f100:20}})}
+    })""")
+    p.fj("UI.tab='cut';render()")
+    card=frame.locator('[data-card=smart]')
+    assert '1,860–1,960' in card.inner_text() and '-140 kcal' in card.inner_text(),card.inner_text()
+    card.locator('[data-act=smartApply]').click()
+    eq(p.fj("[targetsFor(todayStr()).kcal,targetsFor(todayStr()).kcalHigh,settingsTargets('cut').kcalHigh]"),[1860,1960,1960])
+    eq(p.err,[],'page errors')
+
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
