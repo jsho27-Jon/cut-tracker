@@ -32,8 +32,8 @@ export default {
     try {
       if (req.method === 'OPTIONS') return cors(env, req, new Response(null, { status: 204 }));
       if (url.pathname === '/health') return cors(env, req, setUp(env) ? new Response('ok') : new Response('not set up', { status: 503 }));
-      if (url.pathname === '/login' && req.method === 'GET') return login(req, env, url);
-      if (url.pathname === '/callback' && req.method === 'GET') return callback(req, env, url);
+      if (url.pathname === '/login' && req.method === 'GET') return await login(req, env, url);
+      if (url.pathname === '/callback' && req.method === 'GET') return await callback(req, env, url);
       if (url.pathname === '/exchange' && req.method === 'POST') return cors(env, req, await exchange(req, env));
       if (url.pathname === '/token' && req.method === 'POST') return cors(env, req, await token(req, env));
       if (url.pathname === '/logout' && req.method === 'POST') return cors(env, req, await logout(req, env));
@@ -75,11 +75,13 @@ async function callback(req, env, url) {
   const gErr = url.searchParams.get('error');
   if (gErr) return back({ fitco_auth_error: gErr });
 
-  const r = await fetch(GOOGLE_TOKEN, {
+  const ask = () => fetch(GOOGLE_TOKEN, {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ code: url.searchParams.get('code') || '', client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: url.origin + '/callback', grant_type: 'authorization_code' })
   });
-  const t = await r.json();
+  let r, t;
+  try { r = await ask(); t = await r.json(); }                    // no answer, or not Google's usual answer: back to the app, never a dead end
+  catch (e) { return back({ fitco_auth_error: 'google_unreachable' }); }
   if (!r.ok || !t.refresh_token) return back({ fitco_auth_error: t.error || 'no_refresh_token' });
 
   const code = b64url(crypto.getRandomValues(new Uint8Array(32)));
