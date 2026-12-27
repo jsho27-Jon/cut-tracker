@@ -12,20 +12,21 @@ const code=cut('function persist()','/* ---------- 4. Google')+
 const clone=x=>JSON.parse(JSON.stringify(x)),D='2030-01-01',OTHER='2030-01-02',C=['date','weight','waist','bodyFat','updatedAt'];
 const cols={Daily:C,FoodEntries:['id','day','name']};
 class Sheet {
-  constructor(){this.rows={Daily:[C.slice(),[D,'160'],[OTHER,'170']],FoodEntries:[cols.FoodEntries.slice()]};this.failDelete=null;this.failWrites=false;this.hold=null;this.writeLog=[]}
+  constructor(){this.rows={Daily:[C.slice(),[D,'160'],[OTHER,'170']],FoodEntries:[cols.FoodEntries.slice()]};this.failDelete=null;this.failWrites=false;this.hold=null;this.writeLog=[];this.requests=[];this.rejectRow=null;this.afterWrite=null}
   range(a){const x=/([^!]+)!([A-Z])(\d+)(?::([A-Z])(\d*))?$/.exec(a);assert.ok(x,a);const c=v=>v.charCodeAt(0)-65;return {tab:x[1],start:+x[3]-1,end:x[4]?(x[5]?+x[5]:Infinity):+x[3],c0:c(x[2]),c1:c(x[4]||x[2])}}
   get(a){let {tab,start,end,c0,c1}=this.range(a),v=this.rows[tab].slice(start,end===Infinity?undefined:end).map(r=>r.slice(c0,c1+1));while(v.length&&!v.at(-1).some(Boolean))v.pop();return v}
   put(a,values){let {tab,start,c0}=this.range(a);for(const [i,v] of values.entries()){const rows=this.rows[tab],n=start+i;while(rows.length<=n)rows.push([]);v.forEach((x,j)=>{if(x!=null)rows[n][c0+j]=x});this.writeLog.push([tab,...v])}}
   data(tab){return this.rows[tab].slice(1).filter(r=>r[0])}
   async request(url,opts={}){
-    const u=decodeURIComponent(url),body=opts.body&&JSON.parse(opts.body);
-    if(u.includes(':append')){let {tab}=this.range(u.split('/values/')[1].split(':append')[0]);if(this.failWrites)throw Object.assign(Error('fixture network failure'),{kind:'network'});this.rows[tab].push(...clone(body.values));for(const row of body.values)this.writeLog.push([tab,...row]);return {}}
+    const u=decodeURIComponent(url),body=opts.body&&JSON.parse(opts.body);this.requests.push({u,method:opts.method||'GET'});
+    if(u.includes(':append')){let {tab}=this.range(u.split('/values/')[1].split(':append')[0]);if(this.failWrites)throw Object.assign(Error('fixture network failure'),{kind:'network'});if(this.rejectRow&&body.values.some(this.rejectRow))throw Object.assign(Error('fixture rejects one record'),{kind:'client',status:400});this.rows[tab].push(...clone(body.values));for(const row of body.values)this.writeLog.push([tab,...row]);this.afterWrite?.();return {}}
     if(u.includes('values:batchUpdate')){
       const deleting=body.data.some(x=>x.values.some(r=>!r[0]&&r.includes('(removed)')));
       if(deleting&&this.hold){const h=this.hold;this.hold=null;h.started();await h.wait;if(h.error)throw h.error}
       if(deleting&&this.failDelete)throw this.failDelete;
       if(this.failWrites)throw Object.assign(Error('fixture network failure'),{kind:'network'});
-      for(const d of body.data)this.put(d.range,d.values);return {}
+      if(this.rejectRow&&body.data.some(d=>d.values.some(this.rejectRow)))throw Object.assign(Error('fixture rejects one record'),{kind:'client',status:400});
+      for(const d of body.data)this.put(d.range,d.values);this.afterWrite?.();return {}
     }
     if(u.includes(':batchGet'))return {valueRanges:u.split('ranges=').slice(1).map(x=>({values:this.get(x.replace(/&$/,''))}))};
     return {values:this.get(u.split('/values/')[1])};
@@ -101,4 +102,27 @@ test('manual retry UI does not call pending network work uploaded',async()=>{
  assert.ok(p.read('q').length);assert.ok(!toasts.some(([text])=>text==='Uploaded ✓'));assert.equal(toasts.at(-1)[1],'warn');
  s.failWrites=false;p.run('ACT.retryFailed()');await new Promise(setImmediate);
  assert.equal(toasts.at(-1)[0],'Uploaded ✓');final(p,s,165);
+});
+test('SYNC-04 rejected batch isolates actual bad member; healthy date syncs and corrected entry retries automatically',async()=>{
+ const s=new Sheet(),p=start(s);p.save(165);p.run(`CT.upsertdaily('${OTHER}',{weight:171})`);
+ s.rejectRow=r=>r[0]===OTHER&&Number(r[1])===171;
+ assert.equal(await p.sync(true),false,'bad row still awaiting upload');const pending=p.read('q');
+ assert.equal(Number(s.data('Daily').find(r=>r[0]===D)[1]),165,'healthy row uploaded alone');
+ assert.equal(Number(s.data('Daily').find(r=>r[0]===OTHER)[1]),170);assert.equal(pending.length,1);assert.equal(pending[0].key,OTHER);assert.equal(pending[0].failed,true);assert.equal(pending[0].tries,4);
+ const resumed=start(s,p.store,{prefix:'reload'});resumed.run(`CT.upsertdaily('${OTHER}',{weight:172})`);
+ assert.equal(await resumed.sync(true),true,'edited failed operation eligible without tapping Retry');
+ assert.equal(Number(s.data('Daily').find(r=>r[0]===OTHER)[1]),172);assert.equal(s.data('Daily').length,2);assert.equal(resumed.read('q').length,0);
+});
+test('SYNC-04 global network failure leaves every record queued without blaming or isolating a row',async()=>{
+ const s=new Sheet(),p=start(s);p.save(165);p.run(`CT.upsertdaily('${OTHER}',{weight:171})`);s.failWrites=true;
+ assert.equal(await p.sync(true),false);assert.equal(p.read('q').length,2);assert.equal(p.read('q').filter(q=>q.failed||q.solo).length,0);
+ s.failWrites=false;assert.equal(await p.sync(false),true);assert.equal(s.data('Daily').length,2);assert.equal(Number(s.data('Daily').find(r=>r[0]===OTHER)[1]),171);
+});
+test('SYNC-03 ambiguous committed append persists unknown intent and re-reads keys on reopen, no duplicate row',async()=>{
+ const s=new Sheet(),p=start(s),date='2030-01-03';p.run(`CT.upsertdaily('${date}',{weight:168})`);
+ s.afterWrite=()=>{s.afterWrite=null;p.c.navigator.onLine=false;throw Object.assign(Error('fixture committed but response timed out'),{kind:'timeout',unknownOutcome:true})};
+ assert.equal(await p.sync(true),false);const pending=p.read('q');assert.equal(pending.length,1);assert.equal(pending[0].unknownOutcome,true);assert.equal(s.data('Daily').filter(r=>r[0]===date).length,1);
+ const n=s.requests.length,q=start(s,p.store,{prefix:'reload'});assert.equal(await q.sync(true),true);
+ assert.ok(s.requests.slice(n)[0].u.includes('/values/Daily!A2:A'));assert.equal(s.requests.slice(n).filter(r=>r.u.includes(':append')).length,0);
+ assert.equal(s.data('Daily').filter(r=>r[0]===date).length,1);assert.equal(q.read('q').length,0);
 });
