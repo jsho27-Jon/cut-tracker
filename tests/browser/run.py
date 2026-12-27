@@ -174,13 +174,44 @@ def _(b):
     targets_=[r for r in f.tabs['TFC Targets'][1:] if r and r[0]];eq(len(targets_),len({r[0] for r in targets_}),'one target for each lift')
     p.fj("syncNow('x')");p.js('loadAll(true)');p.wait(3000);both=lambda z:[z.fj("[num(entriesFor(todayStr())[0].grams),num(settingsTargets('cut').fat)]"),z.js('[sessions.length,state.week,state.dayIdx,queue.length]'),z.js('state.targets')]
     q.js('loadAll(true)');q.wait(1500);eq(both(p),both(q),'both phones agree');eq(both(p)[0],[300,70]);eq(p.err+q.err,[],'page errors')
+def review_workout_upload(p,approve=True):
+    p.show();p.js("(window.__hands=1)");x=fit(p.pg)
+    button=x.locator('#warn-b[data-do=appendReview]');button.wait_for(state='visible',timeout=20000);button.click()
+    q=x.locator('dialog.fx-ask[open]');q.wait_for(state='visible',timeout=20000)
+    assert 'duplicates' in q.inner_text() and 'queued sets' in q.inner_text(),q.inner_text()
+    q.locator('button[value=yes]' if approve else 'button[value=""]').click()
+    q.wait_for(state='hidden',timeout=10000)
+
 @test('TST-01 every set of a finished workout reaches the Sheet, also after a failed try','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);p.wait(1500);rows=lambda:[(r[10],r[12],r[13],r[14],r[15]) for r in f.tabs['TFC Log'][1:] if r and r[0]!='']
     want=[tuple(x) for x in p.js("sessions.flatMap(s=>sessionRows(s)).map(r=>[r[10],r[12],r[13],r[14],r[15]])")];assert len(want)>=9,want;eq(sorted(rows()),sorted(want),'sets in the Sheet')
-    f.fail=lambda q,u,path:500 if 'sheets.googleapis' in u.netloc and q.method=='POST' else None;p.log3(105);p.wait(1500);assert p.js('queue.length')>0,'it must wait on the phone';eq(len(rows()),len(want));f.fail=None;p.js('flush()');p.wait(3500)
+    f.fail=lambda q,u,path:500 if 'sheets.googleapis' in u.netloc and q.method=='POST' else None;p.log3(105);p.wait(1500);assert p.js('queue.length')>0,'it must wait on the phone';eq(len(rows()),len(want));f.fail=None;p.js('flush()');p.wait(1000)
+    eq(len(rows()),len(want),'ambiguous workout must not upload without review')
+    eq(p.js('queue.length>0'),True,'it must wait on the phone')
+    # Google may still be finishing the first upload, so an early tap on Review upload neither asks nor sends.
+    p.show();fit(p.pg).locator('#warn-b[data-do=appendReview]').click(timeout=20000);p.wait(1500);eq(fit(p.pg).locator('dialog.fx-ask[open]').count(),0,'asked too early');assert 'again in' in fit(p.pg).locator('#warn-t').inner_text();eq(len(rows()),len(want),'sent too early')
+    p.js("(()=>{const now=Date.now;Date.now=()=>now.call(Date)+240000})()")   # four minutes later
+    review_workout_upload(p);fit(p.pg).wait_for_function("()=>JSON.parse(localStorage['tfc-queue']||'[]').length===0",timeout=30000)
     eq(sorted(rows()),sorted(tuple(x) for x in p.js("sessions.flatMap(s=>sessionRows(s)).map(r=>[r[10],r[12],r[13],r[14],r[15]])")),'sets in the Sheet after trying again');eq(p.js('queue.length'),0);p.c.close()
     q=Phone(b,f);eq(q.js('[sessions.length,sessions.flatMap(s=>s.sets).length]'),[2,len(rows())],'a new phone gets every set')
+@test('RECOVERY-01 no blind replay of a legacy or ambiguous workout; reviewed exact sets and new offline upload','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);p.wait(1500)
+    norm=lambda r:tuple(str(x if x is not None else '') for x in (list(r)+['']*21)[:21])
+    rows=lambda:sorted(norm(r) for r in f.tabs['TFC Log'][1:] if r and r[0])
+    old=rows();p.c.set_offline(True);p.log3(105)
+    queued=p.js("queue.find(op=>op.t==='append').rows");assert queued
+    eq(p.js("queue.find(op=>op.t==='append').appendAttempted"),False,'new offline job known unattempted')
+    p.c.set_offline(False);p.js('flush()');fit(p.pg).wait_for_function("()=>JSON.parse(localStorage['tfc-queue']||'[]').length===0",timeout=30000)
+    eq(rows(),sorted(old+[norm(r) for r in queued]),'new offline workout uploads automatically, every row')
+    p.c.set_offline(True);p.log3(110)
+    p.js("(()=>{const next=queue.map(op=>{if(op.t!=='append')return op;const x={...op};delete x.appendAttempted;return x});storeGroup({'tfc-queue':next});queue=next})()")
+    old=rows();queued=p.js("queue.find(op=>op.t==='append').rows");p.c.set_offline(False);p.js('flush()');p.wait(1500)
+    eq(rows(),old,'legacy workout must not upload without review');eq(p.js('queue.length>0'),True,'legacy sets remain queued')
+    review_workout_upload(p,False);p.wait(300);eq(rows(),old,'cancel preserves exact rows');eq(p.js('queue.find(op=>op.t==="append").rows'),queued,'local row intent preserved')
+    review_workout_upload(p,True);fit(p.pg).wait_for_function("()=>JSON.parse(localStorage['tfc-queue']||'[]').length===0",timeout=30000)
+    eq(rows(),sorted(old+[norm(r) for r in queued]),'reviewed workout uploaded exactly once');eq(p.err,[],'page errors');p.c.close()
 @test('TST-01 a sync never removes a food that is not in the Sheet yet, and does remove one deleted elsewhere','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Eater(b,f);p.fsetup();old=lunch(p,'Apple')[0];p.fj("syncNow('x')");p.wait(2500);names=lambda z:sorted(z.fj("entriesFor(todayStr()).map(e=>e.name)"))
@@ -514,7 +545,7 @@ def _(b):
     f=Fake(flags=dict(NEW),linked=False);p=starter(b,f)
     def fail(q,u,path):
         if q.method=='POST' and path.endswith('/files'):fail.made+=1;return 'abort'
-    fail.made=0;f.fail=fail;said=tap(p);assert 'did not finish' in said,said[:300];said=tap(p);assert 'Wait two minutes' in said,said[:300];eq(fail.made,1,'asked once')
+    fail.made=0;f.fail=fail;said=tap(p);assert 'did not finish' in said,said[:300];said=tap(p);assert 'Retry to look for it' in said,said[:300];eq(fail.made,1,'asked once')
     f.drive=True;said=tap(p);assert DONE in said,said[:300];eq(fail.made,1,'Sheets made');eq(missing(f),[]);eq(p.err,[],'page errors')
 @test('UX-01 food setup that stopped halfway is finished by trying again, on the short form and when connecting again','fail','pass')
 def _(b):

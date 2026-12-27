@@ -11,8 +11,25 @@ names=lambda f:sorted(r[f.tabs['CT_FoodEntries'][0].index('name')] for r in f.ta
 with sync_playwright() as pw:
     b=launch(pw);f=Fake(flags={k:v for k,v in FLAGS.items() if k!='progressionModels'});p=Eater(b,f);p.setup('ul');p.fsetup();p.log3(100);p.log3(105)
     ids=[p.fj(FOOD%('lunch',n,n)) for n in('Apple','Bread')];p.fj('syncNow("x")');p.wait(2500)
-    p.c.set_offline(True);p.log3(110);p.js("(notes[PG[0].ex[0].id]='Seat 4',queueNotes())");p.wait(1500);assert p.js('queue.length')>0;p.c.set_offline(False)   # uploads still waiting when the update arrives
-    use(U_.new);p.reload();p.wait(3000);eq([p.js('sessions.length'),p.js('queue.length'),sheet(f)['workouts']],[3,0,3],'workouts after the update');assert any('Seat 4' in str(r) for r in f.tabs['TFC Notes']);print('ok  update keeps workouts, notes and waiting uploads')
+    p.c.set_offline(True);p.log3(110);p.js("(notes[PG[0].ex[0].id]='Seat 4',queueNotes())");p.wait(1500);assert p.js('queue.length')>0
+    norm=lambda r:tuple(str(x if x is not None else '') for x in (list(r)+['']*21)[:21])
+    rows=lambda:sorted(norm(r) for r in f.tabs['TFC Log'][1:] if r and r[0])
+    before=rows();pending=p.js("queue.find(op=>op.t==='append')");assert pending and pending['rows']
+    # Close the old page while offline, so coming online cannot flush the old build before the new one opens.
+    p.pg.goto('about:blank');use(U_.new);p.c.set_offline(False);p.pg.goto(B);p.wait(5000)
+    if pending.get('appendAttempted') is not False:
+        eq(p.js('sessions.length'),3,'old offline workout remains on phone after update')
+        eq(rows(),before,'old offline workout must not upload without review')
+        eq(p.js("queue.find(op=>op.t==='append').rows"),pending['rows'],'exact old queued sets remain')
+        review_workout_upload(p,False);eq(rows(),before,'cancel after upgrade does not upload')
+        eq(p.js("queue.find(op=>op.t==='append').rows"),pending['rows'],'exact queued sets remain after cancellation')
+        review_workout_upload(p,True)
+    else:
+        # Future old releases already containing the durable false bit can upload automatically.
+        eq(p.js('sessions.length'),3,'known unattempted workout remains on phone after update')
+    fit(p.pg).wait_for_function("()=>JSON.parse(localStorage['tfc-queue']||'[]').length===0",timeout=30000)
+    eq([p.js('sessions.length'),p.js('queue.length'),sheet(f)['workouts']],[3,0,3],'workouts after the update');eq(rows(),sorted(before+[norm(r) for r in pending['rows']]),'exact rows after update and reviewed recovery')
+    assert any('Seat 4' in str(r) for r in f.tabs['TFC Notes']);print('ok  update keeps workouts, notes and waiting uploads; ambiguous ones require review')
     was=p.js('[state.week,state.dayIdx]');p.js('undo()');p.wait(2000);eq(sheet(f)['workouts'],2,'Undo of a workout saved by the old version');p.log3(110);p.wait(1500);eq(p.js('[state.week,state.dayIdx]'),was);print('ok  Undo works on a workout saved before the update')
     p.openfood();eq(p.fj('entriesFor(todayStr()).length'),2);p.fj(FOOD%('snack','Cheese','Cheese'));p.fj("(CT.deleteentry('%s'),syncNow('x'))"%ids[0]);p.wait(2500);eq(names(f),['Bread','Cheese']);print('ok  food adds and deletes after the update')
     keep=p.js('[state.week,state.dayIdx,sessions.length]')

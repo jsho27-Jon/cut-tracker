@@ -24,7 +24,8 @@ window.FitcoCore = (()=>{
     async function search(){
       const q="trashed=false and mimeType='"+mimeType+"' and appProperties has { key='fitcoSetup' and value='"+marker+"' }";
       const result=await api('?'+new URLSearchParams({q,fields:'nextPageToken,incompleteSearch,files(id,ownedByMe)',pageSize:2}));
-      const files=result.files||[];
+      if(!Array.isArray(result.files))throw Error('Drive could not confirm your Sheets. Retry to look for your Sheet.');
+      const files=result.files;
       if(result.nextPageToken||result.incompleteSearch||files.length>1||files.some(f=>!f.ownedByMe))throw Error('Check Drive and paste the correct Sheet link.');
       return files[0]?.id;
     }
@@ -33,14 +34,15 @@ window.FitcoCore = (()=>{
       let id=await search();
       if(!id){
         if(FitcoFlags.me()?.linked)throw Error('This account already has a Sheet. Paste its link instead of creating another.');
-        /* The reply to an earlier try was lost, so Google may still list that Sheet. Two minutes is ample; then make one. */
-        const earlier=localStorage.getItem(key)||'',asked=+earlier.split(':')[1]||0;
-        if(earlier&&!earlier.startsWith('pending'))throw Error('A previous setup may still be finishing. Retry shortly or paste the Sheet link from Drive.');
-        if(earlier==='pending')localStorage.setItem(key,'pending:'+Date.now());
-        if(earlier&&Math.abs(Date.now()-asked)<120000||earlier==='pending')throw Error('Google may still be making your Sheet. Wait two minutes, then try again.');
-        localStorage.setItem(key,'pending:'+Date.now());
+        // A missing listing and elapsed time cannot prove that an attempted creation failed.
+        // Retain the old marker, including legacy pending:... and a known ID, across retries.
+        // An ambiguous or rejected response never authorizes a second create automatically.
+        if(localStorage.getItem(key)!=null)throw Error('A previous setup may have created your Sheet. Retry to look for it, or paste its link from Drive. No second Sheet will be made here.');
+        const pending='pending:'+Date.now();
+        localStorage.setItem(key,pending);
+        if(localStorage.getItem(key)!==pending)throw Error('Cannot keep your setup record. Free space and retry before creating a Sheet.');
         try{id=(await api('?fields=id',{name:'FitCo · '+name,mimeType,appProperties:{fitcoSetup:marker}})).id}
-        catch(e){if(e.status>=400&&e.status<500)localStorage.removeItem(key);throw e}   // Google said no, so nothing was made
+        catch(e){if([400,401,403,404,429].includes(e.status))localStorage.removeItem(key);throw e}   // Google refused outright, so nothing was made
       }
       if(!/^[\w-]{20,}$/.test(id||''))throw Error('Check the Sheet link in Drive.');
       localStorage.setItem(key,id);

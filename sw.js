@@ -16,14 +16,14 @@ const files={
   "barlow-condensed-800.woff2": "2515494e8cc2ca07c86ea78766cfa104b796aa6ed5d66821c01d51dbb0b52bce",
   "cards.js": "459ca6255d064563e0c87fe0e31e85783127ee8c4bf7ba68892fb1cffd202ac9",
   "config.js": "c1bceddecd8c4b416b2b8387e863a3e19bee03ca0a8ca515e6bbd2fab283a75a",
-  "core.js": "6a41fed17b7f19d5957497d3aeafe7525f5de840c149f55db2bde4eaeb50df67",
+  "core.js": "fcc2449fcb754bf3c12263b95cdb2f05318caef0539639814d620c3bfcfe8634",
   "drift.js": "383404bb9160bc9cf4a9c5aa64bd46c704b1bf826e6855aa5e20a1289b73e012",
   "engine-glass.css": "561e2d1f5304ec9ce5d5d4dbb3ecef8af08e4a998cd8396dd5a3ccce63326cca",
   "extras.js": "c3cd3476a79489cac5cdfbd51173b3f6565b7521ed35582d5dee91189b39d56f",
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
   "features.js": "dca4efa1ea2a786923b93aa945675349c5dd290cc27ed6abb58e32d272d54a2a",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "c16ac83c7d2ecfab71682c8ac974419c734c6ceb493bd8f6a43d067c496e3659",
+  "fitness.html": "e988d4896a0381a9cda2fad0f30f291074be3d48c571d4363d0a266fbed2fcaa",
   "flags.js": "4782ae9218dbe2a8d79d20b7a5cc1a0c731e7aab0200345c4ad76b9d73fe397a",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "dbcdf60785fbef0306186600757b58a73e4f00892b676f95294b99af19465c32",
@@ -45,7 +45,7 @@ const files={
   "progression-models.js": "189927e1b5fa3fd05d6e362a026eeb5698fdbc4e146f94f6f9648e54a83f5a36",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "509c52986183b21818e6360636ba209a76a4d6e3b9a38d709013ca5e37e02ee4",
+  "qa-tests.js": "fe2f806490f2b96b70edc6c43d1df6018956fc97bfed5aa8ec76ca3797d49eb1",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
@@ -55,7 +55,7 @@ const files={
   "settings.js": "c9c6ffec0af7b0f61d903fad4a597c63d7b4e35d2ff8deddb37299477f293245",
   "setup.js": "467b09f686f3c2ad22ee1499157881249ff4cffda7af168d97ea6855ed6f53d8",
   "shell.css": "e4f88cc9d60396d713420de2ccbec660da650fe8565c1ef9fd0fe9328716eed9",
-  "shell.js": "249cf8c5cc3eae01379cea19f54efd66f5b0852de7880b71ed8920598c053280",
+  "shell.js": "c1060472bf3d1480934d95ea3700d1cb61834ca57b264b9fc3af67a94f37fa2d",
   "signals.js": "19a96b7db95e5583b1a574479ad2008de90f982ca57be15fe6272759b29957ec",
   "still0.webp": "ef57bb3cd113c9d4828f1b6a795bdcead79ba889750f51dfefd268413b0f9fa3",
   "ui.css": "f4bcf2ba3f8cfb518d5e482095fa24abeede8e6d8e2e7e4c641249bb8ee882b9",
@@ -65,8 +65,8 @@ const files={
   "tracker-checkins.js": "99ac61c666ad50a7daba6f8976b226111cbdadfad876879859871f1596a1813b",
   "tracker-setup.js": "418c902b98bafcaa57071525af7c0f251daa215d1abc77874543037e46ef78f8",
   "tracker-store.js": "8512c6a511c224f7e26313567c6d8cb5ebd4b7d63043a729a7f268f61d58df06",
-  "tracker.html": "1e8e3f1c54935aaea958e732228d4f2a0ac2816dec1aa55c38585be52ac08cba",
-  "version.js": "f33cdb53cbfdcf4dfd2d0023335ea15f8cc5fa2abf8be81fc8e405f830d3b563",
+  "tracker.html": "24f9f9301b45fec3d6feb08b7c610aa2ac9d908a36a199e13733afe692f8909a",
+  "version.js": "7cfcbb27a7ada03d6faa540a6a1e4fadf5a00d8f3519a7b44d3cf966fc6d792d",
   "wiki.js": "29108d62c8893d04b5d149272ad2effded3ff49d72292294975f82dd24ee484d",
   "workout-clock.js": "c3a2cde91a3eaa86b272f3277624b60c1b7d1b80d18e5b3a013d037fb4654c87",
   "workout-dates.css": "a2840de262ca59b6391269026c9b70fc90704195e339e9a96b46e4aef17e5788",
@@ -77,7 +77,7 @@ const files={
 const later={
   "gym.webp": "b5f4a3c08d5bcb46fbfdb357670c57110f97595ee0918583d68f76e17b30c0f4"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-6ab1139459ac';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-d82da019b4c9';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
