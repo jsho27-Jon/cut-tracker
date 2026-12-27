@@ -968,17 +968,10 @@ function askAnything(who){
    if(training)training.perWeek=Array.isArray(days)&&days.length?days.length:Math.min(7,training.days);
    return {today:date(),can,weighIns:body?.weighIns||[],body,food:body?.food,training,patterns:training&&TrainingSignals.patterns(date(),f.recovery())?.muscles};
  },wording:{
-   on:()=>on('coachWording')&&on('workerControls')&&F.aiMode()!=='manual',
-   choice:()=>FitcoConsent.get().ask,set:v=>FitcoConsent.save({ask:v?1:0}),
-   ask:async()=>FitcoConsent.save({ask:await X.ask('Let Google Gemini read this question?','It helps when the app does not understand your words. Only the question you type is sent, never your log. Google may keep it, use it to improve its products, and have people review it. Do not type names or private health details. You can turn this off here at any time.','Yes, use it')?1:0}),
-   send:async q=>{
-     same();const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),20000);
-     try{
-       const r=await fetch(String(window.CT_CONFIG?.PUSH_URL||'').replace(/\/$/,'')+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:A.token(),q}),signal:stop.signal}),j=await r.json().catch(()=>({}));
-       if(!r.ok)throw Error(r.status===429&&j.error||'Wording help is not available right now.');
-       return j;
-     }catch(e){throw Error(/^(Wording|Daily)/.test(e.message)?e.message:'Wording help is not available right now.')}finally{clearTimeout(timer)}
-   }
+   // Paused: preserve existing consent unless this person explicitly forgets it.
+   // Never acquire permission or send a question from this hook.
+   choice:()=>F.me()?.email===who?FitcoConsent.get().ask:null,
+   revoke:()=>{if(F.me()?.email===who&&ownLog())FitcoConsent.save({ask:0})}
  }});
 }
 function settingsSections(){

@@ -22,3 +22,17 @@ test('a wrong secret never deletes a saved sign-in, and it works again once the 
   const s=await(await call(w,'/exchange',{method:'POST',headers:{Origin:APP},body:JSON.stringify({code,verifier})})).json(),renew=()=>call(w,'/token',{method:'POST',headers:{Origin:APP,Authorization:'Bearer '+s.session}});
   w.env.GOOGLE_CLIENT_SECRET='other-secret';assert.equal((await renew()).status,502);w.mode='gone';assert.equal((await renew()).status,500);w.mode='';w.env.GOOGLE_CLIENT_SECRET=RIGHT.client_secret;assert.equal((await renew()).status,200);
 });
+test('AUDIT SEC-03 structurally invalid JSON callback returns to app without session writes',async()=>{
+  for(const value of [null,{},[],{refresh_token:'rt'},{refresh_token:42,access_token:'at'},{refresh_token:'rt',access_token:'at',expires_in:0}]){
+    const w=world();globalThis.fetch=async()=>Response.json(value);
+    const r=await signIn(w,'good');assert.equal(r.status,302);assert.ok(result(r).fitco_auth_error);assert.equal(w.env.SESSIONS.writes,0);
+  }
+});
+test('AUDIT SEC-03 renewal rejects missing access token and suppresses exception details',async()=>{
+  const w=world(),code=result(await signIn(w,'good')).fitco_code,verifier='v'.repeat(43),key=[...w.saved.keys()][0],rec=JSON.parse(w.saved.get(key));rec.challenge=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))).toString('base64url');w.saved.set(key,JSON.stringify(rec));
+  const s=await(await call(w,'/exchange',{method:'POST',headers:{Origin:APP},body:JSON.stringify({code,verifier})})).json(),renew=()=>call(w,'/token',{method:'POST',headers:{Origin:APP,Authorization:'Bearer '+s.session}});
+  for(const value of [null,{},[],{access_token:3},{access_token:'at',expires_in:0}]){
+    globalThis.fetch=async()=>Response.json(value);assert.ok(!(await renew()).ok);assert.equal(w.saved.size,1);
+  }
+  globalThis.fetch=async()=>{throw Error('fixture detail')};const r=await renew();assert.ok(!r.ok);assert.ok(!(await r.text()).includes('fixture detail'));assert.equal(w.saved.size,1);
+});

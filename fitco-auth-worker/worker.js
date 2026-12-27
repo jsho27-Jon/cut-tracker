@@ -23,6 +23,7 @@
 const GOOGLE_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
 const GOOGLE_REVOKE = 'https://oauth2.googleapis.com/revoke';
+const GOOGLE_TIMEOUT_MS = 10000;
 const STATE = 600;   // seconds to finish signing in at Google
 const DAY = 86400, IDLE = 45 * DAY, LONGEST = 180 * DAY;   // seconds: forget unused sessions, and never keep one longer than this
 
@@ -39,7 +40,7 @@ export default {
       if (url.pathname === '/logout' && req.method === 'POST') return cors(env, req, await logout(req, env));
       return new Response('Not found', { status: 404 });
     } catch (e) {
-      return cors(env, req, json({ error: 'server', message: String(e && e.message || e) }, 500));
+      return cors(env, req, json({ error: 'server' }, 500));
     }
   }
 };
@@ -76,13 +77,16 @@ async function callback(req, env, url) {
   if (gErr) return back({ fitco_auth_error: gErr });
 
   const ask = () => fetch(GOOGLE_TOKEN, {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    method: 'POST', signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS), headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ code: url.searchParams.get('code') || '', client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: url.origin + '/callback', grant_type: 'authorization_code' })
   });
   let r, t;
   try { r = await ask(); t = await r.json(); }                    // no answer, or not Google's usual answer: back to the app, never a dead end
   catch (e) { return back({ fitco_auth_error: 'google_unreachable' }); }
-  if (!r.ok || !t.refresh_token) return back({ fitco_auth_error: t.error || 'no_refresh_token' });
+  if (!record(t)) return back({ fitco_auth_error: 'google_unreachable' });
+  if (!r.ok) return back({ fitco_auth_error: providerError(t.error) });
+  if (!nonempty(t.refresh_token)) return back({ fitco_auth_error: 'no_refresh_token' });
+  if (!validAccess(t)) return back({ fitco_auth_error: 'google_unreachable' });
 
   const code = b64url(crypto.getRandomValues(new Uint8Array(32)));
   try { await env.SESSIONS.put('c:' + await sha256(code), JSON.stringify({ rt: await encrypt(env, t.refresh_token), at: await encrypt(env, t.access_token), exp: Date.now() + (Number(t.expires_in) || 3600) * 1000, scope: t.scope || '', challenge: saved.challenge }), { expirationTtl: 300 }); }
@@ -92,8 +96,8 @@ async function callback(req, env, url) {
 
 async function exchange(req, env) {
   if (req.headers.get('Origin') !== env.ALLOWED_ORIGIN) return json({ error: 'origin' }, 403);
-  const b = await req.json().catch(() => ({})), ok = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
-  if (!ok(b.code) || !ok(b.verifier)) return json({ error: 'reauth' }, 401);
+  const b = await req.json().catch(() => null), ok = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
+  if (!record(b) || !ok(b.code) || !ok(b.verifier)) return json({ error: 'reauth' }, 401);
   const key = 'c:' + await sha256(b.code), rec = await env.SESSIONS.get(key, 'json');
   if (!rec) return json({ error: 'reauth' }, 401);
   await env.SESSIONS.delete(key);                                 // one try, right or wrong
@@ -109,15 +113,20 @@ async function token(req, env) {
   if (!rec) return json({ error: 'reauth' }, 401);
   if (Date.now() - (rec.data.created || 0) > LONGEST * 1000) { await env.SESSIONS.delete(rec.key); return json({ error: 'reauth' }, 401); }
   const r = await fetch(GOOGLE_TOKEN, {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    method: 'POST', signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS), headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: await decrypt(env, rec.data.rt), grant_type: 'refresh_token' })
   });
   const t = await r.json();
+  if (!record(t)) return json({ error: 'google' }, 502);
   if (r.status === 400 && t.error === 'invalid_grant') {   // expired (7 days in Testing) or revoked
     await env.SESSIONS.delete(rec.key);
     return json({ error: 'reauth' }, 401);
   }
-  if (!r.ok) return json({ error: 'google', status: r.status }, 502);
+  if (!r.ok) return json({ error: permanentProviderError(t.error) ? providerError(t.error) : 'google', status: r.status }, 502);
+  if (!validAccess(t)) return json({ error: 'google' }, 502);
+  // A logout during the provider request must not recreate a deleted KV record.
+  // This check narrows the race; KV is not an atomic compare-and-set store.
+  if (!await env.SESSIONS.get(rec.key)) return json({ error: 'reauth' }, 401);
   /* Keep active sessions alive with about one write a week. Sessions saved before this version get an end date too. */
   if (Date.now() - (rec.data.used || 0) > 7 * DAY * 1000) await env.SESSIONS.put(rec.key, JSON.stringify({ ...rec.data, used: Date.now() }), { expirationTtl: IDLE }).catch(() => {});
   return json({ access_token: t.access_token, expires_in: t.expires_in, scope: t.scope });
@@ -127,13 +136,18 @@ async function logout(req, env) {
   if (!originOk(env, req)) return json({ error: 'origin' }, 403);
   const rec = await session(req, env);
   if (rec) {
-    try { await fetch(GOOGLE_REVOKE + '?token=' + encodeURIComponent(await decrypt(env, rec.data.rt)), { method: 'POST' }); } catch (e) { /* best effort */ }
+    try { await fetch(GOOGLE_REVOKE + '?token=' + encodeURIComponent(await decrypt(env, rec.data.rt)), { method: 'POST', signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS) }); } catch (e) { /* best effort */ }
     await env.SESSIONS.delete(rec.key);
   }
   return json({ ok: true });
 }
 
 /* ---------- helpers ---------- */
+function record(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function nonempty(v) { return typeof v === 'string' && v.trim().length > 0; }
+function validAccess(v) { return record(v) && nonempty(v.access_token) && (typeof v.expires_in === 'number' || typeof v.expires_in === 'string') && Number.isFinite(Number(v.expires_in)) && Number(v.expires_in) > 0; }
+function permanentProviderError(v) { return ['invalid_client', 'unauthorized_client', 'redirect_uri_mismatch', 'invalid_scope'].includes(v); }
+function providerError(v) { return permanentProviderError(v) || ['invalid_grant', 'access_denied'].includes(v) ? v : 'google_unreachable'; }
 function setUp(env) { return !!(env.SESSIONS && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.ENC_KEY && env.ALLOWED_ORIGIN); }
 async function session(req, env) {
   const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+([A-Za-z0-9_-]{20,})$/);
