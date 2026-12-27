@@ -372,9 +372,12 @@ function netFactor() {
   return ({ 'slow-2g': 3, '2g': 2.5, '3g': 1.6 })[c.effectiveType] || 1;
 }
 function withTimeout(promiseFactory, ms) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  return promiseFactory(ctrl.signal).finally(() => clearTimeout(t));
+  const ctrl = new AbortController(); let t;
+  // Abort the request and settle the caller even if a decoder does not observe abort.
+  const deadline = new Promise((_, reject) => {
+    t = setTimeout(() => { ctrl.abort(); reject(Object.assign(Error('Timed out'), { name: 'AbortError' })); }, ms);
+  });
+  return Promise.race([Promise.resolve().then(() => promiseFactory(ctrl.signal)), deadline]).finally(() => clearTimeout(t));
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -473,7 +476,11 @@ function enqueue(op) {
     // A re-entry supersedes any older, idle deletion of this exact record.
     // Leave an in-flight delete in place until its request settles.
     QUEUE = QUEUE.filter(q => !(q.kind === 'delete' && q.tab === op.tab && q.key === op.key && !q.inFlight));
-    if (QUEUE.some(q => q.kind === 'upsert' && q.tab === op.tab && q.key === op.key && !q.inFlight)) return;
+    const pending = QUEUE.find(q => q.kind === 'upsert' && q.tab === op.tab && q.key === op.key && !q.inFlight);
+    if (pending) {
+      if (pending.failed) { delete pending.failed; delete pending.lastError; pending.tries = 0; }
+      return;
+    }
   }
   QUEUE.push(Object.assign({ opId: uid('op'), tries: 0, createdAt: nowIso() }, op));
   renderPill();
@@ -534,7 +541,7 @@ const tabName = (t) => (CFG.TAB_PREFIX || 'CT_') + t;
 const q = (t) => `'${tabName(t)}'`;
 function colL(i) { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
 class NetError extends Error { constructor(m, kind, status) { super(m); this.kind = kind; this.status = status; } }
-async function gfetch(url, opts = {}, ms = 15000) {
+async function gfetch(url, opts = {}, ms = 15000, decode = 'json') {
   let tok = FA.token();
   if (!tok) {
     try { tok = await FA.ensure(); }
@@ -544,20 +551,29 @@ async function gfetch(url, opts = {}, ms = 15000) {
     await TrackerSetupFlow.verify(tok,url.startsWith(SHEETS)?url.slice(SHEETS.length).split(/[?:/]/)[0]:SHEET_ID());
     if (tok!==FA.token()) throw new NetError('Sign in again to continue.', 'auth');
   }
-  let res;
+  const write = !['GET','HEAD'].includes(String(opts.method || 'GET').toUpperCase());
   try {
-    res = await withTimeout((signal) => fetch(url, Object.assign({}, opts, { signal, headers: Object.assign({ Authorization: 'Bearer ' + tok }, opts.headers || {}) })), ms * netFactor());
+    return await withTimeout(async signal => {
+      const res = await fetch(url, Object.assign({}, opts, { signal, headers: Object.assign({ Authorization: 'Bearer ' + tok }, opts.headers || {}) }));
+      if (signal.aborted) throw Object.assign(Error('Timed out'), { name: 'AbortError' });
+      if (res.status === 401) { FA.invalidate(); throw new NetError('Sign-in expired', 'auth', 401); }
+      if (!res.ok) {
+        let msg = res.status + '';
+        try { const j = await res.json(); msg = (j.error && j.error.message) || msg; }
+        catch (e) { if (signal.aborted) throw e; }
+        throw new NetError(msg, res.status === 429 || res.status >= 500 ? 'server' : 'client', res.status);
+      }
+      if (decode === 'blob') return await res.blob();
+      if (res.status === 204) return null; // successful Drive deletion has no response body
+      return await res.json(); // decoding must complete before a write is acknowledged
+    }, ms * netFactor());
   } catch (e) {
-    if (e.name === 'AbortError') throw new NetError('Timed out', 'timeout');
-    throw new NetError('Network error', 'network');
+    const err = e instanceof NetError ? e : new NetError(e.name === 'AbortError' ? 'Timed out' : 'Network error', e.name === 'AbortError' ? 'timeout' : 'network');
+    if (write && (err.kind === 'timeout' || err.kind === 'network' || err.status >= 500)) {
+      err.unknownOutcome = true; err.message += '. Write outcome unknown; will check the Sheet or Drive before retrying.';
+    }
+    throw err;
   }
-  if (res.status === 401) { FA.invalidate(); throw new NetError('Sign-in expired', 'auth', 401); }
-  if (!res.ok) {
-    let msg = res.status + ''; try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch (e) {}
-    throw new NetError(msg, res.status === 429 || res.status >= 500 ? 'server' : 'client', res.status);
-  }
-  const ct = res.headers.get('content-type') || '';
-  return ct.includes('json') ? res.json() : res;
 }
 async function ensureSetup() {
   if (setupDone) return;
@@ -604,11 +620,11 @@ async function sheetRow(tab, rec, existing){
   let image=rec.image;
   if(image&&image.length>24000){
     image=await resizeToDataUrl(dataUrlToBlob(image),320,0.60,24000);
-    if(!image.startsWith('data:image/jpeg;base64,')||image.length>24000)throw Error('Could not prepare photo. Original kept on this phone.');
+    if(!image.startsWith('data:image/jpeg;base64,')||image.length>24000)throw new NetError('Could not prepare photo. Original kept on this phone.', 'client', 422);
   }
   const row=rowFor(tab,{...rec,image});
   if(!image&&existing)row[SHEETMETA[tab].headers.indexOf('image')]=null; // preserve a lazily loaded image
-  if(row.some(v=>String(v??'').length>50000))throw Error('Photo details exceed the cell limit. Review this entry.');
+  if(row.some(v=>String(v??'').length>50000))throw new NetError('Photo details exceed the cell limit. Review this entry.', 'client', 422);
   return row;
 }
 /* ---- changing rows safely ----
@@ -815,8 +831,8 @@ async function driveDelete(fileId) {
 const imgCache = {};
 async function driveImageUrl(fileId) {
   if (imgCache[fileId]) return imgCache[fileId];
-  const res = await gfetch(DRIVE + '/' + fileId + '?alt=media', {}, 20000);
-  const blob = await res.blob(); imgCache[fileId] = URL.createObjectURL(blob); return imgCache[fileId];
+  const blob = await gfetch(DRIVE + '/' + fileId + '?alt=media', {}, 20000, 'blob');
+  imgCache[fileId] = URL.createObjectURL(blob); return imgCache[fileId];
 }
 
 /* ---------- 6. sync: flush + pull + stale-session recovery ---------- */
@@ -837,11 +853,11 @@ async function performOp(op) {
 /* Several upserts to one tab go up together.
    Collection stops at a delete on the same tab, so order of delete → re-create is kept. */
 function takeBatch(first) {
-  if (first.kind !== 'upsert') return [first];
+  if (first.kind !== 'upsert' || first.solo) return [first];
   const out = []; const start = QUEUE.indexOf(first);
   for (let i = start; i < QUEUE.length && out.length < 200; i++) {
     const o = QUEUE[i]; if (o.failed) continue;
-    if (o.tab === first.tab && o.kind === 'delete') break;
+    if (o.tab === first.tab && (o.kind === 'delete' || o.solo)) break;
     if (o.tab === first.tab && o.kind === 'upsert') out.push(o);
   }
   return out;
@@ -866,10 +882,17 @@ async function flush() {
         QUEUE = QUEUE.filter((o) => !ids.has(o.opId)); // removed ONLY after Google confirmed
         META.lastSync = nowIso(); META.lastError = null; noteSuccess(); persist();
       } catch (e) {
-        batch.forEach((o) => (o.inFlight = false)); op.tries++; op.lastError = e.message; persist();
-        if (e.kind === 'auth' || e.kind==='guard') break;
-        if ((e.kind === 'client' || !e.kind) && op.tries >= 4) { op.failed = true; META.lastError = `${op.tab || op.kind}: ${e.message}`; persist(); continue; }
-        noteFailure(e); META.lastError = e.message;
+        batch.forEach(o => { o.inFlight = false; if (e.unknownOutcome) o.unknownOutcome = true; });
+        // A rejected group doesn't identify the offending row. Persist individual
+        // attempts, with fresh read-by-key on retry, before blaming any member.
+        if (batch.length > 1 && e.kind === 'client' && [400,413,422].includes(e.status) && !e.unknownOutcome) {
+          batch.forEach(o => { o.solo = true; });
+          META.lastError = e.message; persist(); continue;
+        }
+        op.tries++; op.lastError = e.message; META.lastError = e.message; persist();
+        if (e.kind === 'auth' || e.kind === 'guard') break;
+        if ((e.kind === 'client' || !e.kind) && op.tries >= 4 && batch.length === 1) { op.failed = true; persist(); continue; }
+        noteFailure(e);
         // On timeout we do not assume failure: the retry re-reads the sheet (idempotent by key) first.
         await sleep(Math.min(8000, 1000 * 2 ** (op.tries - 1)));
         if (op.tries >= 6) break;
@@ -2820,7 +2843,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap Log food to search your foods, scan a barcode or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
-  whatsNew:{'3.2.5.261227':["A failed old upload cannot delete a newer entry when retried.","Safer sign-out and sign-in recovery.","Optional external wording help is paused for privacy; supported Coach questions still work locally."],'3.2.4.261225':['A fresh welcome matches the day, time and your training; your own greetings stay yours.','Optional holiday greetings and birthday month/day are under Appearance.'],'3.2.3.261225':['The workout welcome now stays readable for 2.5 seconds.','Privacy page last updated December 25, 2026.'],'3.2.2.261224':['Gym Floor has been retired. If you had it selected, Moonlit Pacific appears instead. Other backgrounds and your saved records are unchanged.'],'3.2.1.261224':['Five workout messages, Gym Floor, Coaches Nudge and Smart Drift are available by default. Reminder opt-in stays the same.','People & features stays open when a setting changes. The logo is no longer a duplicate menu, the gym scene moves more visibly, and successful Google sign-ins clear old sign-in errors.'],'3.2.0.20261224':['Ask the Coach now answers questions about your training, food and weight. Your coach can turn it on for you.','When you come back to the app, it tells you if an update is ready.'],'3.1.0.20261224':['Five new features are ready: Ask the Coach, your own reminders, Smart Drift, five workout messages and a gym background.','Your coach can turn them on for you.'],'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'3.2.6.261227':["Uploads with uncertain replies stay pending until their exact rows are checked.","Old uncertain workout uploads have a review and recovery option.","Setup will not create a second Sheet while a prior create is unresolved."],'3.2.5.261227':["A failed old upload cannot delete a newer entry when retried.","Safer sign-out and sign-in recovery.","Optional external wording help is paused for privacy; supported Coach questions still work locally."],'3.2.4.261225':['A fresh welcome matches the day, time and your training; your own greetings stay yours.','Optional holiday greetings and birthday month/day are under Appearance.'],'3.2.3.261225':['The workout welcome now stays readable for 2.5 seconds.','Privacy page last updated December 25, 2026.'],'3.2.2.261224':['Gym Floor has been retired. If you had it selected, Moonlit Pacific appears instead. Other backgrounds and your saved records are unchanged.'],'3.2.1.261224':['Five workout messages, Gym Floor, Coaches Nudge and Smart Drift are available by default. Reminder opt-in stays the same.','People & features stays open when a setting changes. The logo is no longer a duplicate menu, the gym scene moves more visibly, and successful Google sign-ins clear old sign-in errors.'],'3.2.0.20261224':['Ask the Coach now answers questions about your training, food and weight. Your coach can turn it on for you.','When you come back to the app, it tells you if an update is ready.'],'3.1.0.20261224':['Five new features are ready: Ask the Coach, your own reminders, Smart Drift, five workout messages and a gym background.','Your coach can turn them on for you.'],'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
