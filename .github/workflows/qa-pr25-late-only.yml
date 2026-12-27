@@ -1,0 +1,63 @@
+name: TEMP QA ONLY - PR25 standalone LATE cases
+on:
+  push:
+    branches: [qa/pr25-late-only-3e3b76a]
+permissions:
+  contents: read
+jobs:
+  late:
+    name: Exact recovery revision - LATE-01/02/03
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CANDIDATE: 3e3b76a676a0b45093bd6008f28999da3510de24
+      EXPECTED_TREE: 6fdb29439ba6f5c3a404e0600b5c0bdef48839b7
+      OLD: d8a63a4266ff5c7edad85620ac6806e4b07aa8c2
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 3e3b76a676a0b45093bd6008f28999da3510de24
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source identity and test-only branch isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "$OLD"
+          test "$(git show -s --format=%P "$GITHUB_SHA")" = "$CANDIDATE"
+          test "$(git diff --name-only "$CANDIDATE" "$GITHUB_SHA")" = ".github/workflows/qa-pr25-late-only.yml"
+          git worktree add --quiet --detach "$RUNNER_TEMP/live" "$OLD"
+          test "$(git -C "$RUNNER_TEMP/live" rev-parse HEAD)" = "$OLD"
+          printf 'Candidate: %s\nTree: %s\nOld: %s\nQA-only workflow commit: %s\n' "$CANDIDATE" "$EXPECTED_TREE" "$OLD" "$GITHUB_SHA"
+      - name: Install existing pinned test browser tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install --quiet --disable-pip-version-check -r tools/browser-qa/requirements.txt
+          test -x /usr/bin/google-chrome || "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
+      - name: Run all three synthetic LATE browser cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/qa/bin/python" -u tests/browser/late_requests.py --app "$GITHUB_WORKSPACE" --old "$RUNNER_TEMP/live" 2>&1 | tee "$RUNNER_TEMP/late.log"
+          for case_id in LATE-01 LATE-02 LATE-03; do
+            test "$(grep -c "^ok    $case_id " "$RUNNER_TEMP/late.log")" = 1
+          done
+          ! grep -E '^(FAIL|skip) ' "$RUNNER_TEMP/late.log"
+      - name: Record exact evidence in this run only
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo 'Temporary synthetic test only; never merge this branch.'
+            echo "Candidate: $CANDIDATE"
+            echo "Tree: $EXPECTED_TREE"
+            echo "Old: $OLD"
+            echo '~~~text'
+            cat "$RUNNER_TEMP/late.log" 2>/dev/null || echo 'Tests did not start.'
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
