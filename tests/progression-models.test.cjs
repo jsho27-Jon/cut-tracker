@@ -197,4 +197,6 @@ test('MATH-02 a newly added lift shares earned sets without being retrospectivel
   assert.deepEqual(counts(mc([first,second],3,{days:[d]})),[4,4]);
   const p=mc([first,second,ss(3,rr('press',4,110,12),{checkin:{Chest:1}})],4,{days:[d]});
   assert.deepEqual(counts(p),[4,4],'once created, the new lift is required');
+  const imported=mc([ss(1,[...rr('press',3),...rr('fly',3,40)])],2,{days:[d]});
+  assert.equal(imported.fly.w,40,'a recorded historical set remains authoritative even when the program ID was generated later');
 });

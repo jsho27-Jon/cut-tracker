@@ -134,7 +134,7 @@ window.FitcoModels = (() => {
         const e=d.ex.find(x => x.id===id), rows=logged(s,id);r.sets[id]=p.sets;
         // A lift created after this historical session was not planned at the time.
         // Keep its starting slot so the existing earned-set distribution is unchanged.
-        if(e.addedAt>s.ts)continue;
+        if(e.addedAt>s.ts&&!rows.length)continue;
         if(!s.easy&&!light[p.muscle]){
           const alts=alternateRows(id,p.muscle),groups=[...new Set(alts.map(x=>x.ex))];
           const extra=groups.reduce((n,k)=>{used.add(k);return n+distinct(alts.filter(x=>x.ex===k))},0);
