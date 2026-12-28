@@ -44,10 +44,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/fitco-qa"
           # Check the event merge candidate's existing unit/cache verification first.
           { node --test tests/*.test.cjs; python3 tools/test_verify_release.py; python3 tools/verify_release.py local; } 2>&1 | tee "$RUNNER_TEMP/fitco-qa/unit.log"
-          "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$HEAD_SHA" --output "$RUNNER_TEMP/fitco-qa/head" 2>&1 | tee "$RUNNER_TEMP/fitco-qa/head.log"
+          bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$HEAD_SHA" --output "$RUNNER_TEMP/fitco-qa/head" 2>&1 | tee "$RUNNER_TEMP/fitco-qa/head.log"
           # Run actual merged tree too if the base introduced any differences.
           if test "$(git rev-parse "$HEAD_SHA^{tree}")" != "$(git rev-parse "$MERGE_SHA^{tree}")"; then
-            "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$MERGE_SHA" --output "$RUNNER_TEMP/fitco-qa/merge" 2>&1 | tee "$RUNNER_TEMP/fitco-qa/merge.log"
+            bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$MERGE_SHA" --output "$RUNNER_TEMP/fitco-qa/merge" 2>&1 | tee "$RUNNER_TEMP/fitco-qa/merge.log"
           else
             echo "Merge and tested head trees identical." | tee "$RUNNER_TEMP/fitco-qa/merge.log"
           fi
@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(tools/browser-qa/|progression-guide\.js$)'; then
-            "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$HEAD_SHA" --output "$RUNNER_TEMP/fitco-qa/proof" --prove-all 2>&1 | tee "$RUNNER_TEMP/fitco-qa/proof.log"
+            bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa-venv/bin/python" tools/browser-qa/run.py --sha "$HEAD_SHA" --output "$RUNNER_TEMP/fitco-qa/proof" --prove-all 2>&1 | tee "$RUNNER_TEMP/fitco-qa/proof.log"
           else
             echo "Not needed: neither the browser test nor the progression guide changed." | tee "$RUNNER_TEMP/fitco-qa/proof.log"
           fi

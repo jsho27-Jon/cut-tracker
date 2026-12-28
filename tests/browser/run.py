@@ -8,12 +8,30 @@ SHARD,OF=map(int,A.shard.split('/'));assert 1<=SHARD<=OF,'--shard must look like
 serve(A.app)
 FLAGS={'combined':True,'nutrition':True,'weight':True,'photos':True,'workouts':True,'progressionModels':True}
 fit=lambda pg:[x for x in pg.frames if 'fitness.html' in x.url][0]
+def new_test_page(c):
+    """A synthetic phone starts logically online, even inside the loopback-only namespace."""
+    pg=c.new_page()
+    if os.environ.get('FITCO_EXPECT_LOOPBACK')=='1':
+        native=pg.evaluate('navigator.onLine')
+        print('         synthetic connectivity native='+str(native),flush=True)
+        # Use the same real browser controls as the offline/reconnect regressions.
+        # Initialize before app navigation, not by freezing navigator or changing the OS routes.
+        c.set_offline(True)
+        offline=pg.evaluate('navigator.onLine')
+        print('         synthetic connectivity simulated offline='+str(offline),flush=True)
+        assert offline is False,'browser did not enter simulated offline state'
+        c.set_offline(False)
+        online=pg.evaluate('navigator.onLine')
+        print('         synthetic connectivity simulated online='+str(online),flush=True)
+        assert online is True,'browser did not enter simulated online state'
+    return pg
+
 def answers(s):
     """In-app questions are answered like browser pop-ups: yes, unless the phone says no. What was asked is kept in .asked."""
     s.pg.expose_binding('__asked',lambda src,t:(s.asked.append(t),'' if s.no else 'yes')[1])
     s.pg.add_init_script("setInterval(async()=>{const q=document.querySelector('dialog.fx-ask[open]:not([data-seen])');if(!q||window.__hands)return;q.dataset.seen=1;q.close(await __asked(q.innerText))},120)")
 class Phone:
-    def __init__(s,b,f,**k):s.c=context(b,f,**k);s.c.set_default_timeout(6000);s.pg=s.c.new_page();s.err=[];s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]));s.no=False;s.asked=[];s.pg.on('dialog',lambda d:(s.asked.append(d.message),d.dismiss() if s.no else d.accept()));answers(s);s.pg.goto(B);s.wait(5000)
+    def __init__(s,b,f,**k):s.c=context(b,f,**k);s.c.set_default_timeout(6000);s.pg=new_test_page(s.c);s.err=[];s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]));s.no=False;s.asked=[];s.pg.on('dialog',lambda d:(s.asked.append(d.message),d.dismiss() if s.no else d.accept()));answers(s);s.pg.goto(B);s.wait(5000)
     def wait(s,ms):s.pg.wait_for_timeout(ms)
     def js(s,code):return fit(s.pg).evaluate("c=>__t(c)",code)
     def reload(s):s.pg.reload();s.wait(5000)
@@ -37,6 +55,41 @@ def sheet(f):
     log=[r for r in f.tabs['TFC Log'][1:] if r and r[0]!=''];st={r[0]:r[1] for r in f.tabs['TFC Settings'][1:] if r}
     return {'workouts':len({r[0] for r in log}),'nextDay':int(st['nextDay']),'targets':sum(1 for r in f.tabs['TFC Targets'][1:] if r and r[0]!='')}
 def eq(x,y,why=''):assert x==y,f'{why}: got {x!r}, wanted {y!r}'
+def work_status(p):
+    # Diagnostic only; never trigger a load or flush to make a failed wait pass.
+    try:
+        print('         workout readiness:',p.js("""({queued:queue.length,durable:JSON.parse(localStorage['tfc-queue']||'[]').length,
+            flushing,loading,settingUp,activeUpload:!!activeUpload,lastPull,lastFailure})"""),flush=True)
+    except Exception as diagnostic:
+        print('         workout readiness unavailable:',(str(diagnostic).splitlines() or ['unknown'])[0],flush=True)
+
+def work_drained(p, timeout=30000):
+    x=fit(p.pg)
+    try:
+        x.wait_for_function("""()=>typeof window.__t==='function'&&__t('!flushing&&!loading&&!settingUp&&!activeUpload&&queue.length===0')&&JSON.parse(localStorage['tfc-queue']||'[]').length===0""",timeout=timeout)
+    except Exception:
+        work_status(p);raise
+
+def work_loaded(p, timeout=30000, after=0):
+    try:
+        fit(p.pg).wait_for_function("""after=>typeof window.__t==='function'&&__t('lastPull>'+after+'&&!loading&&!settingUp')""",arg=after,timeout=timeout)
+    except Exception:
+        work_status(p);raise
+
+def normalized_rows(rows):
+    """Compare all 21 app-owned fields, allowing only strings/numbers and trailing blanks."""
+    return sorted(tuple(str(x if x is not None else '') for x in (list(r)+['']*21)[:21]) for r in rows if r and r[0]!='')
+
+def workout_rows(f, wanted=None):
+    rows=[r for r in f.tabs['TFC Log'][1:] if r and r[0]!='' and (wanted is None or r[0] in wanted)]
+    return normalized_rows(rows)
+
+def exact_workouts(p,f,expected,why):
+    actual=workout_rows(f)
+    print('         '+why+': expected rows='+str(len(expected))+' actual='+str(len(actual)),flush=True)
+    eq(actual,expected,why)
+    eq(normalized_rows(p.js('sessions.flatMap(sessionRows)')),expected,why+' (phone)')
+
 T=[]
 def test(name,base,patched):
     def add(fn):T.append((name,base,patched,fn));return fn
@@ -109,15 +162,18 @@ def _(b):
 @test('Volume Climb full cycle, second phone, Undo, reload and switch-off','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('climb4');eq(p.js('[modelOf(),WEEKS(),DELOAD()]'),['climb',5,5]);start=p.js('PG[0].ex.map(e=>setsFor(e))')
+    expected=[]
     for w in range(1,6):
-        for d in range(4):p.train(answer=1)
+        for d in range(4):
+            p.train(answer=1);expected.extend(p.js('sessionRows(sessions[0])'))
         if w==2:
-            p.wait(1200);q=Phone(b,f);eq(q.js(PLAN),p.js(PLAN),'second phone plan');q.c.close()
-            before=p.js(PLAN);p.train(answer=1,extra=3);assert p.js(PLAN)!=before;p.js('undo()');p.wait(700);eq(p.js(PLAN),before,'plan after Undo')
+            work_drained(p);q=Phone(b,f);work_loaded(q);eq(q.js(PLAN),p.js(PLAN),'second phone plan');q.c.close()
+            before=p.js(PLAN);p.train(answer=1,extra=3);assert p.js(PLAN)!=before;p.js('undo()');work_drained(p);eq(p.js(PLAN),before,'plan after Undo')
         if w==3:assert sum(p.js('PG[0].ex.map(e=>setsFor(e))'))>sum(start),'good recovery should add sets'
         if w==4:easy=p.js('PG[0].ex.map(e=>setsFor(e))');eq(easy,[-(-n//2) for n in start],'easy week sets')
-    fit(p.pg).wait_for_function("()=>JSON.parse(localStorage['tfc-queue']||'[]').length===0",timeout=30000)   # a busy machine needs a few seconds to upload 20 workouts
+    work_drained(p,timeout=30000)   # a busy machine needs a few seconds to upload 20 workouts
     eq(p.js('[state.cycle,state.week,sessions.length,queue.length]'),[2,1,20,0]);eq(p.js('PG[0].ex.map(e=>setsFor(e))'),start,'sets reset')
+    exact_workouts(p,f,normalized_rows(expected),'Volume Climb exact rows after twenty workouts and Undo')
     eq(f.tabs['TFC Log'][0][19],'Check-in');assert any(len(r)>19 and r[19] in(1,'1') for r in f.tabs['TFC Log'][1:]),'check-ins saved'
     p.reload();eq(p.js('modelOf()'),'climb');last=p.js('targetW(PG[0].ex[0],0)');f.flags['progressionModels']=False;p.reload()
     eq(p.js('modelOf()'),'');eq(p.js('targetW(PG[0].ex[0],0)'),last,'fallback weight');eq(p.err,[],'page errors')
@@ -157,10 +213,10 @@ def _(b):
     f,p,q,before=two(b);q.c.set_offline(True);q.js('undo()');q.wait(500);p.log3(130);q.c.set_offline(False);q.wait(4000);eq(sheet(f)['workouts'],4)
 @test('REL-02 a stale Undo keeps every target the other phone has trained since','fail','pass')
 def _(b):
-    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);p.wait(1500);q=Phone(b,f);rows=lambda:{r[0]:r[2:5] for r in f.tabs['TFC Targets'][1:] if r and r[0]}
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);work_drained(p);removed=p.js('sessions[0].id');q=Phone(b,f);work_loaded(q);rows=lambda:{r[0]:r[2:5] for r in f.tabs['TFC Targets'][1:] if r and r[0]}
     for i in range(q.js('PG.length')):q.log3(110+i*5)                       # the other phone trains until the same day comes round again
-    q.wait(2000);was=rows();eq(len(was),12,'targets before');p.js('undo()');p.wait(3500);eq(rows(),was,'targets after the stale Undo');eq(sheet(f)['workouts'],4)
-    p.reload();q.reload();eq(p.js('state.targets'),q.js('state.targets'),'both phones agree');eq([len(p.js('Object.keys(state.targets)')),p.js('state.dayIdx')],[12,q.js('state.dayIdx')]);eq(p.err+q.err,[],'page errors')
+    work_drained(q);was=rows();eq(len(was),12,'targets before');target_rows=normalized_rows(f.tabs['TFC Targets'][1:]);survivors=workout_rows(f,[r[0] for r in f.tabs['TFC Log'][1:] if r and r[0]!=removed]);p.js('undo()');work_drained(p);eq(rows(),was,'targets after the stale Undo');eq(normalized_rows(f.tabs['TFC Targets'][1:]),target_rows,'every target row unchanged');eq(sheet(f)['workouts'],4);eq(workout_rows(f),survivors,'all unrelated workout rows unchanged')
+    p.reload();q.reload();work_loaded(p);work_loaded(q);exact_workouts(p,f,survivors,'first phone reads surviving rows');exact_workouts(q,f,survivors,'second phone reads surviving rows');eq(p.js('state.targets'),q.js('state.targets'),'both phones agree');eq([len(p.js('Object.keys(state.targets)')),p.js('state.dayIdx')],[12,q.js('state.dayIdx')]);eq(p.err+q.err,[],'page errors')
 def concurrent_partial_workouts(b):
     # The first phone continues directly from setup. It does not reload before logging.
     f=Fake(flags=dict(FLAGS));p=Phone(b,f)
@@ -337,13 +393,14 @@ USABLE="""if(top===self){const look=()=>{const w=[...document.querySelectorAll('
   if(r&&r.width&&w.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))&&document.querySelector('#page').innerText.trim().length>20&&!window.__usable)window.__usable=Math.round(performance.now());if(!window.__usable)requestAnimationFrame(look)};requestAnimationFrame(look)}"""
 @test('REL-05 with Google and our servers hanging, a phone that was set up opens within 2 seconds and logs a workout','fail','pass')
 def _(b):
-    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);p.wait(1500);p.c.add_init_script(USABLE);held=[];stuck=[]
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);work_drained(p);p.c.add_init_script(USABLE);held=[];stuck=[]
     f.fail=lambda q,u,path:(held.append(u.netloc),'hang')[1];p.c.unroute('**/*');p.c.route('**/*',lambda r:(held.append(U.urlsplit(r.request.url).netloc),stuck.append(r))[0] if 'accounts.google.com' in r.request.url else f.handle(r))   # the sign-in script hangs too
     took=[]
-    for _ in range(3):p.pg.goto(B,wait_until='commit');p.pg.wait_for_function('window.__usable',timeout=25000);took.append(p.pg.evaluate('__usable'))
+    for _ in range(3):
+        p.pg.goto(B,wait_until='commit');p.pg.wait_for_function('window.__usable',timeout=25000);took.append(p.pg.evaluate('__usable'));print('         cold-start sample',len(took),took[-1],'ms',flush=True)
     print('         usable after',took,'ms, while these hung:',sorted(set(held)),flush=True);assert 'www.googleapis.com' in held,'nothing was hanging';assert sorted(took)[1]<=2000,f'usable after {took} ms'
     p.pg.locator('nav button[data-go=workout]').click();p.pg.wait_for_function("document.querySelector('iframe[src*=fitness]')&&!document.querySelector('iframe[src*=fitness]').hidden");p.wait(700);p.log3(105);eq(p.js('[sessions.length,queue.length>0]'),[2,True],'logged and waiting');eq(sheet(f)['workouts'],1,'nothing uploads before the account check')
-    f.fail=None;let_go(stuck+f.held);p.c.unroute('**/*');p.c.route('**/*',f.handle);p.reload();p.wait(3000);eq([sheet(f)['workouts'],p.js('queue.length')],[2,0],'uploaded once when the signal came back');eq(p.err,[],'page errors')
+    expected=normalized_rows(p.js('sessions.flatMap(sessionRows)'));f.fail=None;let_go(stuck+f.held);p.c.unroute('**/*');p.c.route('**/*',f.handle);p.reload();work_drained(p,timeout=3000);eq([sheet(f)['workouts'],p.js('queue.length')],[2,0],'uploaded once when the signal came back');exact_workouts(p,f,expected,'both cached-start workouts uploaded exactly once');eq(p.err,[],'page errors')
 @test('REL-06 a real update installs while a help pop-up is open, keeps everything, and still waits for real edits','fail','pass')
 def _(b):
     import re,shutil,subprocess,tempfile
@@ -355,7 +412,7 @@ def _(b):
             z=os.path.join(d,n);s=open(z,encoding='utf-8').read();open(z,'w',encoding='utf-8').write(s.replace(now,tag))
         subprocess.run([sys.executable,'tools/offline.py'],cwd=d,check=True,capture_output=True);return d,now
     try:
-        new,now=build('9.9.9.991231');H.real=os.path.abspath(A.app);c=context(b,f,service_workers='allow',storage_state=phone);g=c.new_page();err=[];g.on('pageerror',lambda e:err.append(str(e)[:200]));g.on('dialog',lambda d:d.accept())
+        new,now=build('9.9.9.991231');H.real=os.path.abspath(A.app);c=context(b,f,service_workers='allow',storage_state=phone);g=new_test_page(c);err=[];g.on('pageerror',lambda e:err.append(str(e)[:200]));g.on('dialog',lambda d:d.accept())
         g.goto(B);g.evaluate("navigator.serviceWorker.ready");g.wait_for_function("navigator.serviceWorker.controller",timeout=30000);g.reload();g.wait_for_timeout(4000);eq(g.evaluate('APP_VERSION'),now,'the old version runs from the phone')
         g.evaluate("FitcoShell.go('workout')");g.wait_for_timeout(1500);w=fit(g);w.evaluate("FitcoExtras.whatsNew(true)");g.wait_for_timeout(500);assert w.locator('#fx').is_visible(),'help is not open'
         H.real=new;g.evaluate("FitcoShell.updates()");g.locator('#update button').first.wait_for(timeout=30000);eq(g.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)"),True,'a real update is waiting')
@@ -789,7 +846,7 @@ def _(b):
     eq(out[0],out[1],'targets')
 @test('UX-02 the correction form fits a small phone and has named fields','fail','pass')
 def _(b):
-    f=Fake(flags=dict(NEW));p=Phone.__new__(Phone);p.c=context(b,f,w=320,h=640);p.c.set_default_timeout(6000);p.pg=p.c.new_page();p.err=[];p.no=False;p.asked=[];p.pg.on('dialog',lambda d:d.accept());p.pg.goto(B);p.wait(5000);p.setup('ul');lift(p,3);p.wait(600);x=history(p)
+    f=Fake(flags=dict(NEW));p=Phone.__new__(Phone);p.c=context(b,f,w=320,h=640);p.c.set_default_timeout(6000);p.pg=new_test_page(p.c);p.err=[];p.no=False;p.asked=[];p.pg.on('dialog',lambda d:d.accept());p.pg.goto(B);p.wait(5000);p.setup('ul');lift(p,3);p.wait(600);x=history(p)
     x.locator('#past-add').click();p.wait(300);eq(x.evaluate(NAMELESS),[]);eq(x.evaluate("Math.max(0,document.documentElement.scrollWidth-innerWidth)"),0);eq(x.evaluate("[...document.querySelectorAll('#m-body input,#m-body button,#m-body select')].filter(e=>e.getBoundingClientRect().height<43.5||e.getBoundingClientRect().right>innerWidth).map(e=>e.outerHTML.slice(0,90))"),[])
     x.locator('#m-act [data-act=cancel]').click();p.show();p.wait(300);x.locator('#fit-date [data-browse=prev]').click();p.wait(400);x.locator('#fit-preview [data-past^=add]').click();p.wait(400);eq(x.locator('#pw-day').input_value(),p.js("(()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(+d)})()"),'opens on the day you were looking at')
 
@@ -830,7 +887,7 @@ def _(b):
         each(p,lambda route,x:eq(x.evaluate("()=>[Math.max(0,document.documentElement.scrollWidth-innerWidth),[...document.querySelectorAll('button,.btn')].filter(e=>e.checkVisibility({visibilityProperty:true})&&e.scrollWidth>e.clientWidth+2).map(e=>e.textContent.trim().slice(0,30))]"),[0,[]],f'{route} at {w} px'));p.c.close()
 @test('PWA-02 a new person sees a still picture and downloads no video, and can turn motion on','fail','pass')
 def _(b):
-    f=Fake(flags=dict(STILL));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=p.c.new_page();p.err=[];size={};p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000);p.setup('ul') if False else None
+    f=Fake(flags=dict(STILL));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=new_test_page(p.c);p.err=[];size={};p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000);p.setup('ul') if False else None
     assert not [u for u in size if u.endswith('.mp4')],size;assert [u for u in size if 'still0' in u],'no still picture';total=sum(size.values());assert total<2_600_000,(total,sorted(((n,u[-24:]) for u,n in size.items()),reverse=True)[:6])
     p.pg.evaluate("(localStorage.setItem('tfc-view-'+FitcoFlags.me().email+'-motion','subtle'),location.reload())");p.wait(4000);assert [u for u in size if u.endswith('.mp4')],'motion can be switched on'
 
@@ -1336,9 +1393,44 @@ def _(b):
     g.evaluate("FitcoShell.setSchedule([(new Date().getDay()+1)%7])");p.wait(600);eq(title(),'Hi, Beta','a rest day stays as it was');eq(p.err,[],'page errors')
 @test('WEL-02 the workout-day welcome is readable, can be skipped and never blocks the app','fail','pass')
 def _(b):
-    WATCH="""(()=>{const log=window.__open={seen:[]};new MutationObserver(()=>{const h=document.querySelector('#hello');if(!h)return;const c=h.className,s=log.seen.at(-1);if(c!==s?.c||h.hidden!==s?.h)log.seen.push({c,h:h.hidden,t:Math.round(performance.now()),w:h.querySelector('b').textContent,p:getComputedStyle(h).pointerEvents,page:document.querySelector('#page')?.innerText.length||0})}).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']})})()"""
+    WATCH="""(()=>{
+      if(top!==self)return;
+      const log=window.__open={seen:[],done:false};
+      const sample=()=>{
+        const h=document.querySelector('#hello'),line=h?.querySelector('b');
+        if(!h||!line)return;
+        const c=h.className,s=log.seen.at(-1);
+        if(c!==s?.c||h.hidden!==s?.h){
+          log.seen.push({c,h:h.hidden,t:Math.round(performance.now()),
+            w:line.textContent,p:getComputedStyle(h).pointerEvents,
+            page:document.querySelector('#page')?.innerText.length||0});
+        }
+        log.done=!!(h.hidden&&!document.documentElement.classList.contains('boot')&&log.seen.at(-1)?.h===true);
+      };
+      new MutationObserver(sample).observe(document,{subtree:true,childList:true,
+        attributes:true,attributeFilter:['class','hidden']});sample();
+    })()"""
     f,p,g=daily(b,flags={**STILL,'trainingWelcomeV2':True,'freshGreetings':False});g.evaluate("localStorage['fitco-greet-splash']='true'");p.c.add_init_script(WATCH)
-    def run(q=g):q.goto(B);q.wait_for_timeout(5500);return q.evaluate("__open.seen")
+    def run(q=g):
+        import time
+        q.goto(B);deadline=time.monotonic()+5.5
+        try:
+            q.wait_for_function("""()=>window.__open?.done===true&&
+                document.querySelector('#hello')?.hidden===true&&
+                !document.documentElement.classList.contains('boot')&&
+                document.querySelector('nav')?.hidden===false&&
+                !!document.querySelector('#page')?.innerText.trim()""",timeout=5500)
+            # Keep the old observation window for assertions of absence and once-only.
+            left=deadline-time.monotonic()
+            if left>0:q.wait_for_timeout(left*1000)
+            s=q.evaluate("__open.seen");print('         WEL-02 transitions:',json.dumps(s),flush=True)
+            return s
+        except Exception:
+            try:
+                print('         WEL-02 readiness failure:',q.evaluate("""()=>({seen:window.__open?.seen||[],done:window.__open?.done||false,boot:document.documentElement.classList.contains('boot'),hidden:document.querySelector('#hello')?.hidden,version:window.APP_VERSION})"""),flush=True)
+            except Exception as diagnostic:
+                print('         WEL-02 diagnostic unavailable:',str(diagnostic).splitlines()[0] if str(diagnostic) else 'unknown',flush=True)
+            raise
     s=run();a=next(x for x in s if 'short' in x['c']);z=next(x for x in s if 'gone' in x['c']);assert ', Beta' in a['w'],a;assert 2400<=z['t']-a['t']<=4200,(z['t']-a['t'],'readable hold, unless the page itself takes longer');eq((z['p'],z['page']>100),('none',True),'taps reach a page that is already there');eq(s[-1]['h'],True);eq(sum('short' in x['c'] and 'gone' not in x['c'] for x in s),1,'once')
     g.evaluate("FitcoShell.go('food')");p.wait(600);g.evaluate("FitcoShell.go('today')");p.wait(600);eq(len(g.evaluate("__open.seen")),len(s),'not again while moving around')
     g.evaluate("localStorage['fitco-greet-splash']='false'");s=run();a=next(x for x in s if 'short' in x['c']);eq(a['w'],'','the welcome is turned off, so no words and no wait');g.evaluate("localStorage['fitco-greet-splash']='true'")
@@ -1716,9 +1808,14 @@ with sync_playwright() as pw:
         if A.only and A.only.lower() not in name.lower():continue
         want=base if A.expect=='base' else patched;ran+=1
         try:fn(b);got,why='pass',''
-        except Exception as e:got,why='fail',str(e).split("\n")[0][:900]
+        except Exception as e:
+            got,why='fail',str(e).split("\n")[0][:900]
+            if want=='pass':
+                import traceback
+                diagnostic=traceback.format_exc()
         ok=got==want;bad+=not ok
         print(('ok    ' if ok else 'WRONG ')+f'{got:4} (expected {want}) {name}'+(f'\n         {why}' if why else ''),flush=True)
+        if not ok and got=='fail':print(diagnostic,file=sys.stderr,flush=True)
         for c in b.contexts:c.close()
     b.close()
 print(f'{ran} tests, {bad} unexpected');sys.exit(bool(bad) or not ran)
