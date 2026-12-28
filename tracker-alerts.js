@@ -4,7 +4,7 @@
 window.CoachAlerts=(()=>{
  'use strict';
  const N=FitNudges,HOUR=3600000,CAN='ct_push_can',SEEN='ct_drift';
- const now=()=>{const d=new Date();return {date:todayStr(),mins:d.getHours()*60+d.getMinutes()}};
+ const now=()=>{const d=new Date();return {date:todayStr(),mins:d.getHours()*60+d.getMinutes(),epoch:d.getTime(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone}};
  const nudgesOn=()=>FitcoFlags.on('reminders')&&FitcoFlags.on('coachNudge');
  const driftOn=()=>!reminderOnly&&!!window.FITCO_EMBED&&FitcoFlags.on('reminders')&&FitcoFlags.on('smartDrift')&&FitcoFlags.on('nutrition');
  /* What the reminder server said it can do. An older server says nothing, so nothing new is promised. */
@@ -12,25 +12,50 @@ window.CoachAlerts=(()=>{
  const can=what=>{const l=loadJSON(CAN);return Array.isArray(l)?l.includes(what):null};
 
  /* ---- Coaches Nudge ---- */
- const saved=()=>reminderOnly?loadJSON(localReminderKey)||{}:Object.fromEntries(Object.values(T('Settings')).map(r=>[r.key,r.value]));
+ const saved=()=>{try{return readNudgeMap()}catch{return null}};
  const all=()=>nudgesOn()?N.list(saved()):[];
+ const matches=(baseline,x)=>baseline.raw&&JSON.stringify(N.clean({...JSON.parse(baseline.raw),id:x.id}))===JSON.stringify(x);
+ function clearNudgeToast(){const el=document.getElementById('toast');if(el){el.textContent='';el.classList.add('hidden')}}
+
+ let nudgeAck;
+ function nudgeList(durable=false){
+  const map=durable?durableNudgeMap():saved();
+  if(map===null)throw Error('Saved nudges could not be read.');
+  for(const [key,raw] of Object.entries(map))if(key.startsWith(N.KEY)&&raw!==''){
+   try{if(!N.clean({...JSON.parse(raw),id:key.slice(N.KEY.length)}))throw Error()}catch{throw Error('A saved nudge could not be read. Reopen FitCo to check.')}
+  }
+  return N.forServer(N.list(map));
+ }
+ function unverify(){nudgeAck=null;try{const el=document.getElementById('nudge-sync');if(el)el.textContent=syncWords()}catch{}}
+ function acknowledge(owner,tz,endpoint,nudges){
+  nudgeAck={owner,tz,endpoint,list:JSON.stringify(nudges)};
+  const el=document.getElementById('nudge-sync');
+  if(el)el.textContent=syncWords();
+ }
+ function syncWords(){
+  if(pushState()!=='on')return '';
+  try{if(nudgeAck&&nudgeOwner()===nudgeAck.owner&&now().tz===nudgeAck.tz&&nudgeAck.list===JSON.stringify(nudgeList())&&can('nudges')===true)return 'Reminder settings acknowledged. Delivery unverified.'}catch{}
+  return 'Reminder sync unverified. An earlier schedule may still send until sync completes.';
+ }
  function nudgesHtml(){
   if(!nudgesOn())return '';
-  const list=all(),n=now(),quiet=Checkins.prefs().quiet,tick=pushState()==='on';
+  const source=saved(),list=N.list(source),n=now(),quiet=Checkins.prefs().quiet,tick=pushState()==='on';
+  if(source===null)return '<section class="card glass" id="nudges"><h2>Coaches Nudge</h2><p role="alert">Could not read saved nudges. Reopen FitCo to check.</p></section>';
   const rows=list.map(x=>{
-   const past=N.past(x,n),on=x.on&&!past,name=esc(x.name);
+   const lifetime=N.lifetime(x,n),past=lifetime==='passed',on=x.on&&!past,name=esc(x.name);
    return `<div class="nudge glass" data-nudge="${esc(x.id)}"><button type="button" class="check ${on?'on':''}" data-act="nudgeToggle" role="switch" aria-checked="${on}" aria-label="${name}">${on?'✓':''}</button>
-    <button type="button" class="nudge-open" data-act="nudgeEdit"><b>${name}</b><span>${past?'Passed · ':''}${esc(N.when(x,shortDate))}</span>${x.text?`<span>${esc(x.text)}</span>`:''}${on&&N.inQuiet(x,quiet)?'<span class="nudge-warn">Inside your quiet hours, so it will not come.</span>':''}</button></div>`;
+    <button type="button" class="nudge-open" data-act="nudgeEdit"><b>${name}</b><span>${past?'Passed · ':lifetime==='unknown'?'Schedule time unverified · ':''}${esc(N.when(x,shortDate))}</span>${x.text?`<span>${esc(x.text)}</span>`:''}${on&&N.inQuiet(x,quiet)?'<span class="nudge-warn">Inside your quiet hours, so it may not come.</span>':''}</button></div>`;
   }).join('');
-  return `<section class="card glass" id="nudges"><h2>Coaches Nudge</h2><p class="muted small">Your own reminders, in your own words. Once or every week. They can come up to 15 minutes late.</p>
+  return `<section class="card glass" id="nudges"><h2>Coaches Nudge</h2><p class="muted small">Your own reminders, in your own words. Once or every week. Usually within 15 minutes; a retry can take up to an hour.</p>
    ${rows}${list.length>=N.MAX?`<p class="muted small">You have ${N.MAX} nudges, the most the app keeps. Delete one to add another.</p>`:'<button type="button" class="btn soft big mt" data-act="nudgeNew">New nudge</button>'}
-   ${list.length&&!tick?'<p class="muted small" role="note">Phone notifications are off here, so nudges will not reach this phone. Turn them on under Reminders.</p>':list.length&&can('nudges')===false?'<p class="muted small" role="note">The reminder server still needs its update. Your nudges are saved and start after that.</p>':''}</section>`;
+   ${list.length&&!tick?'<p class="muted small" role="note">Phone notifications are off here, so nudges will not reach this phone. Turn them on under Reminders.</p>':list.length&&can('nudges')===false?'<p class="muted small" role="note">The reminder server still needs its update. Your nudges are saved and start after that.</p>':''}<p class="muted small" id="nudge-sync" role="status">${esc(syncWords())}</p></section>`;
  }
  function edit(id){
   const old=id?all().find(x=>x.id===id):null,n=now();if(id&&!old||!id&&all().length>=N.MAX)return;
   const x=old||{id:N.newId(),name:'',text:'',time:'21:00',on:true,date:n.mins<20*60+45?n.date:addDays(n.date,1)};
-  const days=new Set(x.days||[]);let weekly=!!x.days;
-  const w=openSheet(old?'Change nudge':'New nudge',`<form id="nudge-form" novalidate><label class="f" for="nd-name">Name</label><input class="in" id="nd-name" maxlength="40" autocomplete="off" placeholder="Weigh In Tomorrow" value="${esc(x.name)}">
+  let baseline;try{baseline=snapshotNudge(x.id);if(old?!matches(baseline,x):baseline.raw!==null)throw Error('This nudge changed. Reopen it before saving.')}catch(e){showBanner(e.message,null);return}
+  const days=new Set(x.days||[]);let weekly=!!x.days,submitting=false,uncertain=false;
+  const w=openSheet(old?'Change nudge':'New nudge',`<form id="nudge-form" novalidate>${old&&!x.on?'<p class="muted small">Paused. Use the switch to turn it on.</p>':''}<label class="f" for="nd-name">Name</label><input class="in" id="nd-name" maxlength="40" autocomplete="off" placeholder="Weigh In Tomorrow" value="${esc(x.name)}">
    <label class="f" for="nd-text">Message</label><textarea class="in" id="nd-text" maxlength="140" rows="2" placeholder="Get the scale out tonight.">${esc(x.text)}</textarea>
    <div class="chips mt" role="group" aria-label="How often"><button type="button" class="chip" data-kind="once">Once</button><button type="button" class="chip" data-kind="week">Every week</button></div>
    <div id="nd-once"><label class="f" for="nd-date">Date</label><input class="in" type="date" id="nd-date" min="${n.date}" value="${esc(x.date||n.date)}"></div>
@@ -45,19 +70,31 @@ window.CoachAlerts=(()=>{
   paint();if(!old)q('#nd-name').focus();
   q('#nudge-form').onclick=e=>{const k=e.target.dataset?.kind,d=e.target.dataset?.day;if(k){weekly=k==='week';paint()}if(d!=null){days.has(+d)?days.delete(+d):days.add(+d);paint()}q('#nd-msg').textContent=''};
   q('#nudge-form').onsubmit=e=>{
-   e.preventDefault();
+   e.preventDefault();if(submitting||uncertain)return;
    const v=p=>w.querySelector(`[data-ndtime][data-part="${p}"]`).value,time=String(v('h')%12+(v('ap')==='pm'?12:0)).padStart(2,'0')+':'+String(v('m')).padStart(2,'0');
-   const next={id:x.id,name:q('#nd-name').value,text:q('#nd-text').value,time,on:true,...(weekly?{days:[...days]}:{date:q('#nd-date').value})};
+   const next={id:x.id,name:q('#nd-name').value,text:q('#nd-text').value,time,on:x.on,...(weekly?{days:[...days]}:{date:q('#nd-date').value})};
    const wrong=N.problem(next,now());if(wrong){q('#nd-msg').textContent=wrong;if(/name/.test(wrong))q('#nd-name').focus();return}
-   tapAuth();closeSheet();saveRem(N.row(N.clean(next)));toast('Nudge saved','ok');
+   const clean=N.clean(next);if(!clean){q('#nd-msg').textContent='Check this nudge.';return}
+   clearNudgeToast();submitting=true;q('#nd-save').disabled=true;
+   const result=saveNudge(baseline,N.row(clean)[baseline.key]);submitting=false;
+   if(!result.ok){uncertain=result.uncertain;q('#nd-save').disabled=uncertain;q('#nd-msg').textContent=result.message;return}
+   tapAuth();closeSheet();toast(result.changed?'Nudge saved on this phone':'No changes to save','ok');
   };
-  const del=q('#nd-delete');if(del)del.onclick=async()=>{if(!(await confirmBox('Delete this nudge?',x.name+' will not come again.','Delete',true)))return;tapAuth();closeAllSheets();saveRem({[N.KEY+x.id]:''})};
+  const del=q('#nd-delete');if(del)del.onclick=async()=>{if(submitting||uncertain)return;submitting=true;
+   if(!(await confirmBox('Delete this nudge?',x.name+' may still come until reminder sync completes.','Delete',true))){submitting=false;return}
+   clearNudgeToast();const result=saveNudge(baseline,'');submitting=false;
+   if(!result.ok){uncertain=result.uncertain;q('#nd-save').disabled=uncertain;q('#nd-msg').textContent=result.message;return}
+   tapAuth();closeAllSheets();toast('Nudge deleted on this phone','ok');
+  };
  }
  const idOf=el=>el.closest('[data-nudge]')?.dataset.nudge;
  function toggle(id){
   const x=all().find(n=>n.id===id);if(!x)return;
   if(N.past(x,now()))return edit(id);   // its day is over: pick a new one
-  tapAuth();saveRem(N.row({...x,on:!x.on}));
+  let baseline;try{baseline=snapshotNudge(id);if(!matches(baseline,x))throw Error('This nudge changed. Reopen it before saving.')}catch(e){showBanner(e.message,null);return}
+  clearNudgeToast();const result=saveNudge(baseline,N.row({...x,on:!x.on})[baseline.key]);
+  if(!result.ok){showBanner(result.message,null);return}
+  tapAuth();toast(x.on?'Nudge paused on this phone':'Nudge resumed on this phone','ok');
  }
 
  /* ---- Smart Drift ---- */
@@ -140,8 +177,12 @@ window.CoachAlerts=(()=>{
  };
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)tell()});   // leaving the app: send what waits
  return {html:()=>driftHtml()+nudgesHtml(),acts,heard,can,tellSoon,banner,
-  /* Only the ones that can still come. Without the switch nothing is mentioned, so the server keeps what it has and sends none. */
-  forServer:()=>nudgesOn()?{nudges:N.forServer(all(),now())}:{},
+  /* Send full enabled intent; server decides expiry. Omit on unverified display
+     reads; fail closed on an actual registration, never send an accidental []. */
+  acknowledge,unverify,forServer:(durable=false)=>{
+   if(!nudgesOn())return {};
+   try{return {nudges:nudgeList(durable)}}catch(e){if(durable)throw e;return {}}
+  },
   count:()=>all().filter(x=>x.on&&!N.past(x,now())).length+(mine()?1:0),
   seen:()=>saveRem({drift_seen:todayStr()}),
   /* Skip today's workout: true or false, or null when Smart Drift does not look at workouts. */

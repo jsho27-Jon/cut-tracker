@@ -1484,6 +1484,25 @@ def _(b):
     p.fj("(localStorage.setItem('ct_quiet',JSON.stringify({quiet:{on:true,start:'22:00',end:'06:00'}})),render(),1)");p.wait(300);assert 'Inside your quiet hours' in x.inner_text('#nudges');g.evaluate("localStorage.setItem('ct_push','off')");p.fj('(render(),1)');assert 'notifications are off here' in x.inner_text('#nudges')
     p.fj("(CoachAlerts.heard(['nudges']),1)");f.flags['coachNudge']=False;g.evaluate("localStorage.setItem('ct_push','on')");g.reload();p.wait(4500);x=go();eq(x.locator('#nudges').count(),0,'off: gone');p.wait(800);eq('nudges' in f.subs[-1]['settings'],False,'and nothing about it is sent');assert any(str(r[0]).startswith('nudge_') and r[1] for r in f.tabs['CT_Settings']),'the saved ones stay for later'
     h=Fake(flags={'combined':True,'nutrition':False,'weight':False,'photos':False,'workouts':True,'coachNudge':True});h.can=['nudges'];q=Phone(b,h,at='14:00',push=True);q.setup('ul');q.pg.evaluate("FitcoShell.go('workoutAlerts')");q.wait(1800);y=q.pg.frame_locator('#workout-alerts');y.locator('[data-act=nudgeNew]').click();q.wait(300);y.locator('#nd-name').fill('Gym bag');y.locator('#nd-save').click();q.wait(1800);eq([n['name'] for n in h.subs[-1]['settings']['nudges']],['Gym bag'],'works for somebody with workouts only');eq((p.err,q.err),([],[]),'page errors')
+@test('NDG-03 paused edits stay paused and uncommitted saves keep their draft; midnight intent survives','fail','pass')
+def _(b):
+    f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
+    nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
+    row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
+    row('Paused').locator('.nudge-open').click();x.fill('#nd-text','New text');x.click('#nd-save');eq(x.locator('#nudge-form').count(),0);eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false','editing paused does not resume')
+    row('Paused').locator('.nudge-open').click();x.fill('#nd-text','Draft after quota')
+    p.fj("(()=>{const original=Storage.prototype.setItem;window.__restoreNudge=()=>Storage.prototype.setItem=original;Storage.prototype.setItem=function(k,v){if(k===LS_DB)throw new DOMException('Synthetic quota','QuotaExceededError');return original.call(this,k,v)}})()")
+    try:
+        x.click('#nd-save');assert 'Could not save' in x.inner_text('#nd-msg');eq(x.locator('#nd-text').input_value(),'Draft after quota');eq(x.locator('#nudge-form').count(),1)
+        assert 'Nudge saved' not in x.locator('#toast').inner_text()
+        eq(p.fj("FitNudges.list(readNudgeMap()).find(n=>n.name==='Paused').text"),'New text')
+    finally:p.fj("window.__restoreNudge()")
+    x.click('#nd-save');eq(x.locator('#nudge-form').count(),0);eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
+    p.fj("(()=>{const n={id:'late1',name:'Late reminder',text:'Synthetic only',time:'23:50',on:true,date:addDays(todayStr(),-1)};TrackerStore.batch(()=>CT.updatesettings(FitNudges.row(n)),{verifyWrites:true});render();refreshReminders();})()")
+    eq(p.fj("CoachAlerts.forServer().nudges.some(n=>n.id==='late1')"),True,'prior civil day still expresses intent')
+    assert 'Passed' not in row('Late reminder').inner_text();eq(row('Late reminder').locator('.check').get_attribute('aria-checked'),'true')
+    eq(x.locator('.nudge',has_text='Other').locator('.nudge-open').inner_text().endswith('Unchanged'),True)
+    eq(p.err,[],'page errors')
 def drifter(b,at,push=True,said='',extra='',**k):
     f=Fake(flags={**STILL,'smartDrift':True});f.can=['payload','nudges','drift'];f.said=said;p=Eater(b,f,at=at,push=push,**k);p.setup('ul');p.fsetup();g=p.pg;p.fj("CT.updatesettings({drift_on:'1',training_days:'0,1,2,3,4,5,6'%s})"%extra);fresh(p);g.evaluate("FitcoShell.go('today')");p.wait(800);return f,p,g
 def ate(p,kcal,protein,meal='lunch'):p.fj("(CT.addentry({day:todayStr(),meal:'%s',grams:100,food:{id:'d%d',name:'Secret stew',p100:%s,c100:0,f100:%s,kcal100:%s}}),1)"%(meal,kcal,min(protein,100),0,min(kcal,900)))
