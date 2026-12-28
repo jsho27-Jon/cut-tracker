@@ -8,12 +8,30 @@ SHARD,OF=map(int,A.shard.split('/'));assert 1<=SHARD<=OF,'--shard must look like
 serve(A.app)
 FLAGS={'combined':True,'nutrition':True,'weight':True,'photos':True,'workouts':True,'progressionModels':True}
 fit=lambda pg:[x for x in pg.frames if 'fitness.html' in x.url][0]
+def new_test_page(c):
+    """A synthetic phone starts logically online, even inside the loopback-only namespace."""
+    pg=c.new_page()
+    if os.environ.get('FITCO_EXPECT_LOOPBACK')=='1':
+        native=pg.evaluate('navigator.onLine')
+        print('         synthetic connectivity native='+str(native),flush=True)
+        # Use the same real browser controls as the offline/reconnect regressions.
+        # Initialize before app navigation, not by freezing navigator or changing the OS routes.
+        c.set_offline(True)
+        offline=pg.evaluate('navigator.onLine')
+        print('         synthetic connectivity simulated offline='+str(offline),flush=True)
+        assert offline is False,'browser did not enter simulated offline state'
+        c.set_offline(False)
+        online=pg.evaluate('navigator.onLine')
+        print('         synthetic connectivity simulated online='+str(online),flush=True)
+        assert online is True,'browser did not enter simulated online state'
+    return pg
+
 def answers(s):
     """In-app questions are answered like browser pop-ups: yes, unless the phone says no. What was asked is kept in .asked."""
     s.pg.expose_binding('__asked',lambda src,t:(s.asked.append(t),'' if s.no else 'yes')[1])
     s.pg.add_init_script("setInterval(async()=>{const q=document.querySelector('dialog.fx-ask[open]:not([data-seen])');if(!q||window.__hands)return;q.dataset.seen=1;q.close(await __asked(q.innerText))},120)")
 class Phone:
-    def __init__(s,b,f,**k):s.c=context(b,f,**k);s.c.set_default_timeout(6000);s.pg=s.c.new_page();s.err=[];s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]));s.no=False;s.asked=[];s.pg.on('dialog',lambda d:(s.asked.append(d.message),d.dismiss() if s.no else d.accept()));answers(s);s.pg.goto(B);s.wait(5000)
+    def __init__(s,b,f,**k):s.c=context(b,f,**k);s.c.set_default_timeout(6000);s.pg=new_test_page(s.c);s.err=[];s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]));s.no=False;s.asked=[];s.pg.on('dialog',lambda d:(s.asked.append(d.message),d.dismiss() if s.no else d.accept()));answers(s);s.pg.goto(B);s.wait(5000)
     def wait(s,ms):s.pg.wait_for_timeout(ms)
     def js(s,code):return fit(s.pg).evaluate("c=>__t(c)",code)
     def reload(s):s.pg.reload();s.wait(5000)
@@ -394,7 +412,7 @@ def _(b):
             z=os.path.join(d,n);s=open(z,encoding='utf-8').read();open(z,'w',encoding='utf-8').write(s.replace(now,tag))
         subprocess.run([sys.executable,'tools/offline.py'],cwd=d,check=True,capture_output=True);return d,now
     try:
-        new,now=build('9.9.9.991231');H.real=os.path.abspath(A.app);c=context(b,f,service_workers='allow',storage_state=phone);g=c.new_page();err=[];g.on('pageerror',lambda e:err.append(str(e)[:200]));g.on('dialog',lambda d:d.accept())
+        new,now=build('9.9.9.991231');H.real=os.path.abspath(A.app);c=context(b,f,service_workers='allow',storage_state=phone);g=new_test_page(c);err=[];g.on('pageerror',lambda e:err.append(str(e)[:200]));g.on('dialog',lambda d:d.accept())
         g.goto(B);g.evaluate("navigator.serviceWorker.ready");g.wait_for_function("navigator.serviceWorker.controller",timeout=30000);g.reload();g.wait_for_timeout(4000);eq(g.evaluate('APP_VERSION'),now,'the old version runs from the phone')
         g.evaluate("FitcoShell.go('workout')");g.wait_for_timeout(1500);w=fit(g);w.evaluate("FitcoExtras.whatsNew(true)");g.wait_for_timeout(500);assert w.locator('#fx').is_visible(),'help is not open'
         H.real=new;g.evaluate("FitcoShell.updates()");g.locator('#update button').first.wait_for(timeout=30000);eq(g.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)"),True,'a real update is waiting')
@@ -828,7 +846,7 @@ def _(b):
     eq(out[0],out[1],'targets')
 @test('UX-02 the correction form fits a small phone and has named fields','fail','pass')
 def _(b):
-    f=Fake(flags=dict(NEW));p=Phone.__new__(Phone);p.c=context(b,f,w=320,h=640);p.c.set_default_timeout(6000);p.pg=p.c.new_page();p.err=[];p.no=False;p.asked=[];p.pg.on('dialog',lambda d:d.accept());p.pg.goto(B);p.wait(5000);p.setup('ul');lift(p,3);p.wait(600);x=history(p)
+    f=Fake(flags=dict(NEW));p=Phone.__new__(Phone);p.c=context(b,f,w=320,h=640);p.c.set_default_timeout(6000);p.pg=new_test_page(p.c);p.err=[];p.no=False;p.asked=[];p.pg.on('dialog',lambda d:d.accept());p.pg.goto(B);p.wait(5000);p.setup('ul');lift(p,3);p.wait(600);x=history(p)
     x.locator('#past-add').click();p.wait(300);eq(x.evaluate(NAMELESS),[]);eq(x.evaluate("Math.max(0,document.documentElement.scrollWidth-innerWidth)"),0);eq(x.evaluate("[...document.querySelectorAll('#m-body input,#m-body button,#m-body select')].filter(e=>e.getBoundingClientRect().height<43.5||e.getBoundingClientRect().right>innerWidth).map(e=>e.outerHTML.slice(0,90))"),[])
     x.locator('#m-act [data-act=cancel]').click();p.show();p.wait(300);x.locator('#fit-date [data-browse=prev]').click();p.wait(400);x.locator('#fit-preview [data-past^=add]').click();p.wait(400);eq(x.locator('#pw-day').input_value(),p.js("(()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(+d)})()"),'opens on the day you were looking at')
 
@@ -869,7 +887,7 @@ def _(b):
         each(p,lambda route,x:eq(x.evaluate("()=>[Math.max(0,document.documentElement.scrollWidth-innerWidth),[...document.querySelectorAll('button,.btn')].filter(e=>e.checkVisibility({visibilityProperty:true})&&e.scrollWidth>e.clientWidth+2).map(e=>e.textContent.trim().slice(0,30))]"),[0,[]],f'{route} at {w} px'));p.c.close()
 @test('PWA-02 a new person sees a still picture and downloads no video, and can turn motion on','fail','pass')
 def _(b):
-    f=Fake(flags=dict(STILL));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=p.c.new_page();p.err=[];size={};p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000);p.setup('ul') if False else None
+    f=Fake(flags=dict(STILL));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=new_test_page(p.c);p.err=[];size={};p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000);p.setup('ul') if False else None
     assert not [u for u in size if u.endswith('.mp4')],size;assert [u for u in size if 'still0' in u],'no still picture';total=sum(size.values());assert total<2_600_000,(total,sorted(((n,u[-24:]) for u,n in size.items()),reverse=True)[:6])
     p.pg.evaluate("(localStorage.setItem('tfc-view-'+FitcoFlags.me().email+'-motion','subtle'),location.reload())");p.wait(4000);assert [u for u in size if u.endswith('.mp4')],'motion can be switched on'
 

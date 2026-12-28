@@ -37,7 +37,33 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
             b = launch(pw)
             try:
                 c = b.new_context(service_workers='allow')
-                pg = c.new_page(); pg.goto(f'http://127.0.0.1:{server.server_port}/')
+                pg = c.new_page()
+                native=pg.evaluate('navigator.onLine')
+                print('NETWORK native navigator.onLine='+str(native),flush=True)
+                c.set_offline(True)
+                offline=pg.evaluate('navigator.onLine')
+                print('NETWORK simulated offline='+str(offline),flush=True)
+                assert offline is False,'browser did not enter simulated offline state'
+                c.set_offline(False)
+                online=pg.evaluate('navigator.onLine')
+                print('NETWORK simulated online='+str(online),flush=True)
+                assert online is True,'browser did not enter simulated online state'
+
+                pg.goto(f'http://127.0.0.1:{server.server_port}/')
+                assert pg.evaluate('navigator.onLine') is True,'online state lost on navigation'
+                assert pg.evaluate("fetch('/ok',{cache:'no-store'}).then(r=>r.ok)") is True,'online loopback positive failed'
+                c.set_offline(True)
+                lost=pg.evaluate('navigator.onLine')
+                blocked=pg.evaluate("fetch('/ok',{cache:'no-store',signal:AbortSignal.timeout(2000)}).then(()=>false,e=>e.name==='TypeError')")
+                print('NETWORK deliberate offline='+str(lost)+' local fetch rejected='+str(blocked),flush=True)
+                assert lost is False and blocked is True,'offline emulation did not block local fetch'
+                c.set_offline(False)
+                restored=pg.evaluate('navigator.onLine')
+                local=pg.evaluate("fetch('/ok',{cache:'no-store'}).then(r=>r.ok)")
+                print('NETWORK restored online='+str(restored)+' local fetch succeeded='+str(local),flush=True)
+                assert restored is True and local is True,'online emulation did not restore local fetch'
+                # Now repeat the original independent page/service-worker egress checks
+                # while the simulated phone is logically online. The kernel remains lo-only.
                 page = pg.evaluate(CHECK)
                 pg.evaluate("navigator.serviceWorker.register('/sw.js').then(()=>true)")
                 pg.wait_for_function("navigator.serviceWorker.getRegistration().then(r=>!!r?.active)", timeout=10000)
