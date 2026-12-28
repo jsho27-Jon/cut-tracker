@@ -1487,6 +1487,10 @@ def _(b):
 @test('NDG-03 paused edits stay paused and uncommitted saves keep their draft; midnight intent survives','fail','pass')
 def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
+    # A fresh upgraded phone can show the one-time Nudge release information over this screen.
+    if x.locator('#fx[role=dialog]').is_visible():
+        assert 'Editing a paused nudge keeps it paused' in x.locator('#fx').inner_text(), 'unexpected information dialog'
+        x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
     row('Paused').locator('.nudge-open').click();x.fill('#nd-text','New text');x.click('#nd-save');eq(x.locator('#nudge-form').count(),0);eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false','editing paused does not resume')
