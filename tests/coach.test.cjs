@@ -147,3 +147,69 @@ test('every follow-up question it suggests is understood too',()=>{
   const D=world({weighIns:Array.from({length:60},(_,i)=>({date:back(i),weight:180+i*.1})),training:{lifts:plan().map((e,i)=>life(e.id,i%2?'Plateau':'Progressing',100,100)),sessions:Array.from({length:30},(_,i)=>day(i*2+1,{bp:[100+i,8,3],sq:[200,5,3],rdl:[150,8,3]}))}});for(let i=1;i<60;i++)eat(D,i,2300);
   for(const [,qs] of C.EXAMPLES)for(const [t,q] of qs)if(t!=='weightAverage'){const a=ask(q,D);for(const n of a.next||[])assert.ok(C.understand(n,D).topic,q+' → '+n);assert.doesNotMatch(all(a),/undefined|NaN|null|Infinity/,q)}
 });
+
+test('NEW-03 managed plans provide their own volume guidance in stalled, change and MEV/MRV answers',()=>{
+  const messages={'Volume Climb':['Your plan adds sets by itself while you recover well.','Your plan adjusts sets from your workouts and check-ins. Log every set and answer them.'],'Power + Size':['Power + Size sets this number for you. Follow the plan.','Power + Size sets this number for you. Follow the plan.'],'Adaptive Automatic':['The app adjusts your sets from your check-ins.','The app adjusts your sets from your check-ins.']};
+  for(const [modelName,[low,high]] of Object.entries(messages)){
+    const D=world({training:{model:true,modelName,sets:{d:{Chest:1,Back:28,Quads:12},top:{Back:{n:10,day:'Pull A'}}},lifts:['bp','tbr','sq'].map(id=>life(id,'Plateau',100,100)),sessions:Array.from({length:16},(_,i)=>day(i+1,{bp:[100,8,1]}))}});
+    for(const topic of ['stalled','changeWorkout','volume','liftTrend']){
+      const data=topic==='liftTrend'?{...D,training:{...D.training,sessions:[3,9,15,21].map(i=>day(i,{bp:[100,8,1]}))}}:D;
+      const a=A.answer({topic,muscle:'Chest',lift:topic==='liftTrend'?'bench':undefined},data);
+      assert.ok(all(a).includes(low),modelName+' '+topic+': '+all(a));
+      assert.doesNotMatch(all(a),/\b(?:add (?:one|\d+)? ?sets?|take (?:\w+ )?sets? off|move \d+ to another day)\b/i);
+    }
+    const back=all(A.answer({topic:'volume',muscle:'Back'},D));assert.ok(back.includes(high),back);assert.doesNotMatch(back,/take sets off|move \d+ to another day/i);
+    const stall=ask('stalled lifts',D);assert.ok(stall.groups[0].rows.find(r=>r.name==='T-Bar Row').text.includes(high));
+    D.training.sessions[0].answers={bp:[1,1,2,2]};D.training.sessions[1].answers={bp:[1,1,2,2]};D.training.easy=true;
+    assert.match(all(ask('stalled lifts',D)),/still sore.*easy week/i);
+    assert.ok(all(ask('stalled lifts',D)).includes(high));
+    D.training.sets.help={Chest:12};assert.doesNotMatch(all(A.answer({topic:'volume',muscle:'Chest'},D)),/add sets/i);
+  }
+  const D=world({training:{model:false,modelName:'Adaptive Assisted',sets:{d:{Chest:1,Back:28},top:{Back:{n:10,day:'Pull A'}}},lifts:[life('bp','Plateau',100,100)]}});
+  assert.match(all(ask('stalled lifts',D)),/Add one set/);
+  assert.match(all(A.answer({topic:'volume',muscle:'Back'},D)),/take sets off.*Move 2 to another day/);
+});
+test('NEW-04 thin logs never masquerade as finished days; mixed and single-day answers remain honest',()=>{
+  const D=world();for(let i=1;i<=7;i++)eat(D,i,700,40);
+  for(const nutrient of ['kcal','fiber','protein','carbs','fat']){
+    const a=A.answer({topic:'foodAverage',nutrient},D);assert.equal(a.head,'No finished days to average');assert.match(all(a),/7 days look unfinished/);
+    assert.doesNotMatch(all(a),/\b(?:700 calories|25 g fiber) a day/);
+  }
+  assert.match(A.answer({topic:'proteinHit'},D).head,/No finished days/);assert.match(all(A.answer({topic:'proteinHit'},D)),/7 days look unfinished/);
+  D.food.days[6].kcal=2400;D.food.days[6].protein=190;
+  const mixed=A.answer({topic:'foodAverage',nutrient:'kcal'},D);assert.equal(mixed.head,'943 calories a day');assert.match(all(mixed),/6 days look unfinished.*average is 2,400/);
+  const protein=A.answer({topic:'proteinHit'},D);assert.equal(protein.head,'1 of 1 finished day');assert.match(all(protein),/6 days look unfinished/);assert.doesNotMatch(all(protein),/no food logged|short/);
+  assert.equal(ask('calories yesterday',D).head,'700 calories');assert.match(all(ask('calories yesterday',D)),/looks unfinished/);
+  eat(D,0,500);assert.equal(ask('calories today',D).head,'500 calories');assert.match(all(ask('calories today',D)),/today so far/);
+});
+test('NEW-04 Monday and first of month do not borrow last week; workout count unchanged',()=>{
+  const D=world({today:'2026-12-28'});for(let i=1;i<=7;i++)eat(D,i,2300);
+  for(const topic of ['foodAverage','proteinHit']){const a=A.answer({topic,since:'week'},D);assert.equal(a.head,'No finished days this week yet');}
+  D.today='2027-01-01';for(const topic of ['foodAverage','proteinHit'])assert.equal(A.answer({topic,since:'month'},D).head,'No finished days this month yet');
+  D.today='2026-12-28';assert.equal(A.answer({topic:'workoutCount',since:'week'},D).head,'0 workouts');
+});
+test('NEW-04 macro and calorie-volume advice count only finished days',()=>{
+  const D=world({training:{lifts:['bp','idp','tbr'].map(id=>life(id,'Plateau',100,100))}});
+  for(let i=1;i<=14;i++)eat(D,i,i<=9?2300:700,i<=9?190:40);
+  assert.match(ask('should I adjust my macros for performance?',D).head,/finished days/i);
+  D.food.days[9].kcal=2300;D.food.days[9].protein=190;assert.doesNotMatch(ask('should I adjust my macros for performance?',D).head,/finished days/i);
+  const L=world();for(let i=0;i<6;i++){const mon=3+7*(i+1);for(let d=0;d<6;d++)eat(L,mon-d,d<4?2000+i*100:700);L.training.sessions.push(day(mon-1,{bp:[100,8,10+i]}));}
+  assert.match(ask('do my calories correlate to my volume?',L).head,/Not enough weeks/);
+  for(const d of L.food.days)if(d.kcal===700)d.kcal=2300;assert.doesNotMatch(ask('do my calories correlate to my volume?',L).head,/Not enough weeks/);
+});
+test('NEW-03 fitness coach bridge reflects the active managed model rather than stored preferences',()=>{
+  const src=fs.readFileSync('fitness.html','utf8');
+  const own=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
+  const srcBridge=own('function coachData(){','function reportProgramStart(){');
+  const model=src.match(/^const modelOf=.*$/m)[0],available=src.match(/^const adaptiveAvailable=.*$/m)[0],auto=src.match(/^const automatic=.*$/m)[0];
+  const flags={progressionModels:true,adaptiveTraining:true,autonomousTraining:true},modelNames={climb:{name:'Volume Climb'},power:{name:'Power + Size'}};
+  const ctx=vm.createContext({window:{FitcoModels:{MODELS:modelNames}},FitcoModels:{MODELS:modelNames},FitcoFlags:{on:k=>flags[k]},settings:{vp:{}},workoutAccess:()=>true,DAY:864e5,latestWeek:()=>null,mySessions:()=>[],exStats:()=>({}),PG:[],DELOAD:()=>5,state:{block:1},meta:()=>({name:'Synthetic plan'}),isEasy:()=>false,reportProgramStart:()=>'',sessions:[],PROGS:{active:'test'}});
+  vm.runInContext(model+'\n'+available+'\n'+auto+'\n'+srcBridge,ctx);
+  for(const [vp,n] of [[{model:'climb'},'Volume Climb'],[{model:'power'},'Power + Size'],[{adaptive:true,auto:true},'Adaptive Automatic'],[{adaptive:true,auto:false},''],[{},'']]){
+    ctx.settings={vp};const d=vm.runInContext('coachData()',ctx);same([d.model,d.modelName],[!!n,n]);
+  }
+  ctx.settings={vp:{adaptive:true,auto:true}};flags.autonomousTraining=false;
+  same(vm.runInContext('(()=>{const d=coachData();return[d.model,d.modelName]})()',ctx),[false,'']);
+  ctx.settings={vp:{model:'climb'}};flags.progressionModels=false;
+  same(vm.runInContext('(()=>{const d=coachData();return[d.model,d.modelName]})()',ctx),[false,'']);
+});

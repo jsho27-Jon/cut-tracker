@@ -21,7 +21,7 @@ window.CoachAnswers=(()=>{
   if(q.day==='yesterday')return {from:shift(today,-1),to:shift(today,-1),days:1,label:'yesterday'};
   if(q.since){
    const from=q.since==='week'?monday(today):today.slice(0,8)+'01';
-   if(from<=last)return {from,to:last,days:gap(from,last)+1,label:'this '+q.since+' so far'};
+   return {from,to:last,days:Math.max(0,gap(from,last)+1),label:'this '+q.since+' so far'};
   }
   const days=q.days||usual;return {from:shift(last,1-days),to:last,days,label:days===1?'the last day':'the last '+days+' days',assumed:!q.days&&!q.since};
  }
@@ -57,29 +57,41 @@ window.CoachAnswers=(()=>{
 
  /* ---------- food ---------- */
  const NUTRIENT={kcal:['calories',' calories'],protein:['protein',' g protein'],carbs:['carbs',' g carbs'],fat:['fat',' g fat'],fiber:['fiber',' g fiber']};
+ // Keep the existing under-half-target rule for every nutrient. Today is explicitly partial.
+ const unfinished=(d,D)=>d.day!==D.today&&has(d.kcal)&&d.kcal<.5*(D.food.targets[d.day]?.kcal||1600);
+ const finishedFood=(d,D)=>has(d.kcal)&&!unfinished(d,D);
+ const thinNote=n=>many(n,'day looks','days look')+' unfinished (under half your calories).';
+ const noPeriod=(q,as)=>none(as,'No finished days this '+q.since+' yet');
  function foodAverage(q,D,say){
   const k=NUTRIENT[q.nutrient]?q.nutrient:'kcal',p=period(q,D.today,q.only?60:7),only=q.only,[name,unit]=NUTRIENT[k];
   const as='Average '+name+', '+p.label+(only?', '+only+'s only':''),rows=inside(D.food.days,p,only).filter(d=>has(d[k])),span=p.days===1?say(p.from):say(p.from)+' to '+say(p.to);
+  if(!p.days)return noPeriod(q,as);
   if(!rows.length)return none(as,'No food logged from '+span);
+  const thin=rows.filter(d=>unfinished(d,D));
+  if(thin.length===rows.length&&q.day!=='yesterday')return none(as,'No finished days to average',thinNote(thin.length));
   const avg=mean(rows.map(d=>d[k])),of=only?Array.from({length:p.days},(_,i)=>({day:shift(p.from,i)})).filter(d=>inside([d],p,only).length).length:p.days;
   const out={as,head:whole(avg)+unit+(p.days===1?'':' a day'),sub:span+' · '+rows.length+' of '+of+(of===1?' day':' days')+' logged',rows:[],points:[]};
   const goal=rows.map(d=>D.food.targets[d.day]?.[k]).filter(has);
   if(goal.length===rows.length&&k!=='fiber'){const g=mean(goal),diff=avg-g;out.rows.push({name:k==='protein'?'Your minimum':'Your target',value:whole(g)+(k==='kcal'?'':' g')},{name:'Difference',value:Math.abs(diff)<.5?'right on it':whole(Math.abs(diff))+(k==='kcal'?'':' g')+(diff>0?' over':' under')})}
   // A day under half the target is usually a day with meals missing from the log.
-  const thin=k==='fiber'?[]:rows.filter(d=>d.day!==D.today&&d.kcal<.5*(D.food.targets[d.day]?.kcal||1600));
-  if(thin.length&&thin.length<rows.length)out.points.push(many(thin.length,'day looks','days look')+' unfinished (under half your calories). Without '+(thin.length===1?'it':'them')+' the average is '+whole(mean(rows.filter(d=>!thin.includes(d)).map(d=>d[k])))+(k==='kcal'?'.':' g.'));
+  if(thin.length)out.points.push(thinNote(thin.length)+(thin.length<rows.length?' Without '+(thin.length===1?'it':'them')+' the average is '+whole(mean(rows.filter(d=>!thin.includes(d)).map(d=>d[k])))+(k==='kcal'?'.':' g.') : ''));
   if(p.to<D.today&&!q.day)out.points.push('Today is left out because it is not finished.');
   if(rows.length<of*.6)out.points.push('Many days have no food logged, so read this as a rough number.');
   out.next=[k==='kcal'?'Did I hit my protein this week?':'What are my average calories over the last 30 days?',only?'What are my average calories over the last 30 days?':'What are my average calories on weekends over the last 60 days?'];
   if(D.can.training)out.next.push('Do my calories correlate to my volume?');return out;
  }
  function proteinHit(q,D,say){
-  const p=period(q,D.today,7),as='Protein, '+p.label,rows=inside(D.food.days,p).map(d=>({...d,goal:D.food.targets[d.day]?.protein})).filter(d=>has(d.protein)&&has(d.goal));
-  if(!rows.length)return none(as,'No food logged with a protein target from '+say(p.from)+' to '+say(p.to));
-  const hit=rows.filter(d=>d.protein>=d.goal-.5),miss=rows.filter(d=>!hit.includes(d)),out={as,head:hit.length+' of '+many(rows.length,'logged day'),sub:hit.length===rows.length?'You hit your protein every logged day.':'You reached your minimum on '+(hit.length?many(hit.length,'day'):'no days')+'.',
+  const p=period(q,D.today,7),as='Protein, '+p.label,logged=inside(D.food.days,p,q.only).map(d=>({...d,goal:D.food.targets[d.day]?.protein})).filter(d=>has(d.protein)&&has(d.goal));
+  if(!p.days)return noPeriod(q,as);
+  if(!logged.length)return none(as,'No food logged with a protein target from '+say(p.from)+' to '+say(p.to));
+  const thin=logged.filter(d=>unfinished(d,D)),rows=logged.filter(d=>!unfinished(d,D));
+  if(!rows.length)return none(as,'No finished days to count',thinNote(thin.length));
+  const hit=rows.filter(d=>d.protein>=d.goal-.5),miss=rows.filter(d=>!hit.includes(d)),out={as,head:hit.length+' of '+many(rows.length,thin.length?'finished day':'logged day'),sub:hit.length===rows.length?'You hit your protein every '+(thin.length?'finished':'logged')+' day.':'You reached your minimum on '+(hit.length?many(hit.length,'day'):'no days')+'.',
    rows:[{name:'Average',value:whole(mean(rows.map(d=>d.protein)))+' g'},{name:'Minimum',value:whole(mean(rows.map(d=>d.goal)))+' g'}],points:[]};
   if(miss.length)out.points.push('On the other '+(miss.length===1?'day':'days')+' you were '+whole(mean(miss.map(d=>d.goal-d.protein)))+' g short'+(miss.length===1?'.':' on average.'));
-  if(rows.length<p.days)out.points.push(many(p.days-rows.length,'day has','days have')+' no food logged.');
+  if(thin.length)out.points.push(thinNote(thin.length));
+  const of=q.only?Array.from({length:p.days},(_,i)=>({day:shift(p.from,i)})).filter(d=>inside([d],p,q.only).length).length:p.days;
+  if(logged.length<of)out.points.push(many(of-logged.length,'day has','days have')+' no food logged.');
   out.next=['What are easy ways to get more protein?'];return out;
  }
  function proteinIdeas(q,D){
@@ -115,14 +127,16 @@ window.CoachAnswers=(()=>{
  const crowded=(T,m)=>{const t=T.sets.top?.[m];return t&&t.n>FACTS.KRIEGER.workout?t:null};
  const spread=t=>'Past about '+FACTS.KRIEGER.workout+' in one workout, extra sets add little. Move '+(t.n-FACTS.KRIEGER.workout)+' to another day';
  const cutting=D=>['cut','minicut'].includes(D.body?.phase)&&(rate(D)??rate(D,0,14)??0)<-.2;
+ const managedAdvice=(T,low=false)=>T.modelName==='Power + Size'?'Power + Size sets this number for you. Follow the plan.':T.modelName==='Adaptive Automatic'?'The app adjusts your sets from your check-ins.':low?'Your plan adds sets by itself while you recover well.':'Your plan adjusts sets from your workouts and check-ins. Log every set and answer them.';
  /* One lift, one suggestion. The order matters: recovery, effort, too few sets, too many sets, cutting, too many at once, then something new. */
  function advise(l,D){
   const T=D.training,m=l.muscle,sets=T.sets.d[m]||0,range=FACTS.RANGES[m],r=recovery(D,l.id,m),auto=T.model;
-  if(r.asked>1&&r.bad/r.asked>=.5)return {kind:'recover',text:'You said still sore or too much in '+r.bad+' of '+r.asked+' check-ins. '+(auto?'Keep answering them. Your plan holds or takes off sets by itself.':'Take one set off for two weeks before you push.')};
+  if(r.asked>1&&r.bad/r.asked>=.5)return {kind:'recover',text:'You said still sore or too much in '+r.bad+' of '+r.asked+' check-ins. '+(auto?managedAdvice(T):'Take one set off for two weeks before you push.')};
   if(r.left>=2)return {kind:'push',text:'You finish with about '+many(Math.round(r.left),'rep')+' left. Stop 1 rep short instead, before you change anything else.'};
-  if(range&&sets<range[0][1]&&!plenty(T,m))return {kind:'push',text:gets(m)+' '+many(sets,'set')+' a week. Growth usually starts around '+between(range[0])+'. '+(auto?'Your plan adds sets by itself while you recover well.':'Add one set.')};
+  if(range&&sets<range[0][1]&&!plenty(T,m))return {kind:'push',text:gets(m)+' '+many(sets,'set')+' a week. Growth usually starts around '+between(range[0])+'. '+(auto?managedAdvice(T,true):'Add one set.')};
   if(range&&sets>=mean(range[1])&&!auto)return {kind:'less',text:gets(m)+' '+sets+' sets a week. Most people stop recovering around '+between(range[1])+'. Take 2 sets off.'};
   if(cutting(D)&&!falling(l))return {kind:'hold',text:'You are losing weight, so holding this lift is a good result. Keep the weight on the bar.'};
+  if(auto&&((range&&sets>=mean(range[1]))||crowded(T,m)))return {kind:'hold',text:managedAdvice(T)};
   const t=!auto&&crowded(T,m);if(t)return {kind:'spread',text:t.day+' has '+t.n+' sets for '+m.toLowerCase()+'. '+spread(t)+', and do this lift while you are fresh.'};
   const swap=l.ex.alts?.[0];
   return {kind:'change',text:swap?'Swap it for '+swap+' after your next easy week, or change the rep range.':'Change the rep range after your next easy week, for example '+(l.ex.lo>=8?'6 to 10':'10 to 15')+' reps.'};
@@ -191,9 +205,9 @@ window.CoachAnswers=(()=>{
   for(const m of muscles){
    const p=D.patterns?.find(x=>x.name===m&&x.low),n=know[m]||0,r=FACTS.RANGES[m];
    if(p)out.points.push('Your own log for '+m.toLowerCase()+': '+p.low.flagged+' of '+p.low.answers+' check-ins said too much at '+between([p.low.min,p.low.max])+' sets, and '+p.high.flagged+' of '+p.high.answers+' at '+between([p.high.min,p.high.max])+'. Trust that over the general range.');
-   else if(n&&n<r[0][0]&&!plenty(T,m))out.points.push(m+': add sets, one at a time, until you reach at least '+r[0][0]+'.');
-   else if(n>r[1][1])out.points.push(m+': take sets off unless you recover well and keep getting stronger.');
-   const t=!T.model&&crowded(T,m);if(t)out.points.push(t.day+' has '+t.n+' sets for '+m.toLowerCase()+'. '+spread(t)+'.');
+   else if(n&&n<r[0][0]&&!plenty(T,m))out.points.push(m+': '+(T.model?managedAdvice(T,true):'add sets, one at a time, until you reach at least '+r[0][0]+'.'));
+   else if(n>r[1][1])out.points.push(m+': '+(T.model?managedAdvice(T):'take sets off unless you recover well and keep getting stronger.'));
+   const t=crowded(T,m);if(t)out.points.push(t.day+' has '+t.n+' sets for '+m.toLowerCase()+'. '+(T.model?managedAdvice(T):spread(t)+'.'));
   }
   if(!muscles.some(m=>D.patterns?.find(x=>x.name===m&&x.low)))out.points.push('Answer the recovery questions in your workouts. After about six weeks, I can show how many sets you handle.');
   out.next=['What are good exercises for '+(q.muscle?muscleOf(q.muscle).name:m).toLowerCase()+'?','Which lifts are stalled?'];return out;
@@ -280,7 +294,7 @@ window.CoachAnswers=(()=>{
  function weeks(D){
   const now=monday(D.today),out=[];
   for(let i=26;i>0;i--){
-   const from=shift(now,-7*i),p={from,to:shift(from,6)},food=inside(D.food.days,p),train=inside(D.training.sessions,p);
+   const from=shift(now,-7*i),p={from,to:shift(from,6)},food=inside(D.food.days,p).filter(d=>finishedFood(d,D)),train=inside(D.training.sessions,p);
    if(food.length<5||!train.length||train.some(s=>s.easy))continue;
    const sets=train.flatMap(s=>s.sets);out.push({from,kcal:mean(food.map(d=>d.kcal)),sets:sets.length,lb:sum(sets.map(x=>x.w*x.r))});
   }
@@ -288,7 +302,7 @@ window.CoachAnswers=(()=>{
  }
  function link(q,D){
   const as='Your calories next to your training volume',w=weeks(D),need=6;
-  if(w.length<need)return none(as,'Not enough weeks yet','This needs '+need+' finished weeks with food on at least five days and a normal workout week. You have '+w.length+'.','Easy weeks are left out, because their volume is low on purpose.');
+  if(w.length<need)return none(as,'Not enough weeks yet','This needs '+need+' finished weeks with finished food logs on at least five days and a normal workout week. You have '+w.length+'.','Easy weeks are left out, because their volume is low on purpose.');
   const k=w.map(x=>x.kcal),rs=correlation(k,w.map(x=>x.sets)),rl=correlation(k,w.map(x=>x.lb)),bar=enough(w.length),strong=[rs,rl].filter(r=>r!=null&&Math.abs(r)>=bar);
   const fed=[...k].sort((a,b)=>b-a),spread=mean(fed.slice(0,Math.floor(k.length/2)))-mean(fed.slice(-Math.floor(k.length/2)));
   // Weeks that differ by a snack can still line up with volume by chance. That says nothing about eating more.
@@ -297,7 +311,7 @@ window.CoachAnswers=(()=>{
   const out={as,head:!strong.length?'No clear link in your log':strong.every(r=>r>0)?'Yes. You do more when you eat more':strong.every(r=>r<0)?'Yes, but the other way around':'Mixed',sub:w.length+' finished weeks compared',groups:[side('Your '+half+' higher weeks',hi),side('Your '+half+' lower weeks',lo)],points:[]};
   if(rs==null&&rl!=null)out.points.push('You did the same number of sets every week, so only the weight lifted can be compared.');
   out.points.push(strong.length?'This shows that they move together, not that one causes the other. Your program also changes the sets on purpose.':'With '+w.length+' weeks, only a strong link would show up. Your program sets most of your volume, so this is common.');
-  const p={from:shift(D.today,-60),to:shift(D.today,-1)},trained=new Set(D.training.sessions.map(s=>s.day)),food=inside(D.food.days,p),on=food.filter(d=>trained.has(d.day)),off=food.filter(d=>!trained.has(d.day));
+  const p={from:shift(D.today,-60),to:shift(D.today,-1)},trained=new Set(D.training.sessions.map(s=>s.day)),food=inside(D.food.days,p).filter(d=>finishedFood(d,D)),on=food.filter(d=>trained.has(d.day)),off=food.filter(d=>!trained.has(d.day));
   if(on.length>4&&off.length>4)out.points.push('In the last 60 days you ate '+whole(mean(on.map(d=>d.kcal)))+' calories on training days and '+whole(mean(off.map(d=>d.kcal)))+' on rest days.');
   const num=r=>r==null?'n/a':(r<0?'−':'')+Math.abs(r).toFixed(2);
   out.foot='Correlation with sets: '+num(rs)+'. With weight lifted: '+num(rl)+'. It runs from −1 to 1, and 0 means no link. For '+w.length+' weeks, anything under '+bar.toFixed(2)+' could be luck.';
@@ -305,12 +319,13 @@ window.CoachAnswers=(()=>{
  }
  /* Same calories, always. Moves fat to carbs, never below a safe amount of fat, and never touches protein. */
  function macros(q,D){
-  const as='Should you adjust your macros for performance?',P=D.food.plan,p={from:shift(D.today,-14),to:shift(D.today,-1)},food=inside(D.food.days,p),known=judged(current(D)),s=stuck(known);
+  const as='Should you adjust your macros for performance?',P=D.food.plan,p={from:shift(D.today,-14),to:shift(D.today,-1)},logged=inside(D.food.days,p),food=logged.filter(d=>finishedFood(d,D)),known=judged(current(D)),s=stuck(known);
   if(![P?.kcal,P?.protein,P?.carbs,P?.fat].every(has))return none(as,'Set your targets first','I need your calorie, protein, carb and fat targets to answer this.');
-  if(food.length<10)return none(as,'Log a little more food first','You logged '+food.length+' of the last 14 days. I need at least 10 to know what you really eat.');
+  if(food.length<10)return food.length===logged.length?none(as,'Log a little more food first','You logged '+food.length+' of the last 14 days. I need at least 10 to know what you really eat.'):none(as,'Log more finished days first','You have '+food.length+' finished days of the last 14. I need at least 10.',thinNote(logged.length-food.length));
   if(known.length<3)return none(as,'Too early to tell',needData);
   const avg=k=>mean(food.map(d=>d[k]).filter(has)),g=n=>whole(n)+' g',goal=mean(food.map(d=>D.food.targets[d.day]?.kcal).filter(has))??P.kcal,kcal=avg('kcal'),protein=avg('protein'),down=known.filter(falling);
   const out={as,groups:[{title:'Last 14 days, next to your targets',rows:[{name:'Calories',value:whole(kcal)+' of '+whole(goal)},{name:'Protein',value:whole(protein)+' of '+g(P.protein)},{name:'Carbs',value:whole(avg('carbs'))+' of '+g(P.carbs)},{name:'Fat',value:whole(avg('fat'))+' of '+g(P.fat)},{name:'Lifts still going up',value:known.length-s.length+' of '+known.length}]}],points:[],foot:'A suggestion from your own log. Your targets stay as they are until you change them.'};
+  if(food.length<logged.length)out.points.push(thinNote(logged.length-food.length)+' These averages use the '+food.length+' finished days.');
   if(protein<P.protein*.9){out.head='Not yet. Hit your protein first';out.points.push('You average '+g(P.protein-protein)+' under your minimum. That matters more for strength than moving carbs and fat.');out.next=['What are easy ways to get more protein?'];return out}
   if(kcal<goal*.9){out.head='Not yet. Eat to your target first';out.points.push('You average '+whole(goal-kcal)+' calories under your target, or some meals are missing from your log. Fix that before you change the split.');out.next=['Which lifts are stalled?'];return out}
   if(s.length/known.length<1/3){out.head='No. Your lifts are going up';out.points.push('Most of your lifts are still moving on these macros. Leave them alone.');out.next=['Which lifts are stalled?'];return out}
