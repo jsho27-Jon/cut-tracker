@@ -44,7 +44,7 @@ window.FitcoModels = (() => {
 
   function score(e,rows,p,before){
     if(!rows.length)return null;
-    if(p.w==null)return rows.some(x => x.r<e.lo)?3:2;
+    if(p.w==null)return rows.length<p.sets||rows.some(x => x.r<e.lo)?3:2;
     const same = x => e.bw ? x.r+(x.w-p.w)/step(e) : p.w>0 ? 30*((x.w/p.w)*(1+x.r/30)-1) : x.r;
     const diff = mean(rows.map((x,i) => same(x)-(p.reps[i]??p.reps.at(-1)??e.lo)));
     if(before&&before.key===p.key){
@@ -93,8 +93,10 @@ window.FitcoModels = (() => {
         const mine=list.filter(e => muscle(e)===g), perf=before.perf[g], rec=before.recovery[g];
         if(before.light[g]){for(const e of mine)n[e.id]=start(e);why[g]='Back to your starting sets.';continue}
         if(before.drops[g]>=2){light[g]=1;for(const e of mine)n[e.id]=Math.ceil(start(e)/2);continue}
+        if(before.incomplete[g])why[g]='Last workout was not finished, so your sets stay the same.';
         if(!perf||!rec)continue;                                      // skipped check-in: keep sets
         let change=(c.focus.includes(g)?FOCUS:NORMAL)[rec-1][perf-1];
+        if(before.incomplete[g]&&change>0)change=0;
         if(change<0){
           const e=mine.filter(x => n[x.id]>Math.min(2,start(x))).sort((a,b) => (n[b.id]-start(b))-(n[a.id]-start(a))||b.hi-a.hi)[0];
           if(e){n[e.id]--;why[g]='Still sore, so one set less.'}
@@ -122,14 +124,38 @@ window.FitcoModels = (() => {
       const d=c.days.find(x => x.key===s.day);if(!d)continue;
       answer(s.checkin);
       const key=cycleKey(s), {out,light}=prescribe(d,s.week,key,!!s.easy), prior=last[d.key];
-      const r={key,day:d.key,easy:!!s.easy,light,sets:{},perf:{},recovery:{},drops:{}}, scores={};
+      const r={key,day:d.key,easy:!!s.easy,light,sets:{},perf:{},recovery:{},drops:{},incomplete:{}}, scores={};
+      // For a temporary swap, count the replacement sets toward completion, not
+      // toward the original lift's weight. Other planned lifts never lend extras.
+      const planned=new Set(d.ex.map(e=>e.id)),used=new Set(),missing=[];
+      const alternateRows=(id,g)=> (s.sets||[]).filter(x=>x.k==='m'&&x.r>0&&Number.isFinite(x.w)&&x.m===g&&!planned.has(x.ex)&&(String(x.ex).includes('_alt_'+id+'_0_')||String(x.ex).includes('_alt_'+id+'_1_')));
+      const distinct=rows=>new Set(rows.map((x,i)=>x.i==null?i:x.i)).size;
       for(const [id,p] of Object.entries(out)){
         const e=d.ex.find(x => x.id===id), rows=logged(s,id);r.sets[id]=p.sets;
+        // A lift created after this historical session was not planned at the time.
+        // Keep its starting slot so the existing earned-set distribution is unchanged.
+        if(e.addedAt>s.ts)continue;
+        if(!s.easy&&!light[p.muscle]){
+          const alts=alternateRows(id,p.muscle),groups=[...new Set(alts.map(x=>x.ex))];
+          const extra=groups.reduce((n,k)=>{used.add(k);return n+distinct(alts.filter(x=>x.ex===k))},0);
+          const short=Math.max(0,p.sets-distinct(rows)-extra);
+          if(short)missing.push({g:p.muscle,n:short,allowSpare:!groups.length});
+        }
         if(!rows.length)continue;
         (scores[p.muscle]=scores[p.muscle]||[]);
         if(s.easy||light[p.muscle])continue;
         const v=score(e,rows,p,lifts[id]);scores[p.muscle].push(v);
         lifts[id]={rows,stop:p.stop,score:v,target:p.w==null?rows.map(x => x.r):p.reps,key};
+      }
+      // Older replacement logs can lack the encoded origin. Match whole distinct
+      // non-plan exercise groups by muscle once, never surplus sets from a planned lift.
+      const spare=new Map();
+      for(const x of s.sets||[])if(x.k==='m'&&x.r>0&&Number.isFinite(x.w)&&!planned.has(x.ex)&&!used.has(x.ex)&&!String(x.ex).includes('_alt_')){
+        const k=x.ex;if(!spare.has(k))spare.set(k,{g:x.m,rows:[]});spare.get(k).rows.push(x);
+      }
+      for(const {g,n,allowSpare} of missing){
+        const match=allowSpare&&[...spare].find(([,v])=>v.g===g&&distinct(v.rows)>=n);
+        if(match)spare.delete(match[0]);else r.incomplete[g]=true;
       }
       for(const [g,a] of Object.entries(scores)){
         latest[g]=r;if(!a.length)continue;

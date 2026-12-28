@@ -1215,8 +1215,15 @@ function createProgram(tpl,name,dayLabels,staging=false,custom=null){
    This is the only place that reads FitcoModels. Plans come from logged workouts, so none are stored. */
 const modelOf=()=>{const k=settings.vp?.model;return k&&FitcoFlags.on('progressionModels')&&window.FitcoModels?.MODELS[k]?k:''};
 let modelMemo=null;
+/* IDs made by newId() include their creation time, unlike built-in or legacy IDs. */
+function liftAddedAt(e){
+  const m=/^x([0-9a-z]{8})[0-9a-z]{3}$/.exec(e.id||'');
+  return m?parseInt(m[1],36):0;
+}
 function modelInput(over={}){
-  return {model:modelOf(),days:PG,sessions:mySessions(),week:state.week,weeks:WEEKS(),easyWeek:DELOAD(),block:state.block,cycle:state.cycle,
+  const model=modelOf();
+  const days=model==='climb'?PG.map(d=>({...d,ex:d.ex.map(e=>({...e,addedAt:liftAddedAt(e)}))})):PG;
+  return {model,days,sessions:mySessions(),week:state.week,weeks:WEEKS(),easyWeek:DELOAD(),block:state.block,cycle:state.cycle,
     checkin:(draft[dkey(PG[view])]||{})._checkin||{},focus:settings.spec?.on?settings.spec.muscles:[],weeklyMax:settings.goal.max,...over};
 }
 function modelPlan(){
@@ -1593,6 +1600,13 @@ function compactExerciseCard(e,n,{tgt,last,pr,sp,previous,rows,note}){
     <span data-compact-undo role="status"></span>
     </div></article>`;
 }
+/* A saved explanation is history, not the current prescription. The current
+   range is already shown above it. Do not modify the persisted note. */
+function savedProgressNote(t){
+  if(!t?.note)return '';
+  const text=String(t.note).replace(/; build toward \d+(?: on every set| reps)?\.?$/i,'.');
+  return 'After your last workout: '+text;
+}
 function renderList(){
   const PR=prTimeline(mySessions()).best;
   const slots=lastLiftSlots();
@@ -1605,7 +1619,7 @@ function renderList(){
     let rows='';for(let i=0;i<setsFor(e);i++)rows+=rowHTML(e,'m',i,previous?.['m'+i]);
     if(e.drops)rows+='<div class="compact-drops">Drop sets</div>';
     for(let i=0;i<e.drops;i++)rows+=rowHTML(e,'d',i,previous?.['d'+i]);
-    const note=m?m.note:isEasy()?(is531(e)?'Deload: the training max does not change.':'Easy week: no progression.'):(t&&t.note?t.note:is531(e)?'First time: log your three sets; the training max is worked out from your top set.':(e.bw?'Log added weight; 0 = bodyweight.':`First time: pick a weight you can do for about ${repHi(e)} reps with ${weekStop()==null?'1–2':Math.max(1,weekStop())} left.`));
+    const note=m?m.note:isEasy()?(is531(e)?'Deload: the training max does not change.':'Easy week: no progression.'):(t&&t.note?savedProgressNote(t):is531(e)?'First time: log your three sets; the training max is worked out from your top set.':(e.bw?'Log added weight; 0 = bodyweight.':`First time: pick a weight you can do for about ${repHi(e)} reps with ${weekStop()==null?'1–2':Math.max(1,weekStop())} left.`));
     return compactExerciseCard(e,n,{tgt,last,pr,sp,previous,rows,note});
   }).join('');
   showWorkTools();
@@ -1715,15 +1729,26 @@ function progress(s,sets){
   const targets={...s.targets},last={...s.last};
   PG[view].ex.forEach(e=>{
     const model=modelLift(e),main=sets.filter(x=>x.ex===(model?.id||e.id)&&x.k==='m');if(!main.length)return;
+    // Use persisted ordinals. Legacy/self-check rows without an ordinal fall back to their place.
+    const numbered=main.map((x,i)=>({...x,i:x.i==null?i:x.i})).filter(x=>Number.isInteger(x.i)&&x.i>=0&&x.r>0&&Number.isFinite(x.w));
     if(model){last[model.id||e.id]=main.map(x=>`${fmt(x.w)}×${x.r}`).join(', ');return}
     if(/^speed/.test(e.p||''))return;   // flag off: speed sets must not climb on their own
-    if(is531(e)){const top=main[main.length-1];last[e.id]=main.map(x=>`${fmt(x.w)}×${x.r}`).join(', ');
+    if(is531(e)){
+      const valid=numbered.filter(x=>x.i<3),top=valid.find(x=>x.i===2),highest=valid.reduce((a,x)=>!a||x.i>a.i?x:a,null);
+      last[e.id]=main.map(x=>`${fmt(x.w)}×${x.r}`).join(', ');
       let tm=(targets[e.id]&&targets[e.id].tm)||null;
-      if(!tm){const pc=wave(s.week)[Math.min(2,main.length-1)][0];tm=rnd(top.w/pc,5)}
+      if(!tm&&highest)tm=rnd(highest.w/wave(s.week)[highest.i][0],5);
+      if(!tm)return;
       let note=`Training max ${fmt(tm)} lb.`;
-      if(s.week===3){const need=wave(3)[2][1];if(top.r>=need){tm+=e.inc;note=`Top set ${top.r} reps. Training max up ${fmt(e.inc)} lb to ${fmt(tm)} for next cycle.`}else note=`Top set ${top.r} < ${need}: training max held at ${fmt(tm)} lb.`}
+      if(s.week===3){
+        const need=wave(3)[2][1];
+        if(!top)note=`Last set not logged: training max held at ${fmt(tm)} lb.`;
+        else if(top.r>=need){tm+=e.inc;note=`Top set ${top.r} reps. Training max up ${fmt(e.inc)} lb to ${fmt(tm)} for next cycle.`}
+        else note=`Top set ${top.r} < ${need}: training max held at ${fmt(tm)} lb.`
+      }
       targets[e.id]={tm,w:[],note};return}
-    if(isTop(e)){const top=main[0],hi=e.hi;last[e.id]=main.map(x=>`${fmt(x.w)}×${x.r}`).join(', ');
+    if(isTop(e)){const top=numbered.find(x=>x.i===0),hi=e.hi;last[e.id]=main.map(x=>`${fmt(x.w)}×${x.r}`).join(', ');
+      if(!top){const old=targets[e.id];targets[e.id]={...(old||{}),w:old?.w||[],note:old?.w?.[0]!=null?'Top set not logged: target held.':'Log a top set to set your target.'};return}
       targets[e.id]=top.r>=hi?{w:[top.w+e.inc],note:`Top set hit ${hi}. Up ${fmt(e.inc)} lb; back-offs follow at ${boPct(e)}%.`}:{w:[top.w],note:`Repeat a ${fmt(top.w)} lb top set; build toward ${hi} reps.`};return}
     if(isWave(e)){const sl=waveSlot(e),[,hi]=waveR(e)[sl],ws=main.map(x=>x.w),same=ws.every(w=>w===ws[0]),hit=main.length>=setsFor(e)&&main.every(x=>x.r>=hi);
       const wv=((targets[e.id]&&targets[e.id].wv)||[null,null,null]).slice();wv[sl]=same&&hit?ws[0]+e.inc:Math.max(...ws);
@@ -1731,8 +1756,16 @@ function progress(s,sets){
       targets[e.id]={wv,w:[],note:same&&hit?`${WAVE_NAMES[sl]} day hit ${hi} on every set. Up ${fmt(e.inc)} lb next ${WAVE_NAMES[sl].toLowerCase()} day.`:`${WAVE_NAMES[sl]} day: repeat ${fmt(wv[sl])} lb next time; build toward ${hi}.`};return}
     const ws=main.map(x=>x.w),same=ws.every(w=>w===ws[0]),hit=main.length>=setsFor(e)&&main.every(x=>x.r>=e.hi);
     last[e.id]=same?`${fmt(ws[0])} × ${main.map(x=>x.r).join(', ')}`:main.map(x=>`${fmt(x.w)}×${x.r}`).join(', ');
+    const old=targets[e.id]?.w||[],mixed=!same||old.some(w=>w!==old[0]);
+    const byPosition=new Map(numbered.map(x=>[x.i,x.w])),sorted=[...byPosition].sort((a,b)=>a[0]-b[0]);
+    const keep=Array.from({length:setsFor(e)},(_,i)=>{
+      if(!mixed||!sorted.length)return ws[i]??ws.at(-1);
+      if(byPosition.has(i))return byPosition.get(i);
+      const next=sorted.find(([j])=>j>i);
+      return next?(old[i]??next[1]):sorted.at(-1)[1];
+    });
     targets[e.id]=same&&hit?{w:Array(setsFor(e)).fill(ws[0]+e.inc),note:`All sets hit ${e.hi}. Up ${fmt(e.inc)} lb.`}
-      :{w:Array.from({length:setsFor(e)},(_,i)=>ws[i]??ws[ws.length-1]),note:same?`Repeat ${fmt(ws[0])} lb; build toward ${e.hi} on every set.`:'Mixed weights: repeat each weight.'};
+      :{w:keep,note:keep.every(w=>w===keep[0])?`Repeat ${fmt(keep[0])} lb; build toward ${e.hi} on every set.`:'Mixed weights: repeat each weight.'};
   });
   return {...s,targets,last};
 }
@@ -3416,7 +3449,7 @@ function showGuide(i){
     ${isEasy()?'<p>Easy week. Targets stay unchanged.'+(is531(e)?'':' Weights use 85% of build targets when available.')+'</p>':''}
     ${bonus?'<p>Specialization added '+bonus+' set(s).</p>':''}
     ${e.drops?'<p>Each drop uses 75% of the prior relevant weight, rounded to 2.5 lb.</p>':''}
-    ${state.targets[e.id]?.note?'<p>'+esc(state.targets[e.id].note)+'</p>':''}`,[{id:'cancel',label:'Got it'}]);
+    ${state.targets[e.id]?.note?'<p>'+esc(savedProgressNote(state.targets[e.id]))+'</p>':''}`,[{id:'cancel',label:'Got it'}]);
 }
 function daySwap(i){
   const e=dayExercises()[i],orig=e?.original||(e?.base?e:PG[view].ex[i]),x=dd()[e.id]||{};

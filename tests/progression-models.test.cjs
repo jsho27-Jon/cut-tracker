@@ -147,3 +147,54 @@ test('10,000 random histories stay inside the limits and always give the same an
       if(model==='climb')for(const g in per)assert.ok(per[g]<=Math.max(8,base0[g]),`${g} ${per[g]}`)}
   }
 });
+
+/* MATH-02: all planned lifts for a muscle must be complete before it earns sets. */
+const MC={model:'climb',days:[{key:'a',mins:120,ex:[ex('press','Chest',3,8,12,5),ex('fly','Chest',3,8,12,5)]}],weeks:5,easyWeek:5,focus:['Chest'],checkin:{Chest:1}};
+const mc=(s,week=2,o={})=>J(M.plan({...MC,sessions:s,week,...o}).lifts);
+const rr=(id,n,w=100,r=10,m='Chest')=>Array.from({length:n},(_,i)=>({ex:id,k:'m',i,w,r,m}));
+const ss=(n,rows,o={})=>({id:'mc'+n,ts:n,day:'a',week:n,cycle:1,block:1,sets:rows,...o});
+const counts=p=>[p.press.sets,p.fly.sets];
+test('MATH-02 first session incomplete holds sets and its own weight; full session positive control',()=>{
+  const one={days:[{...MC.days[0],ex:MC.days[0].ex.slice(0,1)}]};
+  const partial=mc([ss(1,rr('press',1))],2,one).press;
+  assert.deepEqual([partial.sets,partial.w],[3,100]);assert.match(partial.note,/not finished/);
+  const full=mc([ss(1,rr('press',3))],2,one).press;
+  assert.deepEqual([full.sets,full.w],[4,105]);
+  assert.deepEqual(counts(mc([ss(1,[...rr('press',3),...rr('fly',3,40)])])),[4,3]);
+});
+test('MATH-02 missing/partial other lift cannot earn extra sets even with extra or duplicate sets on press',()=>{
+  for(const rows of [rr('press',3),[...rr('press',3),...rr('fly',1,40)],rr('press',6),[...rr('press',3),...rr('press',3)]]){
+    const p=mc([ss(1,rows)]);assert.deepEqual(counts(p),[3,3]);assert.equal(p.press.w,105);assert.match(p.press.note,/not finished/);
+  }
+});
+test('MATH-02 later partial/omitted lifts hold sets but a finished lift may add weight',()=>{
+  const first=ss(1,[...rr('press',3),...rr('fly',3,40)]);
+  const second=(rows)=>ss(2,rows);
+  const prev=mc([first],2,{checkin:{}});
+  const beat=(id,n)=>rr(id,n,prev[id].w).map((x,i)=>({...x,r:(prev[id].reps[i]??prev[id].reps.at(-1))+2}));
+  assert.deepEqual(counts(mc([first,second([...beat('press',3),...beat('fly',3)])],3)),[4,4]);
+  for(const rows of [beat('press',3),[...beat('press',3),...beat('fly',1)]]){
+    const p=mc([first,second(rows)],3);assert.deepEqual(counts(p),[3,3]);assert.equal(p.press.w,110);
+    assert.deepEqual(counts(mc([first,second(rows)],3,{checkin:{Chest:4}})),[2,3]);
+  }
+  const full=second([...beat('press',3),...beat('fly',3)]);
+  assert.deepEqual(mc([full,first,full],3),mc([first,full],3),'duplicate/reordered sessions');
+  assert.deepEqual(mc([first,full].slice(0,-1),2),mc([first],2),'Undo removes the workout contribution');
+});
+test('MATH-02 actual temporary swap provenance counts once without borrowing from a different lift',()=>{
+  const press=rr('press',3);
+  const swap=rr('p1_alt_fly_0_ab',3,50);
+  const same=mc([ss(1,[...press,...swap])]);assert.deepEqual(counts(same),[4,3]);assert.equal(same.fly.w,null);
+  const wrong=mc([ss(1,[...press,...rr('p1_alt_press_0_ab',3,50)])]);assert.deepEqual(counts(wrong),[3,3]);
+  const partial=mc([ss(1,[...press,...rr('p1_alt_fly_0_ab',1,50),...rr('p1_alt_fly_0_ab',1,50)])]);assert.deepEqual(counts(partial),[3,3]);
+  const old=mc([ss(1,[...press,...rr('swap',3,50)])]);assert.deepEqual(counts(old),[4,3],'legacy same-muscle replacement');
+});
+test('MATH-02 a newly added lift shares earned sets without being retrospectively skipped',()=>{
+  const first=ss(1,rr('press',3)),second=ss(2,rr('press',4,105,12),{checkin:{Chest:1}});
+  const one={days:[{...MC.days[0],ex:MC.days[0].ex.slice(0,1)}]};
+  assert.equal(mc([first,second],3,one).press.sets,6);
+  const d={...MC.days[0],ex:[MC.days[0].ex[0],{...MC.days[0].ex[1],addedAt:3}]};
+  assert.deepEqual(counts(mc([first,second],3,{days:[d]})),[4,4]);
+  const p=mc([first,second,ss(3,rr('press',4,110,12),{checkin:{Chest:1}})],4,{days:[d]});
+  assert.deepEqual(counts(p),[4,4],'once created, the new lift is required');
+});
