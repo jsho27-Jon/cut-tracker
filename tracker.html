@@ -1186,15 +1186,19 @@ function saveFoodToLibrary(food) {
   return putRec('Foods', rec);
 }
 function markUsed(foodId) { const f = T('Foods')[foodId]; if (f) putRec('Foods', Object.assign({}, f, { lastUsed: nowIso() })); }
+/* A read returns the same food totals without materializing a booking or touching the upload queue. */
+function readDay(day) {
+  const pending = bookingEntries(day), list = entriesFor(day).concat(pending); const tg = targetsFor(day); const tot = totals(FoodKit.eaten(list));
+  const meals = {}; const photos = {};
+  for (const [k] of MEALS) { meals[k] = list.filter((e) => e.meal === k); photos[k] = photosFor(day, k); }
+  return { day, unsavedBookings: pending.length, phaseName:PHASE_NAME[tg.phase]||tg.phase, targets: tg, meals, photos, totals: tot,
+    remaining: { kcal: tg.kcal != null ? tg.kcal - tot.kcal : null, proteinToFloor: tg.proteinMin != null ? tg.proteinMin - tot.protein : null,
+      carbs: tg.carbs != null ? tg.carbs - tot.carbs : null, fat: tg.fat != null ? tg.fat - tot.fat : null } };
+}
 const CT = {
   getday(day) {
     materializeBookings(day);
-    const list = entriesFor(day); const tg = targetsFor(day); const tot = totals(FoodKit.eaten(list));
-    const meals = {}; const photos = {};
-    for (const [k] of MEALS) { meals[k] = list.filter((e) => e.meal === k); photos[k] = photosFor(day, k); }
-    return { day, phaseName:PHASE_NAME[tg.phase]||tg.phase, targets: tg, meals, photos, totals: tot,
-      remaining: { kcal: tg.kcal != null ? tg.kcal - tot.kcal : null, proteinToFloor: tg.proteinMin != null ? tg.proteinMin - tot.protein : null,
-        carbs: tg.carbs != null ? tg.carbs - tot.carbs : null, fat: tg.fat != null ? tg.fat - tot.fat : null } };
+    return readDay(day);
   },
   getdashboard() {
     const settings = {}; for (const k of new Set([...Object.keys(DEFAULTS), 'start_date', 'photo_anchor_date', ...Object.keys(T('Settings'))])) settings[k] = S(k);
@@ -1438,17 +1442,27 @@ function bookingApplies(b, day) {
   if (d === 'all') return true; if (d === 'training') return isTrainingDay(day); if (d === 'rest') return !isTrainingDay(day);
   return d.replace(/^dow:/, '').split(',').map(Number).includes(dow(day));
 }
-function materializeBookings(day) {
-  let made = 0;
+function bookingEntries(day) {
+  const missing = [], seen = new Set();
   for (const b of Object.values(T('Bookings'))) {
     if (!bookingApplies(b, day)) continue;
-    const id = `bk_${b.id}_${day}`; if (T('FoodEntries')[id]) continue;
+    const id = `bk_${b.id}_${day}`; if (T('FoodEntries')[id] || seen.has(id)) continue;
+    seen.add(id);
     const e = { id, day, meal: b.meal, foodId: b.foodId, name: b.name, brand: brandOf(b), grams: num(b.grams), unit: b.unit || '', servingLabel: b.servingLabel || '', servingGrams: b.servingGrams || '',
-      p100: b.p100, c100: b.c100, f100: b.f100, fib100: b.fib100 ?? '', kcal100: b.kcal100 ?? '', canned: b.canned, photoId: '', bookingId: b.id, clientRequestId: id, createdAt: nowIso(), updatedAt: nowIso() };
-    recompute(e); TrackerStore.touch(e.day); T('FoodEntries')[id] = e; enqueue({ kind: 'upsert', tab: 'FoodEntries', key: id }); made++;
+      p100: b.p100, c100: b.c100, f100: b.f100, fib100: b.fib100 ?? '', kcal100: b.kcal100 ?? '', canned: b.canned, photoId: '', bookingId: b.id, clientRequestId: id, createdAt: '', updatedAt: '' };
+    missing.push(recompute(e));
   }
-  if (made) persist();
-  return made;
+  return missing;
+}
+/* Only the explicit command writes. A virtual booking uses the same deterministic ID and nutrition math. */
+function materializeBookings(day) {
+  const entries = bookingEntries(day);
+  for (const e of entries) {
+    e.createdAt = nowIso(); e.updatedAt = nowIso();
+    TrackerStore.touch(e.day); T('FoodEntries')[e.id] = e; enqueue({ kind: 'upsert', tab: 'FoodEntries', key: e.id });
+  }
+  if (entries.length) persist();
+  return entries.length;
 }
 /* Past days are filled too, so the Sunday review sees booked foods even on days the app wasn't opened. */
 function materializeAll() { const t = todayStr(); for (let i = -35; i <= 1; i++) materializeBookings(addDays(t, i)); }
@@ -3153,14 +3167,16 @@ function registerSW(){}
 function coachData(){
  const food=FitcoFlags.on('nutrition'),weight=FitcoFlags.on('weight'),out={phase:currentPhase().phase,goal:weight?[SN('goal_low'),SN('goal_high')]:[],weighIns:weight?weights().map(d=>({date:d.date,weight:d.w})):[]};
  if(!food)return out;
- const days=new Map(),today=todayStr();
- for(const e of FoodKit.eaten(Object.values(T('FoodEntries')))){
+ const days=new Map(),today=todayStr(),entries=Object.values(T('FoodEntries'));
+ // Include the same 35 past days materializeAll would fill, without touching saved food or upload state.
+ for(let i=-35;i<=0;i++)entries.push(...bookingEntries(addDays(today,i)));
+ for(const e of FoodKit.eaten(entries)){
    if(!/^\d{4}-\d{2}-\d{2}$/.test(e.day)||e.day>today||!(num(e.kcal)>0))continue;
    const d=days.get(e.day)||{day:e.day,kcal:0,protein:0,carbs:0,fat:0,fiber:0};
    for(const k of ['kcal','protein','carbs','fat','fiber'])d[k]+=num(e[k])||0;
    days.set(e.day,d);
  }
- const goals=d=>{const t=targetsFor(d);return {kcal:t.kcal??null,protein:t.proteinMin??null,carbs:t.carbs??null,fat:t.fat??null}},usual=settingsTargets(currentPhase().phase||'cut'),ph=currentPhase(),left=CT.getday(today).remaining;
+ const goals=d=>{const t=targetsFor(d);return {kcal:t.kcal??null,protein:t.proteinMin??null,carbs:t.carbs??null,fat:t.fat??null}},usual=settingsTargets(currentPhase().phase||'cut'),ph=currentPhase(),left=readDay(today).remaining;
  const foods=Object.values(T('Foods')).filter(f=>f.name&&f.lastUsed).map(f=>{const g=num(f.servingGrams)||100,x=recompute({...f,grams:g});return {name:f.name,serving:f.servingLabel||Math.round(g)+' g',protein:x.protein,kcal:x.kcal,last:String(f.lastUsed)}}).sort((a,b)=>b.last.localeCompare(a.last)).slice(0,40);
  return {...out,food:{days:[...days.values()],targets:Object.fromEntries([...days.keys()].map(d=>[d,goals(d)])),
    plan:{kcal:num(ph.kcal)??usual.kcal,protein:num(ph.proteinMin)??usual.proteinMin,carbs:num(ph.carbs)??usual.carbs,fat:num(ph.fat)??usual.fat},
@@ -3232,7 +3248,7 @@ window.TrackerBridge={
  leaveFood,backLayer,setup:profileConnection, weigh:()=>ACT.quickWeigh(),photo:openTakePhoto,
  sync:(quiet=false)=>{if(!quiet)for(const op of QUEUE){op.tries=0;delete op.failed}return syncNow(quiet?'pull':'retry')},
  busy:()=>!!(SYNC.pending||FoodBusy()||SHEETSTACK.length||inputBusy()||TrackerSetupFlow.pending()),
- snapshot:()=>({day:FitcoFlags.on('nutrition')?CT.getday(todayStr()):null,error:META.lastError,pending:QUEUE.length,last:META.lastSync})
+ snapshot:()=>({day:FitcoFlags.on('nutrition')?readDay(todayStr()):null,error:META.lastError,pending:QUEUE.length,last:META.lastSync})
 };
 function onForeground() { checkPushOnReturn();if(reminderOnly)return;dateTick(); checkForUpdate(false); syncNow('foreground'); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onForeground(); });

@@ -75,7 +75,8 @@ window.CoachAlerts=(()=>{
  function today(w){
   const d=todayStr(),synced=META.lastSync?new Date(META.lastSync):null;
   if(!settled()||ymd(synced)!==d)return null;
-  const x=CT.getday(d),t=x.targets,list=FoodKit.eaten(entriesFor(d)),r=v=>v==null?null:Math.round(v),fit=FitcoFlags.on('workouts')?w:null;
+  const x=readDay(d);if(x.unsavedBookings)return null; // virtual food is not confirmed in the Sheet
+  const t=x.targets,list=FoodKit.eaten(entriesFor(d)),r=v=>v==null?null:Math.round(v),fit=FitcoFlags.on('workouts')?w:null;
   return {date:d,phase:t.phase,maint:!!t.maintenanceDay,kcal:r(x.totals.kcal),kcalGoal:r(Math.max(t.kcal||0,t.kcalHigh||0)),protein:r(x.totals.protein),proteinGoal:r(t.proteinMin||0),
    foods:list.length,supper:list.some(e=>e.meal==='supper'),train:!!fit?.train,session:fit?.session==='none'&&S('drift_rest')===d?'skipped':fit?.session||'none'};
  }

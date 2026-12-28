@@ -1546,6 +1546,41 @@ def _(b):
     eq(p.err,[],'page errors')
 
 
+
+# ---- ARCH-01: read paths and explicit booking materialization ----
+ARCH_BOOKING="""(()=>{const t=todayStr();T('Bookings')['arch-one']={id:'arch-one',name:'Synthetic oats',meal:'breakfast',grams:100,startDate:t,endDate:t,days:'all',kcal100:300,p100:10,c100:50,f100:5};return 'bk_arch-one_'+t})()"""
+ARCH_STATE="""()=>JSON.stringify([DB,QUEUE,localStorage.getItem(LS_DB),localStorage.getItem(LS_Q)])"""
+@test('ARCH-01 Today and Coach reads leave scheduled food and pending uploads alone','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True,'plannedMeals':False},w=390,h=844)
+    p.c.set_offline(True)
+    result=p.fj("""(()=>{const id=%s, snap=%s, before=snap(), day=todayStr();
+      const c1=coachData(),c2=coachData(),v1=TrackerBridge.snapshot(),v2=TrackerBridge.snapshot();
+      const unchanged=snap()===before, prior=QUEUE.length;
+      CT.getday(day);const saved=JSON.stringify([DB,QUEUE]);CT.getday(day);
+      return {answers:[c1.food.days.find(d=>d.day===day)?.kcal,c2.food.days.find(d=>d.day===day)?.kcal,v1.day.totals.kcal,v2.day.totals.kcal],unchanged,food:!!T('FoodEntries')[id],uploads:QUEUE.filter(o=>o.key===id).length,added:QUEUE.length-prior,once:saved===JSON.stringify([DB,QUEUE])}
+    })()"""%(ARCH_BOOKING,ARCH_STATE))
+    eq(result,{'answers':[300,300,300,300],'unchanged':True,'food':True,'uploads':1,'added':1,'once':True})
+    eq(g.evaluate('innerWidth'),390,'mobile viewport');eq(p.err,[],'page errors')
+@test('ARCH-01 Smart Drift waits until scheduled food is saved and synced','fail','pass')
+def _(b):
+    f,p,g=drifter(b,'15:00',w=390,h=844)
+    food(g).wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending')",timeout=30000)
+    p.fj('CoachAlerts.tellSoon()');leave(p);n=len(f.drifts)
+    id=p.fj(ARCH_BOOKING)
+    eq(p.fj("QUEUE.length"),0,'settled queue before a virtual booking')
+    before=p.fj("("+ARCH_STATE+")()")
+    p.fj('CoachAlerts.tellSoon()');leave(p)
+    eq(len(f.drifts),n,'no synthetic push about an unmaterialized food')
+    eq(p.fj("("+ARCH_STATE+")()"),before,'the Drift read did not save')
+    p.fj('CT.getday(todayStr())');p.fj('syncNow("action")')
+    food(g).wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending')",timeout=30000)
+    p.fj('CoachAlerts.tellSoon()');leave(p)
+    assert len(f.drifts)>n,'confirmed food did not reach the pretend Worker'
+    eq((f.drifts[-1]['day']['foods'],f.drifts[-1]['day']['kcal']),(1,300))
+    eq(len([r for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]==id]),1,'one exact Sheet row')
+    eq(p.err,[],'page errors')
+
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')
