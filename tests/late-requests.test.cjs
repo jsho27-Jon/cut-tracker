@@ -52,7 +52,17 @@ test('after an older version has run, "not sent yet" is not believed',()=>{
   const b=boot('3.2.5.261227',true);assert.equal(b.first[0].appendAttempted,undefined,'held in memory when it cannot be saved');assert.ok(b.store.get('tfc-append-doubt'));
   assert.equal(b.again()[0].appendAttempted,undefined);assert.ok(!b.store.has('tfc-append-doubt'));assert.equal(b.store.get('tfc-queue')[0].appendAttempted,undefined);
 });
-test('an import leaves no unfinished Undo behind to block every later one',()=>{assert.match(between('function doImport(){','\n}\n'),/localStorage\.removeItem\('tfc-rescue'\)/)});
+test('an import leaves no unfinished Undo behind to block every later one',async()=>{
+  const s=seed('a','b'),p=phone(s,'A',()=>.5),c=p.c;
+  Object.assign(c,{clone:x=>JSON.parse(JSON.stringify(x)),workoutAccess:()=>true,splitHistory:f=>f,loading:false,settingUp:false,saving:false,syncing:false,flushing:false,draftDirty:false,noteDirty:false,conflict:false,signedIn:()=>false,defState:()=>({dayIdx:0}),normSettings:x=>x||{},say(){},warn(){},closeModal(){},notes:{},importData:{program:{days:[{key:'imported',ex:[]}]},sessions:[]}});
+  vm.runInContext(between('const JOURNAL=','const ls={get(k)')+between('function importReady(','function buildRows()'),c);
+  c.localStorage.setItem(KEY,'null');
+  c.doImport();
+  assert.equal(c.localStorage.getItem(KEY),null,'true journaled deletion, not JSON null');
+  assert.equal(c.queue.length,1,'import committed with its pending replace');
+  // Independent positive control: a new removal can execute, without the obsolete marker refusing it.
+  c.queue=[gone];c.storeGroup({'tfc-queue':c.queue});await p.flush();assert.equal(left(s),'a1 a2');
+});
 
 /* Stops the app before and after every single step, fails or silently drops every save, and loses or delays every answer. */
 const store=between('function restoreWrite(','try{\n  const pending')+between('function storeGroup(','const ls={get(k)');
