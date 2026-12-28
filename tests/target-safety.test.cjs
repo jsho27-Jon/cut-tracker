@@ -199,7 +199,7 @@ test('M3-13 adjusted calorie range is consumed by Today and Smart Drift (no send
   const c=vm.createContext({dayRow,read:()=>({lastSync:day})});
   vm.runInContext(cut(fs.readFileSync('shell.js','utf8'),'function targets(day){','function schedule()'),c);
   a.match(vm.runInContext('targets(dayRow)',c),/<div class="over"><small>Calories ↑<\/small><strong>2,000 \/ 1,860–1,960 kcal<\/strong>/);
-  const d=vm.createContext({todayStr:()=>day,META:{lastSync:day},settled:()=>true,ymd:()=>day,CT:{getday:()=>dayRow},FoodKit:{eaten:()=>[]},entriesFor:()=>[],FitcoFlags:{on:()=>false},S:()=>''});
+  const d=vm.createContext({todayStr:()=>day,META:{lastSync:day},settled:()=>true,ymd:()=>day,readDay:()=>dayRow,CT:{getday:()=>{throw Error('Drift must not materialize food')}},FoodKit:{eaten:()=>[]},entriesFor:()=>[],FitcoFlags:{on:()=>false},S:()=>''});
   vm.runInContext(cut(fs.readFileSync('tracker-alerts.js','utf8'),' function today(w){',' let timer=0'),d);
   const result=plain(vm.runInContext('today(null)',d));a.equal(result.kcalGoal,1960);a.equal(result.kcal,2000);
 });

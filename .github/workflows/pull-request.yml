@@ -38,13 +38,13 @@ jobs:
         run: '"$RUNNER_TEMP/qa/bin/python" tests/browser/builtin.py --app .'
 
   app:
-    name: Full app ${{ matrix.part }} of 6
+    name: Full app ${{ matrix.part }} of 8
     runs-on: ubuntu-latest
     timeout-minutes: 18
     strategy:
       fail-fast: false      # show every failure at once
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          "$RUNNER_TEMP/qa/bin/python" tests/browser/run.py --app . --shard ${{ matrix.part }}/6 | tee "$RUNNER_TEMP/app.log"
+          "$RUNNER_TEMP/qa/bin/python" tests/browser/run.py --app . --shard ${{ matrix.part }}/8 | tee "$RUNNER_TEMP/app.log"
       - name: List the results
         if: always()
         shell: bash

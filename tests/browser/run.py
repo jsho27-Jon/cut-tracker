@@ -51,6 +51,61 @@ def _(b):
     p.reload()
     for t in ('workout','program','admin'):p.js(f"showTab('{t}')");p.js('renderAll()');p.wait(400)
     eq(p.pg.evaluate('window.__hit||0'),0,'code ran')
+@test('MATH-01 actual workout set indices and PROG-HELPER historical note','fail','pass')
+def _(b):
+    f=Fake(flags={**FLAGS,'quietWorkout':False});p=Phone(b,f);p.setup('ul');p.show()
+    p.c.set_offline(True)
+    # Real workout page progression entry point, without sending synthetic target edits.
+    out=p.js("""(()=>{const keep=[state,PG[view].ex[0]];
+      try{
+        const base=keep[1],run=(kind,tg,rows,week=1)=>{
+          PG[view].ex[0]={...base,id:'ordinal-probe',name:'Synthetic',p:kind,lo:kind==='top'?6:8,hi:kind==='top'?8:10,sets:3,drops:0,inc:5};
+          state={...keep[0],week,targets:{'ordinal-probe':tg},last:{}};
+          return progress(state,rows.map(([i,w,r])=>({ex:'ordinal-probe',k:'m',...(i==null?{}:{i}),w,r}))).targets['ordinal-probe'];
+        };
+        return [run('531',{tm:200,w:[]},[[0,150,5]],3).tm,
+          run('531',{tm:200,w:[]},[[2,190,2]],3).tm,
+          run('531',{},[[2,170,5]]).tm,
+          run('top',{w:[100]},[[1,85,10]]).w,
+          run('top',{},[[1,85,10]]).w,
+          run('top',{w:[100]},[[null,100,8],[null,85,10]]).w,
+          run('',{w:[100,95,90]},[[1,95,9],[2,90,9]]).w,
+          run('',{w:[100,95,90]},[[0,100,9],[2,90,9]]).w,
+          run('',{w:[100,95,90]},[[2,90,9]]).w,
+          run('',{w:[100,95,90]},[[1,105,9],[2,105,9]]).w,
+          run('',{},[[1,95,9],[2,90,9]]).w,
+          run('',{w:[100,95,90]},[[0,100,9],[1,95,9]]).w,
+          run('',{w:[100,100,100]},[[1,105,9],[2,105,9]]).w];
+      }finally{state=keep[0];PG[view].ex[0]=keep[1]}})()""")
+    eq(out,[200,205,200,[100],[],[105],[100,95,90],[100,95,90],[100,95,90],[100,105,105],[95,95,90],[100,95,95],[105,105,105]])
+    info=p.js("""(()=>{const e=PG[view].ex[0],keep=[state,e.lo,e.hi,e.p];
+      try {e.lo=12;e.hi=15;e.p='';state={...state,targets:{...state.targets,[e.id]:{w:[100,100,100],note:'Repeat 100 lb; build toward 20 on every set.'}}};
+        const snap=()=>JSON.stringify([state,queue,localStorage['cpb-state'],localStorage['tfc-queue']]),before=snap();
+        renderList();const card=document.querySelector('#list article .note')?.innerText;
+        showGuide(0);const guide=$('#m-body').innerText;closeModal();
+        return [card,guide,before===snap()];
+      }finally{state=keep[0];e.lo=keep[1];e.hi=keep[2];e.p=keep[3];renderList()}})()""")
+    assert 'After your last workout: Repeat 100 lb.' in info[0],info
+    assert 'After your last workout: Repeat 100 lb.' in info[1] and 'Hit 15 reps' in info[1],info
+    assert 'build toward 20' not in info[0]+info[1],info
+    eq(info[2],True,'display-only state');eq(p.err,[],'page errors');p.c.close()
+
+@test('MATH-02 Volume Climb unfinished muscle, real model input and temporary swap','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('climb4');p.show();p.c.set_offline(True)
+    out=p.js("""(()=>{const now=Date.now(),old=PG,make=(id,name)=>({id,name,m:['Chest'],ind:[],alts:[],lo:8,hi:12,sets:3,inc:5,drops:0,p:''});
+      const log=(e,n,w=100)=>Array.from({length:n},(_,i)=>({ex:e,k:'m',m:'Chest',i,w,r:10}));
+      const a=make('press','Press'),fly=make('fly','Fly'),late=make('x'+now.toString(36)+'abc','Late fly');
+      const d=x=>({key:'a',mins:120,ex:x}),sum=p=>Object.values(p.lifts).map(x=>[x.sets,x.w]);
+      const run=(x,rows)=>FitcoModels.plan({...modelInput(),days:[d(x)],sessions:[{id:'s1',day:'a',ts:now-864e5,week:1,block:1,cycle:1,sets:rows}],week:2,weeks:5,easyWeek:5,checkin:{Chest:1},focus:['Chest']});
+      try{PG=[d([a,late])];const added=modelInput().days[0].ex[1].addedAt;
+        const p1=run([a],log('press',1)),p2=run([a,fly],log('press',3)),p3=run([a,fly],[...log('press',3),...log('p1_alt_fly_0_synthetic',3,40)]);
+        const p4=run([a,fly],log('press',6));
+        return [sum(p1),sum(p2),sum(p3),sum(p4),added===now];
+      }finally{PG=old}})()""")
+    eq(out,[[[3,100]],[[3,105],[3,None]],[[4,105],[3,None]],[[3,105],[3,None]],True])
+    eq(p.err,[],'page errors');p.c.close()
+
 @test('Volume Climb full cycle, second phone, Undo, reload and switch-off','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('climb4');eq(p.js('[modelOf(),WEEKS(),DELOAD()]'),['climb',5,5]);start=p.js('PG[0].ex.map(e=>setsFor(e))')
@@ -1545,6 +1600,47 @@ def _(b):
     before=version();save();eq(version(),before,'matching Save has no writes')
     eq(p.err,[],'page errors')
 
+
+
+# ---- ARCH-01: read paths and explicit booking materialization ----
+ARCH_BOOKING="""(()=>{const t=todayStr();T('Bookings')['arch-one']={id:'arch-one',name:'Synthetic oats',meal:'breakfast',grams:100,startDate:t,endDate:t,days:'all',kcal100:300,p100:10,c100:50,f100:5};return 'bk_arch-one_'+t})()"""
+ARCH_STATE="""()=>JSON.stringify([DB,QUEUE,localStorage.getItem(LS_DB),localStorage.getItem(LS_Q)])"""
+@test('ARCH-01 Today and Coach reads leave scheduled food and pending uploads alone','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True,'plannedMeals':False},w=390,h=844)
+    p.c.set_offline(True)
+    result=p.fj("""(()=>{const id=%s, snap=%s, before=snap(), day=todayStr();
+      const c1=coachData(),c2=coachData(),v1=TrackerBridge.snapshot(),v2=TrackerBridge.snapshot();
+      const unchanged=snap()===before, prior=QUEUE.length;
+      CT.getday(day);const saved=JSON.stringify([DB,QUEUE]);CT.getday(day);
+      return {answers:[c1.food.days.find(d=>d.day===day)?.kcal,c2.food.days.find(d=>d.day===day)?.kcal,v1.day.totals.kcal,v2.day.totals.kcal],unchanged,food:!!T('FoodEntries')[id],uploads:QUEUE.filter(o=>o.key===id).length,added:QUEUE.length-prior,once:saved===JSON.stringify([DB,QUEUE])}
+    })()"""%(ARCH_BOOKING,ARCH_STATE))
+    eq(result,{'answers':[300,300,300,300],'unchanged':True,'food':True,'uploads':1,'added':1,'once':True})
+    eq(g.evaluate('innerWidth'),390,'mobile viewport');eq(p.err,[],'page errors')
+@test('ARCH-01 Smart Drift waits until scheduled food is saved and synced','fail','pass')
+def _(b):
+    f,p,g=drifter(b,'15:00',w=390,h=844)
+    # A real hidden page has BOTH hidden=true and visibilityState='hidden'.
+    # The shared leave() helper only fakes hidden, inadvertently firing the
+    # legitimate foreground sync/materializeAll command in this assertion.
+    def drift_leave():
+        p.fj("(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});try{document.dispatchEvent(new Event('visibilitychange'))}finally{delete document.hidden;delete document.visibilityState}return 1})()")
+        p.wait(900)
+    food(g).wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending')",timeout=30000)
+    p.fj('CoachAlerts.tellSoon()');drift_leave();n=len(f.drifts)
+    id=p.fj(ARCH_BOOKING)
+    eq(p.fj("QUEUE.length"),0,'settled queue before a virtual booking')
+    before=p.fj("("+ARCH_STATE+")()")
+    p.fj('CoachAlerts.tellSoon()');drift_leave()
+    eq(len(f.drifts),n,'no synthetic push about an unmaterialized food')
+    eq(p.fj("("+ARCH_STATE+")()"),before,'the Drift read did not save')
+    p.fj('CT.getday(todayStr())');p.fj('syncNow("action")')
+    food(g).wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending')",timeout=30000)
+    p.fj('CoachAlerts.tellSoon()');drift_leave()
+    assert len(f.drifts)>n,'confirmed food did not reach the pretend Worker'
+    eq((f.drifts[-1]['day']['foods'],f.drifts[-1]['day']['kcal']),(1,300))
+    eq(len([r for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]==id]),1,'one exact Sheet row')
+    eq(p.err,[],'page errors')
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
