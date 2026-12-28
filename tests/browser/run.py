@@ -1644,7 +1644,7 @@ def _(b):
 
 # ---- ARCH-02 / SYNC-02: real save, journal, queue, fake Sheet ----
 RENAME_PROBE="""(()=>{openModal('Rename','<input id="m-pgname">',[{id:'cancel',label:'Cancel'},{id:'dorename',label:'Save',cls:'pri'}],{id:PROGS.active,type:'rename'});$('#m-pgname').value=%s;$('#m-act [data-act=dorename]').click()})()"""
-IMPORT_PROBE="""(()=>{importData={program:{days:clone(PG)},state:clone(state),settings:clone(settings),notes:{},sessions:[{id:'arch-import',ts:Date.now()-864e5,program:PROGS.active,block:1,cycle:1,week:1,easy:false,day:PG[0].key,dayName:'Synthetic',sets:[{ex:PG[0].ex[0].id,name:PG[0].ex[0].name,m:'Chest',k:'m',i:0,w:111,r:5,bw:0}]}]};doImport()})()"""
+IMPORT_PROBE="""(()=>{importData={program:{days:clone(PG)},state:clone(state),settings:clone(settings),notes:{},sessions:[{id:'arch-import',ts:Date.now()-90*864e5,program:PROGS.active,block:1,cycle:1,week:1,easy:false,day:PG[0].key,dayName:'Synthetic',sets:[{ex:PG[0].ex[0].id,name:PG[0].ex[0].name,m:'Chest',k:'m',i:0,w:111,r:5,bw:0}]}]};doImport()})()"""
 def wait_workout_sync(p):
     fit(p.pg).wait_for_function("()=>__t('queue.length===0&&!flushing&&!loading&&!settingUp')",timeout=30000)
 @test('ARCH-02 atomic rename, unchanged save and later Sheet readback','fail','pass')
@@ -1661,7 +1661,8 @@ def _(b):
     p.reload();wait_workout_sync(p);eq(p.js('meta().name'),'Synthetic rename');eq(p.err,[],'page errors')
 @test('SYNC-02 import during active upload refuses, idle import and subsequent Undo reach Sheet','fail','pass')
 def _(b):
-    f=Fake(flags=dict(FLAGS));p=Phone(b,f,w=390,h=844);p.setup('ul');wait_workout_sync(p)
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f,w=390,h=844);p.setup('climb4');wait_workout_sync(p)
+    eq(p.js('modelOf()'),'climb','Phone.train requires an active progression model')
     p.train();wait_workout_sync(p)
     p.js("""(()=>{const o=window.fetch;let go;window.__hold=new Promise(r=>go=r);window.__go=go;let once=true;window.fetch=async(u,x)=>{if(once&&x&&x.method&&x.method!=='GET'&&String(u).includes('sheets')){once=false;window.__held=1;await window.__hold}return o(u,x)}})()""")
     p.train();fit(p.pg).wait_for_function("()=>__t('!!window.__held&&flushing&&queue.length>0')",timeout=30000)
@@ -1675,6 +1676,7 @@ def _(b):
     p.c.set_offline(False);p.js('flush()');wait_workout_sync(p);eq(ids(),['arch-import'],'only explicitly imported log')
     p.reload();wait_workout_sync(p);eq(p.js('sessions.map(s=>s.id)'),['arch-import'])
     p.train();wait_workout_sync(p);eq(len(ids()),2,'later workout saved')
+    assert p.js("sessions[0].id!=='arch-import'&&!!sessions[0].prev"),'Undo must target the later saved workout'
     p.js('undo()');wait_workout_sync(p);eq(ids(),['arch-import'],'later Undo succeeds');eq(p.err,[],'page errors')
 
 @test('NEW-03 Coach reads actual managed progression model and leaves manual or assisted advice alone','fail','pass')
