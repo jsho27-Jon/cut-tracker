@@ -1620,17 +1620,23 @@ def _(b):
 @test('ARCH-01 Smart Drift waits until scheduled food is saved and synced','fail','pass')
 def _(b):
     f,p,g=drifter(b,'15:00',w=390,h=844)
+    # A real hidden page has BOTH hidden=true and visibilityState='hidden'.
+    # The shared leave() helper only fakes hidden, inadvertently firing the
+    # legitimate foreground sync/materializeAll command in this assertion.
+    def drift_leave():
+        p.fj("(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});try{document.dispatchEvent(new Event('visibilitychange'))}finally{delete document.hidden;delete document.visibilityState}return 1})()")
+        p.wait(900)
     food(g).wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending')",timeout=30000)
-    p.fj('CoachAlerts.tellSoon()');leave(p);n=len(f.drifts)
+    p.fj('CoachAlerts.tellSoon()');drift_leave();n=len(f.drifts)
     id=p.fj(ARCH_BOOKING)
     eq(p.fj("QUEUE.length"),0,'settled queue before a virtual booking')
     before=p.fj("("+ARCH_STATE+")()")
-    p.fj('CoachAlerts.tellSoon()');leave(p)
+    p.fj('CoachAlerts.tellSoon()');drift_leave()
     eq(len(f.drifts),n,'no synthetic push about an unmaterialized food')
     eq(p.fj("("+ARCH_STATE+")()"),before,'the Drift read did not save')
     p.fj('CT.getday(todayStr())');p.fj('syncNow("action")')
     food(g).wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending')",timeout=30000)
-    p.fj('CoachAlerts.tellSoon()');leave(p)
+    p.fj('CoachAlerts.tellSoon()');drift_leave()
     assert len(f.drifts)>n,'confirmed food did not reach the pretend Worker'
     eq((f.drifts[-1]['day']['foods'],f.drifts[-1]['day']['kcal']),(1,300))
     eq(len([r for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]==id]),1,'one exact Sheet row')
