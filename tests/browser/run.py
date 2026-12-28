@@ -1642,6 +1642,68 @@ def _(b):
     eq(len([r for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]==id]),1,'one exact Sheet row')
     eq(p.err,[],'page errors')
 
+# ---- ARCH-02 / SYNC-02: real save, journal, queue, fake Sheet ----
+RENAME_PROBE="""(()=>{openModal('Rename','<input id="m-pgname">',[{id:'cancel',label:'Cancel'},{id:'dorename',label:'Save',cls:'pri'}],{id:PROGS.active,type:'rename'});$('#m-pgname').value=%s;$('#m-act [data-act=dorename]').click()})()"""
+IMPORT_PROBE="""(()=>{importData={program:{days:clone(PG)},state:clone(state),settings:clone(settings),notes:{},sessions:[{id:'arch-import',ts:Date.now()-864e5,program:PROGS.active,block:1,cycle:1,week:1,easy:false,day:PG[0].key,dayName:'Synthetic',sets:[{ex:PG[0].ex[0].id,name:PG[0].ex[0].name,m:'Chest',k:'m',i:0,w:111,r:5,bw:0}]}]};doImport()})()"""
+def wait_workout_sync(p):
+    fit(p.pg).wait_for_function("()=>__t('queue.length===0&&!flushing&&!loading&&!settingUp')",timeout=30000)
+@test('ARCH-02 atomic rename, unchanged save and later Sheet readback','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f,w=390,h=844);p.setup('ul');wait_workout_sync(p)
+    name=p.js('meta().name');before=p.js("localStorage.getItem('tfc-revision')")
+    p.js(RENAME_PROBE%json.dumps(name));eq(p.js("localStorage.getItem('tfc-revision')"),before,'unchanged Save')
+    p.c.set_offline(True)
+    out=p.js("""(()=>{const real=Storage.prototype.setItem;try{Storage.prototype.setItem=function(k,v){if(k==='tfc-pending-write')throw new DOMException('full','QuotaExceededError');return real.call(this,k,v)};%s;return [meta().name,JSON.parse(localStorage['tfc-programs']).list[PROGS.active].name,queue.length,!$('#ovl').hidden,$('#m-pgname').value]}finally{Storage.prototype.setItem=real}})()"""%(RENAME_PROBE%json.dumps('Synthetic rename')))
+    eq(out,[name,name,0,True,'Synthetic rename'],'failed rename retains typed dialog and no change')
+    p.js("$('#m-act [data-act=dorename]').click()");eq(p.js('meta().name'),'Synthetic rename');eq(p.js("JSON.parse(localStorage['tfc-programs']).list[PROGS.active].name"),'Synthetic rename')
+    eq(p.js('queue.length'),1,'one pending write');p.c.set_offline(False);p.js('flush()');wait_workout_sync(p)
+    assert any(r[1]=='Synthetic rename' for r in f.tabs['TFC Programs'][1:] if len(r)>1)
+    p.reload();wait_workout_sync(p);eq(p.js('meta().name'),'Synthetic rename');eq(p.err,[],'page errors')
+@test('SYNC-02 import during active upload refuses, idle import and subsequent Undo reach Sheet','fail','pass')
+def _(b):
+    f=Fake(flags=dict(FLAGS));p=Phone(b,f,w=390,h=844);p.setup('ul');wait_workout_sync(p)
+    p.train();wait_workout_sync(p)
+    p.js("""(()=>{const o=window.fetch;let go;window.__hold=new Promise(r=>go=r);window.__go=go;let once=true;window.fetch=async(u,x)=>{if(once&&x&&x.method&&x.method!=='GET'&&String(u).includes('sheets')){once=false;window.__held=1;await window.__hold}return o(u,x)}})()""")
+    p.train();fit(p.pg).wait_for_function("()=>__t('!!window.__held&&flushing&&queue.length>0')",timeout=30000)
+    snap="JSON.stringify([sessions,queue,localStorage['cpb-sessions'],localStorage['tfc-queue']])";before=p.js(snap)
+    p.js(IMPORT_PROBE);eq(p.js(snap),before,'active upload preserved')
+    p.js('window.__go()');wait_workout_sync(p)
+    ids=lambda:sorted({r[0] for r in f.tabs['TFC Log'][1:] if r and r[0]})
+    eq(len(ids()),2,'both pre-existing workouts preserved')
+    p.c.set_offline(True);p.js("localStorage.setItem('tfc-rescue','null')");p.js(IMPORT_PROBE)
+    eq(p.js("localStorage.getItem('tfc-rescue')"),None,'resolved marker truly absent');eq(p.js('queue.length'),1,'idle offline import queued')
+    p.c.set_offline(False);p.js('flush()');wait_workout_sync(p);eq(ids(),['arch-import'],'only explicitly imported log')
+    p.reload();wait_workout_sync(p);eq(p.js('sessions.map(s=>s.id)'),['arch-import'])
+    p.train();wait_workout_sync(p);eq(len(ids()),2,'later workout saved')
+    p.js('undo()');wait_workout_sync(p);eq(ids(),['arch-import'],'later Undo succeeds');eq(p.err,[],'page errors')
+
+@test('NEW-03 Coach reads actual managed progression model and leaves manual or assisted advice alone','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True,'progressionModels':True,'adaptiveTraining':True,'autonomousTraining':True})
+    # Exercise the actual bridge with each model, without persisting temporary fixture settings.
+    models=p.js("""(()=>{const old=settings;try{return [['climb',false,false],['power',false,false],['',true,true],['',true,false],['',false,false]].map(([model,adaptive,auto])=>{settings={...old,vp:{...old.vp,model,adaptive,auto}};const d=FitnessBridge.coachData();return [d.model,d.modelName]})}finally{settings=old}})()""")
+    eq(models,[[True,'Volume Climb'],[True,'Power + Size'],[True,'Adaptive Automatic'],[False,''],[False,'']])
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True,'progressionModels':True})
+    # Real bridge and real answer generator; synthetic low/high muscle totals instead of editing program.
+    data=p.js('FitnessBridge.coachData()')
+    for name in ('Volume Climb','Power + Size','Adaptive Automatic'):
+        data['model']=True;data['modelName']=name;data['sets']['d'].update(Chest=1,Back=28);data['sets']['top']['Back']={'n':10,'day':'Pull A'}
+        out=g.evaluate("""t=>{const D={training:t,can:{training:true},today:'2026-12-28'};return ['Chest','Back'].map(muscle=>CoachAnswers.answer({topic:'volume',muscle},D))}""",data)
+        txt=json.dumps(out);assert not re.search(r'add sets|take sets off|Move \d+ to another day',txt,re.I),txt
+        expect={'Volume Climb':'Your plan adds sets by itself while you recover well.','Power + Size':'Power + Size sets this number for you. Follow the plan.','Adaptive Automatic':'The app adjusts your sets from your check-ins.'}[name]
+        assert expect in txt,txt
+    eq(p.err,[],'page errors')
+@test('NEW-04 Coach answer UI identifies incomplete food days without saving or sending','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True},w=390,h=844)
+    fed(p,7,100);fresh(p)
+    g.evaluate("FitcoShell.go('more')");p.wait(600);g.click('[data-row=ask]');p.wait(500);ask=asked(p,g);was,calls=keep(g),len(f.log)
+    t=ask('average calories last 7 days');assert 'No finished days to average' in t and '7 days look unfinished' in t,t
+    t=ask('average fiber last 7 days');assert 'No finished days to average' in t,t
+    t=ask('did I hit my protein last 7 days');assert 'No finished days to count' in t and '7 days look unfinished' in t,t
+    t=ask('calories yesterday');assert 'looks unfinished' in t,t
+    eq((keep(g)==was,len(f.log)),(True,calls),'nothing sent or saved');eq(getattr(f,'asks',[]),[]);eq(p.err,[],'page errors')
+
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')
