@@ -1489,7 +1489,7 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.13.261229",'unexpected information dialog')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.14.261229",'unexpected information dialog')
         eq(x.locator('#fx li').all_inner_texts(),['Smart Drift cancellation retries when you return online.','Leaving preserves local data if server cleanup is incomplete.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
@@ -1822,6 +1822,77 @@ def _(b):
     t=ask('calories yesterday');assert 'looks unfinished' in t,t
     eq((keep(g)==was,len(f.log)),(True,calls),'nothing sent or saved');eq(getattr(f,'asks',[]),[]);eq(p.err,[],'page errors')
 
+# ---- the animated welcome and screen changes (switch: welcomeMotion) ----
+WAN={**STILL,'stillBackground':False,'trainingWelcomeV2':True,'freshGreetings':False}
+WATCHED="""(()=>{if(top!==self)return;const log=window.__wan={at:{},classes:[],text:'',set:[],nav:0,workers:0,slides:0};
+  const W=window.Worker;if(W)window.Worker=function(u,...a){log.workers++;return new W(u,...a)};
+  const save=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){log.set.push(k);return save.call(this,k,v)};
+  const look=()=>{const h=document.querySelector('#hello');if(!h)return;const c=(h.hidden?'hidden ':'')+h.className,t=Math.round(performance.now());if(c===log.classes.at(-1))return;log.classes.push(c);
+    if(/short|slow/.test(c)&&!log.at.start){log.at.start=t;log.text=h.querySelector('b').textContent}if(/gone|wa-out/.test(c)&&!log.at.leave)log.at.leave=t;if(h.hidden&&log.at.start&&!log.at.end)log.at.end=t};
+  new MutationObserver(look).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']})})()"""
+def wan_open(p,g,ms=20000):
+    n=len(p.f0.log);g.goto(B);g.wait_for_function("window.__wan?.at.end&&document.querySelector('nav').hidden===false",timeout=ms);g.wait_for_timeout(500);w=g.evaluate('__wan');w['sent']=sorted((m,u.split('?')[0]) for m,u,_ in p.f0.log[n:] if m!='GET');return w
+def wan(b,flags=None,words=True,**k):
+    f,p,g=daily(b,flags={**WAN,**(flags or {})},**k);p.f0=f;g.evaluate("w=>localStorage['fitco-greet-splash']=String(w)",words);p.c.add_init_script(WATCHED);return f,p,g
+def wan_flag(f,g,v,key='welcomeMotion'):f.flags[key]=v;g.evaluate("([k,v])=>{const f=JSON.parse(localStorage['fitco-flags']);f[k]=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}",[key,v])
+CLEAN="()=>({left:document.querySelectorAll('.wa-back,.wa-canvas,.wa-w').length,cls:document.querySelector('#hello').className,logo:document.querySelector('#home img').style.opacity,busy:window.FitWelcome?.busy(),running:document.getAnimations().filter(a=>/^wa/.test(a.id||a.animationName||'')).length})"
+@test('WAN-01 the animated welcome holds 3.5 seconds, keeps the same words, and clears itself away','fail','pass')
+def _(b):
+    f,p,g=wan(b);w=wan_open(p,g);assert any(' wa' in c for c in w['classes']),('the animated welcome shows',w['classes']);assert ', Beta' in w['text'],w['text']
+    hold=w['at']['leave']-w['at']['start'];assert 3400<=hold<=5200,('hold',hold);assert w['at']['end']-w['at']['leave']<=1400,('opens at once',w['at']);print('         WAN-01 hold',hold,'ms, opening',w['at']['end']-w['at']['leave'],'ms',flush=True)
+    eq(w['workers'],1,'one drawing');eq(g.evaluate(CLEAN),{'left':0,'cls':'single','logo':'','busy':False,'running':0},'nothing left behind');eq(g.inner_text('#page h1'),w['text'],'Today says the same words')
+    n=len(g.evaluate('__wan.classes'));g.evaluate("FitcoShell.go('food')");p.wait(500);g.evaluate("FitcoShell.go('today')");p.wait(500);eq((len(g.evaluate('__wan.classes')),g.evaluate('__wan.workers')),(n,1),'not again while moving around')
+    g.goto(B);g.wait_for_selector('#hello.wa');p.wait(300);g.click('#hello',position={'x':200,'y':700});g.wait_for_function("__wan.at.end",timeout=6000);t=g.evaluate('__wan.at');assert t['leave']-t['start']<3000,('a tap skips it',t);eq(p.err,[],'page errors')
+@test('WAN-02 less motion on the phone, or Motion off: a still welcome and no sliding','fail','pass')
+def _(b):
+    f,p,g=wan(b,reduced_motion='reduce');w=wan_open(p,g);assert any('wa-still' in c and 'calm' in c for c in w['classes']),w['classes'];eq(w['workers'],0,'no moving picture');hold=w['at']['leave']-w['at']['start'];assert 2900<=hold<=4700,('the longer still hold stays',hold)
+    go="k=>{FitcoShell.go(k);return new Promise(r=>requestAnimationFrame(()=>r(document.getAnimations().filter(a=>/^wa-/.test(a.id)).length)))}"
+    for k in ('food','workout','today'):eq(g.evaluate(go,k),0,'nothing slides on '+k);p.wait(300)
+    eq(p.err,[]);f,p,g=wan(b);g.evaluate("v=>localStorage[v+'motion']='off'",VIEW);w=wan_open(p,g);assert any('wa-still' in c for c in w['classes']),w['classes'];eq(w['workers'],0,'Motion set to Off is respected');assert 2400<=w['at']['leave']-w['at']['start']<=4200,w['at'];eq(g.evaluate(go,'food'),0);eq(p.err,[],'page errors')
+@test('WAN-03 switched off, or paused in an emergency: the opening and screen fade of 3.2.13','fail','pass')
+def _(b):
+    f,p,g=wan(b)
+    for key,v in (('welcomeMotion',False),('pauseEnhancements',True)):
+        got=[];g.on('request',lambda r:got.append(r.url) if 'welcome-gl' in r.url else None);wan_flag(f,g,v,key);w=wan_open(p,g);eq(any('wa' in c.split() for c in w['classes']),False,key+': no animated welcome');eq((w['workers'],got),(0,[]),key+': nothing extra is loaded');hold=w['at'].get('leave',0)-w['at']['start'];assert key!='welcomeMotion' or 2400<=hold<=3400,(key+': the 2.5 second hold is back',hold)
+        g.evaluate("FitcoShell.go('food')");eq(g.evaluate("document.getAnimations().filter(a=>/^wa-/.test(a.id)).length"),0);p.wait(500);wan_flag(f,g,not v,key)
+    w=wan_open(p,g);assert any(' wa' in c for c in w['classes']),'back on without a reinstall';eq(p.err,[],'page errors')
+@test('WAN-04 no extra writes, uploads or events: the same with the animation on and off','fail','pass')
+def _(b):
+    f,p,g=wan(b);wan_open(p,g);seen={}
+    for v in (True,False):
+        wan_flag(f,g,v);wan_open(p,g);before=keep(g);w=wan_open(p,g)
+        for k in ('food','workout','cut','more','today'):g.evaluate("k=>FitcoShell.go(k)",k);p.wait(350)
+        seen[v]=(sorted(set(g.evaluate('__wan.set'))),w['sent'],{k for k in json.loads(keep(g)) if json.loads(keep(g))[k]!=json.loads(before).get(k)})
+    names=lambda x:[k for k in x if not re.search('status|flag|recent|at$',k,re.I)];eq(names(seen[True][0]),names(seen[False][0]),'what is saved');eq(seen[True][1],seen[False][1],'what is sent');eq([k for k in seen[True][0] if 'wa' in k.lower() and 'welcomeMotion' in k],[]);eq(p.err,[],'page errors')
+@test('WAN-05 quick tab changes and Back: the last tap wins, nothing queues, a workout under way is untouched','fail','pass')
+def _(b):
+    f,p,g=wan(b);wan_open(p,g);p.show();enter(p,3);draft=p.js("JSON.stringify(dd())");g.evaluate("FitcoShell.go('today')");p.wait(700)
+    order=['food','workout','cut','more','today']*6+['food'];most=g.evaluate("""async ks=>{let most=0;for(const k of ks){document.querySelector('nav [data-go='+k+']').click();await new Promise(r=>setTimeout(r,25));const by={};for(const a of document.getAnimations())if(a.id==='wa-go'){const id=a.effect.target.id||a.effect.target.tagName;by[id]=(by[id]||0)+1;most=Math.max(most,by[id])}}return most}""",order)
+    assert most==1,('one move at a time on each part',most);p.wait(900);eq((route(g),g.evaluate("document.querySelector('nav [aria-current]').dataset.go")),('food','food'),'the last tap wins');eq(g.evaluate("getComputedStyle(document.querySelector('#panes')).transform"),'none','settled');eq(p.js("JSON.stringify(dd())"),draft,'the workout under way')
+    g.locator('nav [data-go=food]').click();p.wait(500);back(p);eq(route(g),'today','Back goes to Today');back(p);assert 'Close The Fit Company?' in g.inner_text('#dialog'),'Back on Today still asks';g.click('#stay-open')
+    hit=g.evaluate("""async()=>{document.querySelector('nav [data-go=more]').click();await new Promise(r=>requestAnimationFrame(r));const e=document.elementFromPoint(200,420);return !!e?.closest('#page')&&getComputedStyle(document.querySelector('#page')).pointerEvents!=='none'}""");eq(hit,True,'a new screen takes taps from its first frame');eq(p.err,[],'page errors')
+@test('WAN-06 the drawing fails, is too slow, or the file is missing: the app opens the same','fail','pass')
+def _(b):
+    f,p,g=wan(b);bad={'welcome-gl.js missing':('**/welcome-gl.js',404,''),'welcome-gl.js breaks':('**/welcome-gl.js',200,'throw Error("synthetic")'),'the phone is too slow':('**/welcome-gl.js',200,"onmessage=()=>{postMessage('ready');setTimeout(()=>postMessage('slow'),200)}"),'it never answers':('**/welcome-gl.js',200,''),'welcome.js missing':('**/welcome.js',404,''),'welcome.js breaks inside':('**/welcome.js',200,"window.FitWelcome={start(){return null},end(){},screen(){return false},lit(){}}")}
+    for name,(url,code,body) in bad.items():
+        p.c.route(url,(lambda c,t:lambda r:r.fulfill(status=c,content_type='text/javascript',body=t))(code,body));w=wan_open(p,g);hold=w['at']['leave']-w['at']['start'];assert (2400 if 'welcome.js' in name else 3400)<=hold<=5200,(name,hold);eq((g.evaluate("document.querySelector('#hello').hidden"),g.evaluate("document.querySelectorAll('.wa-back,.wa-canvas').length"),g.inner_text('#page h1')),(True,0,w['text']),name)
+        g.evaluate("FitcoShell.go('food')");p.wait(500);eq(route(g),'food',name);p.c.unroute(url)
+    eq(p.err,[],'page errors')
+@test('WAN-07 birthday, holiday and own messages appear word for word','fail','pass')
+def _(b):
+    f,p,g=wan(b,{'freshGreetings':True});today="new Date()"
+    g.evaluate("v=>{const d=new Date();localStorage[v+'greeting-mode']='fresh';localStorage[v+'greeting-birthday']=JSON.stringify({month:d.getMonth()+1,day:d.getDate()})}",VIEW);w=wan_open(p,g);kind=g.evaluate("t=>FitGreetingData.messages.find(m=>m.category==='birthday'&&(m.text.replace('{name}','Beta')===t||m.textWithoutName===t))?.category",w['text']);eq(kind,'birthday',w['text']);assert any(' wa' in c for c in w['classes'])
+    g.evaluate("v=>{localStorage.removeItem(v+'greeting-birthday');localStorage.removeItem(v+'greeting-history')}",VIEW);hol="(()=>{if(top===self||1){const R=Date,at=new R(2026,11,25,9).getTime()-R.now();window.Date=class extends R{constructor(...a){a.length?super(...a):super(R.now()+at)}static now(){return R.now()+at}}}})()"
+    c2=g.evaluate("""()=>FitGreetings.choose({now:new Date(2026,11,25,9),name:'Beta',holiday:true},{},()=>.3).message.text""");got=g.evaluate("""async t=>{const h=document.querySelector('#hello'),b=h.querySelector('b');h.hidden=false;h.className='single short';b.textContent=t;const s=FitWelcome.start(h,b);const during=b.textContent;FitWelcome.end();h.hidden=true;h.className='single';return [!!s,during,b.textContent]}""",c2);eq(got,[True,c2,c2],'a holiday message keeps its words while it animates')
+    own="Let’s go, McKenna & co 💪🏽";g.evaluate("([v,o])=>{localStorage[v+'greeting-mode']='own';localStorage[v+'welcome']=o;localStorage[v+'trainLines']=JSON.stringify([o,o]);localStorage[v+'trainLinesV2']=JSON.stringify({lines:[o,o]})}",[VIEW,own]);w=wan_open(p,g);assert w['text'].startswith(own),w['text'];assert any(' wa' in c for c in w['classes'])
+    g.evaluate("localStorage['fitco-greet-splash']='false'");w=wan_open(p,g);eq((w['text'],w['workers']),('',0),'the welcome turned off: no words, no picture, no wait');assert w['at']['leave']-w['at']['start']<2300,w['at'];eq(p.err,[],'page errors')
+@test('WAN-08 with no connection the animated welcome still plays, from the files kept on the phone','fail','pass')
+def _(b):
+    f,p,g=wan(b);phone=p.c.storage_state();H.real=os.path.abspath(A.app)
+    try:
+        c=context(b,f,service_workers='allow',storage_state=phone);q=new_test_page(c);err=[];q.on('pageerror',lambda e:err.append(str(e)[:200]));q.goto(B);q.evaluate("navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)");q.wait_for_function("caches.keys().then(async k=>{const n=k.find(x=>x.startsWith('cut-tracker-verified-'));return !!n&&!!(await (await caches.open(n)).match('welcome-gl.js'))})",timeout=60000);q.reload();q.wait_for_function("!!navigator.serviceWorker.controller",timeout=20000)
+        c.set_offline(True);c.add_init_script(WATCHED);q.goto(B);q.wait_for_selector('#hello.wa',timeout=15000);eq(q.evaluate("Promise.all(['welcome.js','welcome-gl.js','welcome.css'].map(f=>fetch(f).then(r=>r.ok)))"),[True]*3,'kept on the phone');q.wait_for_function("__wan.at.end",timeout=20000);w=q.evaluate('__wan');eq(w['workers'],1);assert 3400<=w['at']['leave']-w['at']['start']<=5200,w['at'];eq(q.evaluate("document.querySelector('#page h1').innerText"),w['text']);eq(err,[],'page errors')
+    finally:H.real=None
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')
