@@ -1489,7 +1489,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        assert 'Editing a paused nudge keeps it paused' in x.locator('#fx').inner_text(), 'unexpected information dialog'
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.13.261229",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Smart Drift cancellation retries when you return online.','Leaving preserves local data if server cleanup is incomplete.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
