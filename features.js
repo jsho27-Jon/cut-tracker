@@ -30,7 +30,8 @@ guidedProgressionV2 Guided progression setup
 approveProgram Save reviewed program as a new copy`,{def:false});
   group('app',`
 finishing Finishing touches
-workoutBar Workout bar on every screen`);
+workoutBar Workout bar on every screen
+welcomeMotion Welcome animation and screen changes`);
   group('app',`
 stillBackground Start with a still background
 staySignedIn Stay signed in for a week
@@ -97,6 +98,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   groupCheckin: "Asks two questions per muscle at Finish instead of four per exercise. Reps left starts at the week's target and can be changed. Needs adaptive progression.",
   finishing: "One Fill and Clear button on each exercise, the workout timer in the toolbar, shorter target lines, one row of food buttons, softer screen changes and each reminder only once. Off brings back the 3.0.1 layout.",
   workoutBar: "Shows the sets you have done and the rest timer above the tabs while a workout is under way. Tap it to go back to the workout.",
+  welcomeMotion: "The opening with the logo, floating gym gear and large type, and the way screens slide when you change tabs. The welcome stays up 3.5 seconds instead of 2.5, and a tap skips it. Off brings back the earlier opening and screen fade. A phone set to less motion, or Motion set to Off, shows a still picture.",
   staySignedIn: "Signs in through our own server, so a person signs in about once a week instead of every hour. The server keeps an encrypted Google key for them. Needs the sign-in server to be live. Off goes back to one hour.",
   askCoach: "Adds Ask the Coach to More. It answers one kind of question, the average weight over a number of days, from the weigh-ins on the phone. No AI, and nothing is sent or saved. Needs Weight and waist.",
   coachQuestions: "Ask the Coach answers questions about stalled lifts, weekly sets (MEV and MRV), changing the workout, exercises by muscle, calories, protein, macros and weight pace. Everything is worked out on the phone from the person's own log. It suggests, and never changes a plan or target. Each person sees only the questions for the parts they have.",

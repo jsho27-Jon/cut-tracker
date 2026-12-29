@@ -301,7 +301,7 @@ function theme(){
 const hello=$('#hello'),root=document.documentElement;
 function reveal(){
  root.classList.remove('boot');
- hello.hidden=true;
+ hello.hidden=true;globalThis.FitWelcome?.end();
  hello.onclick=hello.onkeydown=null;
  hello.removeAttribute('role');hello.removeAttribute('tabindex');hello.removeAttribute('aria-label');
  $('#launchRetry').hidden=true;
@@ -312,8 +312,9 @@ function opening(firstPage,words){
  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let skip;
  const line=$('#hello b'),fresh=typeof words==='object'&&words;line.classList.toggle('fresh-welcome',!!fresh);if(fresh)FG.paint(line,words);else line.textContent=words;hello.hidden=false;hello.className='single short'+(calm?' calm':'');
  if(fresh)FG.fit(line);
- // The welcome holds 2.5 seconds, then fades; reduced-motion holds three seconds without a fade.
- const moment=new Promise(done=>{skip=done;setTimeout(done,words?(calm?3000:2500):0)});
+ const show=words?globalThis.FitWelcome?.start(hello,line):null;   // switch: welcomeMotion
+ // The welcome holds 2.5 seconds, then fades; reduced-motion holds three seconds without a fade. The animated one holds 3.5 (Jonathan, Dec 29).
+ const moment=new Promise(done=>{skip=done;setTimeout(done,words?show?.hold||(calm?3000:2500):0)});
  if(words){
    hello.setAttribute('role','button');hello.tabIndex=0;hello.setAttribute('aria-label',(fresh?FG.spoken(words):words)+'. Skip welcome');
    hello.onclick=e=>{if(!e.target.closest('a'))skip()};
@@ -321,8 +322,8 @@ function opening(firstPage,words){
  }
  Promise.all([firstPage,moment]).catch(()=>{}).finally(()=>{
    if(hello.hidden)return;
-   root.classList.remove('boot');hello.classList.add('gone');
-   setTimeout(()=>{reveal();hello.className='single'},calm?0:280);
+   root.classList.remove('boot');hello.classList.add('gone');show?.leave();
+   setTimeout(()=>{reveal();hello.className='single'},calm?0:show?.exit||280);
  });
 }
 const withName=(line,name)=>line.replace(/([?!.]*)$/,(name?', '+name:'')+'$1');
@@ -353,12 +354,14 @@ function launch(firstPage){
  hello.onclick=e=>{if(!e.target.closest('a'))skip(true)};
  const fade=(el,from,to,ms)=>motion&&el.animate?
    el.animate([{opacity:from},{opacity:to}],{duration:ms,easing:'ease-in-out',fill:'both'}).finished:Promise.resolve();
+ const show=globalThis.FitWelcome?.start(hello,line);
  // Begin the hold after the text is fully visible. Loading runs in parallel.
- const hold=fade(line,0,1,360).then(()=>new Promise(resolve=>setTimeout(()=>resolve(false),3000)));
+ const hold=fade(line,0,1,360).then(()=>new Promise(resolve=>setTimeout(()=>resolve(false),show?.hold?show.hold-360:3000)));
  Promise.all([firstPage,Promise.race([hold,skipped])]).then(async([,tapped])=>{
    if(hello.hidden)return;
    root.classList.remove('boot');
-   if(!tapped)await fade(hello,1,0,360);
+   if(!tapped&&show&&!show.still){show.leave();await new Promise(r=>setTimeout(r,show.exit))}
+   else if(!tapped)await fade(hello,1,0,360);
  }).catch(()=>{}).finally(()=>{
    reveal();
    for(const el of [hello,line])el.getAnimations?.().forEach(a=>a.cancel());
@@ -1189,8 +1192,10 @@ function nameScreen(k,name){
 }
 /* A new screen fades in with a small rise. On a phone set to less motion it just appears (ui.css). */
 function arrive(from){
- if(!from||from===route||!on('finishing'))return;
- const el=panes.hidden?page:panes;el.classList.remove('arrive');void el.offsetWidth;el.classList.add('arrive');
+ if(!from||from===route)return globalThis.FitWelcome?.lit();
+ const el=panes.hidden?page:panes;
+ if(globalThis.FitWelcome?.screen(el,from,route,keys,$('#screen').hidden?$('#home strong'):$('#screen'))||!on('finishing'))return;
+ el.classList.remove('arrive');void el.offsetWidth;el.classList.add('arrive');
 }
 /* ---- workout bar (flag: workoutBar): the workout under way and its rest timer, above the tabs on every other screen ---- */
 const goingBar=$('#going');

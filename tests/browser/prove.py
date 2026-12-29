@@ -21,7 +21,13 @@ BUGS={
  'the app waits for Google before it opens':('shell.js','else if(cached){\n','else if(cached){\n   await connect(A.token());\n','REL-05 with Google and our servers hanging','Timeout'),
  'an open help pop-up counts as unsaved work':('shell.js',"querySelector('#fx:not([data-info]),.fc-edit')","querySelector('#fx,.fc-edit')",'REL-06 a real update','Timeout'),
  'an update ignores a half-written report':('shell.js',"if(busy()||pending().some(Boolean))return warn(",'if(false)return warn(','REL-06 a real update','holds the update'),
- 'a day label is put on the screen as code':('fitness.html','const esc=','const esc=x=>String(x??""),esc0=','SEC-02 code in any text','code from these ran')}
+ 'a day label is put on the screen as code':('fitness.html','const esc=','const esc=x=>String(x??""),esc0=','SEC-02 code in any text','code from these ran'),
+ 'the animated welcome holds for longer':('welcome.js','HOLD=3500','HOLD=6000','WAN-01','hold'),
+ 'the animated welcome is left behind':('welcome.js','s.canvas?.remove();s.back?.remove();','','WAN-01','nothing left behind'),
+ 'less motion is ignored':('welcome.js',"on()&&!calm.matches&&root.dataset.motion!=='off'",'on()','WAN-02','calm'),
+ 'the switch does nothing':('welcome.js',"!!window.FitcoFlags?.on('welcomeMotion')",'true','WAN-03','no animated welcome'),
+ 'quick tab changes pile up':('welcome.js',"if(a.id==='wa-go')a.cancel();","if(a.id==='wa-go')void a;",'WAN-05','one move at a time'),
+ 'the drawing is not kept for offline':('sw.js','"welcome-gl.js": ','"welcome.css": ','WAN-08','')}
 def run(app,test):
     x=subprocess.run([sys.executable,os.path.join(HERE,'run.py'),'--app',app,'--only',test],capture_output=True,text=True,timeout=600);return x.returncode,x.stdout
 def lines(out,test):
