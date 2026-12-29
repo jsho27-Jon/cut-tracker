@@ -64,5 +64,64 @@
     return true;
   }
   function sheet(url){return String(url||'').match(/\/d\/([\w-]+)/)?.[1]||(/^[\w-]{15,}$/.test(url||'')?url:'')}
-  window.FitcoGuard={check,identity,owner,sheet};
+  // Account-scoped Drift intent is independent of optional feature grants and the Sheet queue.
+  // The parent owns cancellation so an unloaded tracker cannot prevent it.
+  const driftKey=email=>'ct_drift_intent_'+encodeURIComponent(email);
+  const driftOwner=()=>{const o=owner();return o?.email&&o.email===FitcoFlags.me()?.email?o.email:''};
+  function driftRead(email){
+    if(!email)return null;
+    const raw=localStorage.getItem(driftKey(email));
+    if(raw===null)return null;
+    const v=JSON.parse(raw);
+    if(v?.email!==email||!Number.isSafeInteger(v.at)||v.at<0||!['on','pending','off'].includes(v.mode)||
+       (v.mode!=='on'&&(!/^[A-Za-z0-9_-]{1,80}$/.test(v.id||''))))throw Error('Smart Drift settings could not be read.');
+    return v;
+  }
+  function driftWrite(email,v){
+    if(!email||email!==driftOwner())throw Error('Check your account.');
+    const raw=JSON.stringify({...v,email});
+    localStorage.setItem(driftKey(email),raw);
+    if(localStorage.getItem(driftKey(email))!==raw)throw Error('Smart Drift setting was not saved.');
+  }
+  function driftOff(email){
+    const v=driftRead(email);
+    if(v?.mode==='pending'||v?.mode==='off')return v;
+    const next={mode:'pending',at:v?.at||0,id:crypto.randomUUID()};
+    driftWrite(email,next);return driftRead(email);
+  }
+  function driftAttempt(email,at){
+    const v=driftRead(email);
+    if(v&&v.mode!=='on')return false;
+    if(!Number.isSafeInteger(at)||at<=0)return false;
+    driftWrite(email,{mode:'on',at:Math.max(v?.at||0,at),through:v?.through||0});return true;
+  }
+  function driftEnable(email){
+    const v=driftRead(email);
+    if(v?.mode==='pending')throw Error('Wait for the server to confirm Smart Drift is off.');
+    driftWrite(email,{mode:'on',at:v?.at||0,through:v?.through||0});
+  }
+  let driftBusy=null,driftLast=-Infinity;
+  const driftDrain=()=>driftBusy;
+  function driftRetry(force=false){
+    if(window.FITCO_EMBED)return parent.FitcoGuard.driftRetry(force);
+    if(localStorage.getItem('fitco-leave-pending')!==null||window.FITCO_QA||window.FITCO_SANDBOX||!navigator.onLine||document.hidden)return Promise.resolve(false);
+    if(driftBusy)return driftBusy;
+    let email,v;try{email=driftOwner();v=driftRead(email)}catch{return Promise.resolve(false)}
+    const t=FitcoAuth.token();
+    if(v?.mode!=='pending'||!t||(!force&&performance.now()-driftLast<60000))return Promise.resolve(false);
+    driftLast=performance.now();
+    return driftBusy=(async()=>{
+      try{
+        if(await identity(t)!==email||email!==driftOwner()||FitcoAuth.token()!==t||driftRead(email)?.id!==v.id)return false;
+        const r=await fetch(FitcoFlags.worker()+'/drift',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({token:t,on:false,cancelId:v.id,cancelThrough:v.at}),signal:AbortSignal.timeout(15000)});
+        if(!r.ok)return false;const j=await r.json();
+        if(j?.ok!==true||j.cancelId!==v.id||!Number.isSafeInteger(j.cancelledThrough)||j.cancelledThrough<v.at||
+          email!==driftOwner()||FitcoAuth.token()!==t||driftRead(email)?.id!==v.id||driftRead(email)?.mode!=='pending')return false;
+        driftWrite(email,{mode:'off',at:v.at,id:v.id,through:j.cancelledThrough});
+        window.dispatchEvent(new Event('fitco-drift-settled'));return true;
+      }catch{return false}
+    })().finally(()=>{driftBusy=null});
+  }
+  window.FitcoGuard={check,identity,owner,sheet,driftOwner,driftRead,driftOff,driftAttempt,driftEnable,driftRetry,driftDrain};
 })();

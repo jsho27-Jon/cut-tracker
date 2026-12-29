@@ -77,7 +77,7 @@ class Fake:
                 b=json.loads(q.post_data or '{}');s.calls=getattr(s,'calls',[]);s.calls.append((path,{k:v for k,v in b.items() if k!='token'}))
                 s.rev=getattr(s,'rev',0)+(path in('/admin/invite','/admin/flag'))
                 return ok({'ok':True,'revision':s.rev,'grants':{},'code':'00000000-0000-4000-8000-000000000000','users':[],'logs':[],'invites':[]})
-            if path=='/leave':s.left=getattr(s,'left',0)+1;return ok({'ok':True,'more':True,'cursor':'c'} if s.left==1 else {'ok':True})
+            if path=='/leave':s.left=getattr(s,'left',0)+1;return ok({'ok':True,'more':True,'cursor':'leave-v1-'+'a'*32} if s.left==1 else {'ok':True,'more':False})
             b=json.loads(q.post_data or '{}') if q.method=='POST' else {}
             if path=='/subscribe':                                   # s.can: what a 3.1 reminder server says it can do. None is an older server
                 s.subs=getattr(s,'subs',[])+[b];return ok({'ok':True,**({'can':s.can} if getattr(s,'can',None) else {})})
@@ -86,7 +86,9 @@ class Fake:
                 return ok(a) if isinstance(a,dict) else route.fulfill(status=a,headers=cors,content_type='application/json',body=json.dumps({'error':'Daily wording help is used up. The questions you can tap still work.'} if a==429 else {'error':'x'}))
             if path=='/drift':
                 if not getattr(s,'can',None):return ok({'ok':False,'error':'Not found.'},404)
-                s.drifts=getattr(s,'drifts',[])+[b];return ok({'ok':True,'push':bool(b.get('endpoint')),'said':getattr(s,'said','')})
+                s.drifts=getattr(s,'drifts',[])+[b]
+                if b.get('on') is False and b.get('cancelId'):return ok({'ok':True,'cancelId':b['cancelId'],'cancelledThrough':max([b.get('cancelThrough',0)]+[d.get('at',0) for d in s.drifts])})
+                return ok({'ok':True,'push':bool(b.get('endpoint')),'said':getattr(s,'said','')})
             return ok({'ok':True})
         if p.netloc=='sheets.googleapis.com':
             rest=path.split('/spreadsheets/')[1];m=re.match(r'[\w-]+(.*)$',rest,re.S);a=m[1];b=json.loads(q.post_data or '{}') if q.method!='GET' else {}

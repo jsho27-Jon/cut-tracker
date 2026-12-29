@@ -19,7 +19,7 @@
   /* ---------- logging ---------- */
   let sentThisSession = 0;
   function send(kind, msg, detail, extra) {
-    if (window.FITCO_QA || window.FITCO_SANDBOX) return Promise.resolve(false);
+    if (window.FITCO_QA || window.FITCO_SANDBOX || leavePending()) return Promise.resolve(false);
     if (kind === 'error' && ++sentThisSession > 25) return Promise.resolve(false);   // a broken loop can't flood the log
     const body = { token: token() || undefined, kind, app: C.app, version: C.version, msg: String(msg || '').slice(0, 300), detail: String(detail || '').slice(0, 2000), ua: navigator.userAgent.slice(0, 160), ...(extra || {}) };
     return fetch(worker() + '/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).then((r) => r.ok).catch(() => false);
@@ -139,50 +139,117 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   }
 
   /* ---------- Delete my data / leave ---------- */
-  async function unshareCoach(sheetId) {
-    const t = token(), coach = (window.FitcoFlags && window.FitcoFlags.COACH) || 'fitco.jbs@gmail.com'; if (!t || !sheetId) return false;
-    try {
-      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(sheetId)}/permissions?fields=permissions(id,emailAddress)`, { headers: { Authorization: 'Bearer ' + t } });
-      if (!r.ok) return false; const p = ((await r.json()).permissions || []).find((x) => String(x.emailAddress || '').toLowerCase() === coach); if (!p) return true;
-      const d = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(sheetId)}/permissions/${p.id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + t } });
-      return d.ok;
-    } catch (e) { return false; }
+  const leaveKey='fitco-leave-pending';
+  function leavePending(){return localStorage.getItem(leaveKey)!==null}
+  function pendingLeave(){const raw=localStorage.getItem(leaveKey);return raw===null?null:JSON.parse(raw)}
+  function saveLeave(o){
+    const raw=JSON.stringify(o);localStorage.setItem(leaveKey,raw);
+    if(localStorage.getItem(leaveKey)!==raw)throw Error('Could not save removal progress. Local data kept.');
   }
-  async function request(path,values={}){
-    const r=await fetch(worker()+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,token:token()}),signal:AbortSignal.timeout(18000)});
+  function leaveClear(){
+    for(const key of ['ct_queue_v1','tfc-queue']){
+      const raw=localStorage.getItem(key);
+      if(raw!==null){const q=JSON.parse(raw);if(!Array.isArray(q)||q.length)throw Error('Finish syncing before removal. Local data kept.')}
+    }
+    for(const key of ['ct_commit_v2','ct_rescue_v1','ct_setup_pending','tfc-pending-write','tfc-rescue','tfc-pending-url','tfc-append-doubt']){
+      const raw=localStorage.getItem(key);if(raw!==null&&raw!=='null')throw Error('Resolve saved recovery work before removal. Local data kept.');
+    }
+    if(FitcoShell.busy())throw Error('Finish what you are editing and sync first. Local data kept.');
+  }
+  async function unshareCoach(sheetId,t,check) {
+    const coach=(window.FitcoFlags&&window.FitcoFlags.COACH)||'fitco.jbs@gmail.com';
+    async function permissions(){
+      await check();
+      const base=`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(sheetId)}/permissions`,headers={Authorization:'Bearer '+t};
+      const matches=[];let next='';
+      for(let i=0;i<40;i++){
+        const r=await fetch(base+'?fields=nextPageToken,permissions(id,emailAddress)'+(next?'&pageToken='+encodeURIComponent(next):''),{headers,signal:AbortSignal.timeout(18000)});
+        if(!r.ok)throw Error('Could not confirm Drive permissions. Local data kept.');
+        const j=await r.json();if(!Array.isArray(j.permissions))throw Error('Drive permissions unverified.');
+        matches.push(...j.permissions.filter(x=>String(x.emailAddress||'').toLowerCase()===coach));
+        if(!j.nextPageToken)return {base,headers,matches};
+        if(typeof j.nextPageToken!=='string'||j.nextPageToken===next)break;next=j.nextPageToken;
+      }
+      throw Error('Drive permission list incomplete.');
+    }
+    const {base,headers,matches}=await permissions();
+    for(const p of matches){
+      await check();
+      // A lost reply or 404 proves nothing: verify by reading the complete list again.
+      try{await fetch(base+'/'+encodeURIComponent(p.id),{method:'DELETE',headers,signal:AbortSignal.timeout(18000)})}catch{}
+    }
+    return (await permissions()).matches.length===0;
+  }
+  async function request(path,values={},t=token()){
+    const r=await fetch(worker()+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,token:t}),signal:AbortSignal.timeout(18000)});
     const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});return j;
   }
   function leave(){
     if(window.FITCO_EMBED)return parent.FitcoShell.go('leave');
-    const box=open('<h2>Leave The Fit Company</h2><p>Remove your data from this browser, including drafts, photos waiting for review and preferences. Your Sheet and Drive files stay in Google. Shared access for the coach will be removed for client accounts, and your records on our server will be deleted. Back up first.</p><button class="fx-b danger" id="fx-del">Remove from this browser</button><button id="fx-cancel" class="fx-b">Cancel</button><p role="status"></p>');
+    const pending=leavePending();let saved;try{saved=pendingLeave()}catch{}
+    const admin=saved?.admin??FitcoFlags.isAdmin();
+    const box=open('<h2>Leave The Fit Company</h2><p>'+ (admin?'Admin accounts cannot be deleted here. This option only removes data from this browser.':'Remove local data only after server cleanup and removal of coach access are confirmed. Your Google Sheet and Drive files stay in Google. If removal is interrupted, return here to resume. Back up first.')+'</p><button class="fx-b danger" id="fx-del">'+(pending?'Resume removal':admin?'Reset this browser':'Leave The Fit Company')+'</button><button id="fx-cancel" class="fx-b">Close</button><p role="status"></p>');
     box.querySelector('#fx-cancel').onclick=close;
     box.querySelector('#fx-del').onclick=async e=>{
       if(window.FITCO_QA)return;
       const b=e.target,msg=box.querySelector('[role=status]');b.disabled=true;
+      let active=false,purging=false;
       try{
-        if(!token())throw Error('Sign in first to verify removal.');
-        if(['ct_queue_v1','tfc-queue'].some(k=>lsGet(k,[]).length)||FitcoShell.busy())throw Error('Finish what you are editing and sync first.');
-        if(!await ask('Remove your data?','Everything The Fit Company saved on this phone goes away. Your Google Sheet stays.','Remove it',true))return;
-        const o=FitcoGuard.owner();if(await FitcoGuard.identity(token())!==o?.email)throw Error('Wrong Google account.');
-        const reg=await navigator.serviceWorker?.getRegistration('/cut-tracker/'), sub=await reg?.pushManager?.getSubscription();
-        if(sub){await request('/unsubscribe',{endpoint:sub.endpoint});if(!await sub.unsubscribe())throw Error('Check notification permissions and retry.')}
-        if(o.id&&!FitcoFlags.isAdmin()&&!await unshareCoach(o.id))throw Error('Could not confirm coach removal. Check Drive permissions and retry. Local data kept.');
-        if(['ct_queue_v1','tfc-queue'].some(k=>lsGet(k,[]).length)||FitcoShell.busy())throw Error('Finish saving before removal. Local data kept.');
-        // Server records go last, so nothing can write a new one afterward. An older server answers 404: carry on.
-        if(!FitcoFlags.isAdmin())for(let i=0,cursor;i<40;i++){
-          let r;try{r=await request('/leave',{confirm:true,cursor})}catch(e){if(e.status===404)break;throw Error('Could not delete your server records. Check your connection and retry. Local data kept.')}
-          if(!r?.more)break;cursor=r.cursor;
+        if(!token())throw Error('Sign in with your original Google account before removal.');
+        leaveClear();
+        const o=FitcoGuard.owner(),t=token(),existing=pendingLeave();
+        const check=async()=>{
+          const current=FitcoGuard.owner();
+          if(!o?.email||token()!==t||current?.email!==o.email||current?.id!==o.id||(FitcoFlags.me()?.email?FitcoFlags.me()?.email!==o.email||FitcoFlags.isAdmin()!==admin:!existing||existing.email!==o.email)||await FitcoGuard.identity(t)!==o.email)throw Error('Account changed. Local data kept.');
+          if(token()!==t||FitcoGuard.owner()?.email!==o.email||FitcoGuard.owner()?.id!==o.id)throw Error('Account changed. Local data kept.');
+          leaveClear();
+        };
+        await check();
+        if(existing&&(existing.email!==o.email||existing.sheet!==o.id||existing.admin!==admin))throw Error('Removal belongs to a different account. Local data kept.');
+        if(!await ask('Remove your data?',admin?'Reset this browser only? Your server account stays.':'Local data goes away only after cleanup is confirmed. Your Google Sheet stays.','Remove it',true))return;
+        await check();
+        if(FitcoShell.canFreezeLeave&&!FitcoShell.canFreezeLeave())throw Error('Finish syncing and editing first. Local data kept.');
+        saveLeave(existing||{email:o.email,sheet:o.id,admin,cursor:null});active=true;
+        await FitcoShell.freezeLeave();await check();
+        if(!admin){
+          const reg=await navigator.serviceWorker?.getRegistration('/cut-tracker/'),sub=await reg?.pushManager?.getSubscription();
+          if(sub){await check();const r=await request('/unsubscribe',{endpoint:sub.endpoint},t);if(r?.ok!==true)throw Error('Notification removal unverified.');if(!await sub.unsubscribe())throw Error('Check notification permissions and retry.')}
+          if(o.id&&!await unshareCoach(o.id,t,check))throw Error('Could not confirm coach removal. Local data kept.');
+          let cursor=pendingLeave()?.cursor,complete=false;
+          for(let i=0;i<40;i++){
+            await check();
+            const r=await request('/leave',{confirm:true,cursor:cursor||undefined},t);
+            await check();
+            if(r?.ok===true&&r.more===false){complete=true;break}
+            if(r?.ok!==true||r.more!==true||typeof r.cursor!=='string'||!/^leave-v1-[a-f0-9]{32}$/.test(r.cursor)||r.cursor===cursor)throw Error('Server cleanup not confirmed. Local data kept.');
+            cursor=r.cursor;saveLeave({email:o.email,sheet:o.id,admin,cursor});
+          }
+          if(!complete)throw Error('Server cleanup is still incomplete. Resume removal to continue. Local data kept.');
         }
-        document.querySelector('#panes').replaceChildren();
+        await check();
+        // Clear only after the exact current account's terminal acknowledgement.
+        // Sign-out clears credentials synchronously; no subsequent account writes are permitted.
         await FitcoAuth.signOut();
-        for(const k of Object.keys(localStorage))if(/^(ct_|fitco[-_]|tfc[-_]|cpb-|fc-cards-)/.test(k))localStorage.removeItem(k);
+        if(FitcoGuard.owner()?.email!==o.email||FitcoGuard.owner()?.id!==o.id||token())throw Error('Account changed. Local data kept.');
+        leaveClear();purging=true;
+        // Keep the account anchor through the local cleanup so an interrupted
+        // removal can still be resumed with the original Google account.
+        const remove=k=>{localStorage.removeItem(k);if(localStorage.getItem(k)!==null)throw Error('Local removal could not be confirmed.');};
+        for(const k of Object.keys(localStorage))if(k!==leaveKey&&k!=='fitco-owner-v2'&&/^(ct_|fitco[-_]|tfc[-_]|cpb-|fc-cards-)/.test(k))remove(k);
+        remove('fitco-owner-v2');
+        try{remove(leaveKey)}catch(e){
+          // Restore the account anchor if the last marker could not be removed.
+          // This is best effort; storage failure can require manual recovery.
+          try{localStorage.setItem('fitco-owner-v2',JSON.stringify(o))}catch{}
+          throw e;
+        }
         location.replace('./');
-      }catch(err){msg.textContent=err.message}finally{b.disabled=false}
+      }catch(err){msg.textContent=err.message+' '+(purging?'Server cleanup (or the admin browser-reset check) was confirmed, but local removal may be partial. Do not start a new setup; reopen to resume.':active?'Removal may be partly complete. Close and resume when online; local data remains until completion.':'')}finally{b.disabled=false}
     };
   }
   async function trackStep(step){
     const invite=lsGet('fitco-last-invite','');
-    if(!invite||!token()||window.FITCO_QA)return;
+    if(!invite||!token()||window.FITCO_QA||leavePending())return;
     try{await request('/invite/step',{invite,step})}catch(e){lsSet('fitco-step-error',e.message)}
   }
   function setupDone({shared,synced}={}){
@@ -400,5 +467,5 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     try { const prev = lsGet('fitco-ver-' + C.app, ''); if (prev !== C.version) { lsSet('fitco-ver-' + C.app, C.version); if (prev) setTimeout(() => activity(`Updated ${prev} → ${C.version}`), 4000); } } catch (e) {}
 
   }
-  window.FitcoExtras={init,error,activity,report,help,tour,whatsNew,leave,inviteForm,setupDone,renderLogs,supportCount,renderSupport,close,closeTop,ask,closeAsk,open,inviteLink,install,step:trackStep,trackStep};
+  window.FitcoExtras={leavePending,init,error,activity,report,help,tour,whatsNew,leave,inviteForm,setupDone,renderLogs,supportCount,renderSupport,close,closeTop,ask,closeAsk,open,inviteLink,install,step:trackStep,trackStep};
 })();
