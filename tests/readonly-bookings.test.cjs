@@ -27,7 +27,7 @@ function world({planned=false,nutrition=true,clock='2026-12-27T21:00:00Z'}={}){
   const c=vm.createContext({window:{FITCO_EMBED:true},Date:FakeDate,document:{addEventListener(){}},navigator:{onLine:true},parent:{FitcoShell:{trainingState:async()=>({train:false})}},
     FitcoFlags:{on:k=>!!flags[k],me:()=>({email:'fake@example.invalid'})},FitTargets:{targetKeys:['kcal','kcalHigh','proteinMin','proteinMax','carbs','fat']},
     FitNudges:{clean:x=>x},CFG:{PUSH_URL:'synthetic'},FA:{token:()=> 'fake'},pushState:()=> 'off',Checkins:{silent:()=>false},
-    pushFetch:async(route,body)=>{sent.push(clone({route,body}));return {said:'fine'}},setTimeout:f=>(timers.push(f),++seq),clearTimeout(){},
+    pushFetch:async(route,body)=>{sent.push(clone({route,body}));if(body.on&&settings.failOn)throw Error('lost reply');return {said:'fine',ok:true,cancelId:body.cancelId,cancelledThrough:Math.max(body.cancelThrough||0,at)}},setTimeout:f=>(timers.push(f),++seq),clearTimeout(){},
     T:t=>tables[t],S:k=>String(settings[k]??''),SN:k=>num(settings[k]),todayStr:day,nowIso:()=>new FakeDate().toISOString(),
     addDays:(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10),dow:d=>new Date(d+'T00:00:00Z').getUTCDay(),
     normDate:d=>d,ymd:d=>d.toISOString().slice(0,10),num,bool:v=>v===true||/^(true|yes|y|1|x|✓)$/i.test(String(v??'').trim()),r1:n=>Math.round((n||0)*10)/10,
@@ -38,6 +38,11 @@ function world({planned=false,nutrition=true,clock='2026-12-27T21:00:00Z'}={}){
     hm:s=>{const [h,m]=s.split(':').map(Number);return h*60+m}});
   vm.runInContext('const FoodKit=(()=>{'+cut(food,'  const on = key', '  const meals =')+cut(food,'  function confirmed(', '  function planTag(')+'return {confirmed,eaten}})();'+code,c);
   vm.runInContext(fs.readFileSync('drift.js','utf8')+';const FitDrift=window.FitDrift;',c);
+  c.window.FITCO_EMBED=false;c.window.FitcoAuth=c.FA;c.FitcoAuth=c.FA;c.FitcoFlags.worker=()=> 'synthetic';
+  c.AbortSignal=AbortSignal;c.performance={now:()=>at};c.crypto=crypto;c.Event=Event;c.window.dispatchEvent=()=>{};c.render=()=>{};c.showBanner=()=>{};
+  c.fetch=async(url,opt)=>{const body=JSON.parse(opt.body);sent.push(clone({route:'/drift',body}));return {ok:true,json:async()=>({ok:true,cancelId:body.cancelId,cancelledThrough:Math.max(body.cancelThrough,at)})}};
+  vm.runInContext("const owner=()=>({email:'fake@example.invalid'}),identity=async()=>owner().email;"+cut(fs.readFileSync('guard.js','utf8'),"  const driftKey=", "  window.FitcoGuard=")+";const FitcoGuard={driftOwner,driftRead,driftOff,driftAttempt,driftEnable,driftRetry};",c);
+  c.window.FITCO_EMBED=true;c.parent.FitcoGuard={driftRetry:()=>{c.window.FITCO_EMBED=false;const p=vm.runInContext('driftRetry()',c);c.window.FITCO_EMBED=true;return p}};
   vm.runInContext(fs.readFileSync('tracker-alerts.js','utf8')+';const CoachAlerts=window.CoachAlerts;',c);
   const js=x=>vm.runInContext(x,c),booking=(id,start=day(),end=start,extra={})=>{tables.Bookings[id]={id,name:'Synthetic food',meal:'breakfast',grams:100,startDate:start,endDate:end,days:'all',kcal100:300,p100:10,c100:50,f100:5,...extra}};
   const state=()=>JSON.stringify({tables,q,meta,touches,writes,disk:[...disk]});
@@ -87,4 +92,11 @@ test('ARCH01 malformed duplicate booking ids still materialize exactly one row p
   const w=world();w.booking('b1');w.tables.Bookings.duplicate={...w.tables.Bookings.b1};
   const before=w.state();a.equal(w.js('TrackerBridge.snapshot().day.totals.kcal'),300);a.equal(w.state(),before);
   w.js('CT.getday(todayStr())');a.equal(Object.keys(w.tables.FoodEntries).length,1);a.equal(w.q.length,1);
+});
+test('NEW01 lost ON acknowledgement still cancels after OFF and capability revocation',async()=>{
+ const w=world();w.settings.failOn=true;await w.call();a.equal(w.sent.length,1);w.settings.drift_on="0";w.flags.workerControls=false;await w.call();a.equal(w.sent.length,2);a.equal(w.sent[1].body.on,false);
+});
+
+test('NEW01 explicitly saved legacy OFF without marker cancels exactly once',async()=>{
+ const w=world();w.settings.drift_on='0';await w.call();a.equal(w.sent.length,1);a.equal(w.sent[0].body.on,false);await w.call();a.equal(w.sent.length,1);
 });

@@ -99,7 +99,10 @@ window.CoachAlerts=(()=>{
 
  /* ---- Smart Drift ---- */
  const isDay=d=>/^\d{4}-\d\d-\d\d$/.test(d||'');
- const mine=()=>driftOn()&&bool(S('drift_on')),time=()=>N.clean({id:'time',name:'x',time:S('drift_time'),days:[0]})?S('drift_time'):'18:00';
+ let driftFault=false;
+ const driftOwner=()=>FitcoGuard.driftOwner();
+ const intent=()=>{try{return FitcoGuard.driftRead(driftOwner())}catch{driftFault=true;return null}};
+ const mine=()=>driftOn()&&bool(S('drift_on'))&&!driftFault&&(!intent()||intent().mode==='on')&&!driftFault,time=()=>N.clean({id:'time',name:'x',time:S('drift_time'),days:[0]})?S('drift_time'):'18:00';
  const off=()=>{const a=S('drift_from'),b=S('drift_to'),t=todayStr();return S('drift_skip')===t?[t,t]:isDay(a)&&isDay(b)&&a<=b?[a,b]:null};
  const pausedToday=()=>{const o=off(),t=todayStr();return !!o&&t>=o[0]&&t<=o[1]};
  const usable=k=>k!=='session'||FitcoFlags.on('workouts');
@@ -120,27 +123,37 @@ window.CoachAlerts=(()=>{
  let timer=0,last=0,busy=null;
  /* Tell the server about today: after a confirmed sync, only when something changed, at most about once a minute. */
  function tellSoon(){
-  if(!driftOn()||window.FITCO_QA||window.FITCO_SANDBOX)return;
+  if(window.FITCO_QA||window.FITCO_SANDBOX||(!driftOn()&&!intent()))return;
   clearTimeout(timer);timer=setTimeout(tell,Math.max(3000,60000-(Date.now()-last)));
  }
  function tell(){clearTimeout(timer);timer=0;return busy||(busy=send().catch(()=>{}).finally(()=>{busy=null}))}
  async function send(){
-  if(!driftOn()||!FitcoFlags.on('workerControls')||!CFG.PUSH_URL||!FA.token()||!navigator.onLine||can('drift')===false&&Date.now()-(memory().asked||0)<HOUR)return;
-  if(!mine()){   // turned off: have the numbers deleted, and try again later if that did not work
-   if(localStorage.getItem('ct_drift_live')){last=Date.now();await pushFetch('/drift',{on:false});localStorage.removeItem('ct_drift_live')}
-   return;
+  if(localStorage.getItem('fitco-leave-pending')!==null)return;
+  const email=driftOwner();if(!email||driftFault)return;
+  const v=intent();
+  if(v?.mode==='pending'){if(await FitcoGuard.driftRetry())render();return}
+  if(!mine()){
+    // Old clients may have reached the server with no durable acknowledgement.
+    // Never attribute the old browser-wide marker to a different account.
+    if(v?.mode==='on'||(!v&&driftOn()&&S('drift_on')==='0')){
+      FitcoGuard.driftOff(email);await FitcoGuard.driftRetry();
+    }
+    return;
   }
+  if(!FitcoFlags.on('workerControls')||!CFG.PUSH_URL||!FA.token()||!navigator.onLine||can('drift')===false&&Date.now()-(memory().asked||0)<HOUR)return;
   const day=today(await parent.FitcoShell?.trainingState?.(true));if(!day||!mine())return;
   const body={on:true,day,time:time(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Chicago',rules:rules()},o=off(),sub=pushState()==='on'?await pushSub():null;
   if(o)[body.offFrom,body.offTo]=o;if(sub)body.endpoint=sub.endpoint;
   const text=JSON.stringify(body),s=memory(),due=now().mins>=hm(body.time);
   if(s.body===text&&(!due||s.said||Date.now()-s.asked<5*60000))return;
-  last=Date.now();remember({asked:last});
+  if(email!==driftOwner()||!mine())return;
+  last=Date.now();if(intent()?.through&&last<=intent().through){showBanner('Smart Drift cannot send yet: check your phone clock.',null);return}
+  try{if(!FitcoGuard.driftAttempt(email,last))return;}catch(e){driftFault=true;showBanner(e.message,null);return}remember({asked:last});
   try{
-   const r=await pushFetch('/drift',{...body,at:last});localStorage.setItem('ct_drift_live','1');
+   const r=await pushFetch('/drift',{...body,at:last});if(email!==driftOwner()||!mine())return;
    if(can('drift')!==true)heard([...(loadJSON(CAN)||[]),'drift']);
    remember({body:text,asked:last,reached:last,said:r.said||''});
-  }catch(e){if(e.http===404)heard((loadJSON(CAN)||[]).filter(x=>x!=='drift'));throw e}
+  }catch(e){if(e.http===409)showBanner('Smart Drift totals not accepted yet. Check your clock and try again after syncing.',null);if(e.http===404)heard((loadJSON(CAN)||[]).filter(x=>x!=='drift'));throw e}
  }
  /* For Today: what to say there, or null. Only when no phone alert went out, only after the chosen time, and only when the
     numbers came from a sync after that time. The first look decides: whatever changes later that day adds nothing new. */
@@ -156,11 +169,12 @@ window.CoachAlerts=(()=>{
  }
  const small='class="muted small"';
  function driftHtml(){
-  if(!driftOn())return '';
-  const on=mine(),r=rules(),phone=pushState()==='on',s=memory(),skip=S('drift_skip')===todayStr(),a=S('drift_from'),b=S('drift_to');
+  if(!driftOn()&&intent()?.mode!=='pending')return '';
+  const pending=intent()?.mode==='pending';const on=mine(),r=rules(),phone=pushState()==='on',s=memory(),skip=S('drift_skip')===todayStr(),a=S('drift_from'),b=S('drift_to');
   const where=!phone?'Phone notifications are off here, so it shows on Today instead.':can('drift')===false?'The reminder server still needs its update. Until then it shows on Today.':s.reached?'Today’s totals reached the server at '+FitDay.time(new Date(s.reached).toISOString())+'.':'It checks the totals this phone has sent. If the app was not opened that day, it stays quiet.';
   return `<section class="card glass" id="drift"><h2>Smart Drift</h2><p ${small}>One look a day at your food and training. You only hear from it when something is off, and only you see it.</p>
-   <button type="button" class="toggle-row glass" data-act="driftToggle" role="switch" aria-checked="${on}"><span class="check ${on?'on':''}" aria-hidden="true">${on?'✓':''}</span><b>Check my day</b></button>
+   <button type="button" class="toggle-row glass" data-act="driftToggle" ${pending?'disabled':''} role="switch" aria-checked="${on}"><span class="check ${on?'on':''}" aria-hidden="true">${on?'✓':''}</span><b>Check my day</b></button>
+   ${pending?'<p role="status">Smart Drift is off here. Earlier server totals may remain until cancellation is confirmed.</p>':driftFault?'<p role="alert">Smart Drift setting unverified. Reopen to check.</p>':''}
    ${!on?'':`<label class="f">Time</label>${timePick('drift_time',time())}
    <label class="f">Tell me about</label><div class="drift-rules">${FitDrift.RULES.filter(([k])=>usable(k)).map(([k,name])=>`<button type="button" class="toggle-row glass" data-act="driftRule" data-k="${k}" role="switch" aria-checked="${r[k]}"><span class="check ${r[k]?'on':''}" aria-hidden="true">${r[k]?'✓':''}</span><span>${name}</span></button>`).join('')}</div>
    <label class="f">Time off</label><button type="button" class="btn soft sm" data-act="driftSkip" aria-pressed="${skip}">${skip?'Paused today. Undo':'Pause today'}</button>
@@ -171,12 +185,18 @@ window.CoachAlerts=(()=>{
  const flip=(k,v)=>{tapAuth();saveRem({[k]:v})};
  const acts={
   nudgeNew:()=>edit(''),nudgeEdit:el=>edit(idOf(el)),nudgeToggle:el=>toggle(idOf(el)),
-  driftToggle:()=>flip('drift_on',mine()?'0':'1'),
+  driftToggle:()=>{
+   const email=driftOwner();if(!email)return;
+   try{
+    if(mine()){FitcoGuard.driftOff(email);flip('drift_on','0');FitcoGuard.driftRetry(true).then(ok=>{if(ok)render()})}
+    else{if(intent()?.mode==='pending')return;flip('drift_on','1');if(bool(S('drift_on'))){FitcoGuard.driftEnable(email);remember({body:null,asked:0,reached:0,said:''})}render();tellSoon()}
+   }catch(e){driftFault=true;showBanner('Smart Drift setting unverified. '+e.message,null)}
+  },
   driftRule:el=>{const no=new Set(S('drift_no').split(',').filter(Boolean)),k=el.dataset.k;no.has(k)?no.delete(k):no.add(k);flip('drift_no',[...no].sort().join(','))},
   driftSkip:()=>flip('drift_skip',S('drift_skip')===todayStr()?'':todayStr()),driftClear:()=>{tapAuth();saveRem({drift_from:'',drift_to:''})}
  };
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)tell()});   // leaving the app: send what waits
- return {html:()=>driftHtml()+nudgesHtml(),acts,heard,can,tellSoon,banner,
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)tell();else if(!document.hidden)tellSoon()});   // leaving the app: send what waits
+ return {drain:()=>busy,html:()=>driftHtml()+nudgesHtml(),acts,heard,can,tellSoon,banner,
   /* Send full enabled intent; server decides expiry. Omit on unverified display
      reads; fail closed on an actual registration, never send an accidental []. */
   acknowledge,unverify,forServer:(durable=false)=>{
