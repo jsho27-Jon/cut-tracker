@@ -24,6 +24,7 @@ restTimer Rest timer
 setChecks Set check marks
 setCounter Weight and reps counter`);
   group('fitness',`
+prMoment New personal record moment
 workoutClock Workout duration timer
 progressionModels Volume Climb and Power + Size
 guidedProgressionV2 Guided progression setup
@@ -142,6 +143,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   foodIdeas: "Adds What can I eat to suggest foods that fit the remaining nutrition targets.",
   guidedPhotos: "Counts a photo check-in as complete only after front, side and back are captured. Turning it off counts any one view.",
   smartReminders: "Adds quiet hours, a one-hour snooze and a dismissible Today reminder for changes waiting to sync.",
+  prMoment: "Shows a short 3D celebration after a new personal record is saved. Requires Record celebrations.",
   prCheers: "Shows a brief acknowledgment of a new personal record after a successful workout save.",
   focusMode: "Lets the lifter show one exercise at a time with controls to move between exercises.",
   quietWorkout: "Hides routine progression hints below the exercise controls. Target calculations continue.",
