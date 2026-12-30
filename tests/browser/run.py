@@ -1638,11 +1638,13 @@ def _(b):
     g.evaluate("""()=>{const day=Date.now(),set=w=>({ex:'greet-test',name:'Synthetic press',w,r:8,k:'m'});localStorage['cpb-sessions']=JSON.stringify([{id:'today',ts:day,sets:[set(110)]},{id:'baseline',ts:day-86400000,sets:[set(100)]}]);dispatchEvent(new Event('fit-workout-changed'))}""")
     p.wait(100)
     last=lambda:g.evaluate("JSON.parse(localStorage['"+VIEW+"greeting-history']).last")
-    assert last().startswith('new_pr'),last()
+    # Expanded and original messages use different ID prefixes; resolve the actual corpus category.
+    category=lambda:g.evaluate("id=>window.FitGreetingData.messages.find(m=>m.id===id)?.category??null",last())
+    eq(category(),'new_pr','confirmed PR greeting category')
     g.evaluate("""()=>{const log=JSON.parse(localStorage['cpb-sessions']);log[0].sets[0].w=90;localStorage['cpb-sessions']=JSON.stringify(log);dispatchEvent(new Event('fit-workout-changed'))}""")
-    p.wait(100);assert last().startswith('workout_completed'),last()
+    p.wait(100);eq(category(),'workout_completed','corrected record is a completed-workout greeting')
     g.evaluate("""()=>{localStorage['cpb-sessions']=JSON.stringify(JSON.parse(localStorage['cpb-sessions']).slice(1));dispatchEvent(new Event('fit-workout-changed'))}""")
-    p.wait(100);assert not last().startswith(('new_pr','workout_completed')),last()
+    p.wait(100);assert category() is not None and category() not in ('new_pr','workout_completed'),last()
     eq(p.err,[],'page errors')
 
 @test('GREET-MIX-01 opt-in local messages require confirmation, preserve edits and flag rollback','fail','pass')
