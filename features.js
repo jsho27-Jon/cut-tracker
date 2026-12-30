@@ -53,6 +53,7 @@ signalPreview Personal Signals preview`,{def:false,adminDefault:true});
 essentialMode Essential mode
 pauseEnhancements Pause optional enhancements
 compactMacros Compact food summary
+dailyBurn Daily burn estimate
 resumeScans Resume queued photos after reconnect
 plannedMeals Confirm planned meals`,{def:false});
   group('tracker',`
@@ -144,6 +145,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   foodIdeas: "Adds What can I eat to suggest foods that fit the remaining nutrition targets.",
   guidedPhotos: "Counts a photo check-in as complete only after front, side and back are captured. Turning it off counts any one view.",
   smartReminders: "Adds quiet hours, a one-hour snooze and a dismissible Today reminder for changes waiting to sync.",
+  dailyBurn: "Shows an estimate of the calories you burn a day on Progress, from your own food log and weigh-ins. Needs Food and Weight and waist. Hides the older calorie suggestion. Never changes your targets.",
   macroRings: "Adds optional Macro rings to Calorie display on Today. Does not change your targets.",
   prMoment: "Shows a short 3D celebration after a new personal record is saved. Requires Record celebrations.",
   prCheers: "Shows a brief acknowledgment of a new personal record after a successful workout save.",
