@@ -1521,8 +1521,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.21.261230",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Planned and eaten food totals can be shown side by side; review past booked meals.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.22.261230",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['New PR celebrations finish smoothly when another one starts.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -1948,7 +1948,13 @@ def _(b):
     f,p,g=pr_seed(b);pr_worker(p);before=p.js("sessions.length");pr_fill(p);pr_show(g)
     eq(p.js("sessions.length"),before+1);assert 'more record' in g.inner_text('.pr-moment')
     undo=fit(g).locator('#post-session button');box=undo.bounding_box();assert box
+    undo.evaluate("e=>{window.__prUndoTaps=[];for(const type of ['pointerdown','pointerup','click'])e.addEventListener(type,()=>__prUndoTaps.push(type),true)}")
+    eq(g.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('.pr-moment')",[box['x']+box['width']/2,box['y']+box['height']/2]),True,'overlay owns the hit target above Undo')
     g.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2);g.wait_for_selector('.pr-moment',state='detached');eq(fit(g).locator('#ovl').is_visible(),False)
+    eq(p.js('__prUndoTaps'),[],'no underlying pointer or click event')
+    sid=p.js('sessions[0].id')
+    g.evaluate("id=>FitcoShell.prMoment(document.querySelector('iframe[src*=fitness]').contentWindow,id,[{score:140,was:100,w:120,r:4,name:'Bench Press'}])",sid)
+    p.wait(1000);eq(g.evaluate('FitPR.busy()'),False,'same saved session ID cannot replay');eq(g.locator('.pr-moment').count(),0)
     undo.click();eq(fit(g).locator('#ovl').is_visible(),True);eq(p.js("sessions.length"),before+1)
     p.js("closeModal()");p.reload();eq(g.locator('.pr-moment').count(),0);eq(p.err,[])
 @test('PR-07/12/14 Back same screen, reduced motion and visibility cleanup','fail','pass')
@@ -1960,11 +1966,15 @@ def _(b):
     g.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))");eq(g.locator('.pr-moment').count(),0);eq(g.evaluate("FitPR.busy()"),False)
 @test('PR-04/13 failed save, failed worker and late first frame retain existing Undo','fail','pass')
 def _(b):
-    f,p,g=pr_seed(b);pr_worker(p,"onmessage=()=>setTimeout(()=>postMessage('ready'),1100)")
+    f,p,g=pr_seed(b);pr_worker(p)
+    g.evaluate("()=>{const start=FitPR.start;window.__prStarts=0;FitPR.start=(...args)=>{__prStarts++;return start(...args)}}")
     before=p.js('sessions.length');p.js("""(()=>{const orig=Storage.prototype.setItem;window.__prRestore=()=>Storage.prototype.setItem=orig;Storage.prototype.setItem=function(k,v){if(k==='tfc-pending-write')throw new DOMException('synthetic','QuotaExceededError');return orig.call(this,k,v)}})()""")
-    try:pr_fill(p);eq(p.js('sessions.length'),before);eq(g.locator('.pr-moment').count(),0)
+    try:
+        pr_fill(p);p.wait(1000)
+        eq(p.js('sessions.length'),before);eq(g.evaluate('__prStarts'),0,'failed save must not call celebration at all');eq(g.locator('.pr-moment').count(),0)
     finally:p.js('__prRestore()')
-    pr_fill(p);p.wait(1400);eq(p.js('sessions.length'),before+1);eq(g.locator('.pr-moment').count(),0);eq(fit(g).locator('#post-session button').is_visible(),True);eq(p.err,[])
+    pr_worker(p,"onmessage=()=>setTimeout(()=>postMessage('ready'),1100)")
+    pr_fill(p);p.wait(1400);eq(g.evaluate('__prStarts'),1,'successful save did reach celebration');eq(p.js('sessions.length'),before+1);eq(g.locator('.pr-moment').count(),0);eq(fit(g).locator('#post-session button').is_visible(),True);eq(p.err,[])
 @test('PR-02/03 first lift quiet and identical workout content with celebration on or off','fail','pass')
 def _(b):
     saved=[]
