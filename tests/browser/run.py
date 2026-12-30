@@ -1921,7 +1921,7 @@ def _(b):
     p.js("closeModal()");p.reload();eq(g.locator('.pr-moment').count(),0);eq(p.err,[])
 @test('PR-07/12/14 Back same screen, reduced motion and visibility cleanup','fail','pass')
 def _(b):
-    f,p,g=pr_seed(b);pr_worker(p);g.emulate_media(reduced_motion='reduce');g.mouse.click(5,300);pr_fill(p);pr_show(g);assert g.locator('.pr-moment.pr-still').count()==1
+    f,p,g=pr_seed(b);pr_worker(p);g.emulate_media(reduced_motion='reduce');g.locator('nav [data-go=workout]').click();g.wait_for_function('history.state?.fcBack===2');eq(route(g),'workout','real shell tap establishes normal phone Back history');pr_fill(p);pr_show(g);assert g.locator('.pr-moment.pr-still').count()==1
     back(p);eq(g.locator('.pr-moment').count(),0);eq(route(g),'workout');eq(p.err,[])
     # Pure presentation path, no record or workout written by this probe.
     g.evaluate("""()=>FitPR.start('probe',[{score:110,was:100,w:100,r:3,name:'<b>Not HTML</b>'}],()=>true)""");pr_show(g);assert '<b>Not HTML</b>' in g.inner_text('.pr-copy');eq(g.locator('.pr-copy b').count(),0)
@@ -1947,7 +1947,8 @@ def _(b):
         # Compare every workout field except generated per-run identity and clock values;
         # verify the matching exact rows also reached the Fake Sheet in each run.
         sid=p.js('sessions[0].id');expected=normalized_rows(p.js('sessionRows(sessions[0])'));actual=workout_rows(f,{sid});eq(actual,expected,'same exact persisted workout rows')
-        saved.append([r[3:18]+r[19:] for r in expected]);eq(p.err,[]);p.c.close()
+        pid=p.js('PROGS.active');assert all(r[9].startswith(pid+'_') for r in expected),'exercise IDs must belong to this fixture program'
+        saved.append(sorted(r[3:9]+(r[9][len(pid)+1:],)+r[10:18]+r[19:] for r in expected));eq(p.err,[]);p.c.close()
     eq(saved[0],saved[1],'no changed workout content on enabling the celebration')
 @test('PR-05 no celebration from past correction, Undo, import or later readback','fail','pass')
 def _(b):
@@ -1959,7 +1960,7 @@ def _(b):
 @test('PR-12/13/14 unavailable worker, failed WebGL, Motion Off and hidden cleanup','fail','pass')
 def _(b):
     f,p,g=pr_seed(b);rec="[{score:110,was:100,w:100,r:3,name:'Barbell Bench Press'}]"
-    g.evaluate("()=>{window.__realWorker=Worker;window.Worker=undefined}");g.evaluate(f"FitPR.start('no-worker',{rec},()=>true)");eq(g.evaluate('FitPR.busy()'),False);g.evaluate('window.Worker=window.__realWorker')
+    g.evaluate("()=>{window.__realWorker=Worker;window.Worker=undefined}");g.evaluate(f"FitPR.start('no-worker',{rec},()=>true)");eq(g.evaluate('FitPR.busy()'),False);g.evaluate('()=>{window.Worker=window.__realWorker}')
     pr_worker(p,"onmessage=()=>postMessage('failed')");g.evaluate(f"FitPR.start('no-gl',{rec},()=>true)");p.wait(1100);eq(g.evaluate('FitPR.busy()'),False);eq(g.locator('.pr-moment').count(),0)
     pr_worker(p);g.evaluate("document.documentElement.dataset.motion='off'");g.evaluate(f"FitPR.start('motion-off',{rec},()=>true)");pr_show(g);eq(g.locator('.pr-moment.pr-still').count(),1)
     g.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))");eq(g.locator('.pr-moment').count(),0);eq(g.evaluate('FitPR.busy()'),False);eq(p.err,[])
