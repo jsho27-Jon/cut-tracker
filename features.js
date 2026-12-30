@@ -35,6 +35,7 @@ finishing Finishing touches
 workoutBar Workout bar on every screen
 welcomeMotion Welcome animation and screen changes`);
   group('app',`
+greetingMix Mix both welcome messages
 macroRings Macro rings calorie display
 stillBackground Start with a still background
 staySignedIn Stay signed in for a week
@@ -109,6 +110,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   askCoach: "Adds Ask the Coach to More. It answers one kind of question, the average weight over a number of days, from the weigh-ins on the phone. No AI, and nothing is sent or saved. Needs Weight and waist.",
   coachQuestions: "Ask the Coach answers questions about stalled lifts, weekly sets (MEV and MRV), changing the workout, exercises by muscle, calories, protein, macros and weight pace. Everything is worked out on the phone from the person's own log. It suggests, and never changes a plan or target. Each person sees only the questions for the parts they have.",
   coachWording: "External wording help is paused for privacy regardless of this switch. All supported questions and tap choices work locally. Existing permission can be forgotten in Ask the Coach.",
+  greetingMix: "Rotate saved local messages with Fresh greetings.",
   freshGreetings: "Context-aware greetings on this phone. Off restores the previous welcome behavior and preserves your settings.",
   trainingWelcomeV2: "Two more workout-day messages, five in all, and a shorter opening on workout days. Off brings back the three messages and keeps the other two for later.",
   coachNudge: "Lets a person write their own reminders, once or every week, up to 20. Needs Phone reminders, Worker processing and reminder server 3.1.",

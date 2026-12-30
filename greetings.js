@@ -42,12 +42,12 @@ function message(m,name){
  const words=text&&Array.from(text).length<=40?text:m.textWithoutName;
  return words?{id:m.id,category:m.category,text:words,emoji:m.emoji}:null;
 }
-function choose(ctx,previous={},rng=Math.random){
- const categories=eligible(ctx),priorities=[...new Set(categories.map(c=>library.eligibility[c].priority))].sort((a,b)=>a-b);
+function choose(ctx,previous={},rng=Math.random,options={}){
+ const allowed=eligible(ctx),categories=options.category&&allowed.includes(options.category)?[options.category]:allowed,priorities=[...new Set(categories.map(c=>library.eligibility[c].priority))].sort((a,b)=>a-b);
  if(priorities[0]>3&&priorities.length>1&&rng()<.25)priorities.splice(0,0,...priorities.splice(1,1));
  const history={...previous.seen};let chosen;
  for(const p of priorities){
-   const pool=library.messages.filter(m=>categories.includes(m.category)&&library.eligibility[m.category].priority===p).map(m=>message(m,ctx.name)).filter(Boolean);
+   const pool=library.messages.filter(m=>categories.includes(m.category)&&library.eligibility[m.category].priority===p).map(m=>message(m,ctx.name)).filter(m=>m&&m.text!==options.avoid);
    if(!pool.length)continue;
    // Store a bounded history per category even if eligible groups overlap later.
    let open=pool.filter(m=>m.id!==previous.last&&!(history[m.category]||[]).includes(m.id));
@@ -62,6 +62,36 @@ function choose(ctx,previous={},rng=Math.random){
  history[chosen.category]=[...(history[chosen.category]||[]),chosen.id];
  return {message:chosen,history:{seen:history,last:chosen.id}};
 }
+
+const regularDefaults=['Early morning','Good morning','Good afternoon','Good evening','Late night'];
+const workDefaults=['Training day','Time to train','Ready for your session?','Let’s get stronger','Make today count'];
+function customCandidate({ctx,slot,regular,confirmedRegular,first,alternates,extra,five,slots}){
+ const nonDefault=(v,d)=>typeof v==='string'&&v.trim()&&v!==d&&Array.from(v).length<=40;
+ if(eligible(ctx).includes('training_day')&&slots?.[slot]!==false){
+   const lines=[first,alternates?.[0],alternates?.[1],...(five?[extra?.lines?.[0],extra?.lines?.[1]]:[])];
+   const options=lines.map((v,i)=>nonDefault(v,workDefaults[i])?{id:'work-'+i,category:'custom_training',text:v,emoji:null}:null).filter(Boolean);
+   if(options.length)return options[Math.abs(Math.floor(Date.parse(dayKey(ctx.now)+'T00:00:00Z')/86400000))%options.length];
+ }
+ const v=Array.isArray(confirmedRegular)&&confirmedRegular.includes(slot)&&Array.isArray(regular)&&regular[slot];
+ return nonDefault(v,regularDefaults[slot])?{id:'regular-'+slot,category:'custom_regular',text:v,emoji:null}:null;
+}
+// Only bounded identifiers are persisted. Never snapshot, hash, or log a custom string.
+function mix(ctx,previous={},custom,rng=Math.random,avoid){
+ const day=dayKey(ctx.now),shown=previous.mixDay===day&&Array.isArray(previous.mixEvents)?previous.mixEvents.filter(x=>typeof x==='string').slice(-20):[];
+ const cats=eligible(ctx);
+ const completion=String(ctx.completion||'').split('|').at(-1).slice(0,128);
+ const events=[['birthday','birthday'],['new_pr','pr:'+completion],['workout_completed','workout:'+completion]];
+ const event=events.find(([category,key])=>cats.includes(category)&&!shown.includes(key));
+ let result,source;
+ if(event){result=choose(ctx,previous,rng,{category:event[0],avoid});source='fresh'}
+ if(!result?.message&&custom&&previous.mixSource!=='custom'&&custom.text!==avoid){result={message:custom,history:previous};source='custom'}
+ if(!result?.message){result=choose(ctx,previous,rng,{avoid});source='fresh'}
+ if(!result.message&&custom){result={message:custom,history:previous};source='custom'}
+ if(!result.message){result=choose(ctx,previous,rng);source='fresh'}
+ if(event&&result.message?.category===event[0])shown.push(event[1]);
+ return {message:result.message,history:{seen:result.history.seen||{},last:result.history.last,mixDay:day,mixEvents:shown.slice(-20),mixSource:source}};
+}
+
 function spoken(m){return m.emoji?m.text.replace(m.emoji,'').replace(/[\uFE0E\uFE0F]/g,'').trim():m.text}
 function paint(el,m){
  el.replaceChildren();
@@ -81,6 +111,6 @@ function fit(el){if(!el?.clientWidth)return;
  }
  if(el.scrollWidth>el.clientWidth)el.style.setProperty('--fresh-wrap','normal');
 }
-const api={hasCustom,eligible,choose,message,dayKey,trueBirthday,spoken,paint,fit};
+const api={hasCustom,eligible,choose,mix,customCandidate,message,dayKey,trueBirthday,spoken,paint,fit};
 if(typeof module==='object')module.exports=api;else root.FitGreetings=api;
 })(globalThis);
