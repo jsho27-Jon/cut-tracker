@@ -1490,7 +1490,7 @@ def _(b):
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
         eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.16.261229",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Optional 3D celebration for new personal records.'],'current release notes')
+        eq(x.locator('#fx li').all_inner_texts(),['Optional Macro rings on Today.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -1979,9 +1979,9 @@ def mr_choice(p,g,value=None):
 @test('MR-01/02/03/09/14 live preference, retained canvas and fallback','fail','pass')
 def _(b):
     f,p,g=daily(b,flags={**STILL,'macroRings':False},w=390,h=844)
-    eq(mr_choice(p,g)[0],['water','bar','graph','ring'])
+    eq(mr_choice(p,g)[0],['bar','water','ring','graph'])   # the menu lists them A to Z by name
     wan_flag(f,g,True,'macroRings')
-    eq(mr_choice(p,g)[0],['water','bar','graph','ring','macros'])
+    eq(mr_choice(p,g)[0],['bar','water','macros','ring','graph'])
     eq(mr_choice(p,g)[1],'water')
     pr_worker(p)
     mr_snapshot(p,{'kcal':2000,'proteinMin':150,'carbs':200,'fat':50},{'kcal':1400,'protein':300,'carbs':200.4,'fat':51})
