@@ -1522,7 +1522,7 @@ def _(b):
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
         eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.20.261230",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Macro rings have a more dimensional, glossy 3D appearance.'],'current release notes')
+        eq(x.locator('#fx li').all_inner_texts(),['Macro rings have more separation and a stronger 3D tilt.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
