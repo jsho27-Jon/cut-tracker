@@ -236,13 +236,13 @@ function trace(ctx,style,phase,w,h,accent){
       const img=document.createElement('img');img.alt='';img.src=stills[scene];img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85';
       img.onload=()=>host.querySelectorAll('canvas').forEach(c=>c.remove());img.onerror=()=>img.remove();host.append(img);
     }
-    let video, playing=false, dead=false, generation=0, timer=0, frame=0, phase=0;
+    let video, playing=false, dead=false, paused=false, generation=0, timer=0, frame=0, phase=0;
     const draw=()=>layers.forEach((layer,i)=>paint(layer,scene,phase,subtle,i));
     function stop() {
       clearTimeout(timer);cancelAnimationFrame(frame);
     }
     function tick() {
-      if (dead || document.hidden || playing || !animated) return;
+      if (dead || paused || document.hidden || playing || !animated) return;
       phase+=2*PI/(subtle?16*14:8*24);
       draw();
       timer=setTimeout(()=>{frame=requestAnimationFrame(tick)},subtle?60:32);
@@ -259,7 +259,7 @@ function trace(ctx,style,phase,w,h,accent){
     function visibility(){
       const id=++generation;
       stop();
-      if(document.hidden || !animated){video?.pause();return}
+      if(paused || document.hidden || !animated){video?.pause();return}
       if(Object.hasOwn(videos,scene) && !navigator.connection?.saveData) {
         try {
           if(!video){
@@ -282,7 +282,7 @@ function trace(ctx,style,phase,w,h,accent){
     draw();
     document.addEventListener('visibilitychange',visibility);
     visibility();
-    return ()=>{
+    const dispose=()=>{
       dead=true;generation++;stop();
       document.removeEventListener('visibilitychange',visibility);
       if(video){
@@ -291,6 +291,8 @@ function trace(ctx,style,phase,w,h,accent){
       }
       host.replaceChildren();
     };
+    dispose.pause=value=>{if(paused!==value){paused=value;visibility()}};
+    return dispose;
   }
   function show(host,scene,motion){
     if(!host)return;
@@ -304,6 +306,6 @@ function trace(ctx,style,phase,w,h,accent){
     active={host,scene,motion,accent,reduced:media.matches};
     active.dispose=scene==='classic'?()=>{}:setup(host,scene,motion);
   }
-  media.addEventListener?.('change',()=>{if(active)show(active.host,active.scene,active.motion)});
-  return {show};
+  media.addEventListener?.('change',()=>{if(active&&!(active.scene==='classic'&&active.host.hasAttribute('data-modular')))show(active.host,active.scene,active.motion)});
+  return {show,pause:(host,value)=>{if(active?.host===host)active.dispose?.pause?.(value)}};
 })();

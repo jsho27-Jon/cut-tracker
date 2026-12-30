@@ -36,6 +36,7 @@ workoutBar Workout bar on every screen
 welcomeMotion Welcome animation and screen changes`);
   group('app',`
 greetingMix Mix both welcome messages
+modularScenes Modular animated backgrounds
 macroRings Macro rings calorie display
 stillBackground Start with a still background
 staySignedIn Stay signed in for a week
@@ -140,6 +141,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   signals: "Compares weekly food intake and repeated lifts on Today and in Progress. Needs Nutrition, Workouts and at least three comparable weeks.",
   gestures: "Enables pull-down refresh on supported screens. Food date swipes have their own switch.",
   glassUI: "Rounds cards, adds translucent surfaces and floats the navigation bar across the app. Classic styling returns when disabled.",
+  modularScenes: "Uses the new scene engine with still fallbacks and rests after a minute. Off returns to the previous renderer.",
   sceneMotion: "Allows Subtle or Immersive animation. Off stops decorative motion. Device reduced motion takes priority.",
   personalReports: "Lets the current user preview personal reports using data on this device. Disabling this hides both export formats.",
   csvReports: "Downloads the selected report as spreadsheet rows. Requires Personal reports.",
