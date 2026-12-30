@@ -109,7 +109,7 @@ function start(d){
  for(const [k,t] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const s=gl.createShader(k);gl.shaderSource(s,t);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('shader');gl.attachShader(pr,s)}
  ['p','n','c','g'].forEach((n,i)=>gl.bindAttribLocation(pr,i,n));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error('link');
  gl.useProgram(pr);U=Object.fromEntries([...'ROKVALWBH'].map(n=>[n,gl.getUniformLocation(pr,n)]));
- const mesh=gear(d);S.scale=mesh.k*Math.min(d.width/350,d.height/250);count=mesh.a.length/11;
+ const mesh=d.mode==='rings'?{a:[],k:1}:gear(d);S.scale=mesh.k*Math.min(d.width/350,d.height/250);count=mesh.a.length/11;
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh.a),gl.STATIC_DRAW);
  [[3,0],[3,3],[3,6],[2,9]].forEach(([n,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,44,o*4)});
  gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
@@ -119,4 +119,36 @@ function draw(t){
  const u=S.still?1:glide(t/1300);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform2f(U.V,S.width,S.height);gl.uniform3f(U.H,...NAVY);gl.uniformMatrix3fv(U.R,false,spin([.15,.40+.75*(1-u),-.13]));gl.uniform3f(U.O,0,(1-u)*85,0);gl.uniform1f(U.K,S.scale);gl.uniform1f(U.A,1);gl.uniform1f(U.L,1);gl.uniform1f(U.W,2*u-1);gl.uniform1f(U.B,0);gl.drawArrays(gl.TRIANGLES,0,count);
 }
-onmessage=({data:d})=>{try{start(d);const frame=()=>{try{const t=now()-S.at;draw(t);if(t<1300&&!S.still)requestAnimationFrame(frame)}catch(_){postMessage('failed')}};frame();postMessage('ready')}catch(_){postMessage('failed')}};
+/* Raised, bevelled concentric arcs. The overflow lap is raised clear of its base. */
+const ringColors={light:['#7C8A1C','#C2660F','#2C7BBE','#C62828','#C9D4DE'],dark:['#C4CE69','#FFAC64','#6FB9F2','#FF4438','#123B5C']};
+let ringFrame=null,ringSerial=0;
+function band(out,r,w,z,fraction,c){
+ const n=Math.ceil(92*fraction);if(!n)return;
+ const points=[[r-w/2,0],[r+w/2,0],[r+w/2,z-1],[r+w/2-1,z],[r-w/2+1,z],[r-w/2,z-1]];
+ const v=(i,t)=>{const [rad,h]=points[i];const angle=PI/2-t*2*PI;const n=i<2?[0,0,-1]:i===2?[cos(angle),sin(angle),0]:i===5?[-cos(angle),-sin(angle),0]:[0,0,1];return [rad*cos(angle),rad*sin(angle),h,...n,...c,.35,0]};
+ for(let j=0;j<n;j++){const a=j*fraction/n,b=(j+1)*fraction/n;for(let i=1;i<points.length;i++){const A=v(i-1,a),B=v(i,a),C=v(i,b),D=v(i-1,b);tri(out,A,B,C);tri(out,A,C,D)}}
+}
+function renderRings(d){
+ const serial=++ringSerial,t0=now(),palette=ringColors[d.light?'light':'dark'].map(hex);
+ if(ringFrame!=null)cancelAnimationFrame(ringFrame);
+ const frame=()=>{
+  if(serial!==ringSerial)return;
+  try{
+   const t=now()-t0,u=d.still?1:glide(t/680),mesh=[];
+   for(const x of d.rings){
+    const old=d.from.find(y=>y.index===x.index)||x,r=70-x.index*13,fill=old.fill+(x.fill-old.fill)*u,lap=old.lap+(x.lap-old.lap)*u,col=palette[x.red?3:x.index];
+    band(mesh,r,9,2,1,palette[4]);band(mesh,r,9,4,fill,col);
+    if(lap>0)band(mesh,r,7,8,lap,col);
+   }
+   if(d.celebrate&&!d.still&&u<1)band(mesh,78,1,2,u,palette[0]);
+   if(gl.isContextLost())throw Error('lost');
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
+   gl.uniform2f(U.V,S.width,S.height);gl.uniform3f(U.H,...NAVY);
+   gl.uniformMatrix3fv(U.R,false,spin([.14,.09,d.celebrate&&!d.still?2*PI*u:0]));
+   gl.uniform3f(U.O,0,0,0);gl.uniform1f(U.K,1);gl.uniform1f(U.A,1);gl.uniform1f(U.L,.18);gl.uniform1f(U.W,0);gl.uniform1f(U.B,0);gl.drawArrays(gl.TRIANGLES,0,mesh.length/11);
+   if(u<1)ringFrame=requestAnimationFrame(frame);else ringFrame=null;
+  }catch(_){postMessage('failed')}
+ };
+ frame();
+}
+onmessage=({data:d})=>{try{if(d.mode==='rings'||S?.mode==='rings'){if(d.canvas)start(d);renderRings(d);postMessage('ready');return}start(d);const frame=()=>{try{const t=now()-S.at;draw(t);if(t<1300&&!S.still)requestAnimationFrame(frame)}catch(_){postMessage('failed')}};frame();postMessage('ready')}catch(_){postMessage('failed')}};

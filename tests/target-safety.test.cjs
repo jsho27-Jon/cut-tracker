@@ -196,8 +196,8 @@ test('M3-10/11/12/14 range blank, hold, invalid high and distinct defaults',()=>
 test('M3-13 adjusted calorie range is consumed by Today and Smart Drift (no send)',()=>{
   const w=world({defaults:{...F4,kcalHigh:2100}});w.apply(w.smart());
   const target=plain(w.js('targetsFor(todayStr())')),dayRow={targets:target,totals:{kcal:2000,protein:160,carbs:250,fat:60}};
-  const c=vm.createContext({dayRow,read:()=>({lastSync:day})});
-  vm.runInContext(cut(fs.readFileSync('shell.js','utf8'),'function targets(day){','function schedule()'),c);
+  const c=vm.createContext({dayRow,read:()=>({lastSync:day}),FitMacros:require('../macro-rings.js')});
+  vm.runInContext(cut(fs.readFileSync('shell.js','utf8'),'function targets(day,ringDots=false){','function schedule()'),c);
   a.match(vm.runInContext('targets(dayRow)',c),/<div class="over"><small>Calories ↑<\/small><strong>2,000 \/ 1,860–1,960 kcal<\/strong>/);
   const d=vm.createContext({todayStr:()=>day,META:{lastSync:day},settled:()=>true,ymd:()=>day,readDay:()=>dayRow,CT:{getday:()=>{throw Error('Drift must not materialize food')}},FoodKit:{eaten:()=>[]},entriesFor:()=>[],FitcoFlags:{on:()=>false},S:()=>''});
   vm.runInContext(cut(fs.readFileSync('tracker-alerts.js','utf8'),' function today(w){',' let timer=0'),d);

@@ -541,3 +541,17 @@ html[data-polish240] #status[aria-busy=true] {box-shadow:inset 0 -3px currentCol
 html[data-one] #page>h1.fresh-welcome,#page>h1.fresh-welcome,#hello.single b.fresh-welcome{font-size:var(--fresh-size,var(--t18,18px))!important;white-space:var(--fresh-wrap,nowrap);overflow-wrap:anywhere;max-width:100%;min-width:0;letter-spacing:-.03em}
 #greetingBirthday{border:1px solid var(--line);border-radius:12px;padding:8px;margin:8px 0;min-width:0}
 #greetingBirthday button{min-height:44px}
+
+/* Macro rings are optional; the numeric list remains authoritative. */
+.waterline.macro-waterline{gap:12px}
+.macro-ring-slot{position:relative;flex:0 0 164px;width:164px;height:164px;display:grid;place-items:center}
+.macro-ring-slot canvas{position:absolute;inset:0;width:164px;height:164px;pointer-events:none}
+.macro-ring-slot .macro-fallback{width:100%;display:grid;place-items:center}
+.macro-ring-slot .macro-fallback[hidden],.macro-ring-slot .macro-number[hidden]{display:none}
+.macro-ring-slot .cal-ring{width:122px}
+.macro-number{position:relative;text-align:center;font-size:11px;line-height:1.1;color:var(--text);pointer-events:none}
+.macro-number b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.macro-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:var(--macro-dot)}
+.macro-dot.protein{--macro-dot:#C4CE69}.macro-dot.carbs{--macro-dot:#FFAC64}.macro-dot.fat{--macro-dot:#6FB9F2}
+[data-theme=light] .macro-dot.protein{--macro-dot:#7C8A1C}[data-theme=light] .macro-dot.carbs{--macro-dot:#C2660F}[data-theme=light] .macro-dot.fat{--macro-dot:#2C7BBE}
+@media(max-width:349px){.waterline.macro-waterline{flex-direction:column;text-align:center}.waterline.macro-waterline .cal-summary{max-width:none}}
