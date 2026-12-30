@@ -39,7 +39,7 @@
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(`finishing workoutBar welcomeMotion askCoach coachQuestions coachWording trainingWelcomeV2 freshGreetings coachNudge smartDrift inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers focusMode quietWorkout daySwap recordTypes
+  const canPause = new Set(`finishing workoutBar welcomeMotion askCoach coachQuestions coachWording trainingWelcomeV2 freshGreetings coachNudge smartDrift inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers prMoment focusMode quietWorkout daySwap recordTypes
     plateauGuide setChecks setCounter workoutClock progressionModels guidedProgressionV2 approveProgram stillBackground signalDepth
     signalRecovery signalPreview essentialMode compactMacros resumeScans signalAdvice signals gestures glassUI sceneMotion
     personalReports csvReports pdfReports milestones mealMacros backgroundReads aiRouting foodIdeas guidedPhotos smartReminders`.split(/\s+/));
@@ -48,7 +48,7 @@
     if (owner && owner !== me()?.email && !window.FITCO_SANDBOX) return {};
     return get(K_FL) || {};
   };
-  const blockedBy = {backgroundReads:'photoRead',smartReminders:'reminders',coachNudge:'reminders',smartDrift:'reminders',askCoach:'weight',coachWording:'coachQuestions'};   // needs the other one
+  const blockedBy = {prMoment:'prCheers',backgroundReads:'photoRead',smartReminders:'reminders',coachNudge:'reminders',smartDrift:'reminders',askCoach:'weight',coachWording:'coachQuestions'};   // needs the other one
   function on(key) {
     const f = feature(key);
     if (!f) return false;

@@ -368,6 +368,7 @@ function launch(firstPage){
  });
 }
 function startScreen(message=''){
+ globalThis.FitPR?.stop();
  clearPath();
  reveal();
  ready=false;freshSession=null;greetingLogCache=null;nameScreen('');setSupportCount(0);theme();dialog.close();status.hidden=true;panes.replaceChildren();for(const k in frames)delete frames[k];
@@ -386,6 +387,7 @@ async function welcome(){
  }catch{}
 }
 function lockScreen(){
+ globalThis.FitPR?.stop();
  reveal();
  page.innerHTML=head('The Fit Company','Already open')+'<p>Close the other window with The Fit Company, then try again. Only one window can edit at a time.</p>'+act('reload','Try again');status.hidden=true;
 }
@@ -451,6 +453,7 @@ async function showAnalysis(k){
 }
 function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','freshGreetings','coachNudge','smartDrift'].map(on)])}
 function accessChanged(){
+ if(!on('prMoment')||!on('prCheers')||G.owner()?.email!==F.me()?.email)globalThis.FitPR?.stop();
  if(!ready||X.leavePending())return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
  if(signature()!==grants){
@@ -1211,6 +1214,7 @@ function paintGoing(){
 goingBar.onclick=()=>{dialog.close();go('workout')};
 setInterval(()=>{if(!document.hidden)paintGoing()},1000);
 async function go(k,name){
+ globalThis.FitPR?.stop();
  try{
  if(!k)return;
  if(X.leavePending()&&!['leave','login','chooseLogin','reload','privacy'].includes(k))return;
@@ -1437,7 +1441,11 @@ async function freezeLeave(){
  await $('#workout-alerts')?.contentWindow?.TrackerBridge?.drainAlerts?.();
  panes.replaceChildren();for(const k in frames)delete frames[k];
 }
-window.FitcoShell={freezeLeave,canFreezeLeave:()=>!syncing&&!busy(),trainingState,permitsReminderFrame:w=>onlyWorkoutAlerts()&&w===$('#workout-alerts')?.contentWindow,workoutDays,schedule,setSchedule,signals,refreshQuiet,permits,authenticate,runChecks,finish,busy,updates,go};
+function prMoment(source,id,records){
+ const owner=F.me()?.email,eligible=()=>ready&&!!owner&&F.me()?.email===owner&&G.owner()?.email===owner&&read('fitco-flags-owner')===owner&&source===frames.fitness?.contentWindow&&route==='workout'&&!X.leavePending()&&on('prMoment')&&on('prCheers');
+ if(eligible())globalThis.FitPR?.start(id,records,eligible);
+}
+window.FitcoShell={prMoment,freezeLeave,canFreezeLeave:()=>!syncing&&!busy(),trainingState,permitsReminderFrame:w=>onlyWorkoutAlerts()&&w===$('#workout-alerts')?.contentWindow,workoutDays,schedule,setSchedule,signals,refreshQuiet,permits,authenticate,runChecks,finish,busy,updates,go};
 // Only retain navigation context. Never cache form values or authenticated markup.
 const trail=[];
 let dialogKey='',restoring=false;
@@ -1634,6 +1642,7 @@ function closePrompt(){
 window.addEventListener('popstate',()=>{
  if(leaving||spare<1)return;
  spare--;
+ if(globalThis.FitPR?.stop())return;
  if(X.closeAsk()||!dialog.open&&X.closeTop())return;
  if(dialog.open&&F.personBack())return;
  if(ready&&!$('#leave-now')){

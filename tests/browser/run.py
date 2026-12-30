@@ -1489,8 +1489,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.14.261229",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['New Orbit opening with floating fitness gear.','Smoother screen transitions with reduced-motion support.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.15.261229",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Optional 3D celebration for new personal records.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -1893,6 +1893,77 @@ def _(b):
         c=context(b,f,service_workers='allow',storage_state=phone);q=new_test_page(c);err=[];q.on('pageerror',lambda e:err.append(str(e)[:200]));q.goto(B);q.evaluate("navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)");q.wait_for_function("caches.keys().then(async k=>{const n=k.find(x=>x.startsWith('cut-tracker-verified-'));return !!n&&!!(await (await caches.open(n)).match('welcome-gl.js'))})",timeout=60000);q.reload();q.wait_for_function("!!navigator.serviceWorker.controller",timeout=20000)
         c.set_offline(True);c.add_init_script(WATCHED);q.goto(B);q.wait_for_selector('#hello.wa',timeout=15000);eq(q.evaluate("Promise.all(['welcome.js','welcome-gl.js','welcome.css'].map(f=>fetch(f).then(r=>r.ok)))"),[True]*3,'kept on the phone');q.wait_for_function("__wan.at.end",timeout=20000);w=q.evaluate('__wan');eq(w['workers'],1);assert 3400<=w['at']['leave']-w['at']['start']<=5200,w['at'];eq(q.evaluate("document.querySelector('#page h1').innerText"),w['text']);eq(err,[],'page errors')
     finally:H.real=None
+# PR moment: actual workout save and visible shell; lifecycle tests use a synthetic
+# worker acknowledgement to separate UI behavior from CI GPU availability.
+PR_FLAGS={**STILL,'prMoment':True,'prCheers':True,'welcomeMotion':False}
+def pr_seed(b,flags=PR_FLAGS):
+    f,p,g=daily(b,flags=flags)
+    for d in (9,7,5,4):lift(p,d,100)
+    g.evaluate("FitcoShell.go('workout')");p.wait(600)
+    return f,p,g
+def pr_worker(p,body="onmessage=()=>postMessage('ready')"):
+    p.c.route('**/lift-gl.js',lambda r:r.fulfill(status=200,content_type='text/javascript',body=body))
+def pr_fill(p,w=120):
+    p.js("""(()=>{fitDates.open();view=state.dayIdx;dayExercises().forEach(e=>{const x=dd()[e.id]={};for(let i=0;i<setsFor(e);i++)x['m'+i]={w:'%s',r:String(e.hi)}});return save()})()"""%w)
+def pr_show(g):g.wait_for_selector('.pr-moment',timeout=2000)
+@test('PR-01/03/16 switch off, no record, first record, paused or dependency off','fail','pass')
+def _(b):
+    for flags in ({**PR_FLAGS,'prMoment':False},{**PR_FLAGS,'prCheers':False},{**PR_FLAGS,'pauseEnhancements':True},PR_FLAGS):
+        f,p,g=pr_seed(b,flags);pr_worker(p);pr_fill(p,100 if flags==PR_FLAGS else 120);p.wait(1100);eq(g.locator('.pr-moment').count(),0);eq(p.err,[])
+        p.c.close()
+@test('PR-02/05/06/08/15 real save only once, multiple records, tap swallowed and Undo intact','fail','pass')
+def _(b):
+    f,p,g=pr_seed(b);pr_worker(p);before=p.js("sessions.length");pr_fill(p);pr_show(g)
+    eq(p.js("sessions.length"),before+1);assert 'more record' in g.inner_text('.pr-moment')
+    undo=fit(g).locator('#post-session button');box=undo.bounding_box();assert box
+    g.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2);g.wait_for_selector('.pr-moment',state='detached');eq(fit(g).locator('#ovl').is_visible(),False)
+    undo.click();eq(fit(g).locator('#ovl').is_visible(),True);eq(p.js("sessions.length"),before+1)
+    p.js("closeModal()");p.reload();eq(g.locator('.pr-moment').count(),0);eq(p.err,[])
+@test('PR-07/12/14 Back same screen, reduced motion and visibility cleanup','fail','pass')
+def _(b):
+    f,p,g=pr_seed(b);pr_worker(p);g.emulate_media(reduced_motion='reduce');g.locator('nav [data-go=workout]').click();g.wait_for_function('history.state?.fcBack===2');eq(route(g),'workout','real shell tap establishes normal phone Back history');pr_fill(p);pr_show(g);assert g.locator('.pr-moment.pr-still').count()==1
+    back(p);eq(g.locator('.pr-moment').count(),0);eq(route(g),'workout');eq(p.err,[])
+    # Pure presentation path, no record or workout written by this probe.
+    g.evaluate("""()=>FitPR.start('probe',[{score:110,was:100,w:100,r:3,name:'<b>Not HTML</b>'}],()=>true)""");pr_show(g);assert '<b>Not HTML</b>' in g.inner_text('.pr-copy');eq(g.locator('.pr-copy b').count(),0)
+    g.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))");eq(g.locator('.pr-moment').count(),0);eq(g.evaluate("FitPR.busy()"),False)
+@test('PR-04/13 failed save, failed worker and late first frame retain existing Undo','fail','pass')
+def _(b):
+    f,p,g=pr_seed(b);pr_worker(p,"onmessage=()=>setTimeout(()=>postMessage('ready'),1100)")
+    before=p.js('sessions.length');p.js("""(()=>{const orig=Storage.prototype.setItem;window.__prRestore=()=>Storage.prototype.setItem=orig;Storage.prototype.setItem=function(k,v){if(k==='tfc-pending-write')throw new DOMException('synthetic','QuotaExceededError');return orig.call(this,k,v)}})()""")
+    try:pr_fill(p);eq(p.js('sessions.length'),before);eq(g.locator('.pr-moment').count(),0)
+    finally:p.js('__prRestore()')
+    pr_fill(p);p.wait(1400);eq(p.js('sessions.length'),before+1);eq(g.locator('.pr-moment').count(),0);eq(fit(g).locator('#post-session button').is_visible(),True);eq(p.err,[])
+@test('PR-02/03 first lift quiet and identical workout content with celebration on or off','fail','pass')
+def _(b):
+    saved=[]
+    for enabled in (False,True):
+        f,p,g=daily(b,flags={**PR_FLAGS,'prMoment':enabled});g.evaluate("FitcoShell.go('workout')");p.wait(600);pr_worker(p)
+        pr_fill(p,100);p.wait(1100);eq(p.js('sessions.length'),1);eq(g.locator('.pr-moment').count(),0,'first-ever exercise has no prior record')
+        for ago in (7,5,4):lift(p,ago,100)
+        pr_fill(p,120)
+        if enabled:pr_show(g);g.locator('.pr-moment').click()
+        else:p.wait(1100);eq(g.locator('.pr-moment').count(),0)
+        work_drained(p);eq(p.js('sessions.length'),5)
+        # Compare every workout field except generated per-run identity and clock values;
+        # verify the matching exact rows also reached the Fake Sheet in each run.
+        sid=p.js('sessions[0].id');expected=normalized_rows(p.js('sessionRows(sessions[0])'));actual=workout_rows(f,{sid});eq(actual,expected,'same exact persisted workout rows')
+        pid=p.js('PROGS.active');assert all(r[9].startswith(pid+'_') for r in expected),'exercise IDs must belong to this fixture program'
+        saved.append(sorted(r[3:9]+(r[9][len(pid)+1:],)+r[10:18]+r[19:] for r in expected));eq(p.err,[]);p.c.close()
+    eq(saved[0],saved[1],'no changed workout content on enabling the celebration')
+@test('PR-05 no celebration from past correction, Undo, import or later readback','fail','pass')
+def _(b):
+    f,p,g=pr_seed(b);pr_worker(p);work_drained(p)
+    p.js("(s=>fitPast.changePast(s,{...s,id:FitcoMerge.version(s.id,Date.now()),sets:s.sets.map(x=>({...x,w:222}))}))(sessions[0])");work_drained(p);p.wait(1000);eq(g.locator('.pr-moment').count(),0,'past edit never plays')
+    pr_fill(p,250);pr_show(g);g.locator('.pr-moment').click();work_drained(p);p.js('undo()');work_drained(p);p.wait(1000);eq(g.locator('.pr-moment').count(),0,'Undo never plays')
+    p.js(IMPORT_PROBE);work_drained(p);eq(p.js('sessions.map(s=>s.id)'),['arch-import']);eq(g.locator('.pr-moment').count(),0,'import never plays')
+    q=Phone(b,f);q.show();eq(q.js('sessions.map(s=>s.id)'),['arch-import']);q.wait(1000);eq(q.pg.locator('.pr-moment').count(),0,'Sheet readback is not a local save');eq(p.err+q.err,[]);q.c.close()
+@test('PR-12/13/14 unavailable worker, failed WebGL, Motion Off and hidden cleanup','fail','pass')
+def _(b):
+    f,p,g=pr_seed(b);rec="[{score:110,was:100,w:100,r:3,name:'Barbell Bench Press'}]"
+    g.evaluate("()=>{window.__realWorker=Worker;window.Worker=undefined}");g.evaluate(f"FitPR.start('no-worker',{rec},()=>true)");eq(g.evaluate('FitPR.busy()'),False);g.evaluate('()=>{window.Worker=window.__realWorker}')
+    pr_worker(p,"onmessage=()=>postMessage('failed')");g.evaluate(f"FitPR.start('no-gl',{rec},()=>true)");p.wait(1100);eq(g.evaluate('FitPR.busy()'),False);eq(g.locator('.pr-moment').count(),0)
+    pr_worker(p);g.evaluate("document.documentElement.dataset.motion='off'");g.evaluate(f"FitPR.start('motion-off',{rec},()=>true)");pr_show(g);eq(g.locator('.pr-moment.pr-still').count(),1)
+    g.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))");eq(g.locator('.pr-moment').count(),0);eq(g.evaluate('FitPR.busy()'),False);eq(p.err,[])
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')
