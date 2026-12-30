@@ -1489,8 +1489,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.16.261229",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Optional Macro rings on Today.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.17.261230",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Optional Daily burn estimate on Progress.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2012,6 +2012,115 @@ def _(b):
         mr_snapshot(p,t,{'kcal':1000,'protein':120,'carbs':100,'fat':20});g.evaluate("FitcoShell.go('today')");p.wait(500)
         eq(g.locator('.macro-ring-slot').count(),int('fat' in t))
     eq(p.err,[])
+
+# Daily burn, release A (switch: dailyBurn). Every number is made up. burn.js and burn-view.js have their own unit tests.
+BURN={**STILL,'dailyBurn':True,'smartTargets':True}
+BURN_LOG="""((o)=>TrackerStore.batch(()=>{const t=todayStr(),n=o.days,food={id:'syn',name:'Synthetic meal',p100:25,c100:50,f100:10};
+ for(let i=n;i>=1;i--)for(const [m,s] of o.one?.includes(i)?[['lunch',.45]]:[['breakfast',.3],['lunch',.35],['supper',.35]])CT.addentry({day:addDays(t,-i),meal:m,grams:Math.round((o.kcal+((i*37)%9-4)*45)*s/3.9),food});
+ for(let i=n;i>=0;i--)CT.upsertdaily(addDays(t,-i),{weight:Math.round((o.lb-(n-i)*o.loss/7+(((i*53)%7)-3)*.18)*10)/10});
+ return {status:'ok'}}))"""
+def burn(b,flags=BURN,open=False,**o):
+    k={x:o.pop(x) for x in ('w','h') if x in o};f,p,g=daily(b,flags=flags,**{'w':390,'h':844,**k})
+    p.fj(BURN_LOG+'('+json.dumps({'days':40,'kcal':2050,'lb':190,'loss':.9,**o})+')');p.fj("(()=>{for(const r of Object.values(T('Phases')))delete T('Phases')[r.id];putRec('Phases',{id:'p0',startDate:addDays(todayStr(),-60),phase:'cut'})})()")
+    p.wait(1500);g.evaluate("FitcoShell.go('cut')");p.wait(900);x=food(g)
+    if open:x.click('[data-act=burnOpen]');p.wait(400)
+    return f,p,g,x
+burn_cards=lambda x:[c for c in ('burn','smart','pace') if x.locator(f'[data-card={c}]').count()]
+burn_big=lambda x:x.locator('.burn-big').first.inner_text()
+BURN_STATE="JSON.stringify([DB.tables,QUEUE.length,UI.day,targetsFor(todayStr())])"
+@test('DB-01 Daily burn off: the old check-in is there, and nothing of the new one','fail','pass')
+def _(b):
+    for flags in ({**BURN,'dailyBurn':False},{k:v for k,v in BURN.items() if k!='dailyBurn'}):
+        f,p,g,x=burn(b,flags);eq(burn_cards(x),['smart']);eq(x.locator('[data-act=burnOpen]').count(),0);p.fj("ACT.burnOpen()");p.wait(300);eq(x.locator('.sheet').count(),0,'cannot be opened either')
+        eq([r[0] for r in f.tabs.get('CT_Settings',[]) if r and str(r[0]).startswith('burn_')],[]);eq(p.err,[],'page errors');p.c.close()
+@test('DB-01b both admins start OFF, and one person can be turned on alone','fail','pass')
+def _(b):
+    for email in ('first.admin@example.test','second.admin@example.test'):
+        f=Fake(email,flags={k:v for k,v in STILL.items() if k!='dailyBurn'});f.admin=True;p=Eater(b,f,w=390,h=844);g=p.pg;eq((g.evaluate("FitcoFlags.isAdmin()"),g.evaluate("FitcoFlags.on('dailyBurn')")),(True,False),email)
+        wan_flag(f,g,True,'dailyBurn');eq(g.evaluate("FitcoFlags.on('dailyBurn')"),True,'their own switch');eq(p.err,[],'page errors');p.c.close()
+@test('DB-02 on: one calorie answer, and looking changes nothing','fail','pass')
+def _(b):
+    f,p,g,x=burn(b);cards=burn_cards(x);assert cards[0]=='burn' and 'smart' not in cards,cards;assert 'consider' not in x.locator('#view').inner_text()
+    g.locator('nav [data-go=food]').click();p.wait(500);g.locator('nav button',has_text='Progress').click();p.wait(700)   # real taps, which is what gives the phone's Back something to use
+    was=p.fj(BURN_STATE);calls=len(f.log);x.click('[data-act=burnOpen]');p.wait(300);x.click('[data-weeks="26"]');p.wait(300);x.fill('#burnDay',p.fj("addDays(todayStr(),-3)"));p.wait(300);assert 'This day counts' in x.locator('#burnDayBox').inner_text()
+    x.locator('.sheet').evaluate("e=>e.scrollTop=e.scrollHeight");p.wait(300);eq(p.fj(BURN_STATE),was,'food, weigh-ins, settings, queue and targets');eq([l for l in f.log[calls:] if 'POST' in str(l) and 'sheets' in str(l)],[],'nothing written to the Sheet')
+    back(p);eq(x.locator('.sheet').count(),0,'Back closes it');eq(route(g),'cut');eq(p.err,[],'page errors')
+@test('DB-16 emergency pause, or losing Food or Weight, closes it and brings the old check-in back','fail','pass')
+def _(b):
+    for key,val,left in (('pauseEnhancements',True,['smart']),('dailyBurn',False,['smart'])):
+        f,p,g,x=burn(b,open=True);wan_flag(f,g,val,key);p.wait(700);eq(x.locator('.sheet').count(),0,key);eq(burn_cards(x),left,key);wan_flag(f,g,not val,key);p.wait(700);eq(burn_cards(x)[0],'burn','and back');eq(p.err,[],'page errors');p.c.close()
+    for key in ('nutrition','weight'):
+        f,p,g,x=burn(b,open=True);wan_flag(f,g,False,key);p.wait(900);x=food(g);eq((x.locator('.burn-sheet').count(),x.locator('[data-card=burn]').count()),(0,0),key);eq(p.err,[],'page errors');p.c.close()
+@test('DB-04/05/06/11 today never moves it, a half-logged day is left out, and a mark can be undone','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,one=[6]);n=burn_big(x)
+    p.fj("(CT.addentry({day:todayStr(),meal:'lunch',grams:700,food:{id:'syn',name:'Synthetic meal',p100:25,c100:50,f100:10}}),render())");p.wait(400);eq(burn_big(x),n,'today does not count yet')
+    x.click('[data-act=burnOpen]');p.wait(300);day=p.fj("addDays(todayStr(),-6)");row=x.locator(f'.burn-left [data-day="{day}"]');assert 'Only one meal' in row.inner_text();row.click();p.wait(300)
+    x.click('[data-mark=full]');p.wait(600);eq(x.locator('.burn-left').count(),0,'counts');assert burn_big(x)<=n,(burn_big(x),n);eq(p.fj("S('burn_marks')"),day+':full')
+    x.click('[data-act=burnMark]');p.wait(600);eq((p.fj("S('burn_marks')"),x.locator('.burn-left li').count()),('',1),'undone')
+    said=lambda:x.locator('.burn-sheet').inner_text();was=said();p.fj("(()=>{const d=addDays(todayStr(),-21);CT.addentry({day:d,meal:'snack',grams:200,food:{id:'syn',name:'Synthetic meal',p100:25,c100:50,f100:10}});render()})()");p.wait(500);assert said()!=was,'an old day corrected changes the answer';eq(p.err,[],'page errors')
+@test('DB-07 booked food is read, never booked or confirmed by looking','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,{**BURN,'plannedMeals':True});day=p.fj("addDays(todayStr(),-5)");p.fj("putRec('FoodEntries',{id:'synthetic-booked',day:'%s',meal:'snack',name:'Booked',grams:100,kcal:200,p:10,c:20,f:5,bookingId:'k1'})"%day);p.fj('render()');p.wait(400)
+    was=p.fj("JSON.stringify([T('FoodEntries'),localStorage.getItem('ct_food_plan_"+day+"_'+SHEET_ID())])");x.click('[data-act=burnOpen]');p.wait(400);assert 'Booked food not confirmed' in x.locator('.burn-left').inner_text()
+    eq(p.fj("JSON.stringify([T('FoodEntries'),localStorage.getItem('ct_food_plan_"+day+"_'+SHEET_ID())])"),was);eq(p.err,[],'page errors')
+@test('DB-07b with Confirm planned meals off, booked food still never counts, marked or not','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,{**BURN,'plannedMeals':False});day=p.fj("addDays(todayStr(),-5)");p.fj("(putRec('FoodEntries',{id:'synthetic-booked',day:'%s',meal:'snack',name:'Booked',grams:100,kcal:777,p:10,c:20,f:5,bookingId:'k1'}),render())"%day);p.wait(400);total=p.fj("Math.round(entriesFor('%s').filter(e=>!e.bookingId).reduce((n,e)=>n+num(e.kcal),0))"%day)
+    x.click('[data-act=burnOpen]');p.wait(300);x.click(f'.burn-left [data-day="{day}"]');p.wait(300);said=lambda:x.locator('#burnDayBox').inner_text();assert f'{total:,} calories, 3 meals' in said() and 'left out' in said(),said()
+    x.click('[data-mark=full]');p.wait(600);assert f'{total:,} calories, 3 meals' in said() and 'isn’t included' in said(),said();eq(p.err,[],'page errors')
+@test('DB-21 a one-meal day 50 days ago is outside today’s estimate, not counted by it','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,days=80,one=[50],open=True);x.fill('#burnDay',p.fj("addDays(todayStr(),-50)"));p.wait(500);t=x.locator('#burnDayBox').inner_text();assert 'doesn’t use this day' in t and 'left it out: only one meal' in t and 'This day counts' not in t,t
+    eq([x.locator(f'[data-burn=food] .burn-{k}').count() for k in ('in','out')],[35,0]);eq(x.locator('[data-burn=food] .burn-old').count(),45);assert 'Not in today’s estimate' in x.locator('.burn-sheet').inner_text();eq(p.err,[],'page errors')
+@test('DB-22 a late yes, or a Retry, never saves on another Sheet or a reopened screen','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,open=True);keep=p.fj("JSON.stringify(T('Settings'))");ago=p.fj("addDays(todayStr(),-10)");same=lambda why:eq(p.fj("JSON.stringify(T('Settings'))"),keep,why)
+    p.fj("(window.__ask=confirmBox,window.__sheet=SHEET_ID,confirmBox=()=>new Promise(r=>window.__yes=r))")
+    ask=lambda:(x.fill('#burnStart',ago),x.click('[data-act=burnFresh]'),p.wait(200))
+    for swap,why in (("closeAllSheets();ACT.burnOpen()",'closed and opened again'),("SHEET_ID=()=>'OTHER-SYNTHETIC-SHEET';render();ACT.burnOpen()",'another Sheet')):
+        ask();p.fj("(()=>{%s})()"%swap);p.wait(300);p.fj("__yes(true)");p.wait(500);assert x.locator('.burn-sheet').count()==1,why;same(why);assert 'Nothing was changed' in x.locator('#banner').inner_text(),why;p.fj("(SHEET_ID=__sheet,hideBanner(),closeAllSheets(),render(),ACT.burnOpen())");p.wait(300)
+    # The app's own Retry, after a save that failed.
+    p.fj("(confirmBox=async()=>true,window.__batch=TrackerStore.batch,window.__fail=()=>{TrackerStore.batch=()=>{TrackerStore.batch=__batch;throw Error('Synthetic: this phone is out of space.')}})")
+    p.fj('__fail()');ask();p.wait(300);same('the save failed');p.fj("(closeAllSheets(),ACT.burnOpen())");p.wait(200);p.fj("$('[data-act=bannerRetry]').click()");p.wait(500);same('Retry after reopening')
+    p.fj('__fail()');ask();p.wait(300);p.fj("$('[data-act=bannerRetry]').click()");p.wait(600);eq(p.fj("S('burn_start')"),ago,'Retry on the same screen saves');now=json.loads(p.fj("JSON.stringify(T('Settings'))"));was=json.loads(keep);now.pop('burn_start');was.pop('burn_start',None);eq(now,was,'every other setting is as it was');eq(p.err,[],'page errors')
+@test('DB-10 Start fresh asks first, works from that day, and can be taken back','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,open=True);n=burn_big(x);ago=lambda d:p.fj("addDays(todayStr(),%d)"%-d);go=lambda d:(x.fill('#burnStart',d),p.wait(200),x.click('[data-act=burnFresh]'),p.wait(400))
+    go(ago(10));assert 'Nothing is deleted' in x.locator('.sheet').last.inner_text();x.click('[data-x=no]');p.wait(300);eq((p.fj("S('burn_start')"),x.locator('.sheet').count()),('',1),'Cancel keeps the screen')
+    rows=p.fj("Object.keys(T('FoodEntries')).length");x.click('[data-act=burnFresh]');p.wait(300);x.click('[data-x=yes]');p.wait(700);eq(p.fj("S('burn_start')"),ago(10));t=x.locator('.burn-sheet').inner_text();assert '10 of 21 days so far' in t and 'Counting from' in t,t[:300];eq(p.fj("Object.keys(T('FoodEntries')).length"),rows,'nothing deleted')
+    x.click('[data-act=burnClear]');p.wait(700);eq((burn_big(x),p.fj("S('burn_start')")),(n,''));eq(p.err,[],'page errors')
+@test('DB-13 offline: the answer shows, a mark is kept through a reload, and uploads once back online','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,one=[6]);p.wait(2500);n=burn_big(x);p.fj("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false})");day=p.fj("addDays(todayStr(),-6)")
+    down=lambda q,u,path:'abort' if 'sheets.googleapis' in q.url else None;f.fail=down;x.click('[data-act=burnOpen]');p.wait(300);eq(burn_big(x),n);x.click(f'.burn-left [data-day="{day}"]');p.wait(200);x.click('[data-mark=full]');p.wait(600);left=p.fj("QUEUE.filter(o=>o.tab==='Settings').length");eq(left,1,'waiting')
+    p.reload();g.evaluate("FitcoShell.go('cut')");p.wait(900);x=food(g);eq((p.fj("S('burn_marks')"),p.fj("QUEUE.filter(o=>o.tab==='Settings').length")),(day+':full',1),'kept');f.fail=None;p.fj("syncNow('x')");p.wait(4000)
+    eq(p.fj('QUEUE.length'),0,'uploaded');eq([r[1] for r in next(v for k,v in f.tabs.items() if 'Settings' in k and k.startswith('CT'))[1:] if r and r[0]=='burn_marks'],[day+':full'],'once');eq(p.err,[],'page errors')
+@test('DB-15 every size, theme and the largest text: readable, 44 px targets, and words for each chart','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,one=[6],open=True)
+    for w in (320,360,390,430):
+        g.set_viewport_size({'width':w,'height':844})
+        for theme in ('light','dark','amoled'):
+            p.fj("(localStorage.setItem('fitco-theme','%s'),applyTheme())"%theme)
+            for size in (100,130):
+                x.evaluate("s=>document.documentElement.style.fontSize=s+'%'",size);p.wait(120);at=(w,theme,size)
+                eq(x.evaluate("[document.documentElement.scrollWidth<=innerWidth,(e=>e.scrollWidth<=e.clientWidth)(document.querySelector('.sheet'))]"),[True,True],at)
+                eq(x.evaluate("[...document.querySelectorAll('.burn-sheet button,.burn-sheet input,.burn-sheet summary')].filter(e=>e.getBoundingClientRect().height<43.5).map(e=>e.textContent)"),[],at)
+    eq(x.locator('.burn-sheet svg[role=img][aria-label]').count(),3);x.click('.burn-words summary');p.wait(200);assert x.locator('.burn-words tbody tr').count()>=5;p.fj('render()');p.wait(200);eq(x.locator('.burn-words[open]').count(),1,'stays open');eq(p.err,[],'page errors')
+@test('DB-18 a year of food and weigh-ins stays quick','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,days=365,loss=.2);ms=p.fj("(()=>{const t=[];for(let i=0;i<9;i++){const a=performance.now();FitBurnView.card();t.push(performance.now()-a)}return t.sort((a,b)=>a-b)[4]})()");x.click('[data-act=burnOpen]');p.wait(300);full=p.fj("(()=>{const a=performance.now();ACT.burnWeeks({dataset:{weeks:'26'}});return performance.now()-a})()")
+    print('         DB-18 card',round(ms,1),'ms, 26-week screen',round(full,1),'ms',flush=True);assert ms<60 and full<400,(ms,full);eq(p.err,[],'page errors')
+@test('DB-20 with no connection and the files kept on the phone, Daily burn still opens and keeps a mark','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,one=[6]);p.wait(3000);phone=p.c.storage_state();p.c.close();H.real=os.path.abspath(A.app)
+    try:
+        c=context(b,f,service_workers='allow',storage_state=phone,w=390,h=844);q=new_test_page(c);err=[];q.on('pageerror',lambda e:err.append(str(e)[:200]));q.goto(B);q.evaluate("navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)")
+        q.wait_for_function("caches.keys().then(async k=>{const n=k.find(x=>x.startsWith('cut-tracker-verified-'));if(!n)return false;const c=await caches.open(n);return (await Promise.all(['burn.js','burn-view.js','burn.css'].map(f=>c.match(f)))).every(Boolean)})",timeout=60000);q.reload();q.wait_for_function("!!navigator.serviceWorker.controller",timeout=20000)
+        c.set_offline(True);q.goto(B);q.wait_for_timeout(6000);q.evaluate("FitcoShell.go('cut')");q.wait_for_timeout(1500);x=food(q);assert re.search(r'\d,\d{3}',burn_big(x)),burn_big(x);x.click('[data-act=burnOpen]');q.wait_for_timeout(400);x.locator('.burn-left button').click();q.wait_for_timeout(300);x.click('[data-mark=full]');q.wait_for_timeout(700)
+        eq(x.locator('.burn-left').count(),0,'the mark counts at once');q.goto(B);q.wait_for_timeout(6000);q.evaluate("FitcoShell.go('cut')");q.wait_for_timeout(1500);eq(food(q).evaluate("S('burn_marks').endsWith(':full')"),True,'and is still there after reopening offline');eq(err,[],'page errors')
+    finally:H.real=None
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch

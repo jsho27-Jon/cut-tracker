@@ -39,7 +39,7 @@
   const feature = k => FEATURES.find(f => f.key === k);
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
-  const canPause = new Set(`finishing workoutBar welcomeMotion askCoach coachQuestions coachWording trainingWelcomeV2 freshGreetings coachNudge smartDrift inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers prMoment macroRings focusMode quietWorkout daySwap recordTypes
+  const canPause = new Set(`finishing workoutBar welcomeMotion askCoach coachQuestions coachWording trainingWelcomeV2 freshGreetings coachNudge smartDrift inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers prMoment macroRings dailyBurn focusMode quietWorkout daySwap recordTypes
     plateauGuide setChecks setCounter workoutClock progressionModels guidedProgressionV2 approveProgram stillBackground signalDepth
     signalRecovery signalPreview essentialMode compactMacros resumeScans signalAdvice signals gestures glassUI sceneMotion
     personalReports csvReports pdfReports milestones mealMacros backgroundReads aiRouting foodIdeas guidedPhotos smartReminders`.split(/\s+/));
@@ -48,7 +48,7 @@
     if (owner && owner !== me()?.email && !window.FITCO_SANDBOX) return {};
     return get(K_FL) || {};
   };
-  const blockedBy = {prMoment:'prCheers',backgroundReads:'photoRead',smartReminders:'reminders',coachNudge:'reminders',smartDrift:'reminders',askCoach:'weight',coachWording:'coachQuestions'};   // needs the other one
+  const blockedBy = {prMoment:'prCheers',dailyBurn:'nutrition',backgroundReads:'photoRead',smartReminders:'reminders',coachNudge:'reminders',smartDrift:'reminders',askCoach:'weight',coachWording:'coachQuestions'};   // needs the other one
   function on(key) {
     const f = feature(key);
     if (!f) return false;
@@ -215,7 +215,7 @@
       if (MODULES.includes(f.key) || f.key==='essentialMode' || f.key==='pauseEnhancements') return 'Access';
       if (/^(workerControls|aiRouting|scanBudget|staySignedIn)$/.test(f.key)) return 'Reliability';
       if (/^(supportInbox|supportAlerts|gestures|glassUI|sceneMotion|stillBackground|finishing|workoutBar|welcomeMotion|smartReminders|reminders)$/.test(f.key)) return 'Shared tools';
-      if (/^(askCoach|coachQuestions|coachWording|signal\w*|signals|personalReports|csvReports|pdfReports|milestones|smartTargets|guidedPhotos)$/.test(f.key)) return 'Progress';
+      if (/^(askCoach|coachQuestions|coachWording|signal\w*|signals|personalReports|csvReports|pdfReports|milestones|smartTargets|dailyBurn|guidedPhotos)$/.test(f.key)) return 'Progress';
       if (f.app==='fitness') return 'Workouts';
       if (f.app==='tracker') return 'Nutrition';
       return 'Shared tools';

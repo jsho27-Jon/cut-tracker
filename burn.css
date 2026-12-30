@@ -1,0 +1,17 @@
+/* Daily burn on Progress. Uses the app's own colors and type sizes in light, dark and AMOLED. */
+.burn-big{font:800 var(--t44,44px)/1 var(--cond);margin:6px 0 4px}.burn-big small{font:600 var(--t16,16px) var(--font);color:var(--ink-soft)}
+.burn-card .bar{margin:8px 0 4px}.burn-card .kv{margin-top:8px}
+.burn-sheet section{padding:12px 0;border-top:1px solid var(--track)}.burn-sheet section:first-child{border-top:0;padding-top:0}
+.burn-sheet h4{margin:0 0 8px;font:700 var(--t18,18px) var(--font)}.burn-sheet p{margin:6px 0}
+.burn-tabs{display:flex;gap:8px;padding:0 0 12px}
+.burn-chart{display:block;width:100%;height:auto;color:var(--ink)}.burn-chart text{font:500 11px var(--font);fill:var(--ink-soft)}
+.burn-grid{stroke:var(--track)}.burn-mark{stroke:var(--ink-soft);stroke-dasharray:2 3}.burn-mark.fresh{stroke:var(--blue)}
+.burn-settle{fill:var(--ink-soft);opacity:.28}.burn-key .k-settle{height:10px;border:0;background:var(--ink-soft);opacity:.45}
+.burn-line{fill:none;stroke:var(--olive);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}.burn-range{fill:var(--olive);opacity:.22}.burn-target{stroke:var(--warn);stroke-width:1.6;stroke-dasharray:6 4}
+.burn-dot{fill:var(--ink);opacity:.6}.burn-odd{fill:none;stroke:var(--warn);stroke-width:2}.burn-in{fill:var(--blue)}.burn-old{fill:var(--blue);opacity:.4}.burn-out{fill:none;stroke:var(--blue);stroke-width:1.2}.burn-chart .on{opacity:1;fill:var(--warn);stroke:var(--warn)}
+.burn-key{display:flex;flex-wrap:wrap;gap:4px 14px}.burn-key span{display:inline-flex;align-items:center;gap:6px}.burn-key i{display:inline-block;width:16px;height:0;border-top:3px solid var(--olive)}
+.burn-key .k-range{height:10px;border:0;background:var(--olive);opacity:.35}.burn-key .k-target{border-top:2px dashed var(--warn)}.burn-key .k-in,.burn-key .k-out{width:10px;height:12px;border:0;background:var(--blue)}.burn-key .k-old{width:10px;height:12px;border:0;background:var(--blue);opacity:.4}.burn-key .k-out{background:none;border:1.5px solid var(--blue)}
+.burn-left{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}.burn-sheet .burn-left .btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}.burn-left small{font-weight:500;color:var(--ink-soft);font-size:var(--t14,14px);text-align:right}
+.burn-sheet .burn-left .btn[aria-pressed=true]{border-color:var(--olive)}.burn-day{margin-top:10px;padding:12px;border-radius:14px;background:var(--glass-strong)}
+.burn-words{padding:12px 0;border-top:1px solid var(--track)}.burn-words summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.burn-words table{width:100%;border-collapse:collapse;font-size:var(--t14,14px)}.burn-words th,.burn-words td{padding:8px 4px;text-align:right;border-top:1px solid var(--track);font-variant-numeric:tabular-nums}.burn-words th:first-child{text-align:left}
