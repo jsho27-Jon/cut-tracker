@@ -30,7 +30,7 @@ const files={
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
   "features.js": "1dc58b6db72e27bd9a1ca9d37f96609941dc5104e2160d3522ff0c7c4e5da476",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "457a4024c51b41c51c35548c46ad1c1d9f50ea0ffc4be59cc6b83a855d98c6e1",
+  "fitness.html": "f8f6bd4aaec16f0df719412dcfdb65826e6a8b8e847052972abf44a551b58844",
   "flags.js": "b62e9655014b74e80dd2d09a682cf3f56ccfcc5efaceca3bfeda4867224a1cf4",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "dbcdf60785fbef0306186600757b58a73e4f00892b676f95294b99af19465c32",
@@ -87,7 +87,7 @@ const files={
 const later={
   "gym.webp": "b5f4a3c08d5bcb46fbfdb357670c57110f97595ee0918583d68f76e17b30c0f4"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-ee8f6f834da7';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-3bba471d31ca';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
