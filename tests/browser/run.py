@@ -1489,7 +1489,7 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.15.261229",'unexpected information dialog')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.16.261229",'unexpected information dialog')
         eq(x.locator('#fx li').all_inner_texts(),['Optional 3D celebration for new personal records.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
@@ -1964,6 +1964,55 @@ def _(b):
     pr_worker(p,"onmessage=()=>postMessage('failed')");g.evaluate(f"FitPR.start('no-gl',{rec},()=>true)");p.wait(1100);eq(g.evaluate('FitPR.busy()'),False);eq(g.locator('.pr-moment').count(),0)
     pr_worker(p);g.evaluate("document.documentElement.dataset.motion='off'");g.evaluate(f"FitPR.start('motion-off',{rec},()=>true)");pr_show(g);eq(g.locator('.pr-moment.pr-still').count(),1)
     g.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))");eq(g.locator('.pr-moment').count(),0);eq(g.evaluate('FitPR.busy()'),False);eq(p.err,[])
+# Release B: same live entry point, synthetic nutrition snapshots and a worker stub.
+def mr_snapshot(p,targets,totals):
+    p.fj("""(()=>{window.__mrReal ||= TrackerBridge.snapshot;const actual=window.__mrReal();
+      const t=%s,v=%s;TrackerBridge.snapshot=()=>({...actual,day:{...actual.day,targets:t,totals:v,remaining:{kcal:t.kcal==null?null:t.kcal-v.kcal}}});})()"""%(json.dumps(targets),json.dumps(totals)))
+def mr_choice(p,g,value=None):
+    g.evaluate("FitcoShell.go('prefs')");p.wait(400)
+    meter=g.locator('[data-look=meter]')
+    eq(meter.count(),1)
+    choices=meter.locator('option').evaluate_all("xs=>xs.map(x=>x.value)")
+    if value is not None:meter.select_option(value)
+    selected=meter.input_value();g.click('#close');g.evaluate("FitcoShell.go('today')");p.wait(600)
+    return choices,selected
+@test('MR-01/02/03/09/14 live preference, retained canvas and fallback','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'macroRings':False},w=390,h=844)
+    eq(mr_choice(p,g)[0],['water','bar','graph','ring'])
+    wan_flag(f,g,True,'macroRings')
+    eq(mr_choice(p,g)[0],['water','bar','graph','ring','macros'])
+    eq(mr_choice(p,g)[1],'water')
+    pr_worker(p)
+    mr_snapshot(p,{'kcal':2000,'proteinMin':150,'carbs':200,'fat':50},{'kcal':1400,'protein':300,'carbs':200.4,'fat':51})
+    mr_choice(p,g,'macros');g.wait_for_selector('.macro-ring-slot canvas')
+    eq(g.locator('.targets .over').count(),1);assert 'Fat' in g.locator('.targets .over').inner_text()
+    g.evaluate("window.__mrCanvas=document.querySelector('.macro-ring-slot canvas')")
+    for _ in range(30):g.evaluate("FitcoShell.go('today')")
+    p.wait(700);eq(g.evaluate("document.querySelector('.macro-ring-slot canvas')===window.__mrCanvas"),True)
+    wan_flag(f,g,False,'macroRings');eq(mr_choice(p,g)[1],'water')
+    wan_flag(f,g,True,'macroRings');eq(mr_choice(p,g)[1],'macros')
+    g.evaluate("FitcoShell.go('food')");p.wait(400)
+    pr_worker(p,"onmessage=()=>postMessage('failed')")
+    g.evaluate("FitcoShell.go('today')");p.wait(1200)
+    eq(g.locator('.macro-ring-slot canvas').count(),0);assert g.locator('.macro-fallback').is_visible()
+    eq(p.err,[])
+@test('MR-04/05/05b/07/11/12/13 accurate list, missing targets and narrow card','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'macroRings':True},w=320,h=844)
+    pr_worker(p)
+    t={'kcal':2000,'proteinMin':120,'proteinMax':130,'carbs':200,'fat':50}
+    for protein,carbs,fat,count in [(119,199,49,0),(120,200,50,0),(130.4,200.4,50.4,0),(131,201,51,3)]:
+        mr_snapshot(p,t,{'kcal':1700,'protein':protein,'carbs':carbs,'fat':fat})
+        mr_choice(p,g,'macros');eq(g.locator('.targets .over').count(),count)
+    t.pop('proteinMax');mr_snapshot(p,t,{'kcal':1700,'protein':300,'carbs':200,'fat':50});g.evaluate("FitcoShell.go('today')");p.wait(500);eq(g.locator('.targets .over').count(),0)
+    eq(g.locator('.macro-ring-slot').evaluate("x=>Math.round(x.getBoundingClientRect().width)"),164)
+    assert g.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    for t in ({'kcal':2000,'fat':50},{'kcal':2000},{}):
+        mr_snapshot(p,t,{'kcal':1000,'protein':120,'carbs':100,'fat':20});g.evaluate("FitcoShell.go('today')");p.wait(500)
+        eq(g.locator('.macro-ring-slot').count(),int('fat' in t))
+    eq(p.err,[])
+
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')

@@ -34,6 +34,7 @@ finishing Finishing touches
 workoutBar Workout bar on every screen
 welcomeMotion Welcome animation and screen changes`);
   group('app',`
+macroRings Macro rings calorie display
 stillBackground Start with a still background
 staySignedIn Stay signed in for a week
 askCoach Ask the Coach
@@ -143,6 +144,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   foodIdeas: "Adds What can I eat to suggest foods that fit the remaining nutrition targets.",
   guidedPhotos: "Counts a photo check-in as complete only after front, side and back are captured. Turning it off counts any one view.",
   smartReminders: "Adds quiet hours, a one-hour snooze and a dismissible Today reminder for changes waiting to sync.",
+  macroRings: "Adds optional Macro rings to Calorie display on Today. Does not change your targets.",
   prMoment: "Shows a short 3D celebration after a new personal record is saved. Requires Record celebrations.",
   prCheers: "Shows a brief acknowledgment of a new personal record after a successful workout save.",
   focusMode: "Lets the lifter show one exercise at a time with controls to move between exercises.",

@@ -155,7 +155,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('resize',()=>{for(const el of document.querySelectorAll('.fresh-welcome'))FG?.fit(el)});
 function meterChoices(){
- return {water:'Liquid gauge',bar:'Bar',...{graph:'Rising graph',ring:'Progress ring'}};
+ return {water:'Liquid gauge',bar:'Bar',...{graph:'Rising graph',ring:'Progress ring'},...(on('macroRings')?{macros:'Macro rings'}:{})};
 }
 function meterKind(){return choice('meter',meterChoices(),'water')}
 /* The five workout messages. What the boxes show is what is kept, and an empty box is skipped. */
@@ -290,7 +290,7 @@ function theme(){
  const root=document.documentElement;
  root.dataset.theme=!night&&(t==='light'||t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
  root.toggleAttribute('data-amoled',!!night||t==='amoled');
- applyStyle(root);fitTabs();
+ applyStyle(root);fitTabs();if(ready&&route==='today')setTimeout(()=>{if(route==='today')paintMacro(bridge('tracker')?.snapshot().day)},0);
  for(const el of Object.values(frames)){
    const r=el.contentDocument?.documentElement;if(!r)continue;   // still loading: it reads the theme itself when it opens
    r.dataset.theme=root.dataset.theme;applyStyle(r);
@@ -368,6 +368,7 @@ function launch(firstPage){
  });
 }
 function startScreen(message=''){
+ FitMacros.stop();ringFood=null;
  globalThis.FitPR?.stop();
  clearPath();
  reveal();
@@ -451,8 +452,9 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','askCoach','coachQuestions','coachWording','trainingWelcomeV2','freshGreetings','coachNudge','smartDrift'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','macroRings','askCoach','coachQuestions','coachWording','trainingWelcomeV2','freshGreetings','coachNudge','smartDrift'].map(on)])}
 function accessChanged(){
+ if(!on('macroRings')||!permits('tracker'))FitMacros.stop();
  if(!on('prMoment')||!on('prCheers')||G.owner()?.email!==F.me()?.email)globalThis.FitPR?.stop();
  if(!ready||X.leavePending())return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
@@ -620,15 +622,14 @@ function signals(full=false){
  if(full&&on('signalDepth'))return TrainingSignals.deep(result,sessions,on('signalAdvice'))+personal;
  return TrainingSignals.html(result,full,on('signalAdvice'),true)+personal;
 }
-function targets(day){
+function targets(day,ringDots=false){
  if(!day?.targets||!read('ct_meta_v1')?.lastSync)return '';
  const t=day.targets;
  return '<div class="targets">'+[['Calories','kcal',t.kcal,t.kcalHigh],['Protein','protein',t.proteinMin,t.proteinMax],['Carbs','carbs',t.carbs],['Fat','fat',t.fat]].map(([title,key,n,max])=>{
    const goal=n==null?'—':Math.round(n).toLocaleString()+(max!=null&&max>n?'–'+Math.round(max).toLocaleString():'');
-   const limit=max!=null&&max>=n?max:key==='protein'?null:n;
-   const over=limit!=null&&limit>=0&&Math.round(day.totals[key]||0)>Math.round(limit);
+   const over=FitMacros.over(key,day.totals[key],n,max);
    const meter=key!=='kcal'&&n>0?'<i class="macroBar" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,100*(day.totals[key]||0)/n))+'%"></i></i>':'';
-   return '<div'+(over?' class="over"':'')+'><small>'+title+(over?' ↑':'')+'</small>'+meter+'<strong>'+Math.round(day.totals[key]||0).toLocaleString()+' / '+goal+(key==='kcal'?' kcal':' g')+'</strong></div>';
+   return '<div'+(over?' class="over"':'')+'><small>'+(ringDots&&key!=='kcal'&&n>0?'<i class="macro-dot '+key+'" aria-hidden="true"></i>':'')+title+(over?' ↑':'')+'</small>'+meter+'<strong>'+Math.round(day.totals[key]||0).toLocaleString()+' / '+goal+(key==='kcal'?' kcal':' g')+'</strong></div>';
  }).join('')+'</div>';
 }
 function schedule(){
@@ -845,8 +846,23 @@ function leadAction(){
  for(const b of all)if(b!==lead)b.classList.remove('primary');
 }
 let lastWater;
+let ringFood=null;
+const ringOwner=()=>JSON.stringify([F.me()?.email,G.owner()?.id,date()]);
+function macroFood(source,ids,before){
+ if(!permits('tracker')||source!==frames.tracker?.contentWindow||!on('macroRings')||meterKind()!=='macros'||before?.day!==date()||!ids?.length)return;
+ const day=bridge('tracker')?.snapshot().day;
+ if(FitMacros.met(FitMacros.model(day))&&!FitMacros.met(FitMacros.model(before)))ringFood={key:ringOwner(),id:ids[0],at:Date.now()};
+}
+function paintMacro(day){
+ const slot=page.querySelector('.macro-ring-slot');
+ if(!slot){FitMacros.stop();return}
+ const key=ringOwner(),fresh=ringFood?.key===key&&Date.now()-ringFood.at<120000&&bridge('tracker')?.logged()?.some(e=>e.id===ringFood.id);
+ ringFood=null;
+ FitMacros.mount(slot,FitMacros.model(day),key,!!fresh,root.dataset.theme==='light',root.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches,()=>ready&&route==='today'&&permits('tracker')&&on('macroRings')&&meterKind()==='macros'&&ringOwner()===key);
+}
 function today(){
  let water;
+ const useRings=meterKind()==='macros'&&!!read('ct_meta_v1')?.lastSync;
  const cards={};
  const ct=permits('tracker'),fit=permits('fitness'),day=bridge('tracker')?.snapshot().day,train=bridge('fitness')?.snapshot();
  const name=ls.getItem('fitco-name')||F.me().name?.split(' ')[0]||'';
@@ -864,21 +880,22 @@ function today(){
    const target=left==null||!read('ct_meta_v1')?.lastSync?0:Math.max(k+left,day?.targets?.kcalHigh||0);
    const remaining=target-k;
 
-   cards.nutrition=`<section class="box hero"><div class="eyebrow">Nutrition</div>${phaseSummary(day)}<b>${Math.round(k).toLocaleString()}</b> kcal logged ${target>0?`<progress aria-label="Calories logged" class="calorie-meter" style="--fill:${calorieColor(k/target*100)}" max="${+target}" value="${Math.max(0,k)}"></progress>`:''}<small>${Math.round(p)} g protein ${target>0?' · '+Math.round(Math.abs(remaining))+' kcal '+(remaining<0?'over':'left'):''}</small>${targets(day)}${act('logFood','Log food',true)}</section>`;
+   cards.nutrition=`<section class="box hero"><div class="eyebrow">Nutrition</div>${phaseSummary(day)}<b>${Math.round(k).toLocaleString()}</b> kcal logged ${target>0?`<progress aria-label="Calories logged" class="calorie-meter" style="--fill:${calorieColor(k/target*100)}" max="${+target}" value="${Math.max(0,k)}"></progress>`:''}<small>${Math.round(p)} g protein ${target>0?' · '+Math.round(Math.abs(remaining))+' kcal '+(remaining<0?'over':'left'):''}</small>${targets(day,useRings&&FitMacros.model(day).length>0)}${act('logFood','Log food',true)}</section>`;
  }
  if(ct&&cards.nutrition&&meterKind()!=='bar'){
    const box=document.createElement('div');box.innerHTML=cards.nutrition;
    const meter=box.querySelector('progress');
-   if(meter){
-     const logged=+meter.getAttribute('value'),left=meter.max-logged,percent=meter.position*100;
+   if(meter||useRings&&FitMacros.model(day).length){
+     const logged=meter?+meter.getAttribute('value'):day.totals.kcal||0,max=meter?.max||0,left=max-logged,percent=(meter?.position||0)*100;
      const gauge=document.createElement('div');gauge.className='waterline';
      const fluid=meterKind()==='water';
      if(fluid)water={key:prefKey('meter')+new Date().toDateString(),percent};
-     gauge.innerHTML=meterKind()!=='water'?gauge242(meterKind(),logged,meter.max):`<div class="bubble${fluid?' fluid':''}" style="--level:${percent}%"><i>${fluid&&percent>0&&percent<100?surface():''}</i><b>${Math.round(logged).toLocaleString()}</b>kcal logged</div><div><strong>${Math.round(Math.abs(left)).toLocaleString()} kcal</strong><br>${left<0?'over':'remaining'}<br>of ${Math.round(meter.max).toLocaleString()} kcal</div>`;
+     const rings=useRings&&FitMacros.model(day).length;
+     if(rings)gauge.classList.add('macro-waterline');
+     const fallback=rings?gauge242('ring',logged,max):'';
+     gauge.innerHTML=rings?'<div class="macro-ring-slot"><div class="macro-fallback">'+fallback.slice(0,fallback.indexOf('<div class="cal-summary'))+'</div><div class="macro-number" hidden><b>'+Math.round(logged).toLocaleString()+'</b> kcal logged</div></div>'+fallback.slice(fallback.indexOf('<div class="cal-summary')):meterKind()!=='water'?gauge242(useRings?'ring':meterKind(),logged,max):`<div class="bubble${fluid?' fluid':''}" style="--level:${percent}%"><i>${fluid&&percent>0&&percent<100?surface():''}</i><b>${Math.round(logged).toLocaleString()}</b>kcal logged</div><div><strong>${Math.round(Math.abs(left)).toLocaleString()} kcal</strong><br>${left<0?'over':'remaining'}<br>of ${Math.round(meter.max).toLocaleString()} kcal</div>`;
      const old=box.querySelector('.hero>b');old.nextSibling.remove();old.replaceWith(gauge);
-     meter.hidden=true;
-     if(meter.max>0)box.querySelector('.targets>div:first-child')?.remove();
-     if(box.querySelector('.targets'))meter.nextElementSibling.hidden=true;
+     if(meter){meter.hidden=true;if(max>0)box.querySelector('.targets>div:first-child')?.remove();if(box.querySelector('.targets'))meter.nextElementSibling.hidden=true;}
      cards.nutrition=box.innerHTML;
    }
  }
@@ -905,6 +922,7 @@ function today(){
      [{height:water.from+'%'},{height:water.percent+'%'}],{duration:850,delay:water.start-now,easing:'ease-in-out'});
  }
  lastWater=water;
+ paintMacro(day);
 }
 
 // Keep only the count in memory. Reports never enter browser storage.
@@ -1214,6 +1232,7 @@ function paintGoing(){
 goingBar.onclick=()=>{dialog.close();go('workout')};
 setInterval(()=>{if(!document.hidden)paintGoing()},1000);
 async function go(k,name){
+ if(k!=='today')FitMacros.stop();
  globalThis.FitPR?.stop();
  try{
  if(!k)return;
@@ -1430,6 +1449,7 @@ function notifyWorkouts(){
 }
 window.addEventListener('fit-workout-changed',()=>{freshMessage();if(route==='today')today();notifyWorkouts()});
 function leaveScreen(){
+ FitMacros.stop();ringFood=null;
  ready=false;route='leave';panes.hidden=nav.hidden=true;page.hidden=false;status.hidden=true;
  reveal();page.innerHTML=head('The Fit Company','Removal incomplete')+'<p>Local data is kept. Sign in with your original account and resume removal.</p>'+act('login','Sign in')+act('leave','Resume removal',true);
 }
@@ -1445,7 +1465,7 @@ function prMoment(source,id,records){
  const owner=F.me()?.email,eligible=()=>ready&&!!owner&&F.me()?.email===owner&&G.owner()?.email===owner&&read('fitco-flags-owner')===owner&&source===frames.fitness?.contentWindow&&route==='workout'&&!X.leavePending()&&on('prMoment')&&on('prCheers');
  if(eligible())globalThis.FitPR?.start(id,records,eligible);
 }
-window.FitcoShell={prMoment,freezeLeave,canFreezeLeave:()=>!syncing&&!busy(),trainingState,permitsReminderFrame:w=>onlyWorkoutAlerts()&&w===$('#workout-alerts')?.contentWindow,workoutDays,schedule,setSchedule,signals,refreshQuiet,permits,authenticate,runChecks,finish,busy,updates,go};
+window.FitcoShell={macroFood,prMoment,freezeLeave,canFreezeLeave:()=>!syncing&&!busy(),trainingState,permitsReminderFrame:w=>onlyWorkoutAlerts()&&w===$('#workout-alerts')?.contentWindow,workoutDays,schedule,setSchedule,signals,refreshQuiet,permits,authenticate,runChecks,finish,busy,updates,go};
 // Only retain navigation context. Never cache form values or authenticated markup.
 const trail=[];
 let dialogKey='',restoring=false;
