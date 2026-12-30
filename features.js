@@ -26,6 +26,7 @@ setCounter Weight and reps counter`);
   group('fitness',`
 prMoment New personal record moment
 workoutClock Workout duration timer
+workoutClockAuto Automatic workout timer and pause
 progressionModels Volume Climb and Power + Size
 guidedProgressionV2 Guided progression setup
 approveProgram Save reviewed program as a new copy`,{def:false});
@@ -95,6 +96,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   restTimer: "Makes the rest timer available. Each person turns it on, and picks rest lengths, in Workout preferences; it starts off. Turn this off to hide the option from this person.",
   specialization: "Shows program controls for adding extra sets to selected muscles. Hiding these controls does not undo saved program changes.",
   inlineExerciseFeedback: "For feedback-based progression, log recovery before the exercise and reps left, pump and workload right after its main sets. Finish only asks for unanswered feedback; skipping still holds targets as before.",
+  workoutClockAuto: "With Workout duration timer on, start when you log your first valid set. Pause and resume or stop manually. Off by default; elapsed time remains on this phone.",
   workoutClock: "Optional stopwatch for today’s workout. Saves elapsed time in workout history on this device. Does not change the rest countdown, training rotation or Sheets sync.",
   progressionModels: "Adds the Volume Climb and Power + Size progression models and their two programs. Turning it off returns lifts to standard progression at their last targets.",
   guidedProgressionV2: "Shows all four existing progression methods and a step-by-step unsaved settings review. No change to progression calculations.",
