@@ -33,15 +33,18 @@ function launch(id,ps,eligible){
  const p=pick(ps);if(!p)return;
  last=id;
  const started=performance.now(),a=active={};
+ // All asynchronous callbacks belong to this launch; a stale worker/timer cannot stop its successor.
+ const cancel=()=>active===a&&stop();
  const still=calm.matches||root.dataset.motion==='off';
  const stage=()=>{
-  if(active!==a||!eligible()||!permitted()||document.hidden)return stop();
-  if(window.FitWelcome?.busy()){if(performance.now()-started>=500)return stop();a.wait=setTimeout(()=>{try{stage()}catch(_){stop()}},30);return}
-  if(!window.Worker)return stop();
+  if(active!==a)return;
+  if(!eligible()||!permitted()||document.hidden)return cancel();
+  if(window.FitWelcome?.busy()){if(performance.now()-started>=500)return cancel();a.wait=setTimeout(()=>{try{stage()}catch(_){cancel()}},30);return}
+  if(!window.Worker)return cancel();
   const dialog=a.dialog=document.createElement('div');dialog.className='pr-moment';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','New personal record');dialog.tabIndex=0;
   dialog.classList.toggle('pr-still',still);
   const art=document.createElement('div');art.className='pr-art';const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');art.append(canvas);
-  if(!canvas.transferControlToOffscreen)return stop();
+  if(!canvas.transferControlToOffscreen)return cancel();
   const w=words(p),copy=document.createElement('div');copy.className='pr-copy';
   for(const [tag,txt] of [['small','New personal record'],['strong',w.number],['span',w.detail],['span',w.estimated],['span',ps.length>1?'and '+(ps.length-1)+' more record'+(ps.length===2?'':'s'):'']])if(txt){const el=document.createElement(tag);el.textContent=txt;copy.append(el)}
   const ring=document.createElement('i');ring.className='pr-ring';art.append(ring);dialog.append(art,copy);
@@ -49,26 +52,27 @@ function launch(id,ps,eligible){
   // Keep the overlay until click; pointerup alone could let the synthetic click reach Undo underneath.
   for(const t of ['pointerdown','pointerup'])dialog.addEventListener(t,e=>e.stopImmediatePropagation());
   for(const t of ['wheel','contextmenu'])dialog.addEventListener(t,swallow,{passive:false});
-  dialog.addEventListener('click',e=>{swallow(e);stop()});dialog.addEventListener('keydown',e=>{swallow(e);if(['Escape','Enter',' '].includes(e.key))stop()});
+  dialog.addEventListener('click',e=>{swallow(e);cancel()});dialog.addEventListener('keydown',e=>{swallow(e);if(['Escape','Enter',' '].includes(e.key))cancel()});
   const kind=liftKind(p.name),worker=a.worker=new Worker('lift-gl.js');
-  a.deadline=setTimeout(stop,Math.max(0,900-(performance.now()-started)));
-  worker.onerror=e=>{e.preventDefault();stop()};
+  a.deadline=setTimeout(cancel,Math.max(0,900-(performance.now()-started)));
+  worker.onerror=e=>{e.preventDefault();cancel()};
   worker.onmessage=({data})=>{
    if(active!==a)return;
-   if(data!=='ready')return stop();
-   clearTimeout(a.deadline);
-   if(performance.now()-started>900)return stop();
-   if(!eligible()||!permitted()||document.hidden)return stop();
+   if(data!=='ready')return cancel();
+   if(a.ready)return; // do not overwrite cleanup timers on a duplicate acknowledgement
+   a.ready=true;clearTimeout(a.deadline);
+   if(performance.now()-started>900)return cancel();
+   if(!eligible()||!permitted()||document.hidden)return cancel();
    a.focus=document.activeElement;document.body.append(dialog);dialog.focus({preventScroll:true});
    const detail=copy.querySelector('strong+span');if(detail)for(let size=parseFloat(getComputedStyle(detail).fontSize);size>11&&detail.scrollHeight>detail.clientHeight+1;size--)detail.style.fontSize=size+'px';
    const remain=Math.max(0,3500-(performance.now()-started));
-   a.fade=setTimeout(()=>{if(!still)dialog.classList.add('pr-fade')},remain);
-   a.end=setTimeout(stop,remain+(still?0:300));
+   a.fade=setTimeout(()=>{if(active===a&&!still)dialog.classList.add('pr-fade')},remain);
+   a.end=setTimeout(cancel,remain+(still?0:300));
   };
   const off=canvas.transferControlToOffscreen(),width=Math.min(innerWidth*.92,440),height=Math.min(innerHeight*.43,360);
   worker.postMessage({canvas:off,width,height,dpr:devicePixelRatio||1,kind,weight:p.w,plates:plates(p.w,kind==='curlbar'?25:kind==='plates'?0:45),still,at:performance.timeOrigin+started},[off]);
  };
- try{stage()}catch(_){stop()}
+ try{stage()}catch(_){cancel()}
 }
 window.FitPR={start:(...a)=>{try{launch(...a)}catch(_){stop()}},stop,busy:()=>!!active};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});window.addEventListener('pagehide',stop);
