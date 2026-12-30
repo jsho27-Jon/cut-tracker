@@ -1521,8 +1521,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.18.261230",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Optional workout timer starts on your first logged set; pause, resume or stop.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.19.261230",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Macro rings have a more dimensional, glossy 3D appearance.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2154,6 +2154,17 @@ def _(b):
         eq(x.locator('.burn-left').count(),0,'the mark counts at once');q.goto(B);q.wait_for_timeout(6000);q.evaluate("FitcoShell.go('cut')");q.wait_for_timeout(1500);eq(food(q).evaluate("S('burn_marks').endsWith(':full')"),True,'and is still there after reopening offline');eq(err,[],'page errors')
     finally:H.real=None
 
+@test('MR-15 the rings are really drawn, and they look round: light and shade across each one','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'macroRings':True},w=390,h=844);errs=[]
+    for theme in('light','dark'):
+        g.evaluate("t=>{localStorage.setItem('fitco-theme',t);document.documentElement.dataset.theme=t}",theme);mr_snapshot(p,{'kcal':2000,'proteinMin':150,'carbs':200,'fat':50},{'kcal':1400,'protein':110,'carbs':170,'fat':28});mr_choice(p,g,'macros');g.evaluate("FitcoShell.go('food')");p.wait(300);g.evaluate("FitcoShell.go('today')");g.wait_for_selector('.macro-ring-slot canvas',timeout=5000);p.wait(1500)
+        r=g.evaluate("""()=>{const s=document.querySelector('.macro-ring-slot canvas'),c=document.createElement('canvas');c.width=s.width;c.height=s.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(s,0,0);const d=x.getImageData(0,0,c.width,c.height).data,o={green:[],orange:[],blue:[]};let edge=0;
+          for(let i=0;i<d.length;i+=4){if(d[i+3]<250)continue;const [r,g,b]=[d[i],d[i+1],d[i+2]],l=.2126*r+.7152*g+.0722*b,n=i/4,X=n%c.width,Y=n/c.width|0;if(!X||!Y||X===c.width-1||Y===c.height-1)edge++;if(g>r&&g-b>60)o.green.push(l);else if(r-b>70&&r-g>35)o.orange.push(l);else if(b-r>90)o.blue.push(l)}
+          return {edge,...Object.fromEntries(Object.entries(o).map(([k,a])=>{a.sort((x,y)=>x-y);return [k,{n:a.length,shade:a.length?a[a.length*.93|0]-a[a.length*.07|0]:0}]}))}}""")
+        eq(r['edge'],0,'nothing cut off '+theme)
+        for k in('green','orange','blue'):assert r[k]['n']>800 and r[k]['shade']>28,(theme,k,r)
+    eq(p.err,[])
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')

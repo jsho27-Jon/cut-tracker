@@ -119,33 +119,51 @@ function draw(t){
  const u=S.still?1:glide(t/1300);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform2f(U.V,S.width,S.height);gl.uniform3f(U.H,...NAVY);gl.uniformMatrix3fv(U.R,false,spin([.15,.40+.75*(1-u),-.13]));gl.uniform3f(U.O,0,(1-u)*85,0);gl.uniform1f(U.K,S.scale);gl.uniform1f(U.A,1);gl.uniform1f(U.L,1);gl.uniform1f(U.W,2*u-1);gl.uniform1f(U.B,0);gl.drawArrays(gl.TRIANGLES,0,count);
 }
-/* Raised, bevelled concentric arcs. The overflow lap is raised clear of its base. */
-const ringColors={light:['#7C8A1C','#C2660F','#2C7BBE','#C62828','#C9D4DE'],dark:['#C4CE69','#FFAC64','#6FB9F2','#FF4438','#123B5C']};
-let ringFrame=null,ringSerial=0;
-function band(out,r,w,z,fraction,c){
- const n=Math.ceil(92*fraction);if(!n)return;
- const points=[[r-w/2,0],[r+w/2,0],[r+w/2,z-1],[r+w/2-1,z],[r-w/2+1,z],[r-w/2,z-1]];
- const v=(i,t)=>{const [rad,h]=points[i];const angle=PI/2-t*2*PI;const n=i<2?[0,0,-1]:i===2?[cos(angle),sin(angle),0]:i===5?[-cos(angle),-sin(angle),0]:[0,0,1];return [rad*cos(angle),rad*sin(angle),h,...n,...c,.35,0]};
- for(let j=0;j<n;j++){const a=j*fraction/n,b=(j+1)*fraction/n;for(let i=1;i<points.length;i++){const A=v(i-1,a),B=v(i,a),C=v(i,b),D=v(i-1,b);tri(out,A,B,C);tri(out,A,C,D)}}
+/* Macro rings: round, glossy tubes with a ball on each end, each ring tipped its own way. The lap over target rides on top.
+   Whole tubes are built once, in order round the circle, so a frame only chooses how many pieces to draw. */
+const ringColors={light:['#7C8A1C','#D06A12','#2C7BBE','#C62828','#B9C6D2','#EF6A60'],dark:['#C4CE69','#FFAC64','#6FB9F2','#FF4438','#1C4A70','#FF8A7C']};
+const PIECES=144,SIDES=12,PIECE=SIDES*6,RADIUS=[70.5,57,43.5],WIDE=11.4,TIP=[[.10,.20],[.13,-.17],[-.12,.15]];
+let ringFrame=null,ringSerial=0,ringMesh=null;
+const tipped=(i,[x,y,z])=>{const [a,b]=TIP[i],y1=y*cos(a)-z*sin(a),z1=y*sin(a)+z*cos(a);return [x*cos(b)+z1*sin(b),y1,-x*sin(b)+z1*cos(b)]};
+function tube(i,w,d,z,c,g){
+ const out=new Float32Array(PIECES*PIECE*11),r=RADIUS[i],a=w/2,b=d/2;let o=0;
+ const at=(j,k)=>{const p=PI/2-j*2*PI/PIECES,q=k*2*PI/SIDES,x=cos(q),y=sin(q),n=normalise([x/a,y/b]);return [...tipped(i,[cos(p)*(r+a*x),sin(p)*(r+a*x),z+b*y]),...tipped(i,[cos(p)*n[0],sin(p)*n[0],n[1]]),...c,g,0]};
+ for(let j=0;j<PIECES;j++){
+  const A=[],B=[];for(let k=0;k<=SIDES;k++){A.push(at(j,k));B.push(at(j+1,k))}
+  for(let k=0;k<SIDES;k++)for(const v of [A[k],A[k+1],B[k+1],A[k],B[k+1],B[k]]){out.set(v,o);o+=11}
+ }
+ return out;
 }
+function ball(out,i,w,d,z,part,c,g){
+ const p=PI/2-part*2*PI,r=RADIUS[i],a=w/2,b=d/2,at=[cos(p)*r,sin(p)*r,z],M=8,K=14;
+ const v=(m,k)=>{const h=PI*(m/M-.5),q=k*2*PI/K,x=cos(h)*cos(q),y=cos(h)*sin(q),s=sin(h);return [...tipped(i,[at[0]+a*x,at[1]+a*y,at[2]+b*s]),...tipped(i,normalise([x/a,y/a,s/b])),...c,g,0]};
+ for(let m=0;m<M;m++)for(let k=0;k<K;k++){tri(out,v(m,k),v(m,k+1),v(m+1,k+1));tri(out,v(m,k),v(m+1,k+1),v(m+1,k))}
+}
+function attributes(buffer){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);[[3,0],[3,3],[3,6],[2,9]].forEach(([n,o],i)=>gl.vertexAttribPointer(i,n,gl.FLOAT,false,44,o*4))}
 function renderRings(d){
- const serial=++ringSerial,t0=now(),palette=ringColors[d.light?'light':'dark'].map(hex);
+ const serial=++ringSerial,t0=now(),palette=ringColors[d.light?'light':'dark'].map(hex),key=JSON.stringify([d.light,d.rings.map(x=>[x.index,x.red])]);
  if(ringFrame!=null)cancelAnimationFrame(ringFrame);
+ if(ringMesh?.key!==key||ringMesh.gl!==gl){
+  if(ringMesh?.gl===gl)gl.deleteBuffer(ringMesh.solid);else ringMesh={ends:gl.createBuffer()};
+  const all=d.rings.flatMap(x=>[tube(x.index,WIDE*.8,7,-2.5,palette[4],.3),tube(x.index,WIDE,WIDE,0,palette[x.red?3:x.index],.62),...x.red?[tube(x.index,WIDE*.74,WIDE*.9,6.4,palette[5],.62)]:[]]);
+  ringMesh={key,gl,solid:gl.createBuffer(),ends:ringMesh.ends};gl.bindBuffer(gl.ARRAY_BUFFER,ringMesh.solid);
+  const size=all[0].length,mesh=new Float32Array(size*all.length);all.forEach((a,i)=>mesh.set(a,i*size));gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
+ }
  const frame=()=>{
   if(serial!==ringSerial)return;
   try{
-   const t=now()-t0,u=d.still?1:glide(t/680),mesh=[];
-   for(const x of d.rings){
-    const old=d.from.find(y=>y.index===x.index)||x,r=70-x.index*13,fill=old.fill+(x.fill-old.fill)*u,lap=old.lap+(x.lap-old.lap)*u,col=palette[x.red?3:x.index];
-    band(mesh,r,9,2,1,palette[4]);band(mesh,r,9,4,fill,col);
-    if(lap>0)band(mesh,r,7,8,lap,col);
-   }
-   if(d.celebrate&&!d.still&&u<1)band(mesh,78,1,2,u,palette[0]);
    if(gl.isContextLost())throw Error('lost');
-   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
-   gl.uniform2f(U.V,S.width,S.height);gl.uniform3f(U.H,...NAVY);
-   gl.uniformMatrix3fv(U.R,false,spin([.14,.09,d.celebrate&&!d.still?2*PI*u:0]));
-   gl.uniform3f(U.O,0,0,0);gl.uniform1f(U.K,1);gl.uniform1f(U.A,1);gl.uniform1f(U.L,.18);gl.uniform1f(U.W,0);gl.uniform1f(U.B,0);gl.drawArrays(gl.TRIANGLES,0,mesh.length/11);
+   const t=now()-t0,u=d.still?1:glide(t/680),ends=[],pieces=v=>v<=0?0:min(PIECES,max(1,Math.round(v*PIECES)));let first=0;
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   gl.uniform2f(U.V,S.width,S.height);gl.uniform3f(U.H,...NAVY);gl.uniformMatrix3fv(U.R,false,spin([-.30,.10,d.celebrate&&!d.still?2*PI*u:0]));
+   gl.uniform3f(U.O,0,0,0);gl.uniform1f(U.K,1);gl.uniform1f(U.A,1);gl.uniform1f(U.L,1);gl.uniform1f(U.W,d.celebrate&&!d.still?3*u-1.5:-3);gl.uniform1f(U.B,0);
+   attributes(ringMesh.solid);const some=(n)=>{if(n)gl.drawArrays(gl.TRIANGLES,first,n*PIECE);first+=PIECES*PIECE};
+   for(const x of d.rings){
+    const old=d.from.find(y=>y.index===x.index)||x,fill=pieces(old.fill+(x.fill-old.fill)*u),lap=x.red?pieces(old.lap+(x.lap-old.lap)*u):0,c=palette[x.red?3:x.index];
+    some(PIECES);some(fill);if(fill&&fill<PIECES)for(const p of [0,fill/PIECES])ball(ends,x.index,WIDE,WIDE,0,p,c,.62);
+    if(x.red){some(lap);if(lap&&lap<PIECES)for(const p of [0,lap/PIECES])ball(ends,x.index,WIDE*.74,WIDE*.9,6.4,p,palette[5],.62)}
+   }
+   if(ends.length){attributes(ringMesh.ends);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(ends),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,ends.length/11)}
    if(u<1)ringFrame=requestAnimationFrame(frame);else ringFrame=null;
   }catch(_){postMessage('failed')}
  };
