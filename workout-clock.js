@@ -10,12 +10,32 @@ window.FitcoWorkoutClock = (() => {
   };
   function start(state,target,day,now,base=state.paused?.[target]){
     if(state.run)return null;
-    return {...state,run:{target,day,at:now,base:ms(base)}};
+    const stopped={...state.stopped};delete stopped[target];
+    return {...state,...(state.stopped?{stopped}:{}),run:{target,day,at:now,base:ms(base)}};
   }
   function cancel(state,target){
     if(state.run?.target!==target)return null;
     const paused={...state.paused};delete paused[target];
     return {...state,run:null,paused};
+  }
+  // Only a deliberate, valid set may call this. Never restart a paused or cancelled draft.
+  function autoStart(state,target,day,now){
+    if(state.stopped?.[target]||Number.isSafeInteger(state.paused?.[target]))return null;
+    return start(state,target,day,now);
+  }
+  function pause(state,target,now,confirmed=false){
+    if(state.run?.target!==target||needsConfirmation(state.run,now)&&!confirmed)return null;
+    return {...state,run:null,paused:{...state.paused,[target]:elapsed(state.run,now)}};
+  }
+  function stopDraft(state,target){
+    if(state.run?.target!==target&&!Number.isSafeInteger(state.paused?.[target]))return null;
+    const paused={...state.paused};delete paused[target];
+    // Keep the stop tied to this draft until explicit Start or successful Finish.
+    return {...state,run:state.run?.target===target?null:state.run,paused,stopped:{...state.stopped,[target]:true}};
+  }
+  function validSet(reps,weight,bw){
+    return /^\d+$/.test(String(reps).trim())&&Number.isSafeInteger(Number(reps))&&Number(reps)>0&&
+      weight!==null&&weight!==''&&Number.isFinite(Number(weight))&&Number(weight)>=0&&(Number(weight)>0||!!bw);
   }
   function finish(state,target,now,id,confirmed=false){
     const r=state.run,paused={...state.paused};
@@ -25,7 +45,10 @@ window.FitcoWorkoutClock = (() => {
       delete paused[target];
       return {...state,run:null,paused,saved:{...state.saved,[id]:elapsed(r,now)}};
     }
-    if(!Number.isSafeInteger(paused[target]))return null;
+    if(!Number.isSafeInteger(paused[target])){
+      if(!state.stopped?.[target])return null;
+      const stopped={...state.stopped};delete stopped[target];return {...state,stopped};
+    }
     const total=paused[target];delete paused[target];
     return {...state,paused,saved:{...state.saved,[id]:total}};
   }
@@ -39,5 +62,5 @@ window.FitcoWorkoutClock = (() => {
     const total=resumed&&!needsConfirmation(state.run,now)?elapsed(state.run,now):ms(previous);
     return {...state,run:resumed?null:state.run,saved,paused:{...state.paused,[draftTarget]:total}};
   }
-  return {elapsed,label,start,cancel,finish,undo,needsConfirmation};
+  return {elapsed,label,start,cancel,autoStart,pause,stopDraft,validSet,finish,undo,needsConfirmation};
 })();

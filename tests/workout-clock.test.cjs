@@ -87,7 +87,7 @@ test('actual history button cancels a resume without saving it and guards long t
   const state={saved:{s:10000}};
   const active=C.start(state,'session:s',day,1000,10000);
   let wrote=null, confirmations=0, accept=false;
-  const ctx={clockAllowed:()=>true,saving:false,clockBook:()=>({owner:active}),clockRead:(b,k)=>b[k],clockScope:()=> 'owner',
+  const ctx={clockEpoch:0,clockAllowed:()=>true,saving:false,clockBook:()=>({owner:active}),clockRead:(b,k)=>b[k],clockScope:()=> 'owner',
     clockDay:()=>day,Date:{now:()=>8*3600000},mySessions:()=>[{id:'s',ts:1000}],ymd:()=>day,clock:C,
     window:{},FitcoExtras:{ask:async()=>{confirmations++;return accept}},clockWrite:(_b,_k,n)=>{wrote=n},tab:'history',renderSessions(){},paintWorkoutClock(){},
     document:{querySelectorAll:()=>[]}};
@@ -114,4 +114,94 @@ test('inline JavaScript and offline asset manifest are valid',()=>{
   const files=JSON.parse(fs.readFileSync('sw.js','utf8').match(/const files=(\{[\s\S]*?\});/)[1]);
   assert.ok(files['workout-clock.js']);
   for(const [file,want] of Object.entries(files)) assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'),want,file);
+});
+
+test('automatic timer starts just once, freezes during pause, and never restarts after stopping a draft',()=>{
+  const empty={run:null,saved:{}};
+  const running=C.autoStart(empty,'slot',day,1000);
+  assert.equal(C.autoStart(running,'slot',day,2000),null);
+  assert.equal(C.autoStart(running,'other',day,2000),null);
+  const paused=C.pause(running,'slot',4000);
+  assert.equal(paused.paused.slot,3000);
+  assert.equal(C.autoStart(paused,'slot',day,8000),null);
+  const resumed=C.start(paused,'slot',day,8000);
+  const stopped=C.stopDraft(resumed,'slot');
+  assert.equal(stopped.run,null);
+  assert.equal(stopped.paused.slot,undefined);
+  assert.equal(C.autoStart(JSON.parse(JSON.stringify(stopped)),'slot',day,9000),null);
+  assert.equal(C.autoStart(stopped,'other',day,9000).run.target,'other');
+  const restarted=C.start(stopped,'slot',day,9000);
+  assert.equal(restarted.stopped.slot,undefined);
+  const finished=C.finish(stopped,'slot',10000,'saved');
+  assert.equal(finished.stopped.slot,undefined);
+  assert.equal(finished.saved.saved,undefined);
+  assert.equal(C.autoStart(finished,'slot',day,11000).run.at,11000);
+  assert.equal(C.finish(C.start(paused,'slot',day,8000),'slot',9000,'saved').saved.saved,4000);
+  assert.equal(C.pause(running,'slot',5*3600000),null);
+  assert.equal(C.pause(running,'other',4000),null);
+  assert.ok(C.pause(running,'slot',5*3600000,true).paused.slot);
+});
+test('explicit set gate refuses fractional, invalid or missing load, accepts valid BW and whole reps',()=>{
+  for(const r of ['',0,-1,'8.5','8x','Infinity','1e2'])assert.equal(C.validSet(r,100,false),false);
+  for(const w of ['',null,-1,0,'Infinity','lb','20x'])assert.equal(C.validSet(8,w,false),false);
+  assert.equal(C.validSet('8','100.5',false),true);
+  assert.equal(C.validSet('8',0,true),true);
+});
+test('actual first-set persistence joins draft and timer and rolls back on failure',()=>{
+  const body=src.slice(src.indexOf('function persistExplicitSet('),src.indexOf('function clockSaved('));
+  const draft={d:{x:{m0:{r:'8',w:'100'}}}},writes=[];
+  let allowed=true,browsing=false,failed=false,saved=0,restored=0;
+  const b={dd:()=>draft.d,draft,clock:C,clockAutoAllowed:()=>allowed,saving:false,tab:'workout',fitDates:{browsing:()=>browsing},
+    targetW:()=>null,clockScope:()=> 'owner',clockTarget:()=> 'slot',clockDay:()=>day,Date:{now:()=>1000},
+    clockBook:()=>b.book,book:{owner:{run:null,saved:{}},other:{run:null,saved:{a:10}}},
+    clockRead:(book,scope)=>book[scope],CLOCK_KEY:'clock',storeGroup:fields=>{if(failed)throw Error('quota');writes.push(fields);b.book=fields.clock},
+    draftTimer:0,draftDirty:true,clearTimeout(){},paintWorkoutClock(){},saveDraft(){saved++;return true}};
+  vm.createContext(b);vm.runInContext(body,b);
+  const commit=()=>b.persistExplicitSet({id:'x'},'m',0,()=>restored++);
+  allowed=false;assert.equal(commit(),true);assert.equal(writes.length,0);
+  allowed=true;browsing=true;assert.equal(commit(),true);assert.equal(writes.length,0);
+  browsing=false;failed=true;assert.equal(commit(),false);assert.equal(writes.length,0);assert.equal(restored,1);
+  failed=false;assert.equal(commit(),true);assert.equal(writes.length,1);
+  assert.equal(writes[0]['cpb-draft'],draft);assert.equal(b.book.owner.run.target,'slot');assert.equal(b.book.other.saved.a,10);
+  assert.equal(commit(),true);assert.equal(writes.length,1);assert.equal(saved,3);
+});
+
+test('actual manual valid-set gate handles missing weight, entered reps, BW, and reloaded cancellation',()=>{
+  const body=src.slice(src.indexOf('function persistExplicitSet('),src.indexOf('function clockSaved('));
+  const x={m0:{r:'',w:''}},dayDraft={x},draft={d:dayDraft},writes=[];
+  let target=null,bw=false;
+  const b={dd:()=>dayDraft,draft,clock:C,clockAutoAllowed:()=>true,saving:false,tab:'workout',fitDates:{browsing:()=>false},
+    targetW:()=>target,clockScope:()=> 'owner',clockTarget:()=> 'slot',clockDay:()=>day,Date:{now:()=>1000},
+    clockBook:()=>b.book,book:{owner:{run:null,saved:{}}},clockRead:(book,scope)=>book[scope],CLOCK_KEY:'clock',
+    storeGroup:f=>{writes.push(f);b.book=f.clock},draftTimer:0,draftDirty:false,clearTimeout(){},paintWorkoutClock(){},saveDraft:()=>true};
+  vm.createContext(b);vm.runInContext(body,b);
+  const commit=()=>b.persistExplicitSet({id:'x',bw},'m',0,()=>{});
+  x.m0.w='100';commit();assert.equal(writes.length,0,'weight only');
+  x.m0={w:'',r:'8'};commit();assert.equal(writes.length,0,'missing load without target');
+  x.m0.r='8.5';target=100;commit();assert.equal(writes.length,0,'fractional reps');
+  x.m0.r='8';commit();assert.equal(writes.length,1,'actual reps and resolved target');
+  b.book.owner=JSON.parse(JSON.stringify(C.stopDraft(b.book.owner,'slot')));
+  commit();assert.equal(writes.length,1,'same stopped draft across reload');
+  b.book.owner=C.finish(b.book.owner,'slot',1100,'finished');
+  b.clockTarget=()=> 'next-slot';target=null;bw=true;x.m0.w='';
+  commit();assert.equal(writes.length,2,'new bodyweight draft starts');
+});
+test('actual cancel confirmation ignores owner, Sheet, generation and current timer changes',async()=>{
+  const action=src.slice(src.indexOf('async function clockTap('),src.indexOf('function paintWorkoutClock('));
+  for(const scenario of ['owner','sheet','reopen','new-run','flag','current']){
+    let answer,scope='owner:sheet',allowed=true,calls=0;
+    const active=C.start({saved:{}},'slot',day,1000);
+    const ctx={clockAllowed:()=>allowed,clockAutoAllowed:()=>true,saving:false,fitDates:{browsing:()=>false},clockEpoch:0,
+      clockScope:()=>scope,clockTarget:()=> 'slot',clockBook:()=>({[scope]:ctx.state}),clockRead:(b,s)=>b[s],
+      state:active,clock:C,Date:{now:()=>2000},FitcoExtras:{ask:()=>new Promise(r=>{answer=r})},
+      $:id=>({id}),workoutClockAction:()=>calls++};
+    vm.createContext(ctx);vm.runInContext(action,ctx);
+    const pending=ctx.clockTap(true);
+    if(scenario==='owner')scope='different:sheet';
+    if(scenario==='sheet')scope='owner:different';
+    if(scenario==='reopen')ctx.clockEpoch++;
+    if(scenario==='new-run')ctx.state=C.start({saved:{}},'slot',day,1500);
+    if(scenario==='flag')allowed=false;
+    answer(true);await pending;assert.equal(calls,scenario==='current'?1:0,scenario);
+  }
 });

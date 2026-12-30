@@ -1149,7 +1149,7 @@ def _(b):
 # ---- 3.0.1: clean-up ----
 @test('UX-39 the long workout timer and two versions of a workout are asked about in the app','fail','pass')
 def _(b):
-    f,p,g=daily(b,flags={**STILL,'workoutClock':True});x=fit(g);popups=[];g.on('dialog',lambda d:popups.append(d.message));q=x.locator('dialog.fx-ask');saved=lambda:p.js('mySessions().length');clock=lambda:p.js('clockRead(clockBook(),clockScope())')
+    f,p,g=daily(b,flags={**STILL,'workoutClock':True,'workoutClockAuto':False});x=fit(g);popups=[];g.on('dialog',lambda d:popups.append(d.message));q=x.locator('dialog.fx-ask');saved=lambda:p.js('mySessions().length');clock=lambda:p.js('clockRead(clockBook(),clockScope())')
     g.evaluate("FitcoShell.go('workout')");p.wait(700);x.locator('#fx-clock').click();p.wait(300);p.js("(()=>{window.__hands=1;const s=clockScope(),r=clockRead(clockBook(),s);clockWrite(clockBook(),s,{...r,run:{...r.run,at:r.run.at-5*36e5}})})()");enter(p,99)
     p.js("(save(),1)");p.wait(500);assert 'at least four hours' in q.inner_text(),q.inner_text();q.get_by_text('Cancel').click();p.wait(700);eq(saved(),0,'no means not saved');assert 'Timer still running' in x.inner_text('#s-msg')
     p.js("(save(),1)");p.wait(500);q.locator('[value=yes]').click();p.wait(1500);eq(saved(),1);took=list(clock()['saved'].values());assert len(took)==1 and took[0]>=5*36e5,took;eq(clock()['run'],None)
@@ -1157,7 +1157,7 @@ def _(b):
     p.js("(FitnessBridge.sync(),1)");p.wait(500);q.get_by_text('Keep my Google Sheet').click();p.wait(1500);eq(p.js("[conflict,queue.length,!!localStorage.getItem('tfc-legacy-archive')]"),[False,0,True]);eq(popups,[],'browser pop-ups');eq(p.err,[],'page errors')
 @test('UX-39 a long timer on a workout that was resumed is asked about too','fail','pass')
 def _(b):
-    f,p,g=daily(b,flags={**STILL,'workoutClock':True});x=fit(g);q=x.locator('dialog.fx-ask');p.js("(window.__hands=1)");clock=lambda:p.js('clockRead(clockBook(),clockScope())');hit=lambda:p.js("(document.querySelector('[data-clock-session]:not([data-clock-cancel])').click(),1)")
+    f,p,g=daily(b,flags={**STILL,'workoutClock':True,'workoutClockAuto':False});x=fit(g);q=x.locator('dialog.fx-ask');p.js("(window.__hands=1)");clock=lambda:p.js('clockRead(clockBook(),clockScope())');hit=lambda:p.js("(document.querySelector('[data-clock-session]:not([data-clock-cancel])').click(),1)")
     g.evaluate("FitcoShell.go('workout')");p.wait(700);x.locator('#fx-clock').click();p.wait(300);enter(p,99);p.js("(save(),1)");p.wait(1800);sid=p.js("mySessions()[0].id");was=clock()['saved'][sid];hit();p.wait(500);eq(clock()['run']['target'],'session:'+sid)
     p.js("(()=>{const s=clockScope(),r=clockRead(clockBook(),s);clockWrite(clockBook(),s,{...r,run:{...r.run,at:r.run.at-5*36e5}})})()");hit();p.wait(500);assert 'at least four hours' in q.inner_text(),q.inner_text();q.get_by_text('Cancel').click();p.wait(500);c=clock();eq((bool(c['run']),c['saved'][sid]),(True,was),'no keeps the timer and saves nothing')
     hit();p.wait(500);q.locator('[value=yes]').click();p.wait(800);c=clock();eq(c['run'],None);assert c['saved'][sid]>=was+5*36e5,c;eq(p.err,[],'page errors')
@@ -1187,7 +1187,7 @@ def _(b):
 # ---- 3.0.2: finishing touches ----
 tops=lambda l:[round(x.bounding_box()['y']) for x in l.all() if x.is_visible()]
 sizes=lambda l:[(round(x.bounding_box()['width']),round(x.bounding_box()['height'])) for x in l.all() if x.is_visible()]
-NEAT={**STILL,'workoutClock':True}
+NEAT={**STILL,'workoutClock':True,'workoutClockAuto':False}
 def shape(p,n):
     """A made-up photo: a plain shape on a plain background."""
     return p.fj("(()=>{const c=document.createElement('canvas'),x=c.getContext('2d');c.width=300;c.height=400;x.fillStyle='#28344a';x.fillRect(0,0,300,400);x.fillStyle='#c89678';x.fillRect(150-%d,60,%d,320);return c.toDataURL('image/jpeg')})()"%(n,2*n))
@@ -1205,6 +1205,38 @@ def _(b):
     eq(x.locator('#workout-clock').is_visible(),False,'no second timer row');eq(c.inner_text(),'Start timer');c.click();p.wait(300);eq(c.inner_text(),'0:00');fit(g).wait_for_function("/^0:0[1-4]$/.test(document.querySelector('#fx-clock').innerText)",timeout=4000);eq(run(),True)
     c.click();p.wait(400);assert 'not saved' in q.inner_text(),q.inner_text();q.locator('button:not([value=yes])').first.click();p.wait(300);eq(run(),True,'no keeps it');c.click();p.wait(400);q.locator('[value=yes]').click();p.wait(400);eq((run(),c.inner_text()),(False,'Start timer'))
     c.click();p.wait(600);enter(p,99);p.js('(save(),1)');p.wait(1500);eq((run(),p.js("Object.keys(clockRead(clockBook(),clockScope()).saved).length")),(False,1),'finishing saves the time');eq(p.err,[],'page errors')
+@test('CLOCK-T1 explicit set starts once, pause freezes, stop suppresses restart','fail','pass')
+def _(b):
+    for compact,checks in ((True,False),(False,False),(True,True),(False,True)):
+        f,p,g=daily(b,flags={**STILL,'workoutClock':True,'workoutClockAuto':True,'finishing':compact})
+        p.js("(setTools={...setTools,checks:%d},ls.set('tfc-set-tools',setTools))"%int(checks))
+        g.evaluate("FitcoShell.go('workout')");p.wait(900);p.js('renderAll()');p.wait(400)
+        x=fit(g);clock=lambda:p.js('clockRead(clockBook(),clockScope())');eq(clock()['run'],None,'mount is not a set')
+        w=x.locator('#list input[data-f=w]').first;r=x.locator('#list input[data-f=r]').first
+        w.fill('100');eq(clock()['run'],None,'weight entry not a set')
+        if checks:
+            r.fill('8');eq(clock()['run'],None,'check mode requires explicit check')
+            x.locator('#list [data-done]').first.click()
+        else:r.fill('8')
+        p.wait(350);at=clock()['run']['at'];assert at
+        for width in (412,390,340,320):
+            g.set_viewport_size({'width':width,'height':915});p.wait(200)
+            for selector in ('#fx-clock','#fx-clock-stop') if compact else ('#start-workout-clock','#cancel-workout-clock'):
+                control=x.locator(selector);assert control.is_visible(),(width,compact,checks,selector)
+                rect=control.bounding_box();assert rect and rect['width']>0 and rect['x']>=0 and rect['x']+rect['width']<=width+1,(width,selector,rect)
+        g.set_viewport_size({'width':390,'height':915});p.wait(200)
+        r.fill('9');eq(clock()['run']['at'],at,'second edit cannot restart')
+        btn=x.locator('#fx-clock' if compact else '#start-workout-clock')
+        p.wait(600);btn.click();p.wait(350);state=clock();eq(state['run'],None);paused=next(iter(state['paused'].values()));assert paused>0
+        p.wait(700);eq(next(iter(clock()['paused'].values())),paused);btn.click();p.wait(300);eq(clock()['run']['base'],paused)
+        p.js("(window.__hands=1)");x.locator('#fx-clock-stop' if compact else '#cancel-workout-clock').click()
+        q=x.locator('dialog.fx-ask');q.locator('[value=yes]').click();p.wait(400)
+        eq(clock()['run'],None);assert clock()['stopped']
+        r.fill('10')
+        if checks:x.locator('#list [data-done]').first.click()
+        eq(clock()['run'],None,'explicit stop suppresses automatic restart')
+        btn.click();p.wait(350);assert clock()['run'];eq(clock()['run']['base'],0);eq(p.err,[],'page errors')
+        p.c.close()
 @test('UX-43 how hard to push is said once, and the advice waits behind the target','fail','pass')
 def _(b):
     f,p,g=daily(b,flags=NEAT);g.evaluate("FitcoShell.go('workout')");p.wait(700);x=fit(g);eq(x.locator('#h-push').inner_text(),'Stop 3 reps short this week');t=x.locator('.fx-guide.short').first;assert 'Stop' not in t.inner_text() and len(t.inner_text())<40,t.inner_text()
@@ -1489,8 +1521,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.17.261230",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Optional Daily burn estimate on Progress.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.18.261230",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Optional workout timer starts on your first logged set; pause, resume or stop.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
