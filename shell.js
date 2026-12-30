@@ -82,13 +82,13 @@ function trainingWelcome(){
 // The library never writes the existing five regular/workout messages. A custom profile stays in legacy mode.
 const FG=window.FitGreetings;
 let freshSession=null,hiddenAt=0,greetingLogCache=null;
-const freshOwner=()=>ready&&F.me()?.email===G.owner()?.email&&read('fitco-flags-owner')===F.me()?.email?F.me()?.email:'';
+const freshOwner=()=>!X.leavePending()&&ready&&F.me()?.email===G.owner()?.email&&read('fitco-flags-owner')===F.me()?.email?F.me()?.email:'';
 function freshMode(){
  const owner=freshOwner();if(!owner)return 'own';
- const mode=ls.getItem(prefKey('greeting-mode'));if(mode==='fresh'||mode==='own')return mode;
+ const mode=ls.getItem(prefKey('greeting-mode'));if(mode==='mix')return on('greetingMix')?'mix':'own';if(mode==='fresh'||mode==='own')return mode;
  return FG?.hasCustom({regular:read('fitco-greet'),first:ls.getItem(prefKey('welcome')),alternates:read(prefKey('trainLines')),extra:read(prefKey('trainLinesV2')),slots:read(prefKey('trainSlots'))})?'own':'fresh';
 }
-const freshEnabled=()=>!!FG&&!!freshOwner()&&on('freshGreetings')&&!essential()&&freshMode()==='fresh';
+const freshEnabled=()=>!!FG&&!!freshOwner()&&on('freshGreetings')&&!essential()&&freshMode()!=='own';
 function freshFacts(){
  try{
  if(!permits('fitness'))return {};
@@ -124,19 +124,23 @@ function freshMessage(force=false){
  const ctx={...facts,now,name:(ls.getItem('fitco-name')||F.me().name||'').trim().split(/\s+/)[0],birthday:read(prefKey('greeting-birthday')),
  holiday:read(prefKey('greeting-holiday'))!==false,lastOpen:!force&&freshSession?.owner===owner?freshSession.lastOpen:prior.opened,zone:Intl.DateTimeFormat().resolvedOptions().timeZone};
  const current=freshSession?.owner===owner?freshSession:null;
- const category=current?.message?.category,invalid=category&&(category==='birthday'||category.startsWith('holiday_')||['new_pr','workout_completed','rest_day','training_day','training_full'].includes(category))&&!FG.eligible(ctx).includes(category);
- if(current&&!force&&!invalid&&!(facts.completed&&current.completion!==facts.completion))return current.message;
- const result=FG.choose(ctx,prior,Math.random);
- freshSession={owner,message:result.message,completion:facts.completion,lastOpen:ctx.lastOpen};
+ const mode=freshMode(),custom=mode==='mix'?FG.customCandidate({ctx,slot:slotNow(),regular:read('fitco-greet'),confirmedRegular:read(prefKey('greeting-confirmed-slots')),first:ls.getItem(prefKey('welcome')),alternates:read(prefKey('trainLines')),extra:read(prefKey('trainLinesV2')),five:five(),slots:read(prefKey('trainSlots'))}):null;
+ const category=current?.message?.category,invalid=(category==='custom_training'&&!FG.eligible(ctx).includes('training_day'))||category&&(category==='birthday'||category.startsWith('holiday_')||['new_pr','workout_completed','rest_day','training_day','training_full'].includes(category))&&!FG.eligible(ctx).includes(category);
+ if(current&&!force&&!invalid&&current.mode===mode&&(mode!=='mix'||current.day===FG.dayKey(now)&&current.zone===ctx.zone&&current.pr===facts.pr&&current.completed===facts.completed)&&!(facts.completed&&current.completion!==facts.completion))return current.message;
+ const result=mode==='mix'?FG.mix(ctx,prior,custom,Math.random,current?.message?.text):FG.choose(ctx,prior,Math.random);
+ freshSession={owner,message:result.message,completion:facts.completion,lastOpen:ctx.lastOpen,mode,day:FG.dayKey(now),zone:ctx.zone,pr:facts.pr,completed:facts.completed};
  try{save(prefKey('greeting-history'),{...result.history,opened:now.getTime()})}catch{} // optional UI, storage failure cannot block opening
  return result.message;
 }
 function freshPrefs(greet){
  if(!FG||!freshOwner()||!on('freshGreetings'))return;
  const birthday=read(prefKey('greeting-birthday'))||{},monthOpts=Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'">'+new Date(2000,i,1).toLocaleDateString(undefined,{month:'long'})+'</option>').join('');
- greet.querySelector('summary').insertAdjacentHTML('afterend','<label class="rule">Greeting style<select id="greetingMode"><option value="fresh">Fresh greetings</option><option value="own">My own messages</option></select></label><label class="rule">Holiday greetings<input id="greetingHoliday" type="checkbox" '+(read(prefKey('greeting-holiday'))!==false?'checked':'')+'></label><fieldset id="greetingBirthday"><legend>Birthday (optional)</legend><label class="rule">Month<select id="birthdayMonth"><option value="">Not set</option>'+monthOpts+'</select></label><label class="rule">Day<select id="birthdayDay"><option value="">Not set</option>'+Array.from({length:31},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('')+'</select></label><button type="button" id="clearBirthday">Clear birthday</button><small id="birthdayNote" role="status">Month and day only, kept on this phone.</small></fieldset>');
+ greet.querySelector('summary').insertAdjacentHTML('afterend','<label class="rule">Greeting style<select id="greetingMode"><option value="fresh">Fresh greetings</option><option value="own">My own messages</option>'+(on('greetingMix')?'<option value="mix">Mix both</option>':'')+'</select></label><small id="mixNote" hidden>Rotates your messages with fresh greetings on this phone. Confirm the regular time-slot messages below are yours before including them.</small><button id="mixVerify" type="button" hidden>Confirm my time-slot messages</button><label class="rule">Holiday greetings<input id="greetingHoliday" type="checkbox" '+(read(prefKey('greeting-holiday'))!==false?'checked':'')+'></label><fieldset id="greetingBirthday"><legend>Birthday (optional)</legend><label class="rule">Month<select id="birthdayMonth"><option value="">Not set</option>'+monthOpts+'</select></label><label class="rule">Day<select id="birthdayDay"><option value="">Not set</option>'+Array.from({length:31},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('')+'</select></label><button type="button" id="clearBirthday">Clear birthday</button><small id="birthdayNote" role="status">Month and day only, kept on this phone.</small></fieldset>');
  const month=greet.querySelector('#birthdayMonth'),day=greet.querySelector('#birthdayDay'),mode=greet.querySelector('#greetingMode'),note=greet.querySelector('#birthdayNote');
- mode.value=freshMode();month.value=birthday.month||'';day.value=birthday.day||'';
+ const settingsOwner=freshOwner();
+ const showMix=()=>{const active=mode.value==='mix';greet.querySelector('#mixNote').hidden=!active;greet.querySelector('#mixVerify').hidden=!active||[0,1,2,3,4].every(i=>{const x=read(prefKey('greeting-confirmed-slots'));return Array.isArray(x)&&x.includes(i)})};
+ greet.querySelector('#mixVerify').onclick=()=>{if(greet.isConnected&&dialog.open&&settingsOwner&&freshOwner()===settingsOwner&&freshMode()==='mix'){try{save(prefKey('greeting-confirmed-slots'),[0,1,2,3,4])}catch{return}freshSession=null;showMix();greet.querySelector('#mixNote').textContent='Your time-slot messages may now rotate with fresh greetings.';if(route==='today')today()}};
+ mode.value=freshMode();showMix();if(mode.value==='mix'&&greet.querySelector('#mixVerify').hidden)greet.querySelector('#mixNote').textContent='Rotates your messages with fresh greetings on this phone.';month.value=birthday.month||'';day.value=birthday.day||'';
  const clear=()=>{ls.removeItem(prefKey('greeting-birthday'));month.value=day.value='';note.textContent='Birthday cleared.';freshSession=null;if(route==='today')today()};
  greet.querySelector('#clearBirthday').onclick=clear;
  function setBirthday(){
@@ -145,9 +149,9 @@ function freshPrefs(greet){
    freshSession=null;if(route==='today')today();
  }
  month.onchange=day.onchange=setBirthday;
- mode.onchange=()=>{ls.setItem(prefKey('greeting-mode'),mode.value);freshSession=null;if(route==='today')today()};
+ mode.onchange=()=>{if(!settingsOwner||freshOwner()!==settingsOwner)return;ls.setItem(prefKey('greeting-mode'),mode.value);showMix();freshSession=null;if(route==='today')today()};
  greet.querySelector('#greetingHoliday').onchange=e=>{save(prefKey('greeting-holiday'),e.target.checked);freshSession=null;if(route==='today')today()};
- greet.addEventListener('change',e=>{if(e.target.matches('[data-welcome],[data-five],[data-work-slot],[data-work-line],#trainingWelcome')){ls.setItem(prefKey('greeting-mode'),'own');mode.value='own';freshSession=null}});
+ greet.addEventListener('change',e=>{if(e.target.matches('[data-welcome],[data-five],[data-work-slot],[data-work-line],#trainingWelcome')){if(!freshOwner())return;if(freshMode()!=='mix'){if(ls.getItem(prefKey('greeting-mode'))!=='mix')ls.setItem(prefKey('greeting-mode'),'own');mode.value='own';showMix()}freshSession=null}});
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){hiddenAt=Date.now();if(freshSession&&freshOwner()===freshSession.owner)try{save(prefKey('greeting-history'),{...(read(prefKey('greeting-history'))||{}),opened:hiddenAt})}catch{}}
@@ -452,7 +456,7 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','macroRings','askCoach','coachQuestions','coachWording','trainingWelcomeV2','freshGreetings','coachNudge','smartDrift'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','macroRings','askCoach','coachQuestions','coachWording','trainingWelcomeV2','freshGreetings','greetingMix','coachNudge','smartDrift'].map(on)])}
 function accessChanged(){
  if(!on('macroRings')||!permits('tracker'))FitMacros.stop();
  if(!on('prMoment')||!on('prCheers')||G.owner()?.email!==F.me()?.email)globalThis.FitPR?.stop();

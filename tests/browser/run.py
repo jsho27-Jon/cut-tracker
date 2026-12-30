@@ -1521,8 +1521,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.22.261230",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['New PR celebrations finish smoothly when another one starts.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.23.261230",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['200 more welcome messages, with Mix both for your own messages and Fresh greetings.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -1638,12 +1638,42 @@ def _(b):
     g.evaluate("""()=>{const day=Date.now(),set=w=>({ex:'greet-test',name:'Synthetic press',w,r:8,k:'m'});localStorage['cpb-sessions']=JSON.stringify([{id:'today',ts:day,sets:[set(110)]},{id:'baseline',ts:day-86400000,sets:[set(100)]}]);dispatchEvent(new Event('fit-workout-changed'))}""")
     p.wait(100)
     last=lambda:g.evaluate("JSON.parse(localStorage['"+VIEW+"greeting-history']).last")
-    assert last().startswith('new_pr'),last()
+    # Expanded and original messages use different ID prefixes; resolve the actual corpus category.
+    category=lambda:g.evaluate("id=>window.FitGreetingData.messages.find(m=>m.id===id)?.category??null",last())
+    eq(category(),'new_pr','confirmed PR greeting category')
     g.evaluate("""()=>{const log=JSON.parse(localStorage['cpb-sessions']);log[0].sets[0].w=90;localStorage['cpb-sessions']=JSON.stringify(log);dispatchEvent(new Event('fit-workout-changed'))}""")
-    p.wait(100);assert last().startswith('workout_completed'),last()
+    p.wait(100);eq(category(),'workout_completed','corrected record is a completed-workout greeting')
     g.evaluate("""()=>{localStorage['cpb-sessions']=JSON.stringify(JSON.parse(localStorage['cpb-sessions']).slice(1));dispatchEvent(new Event('fit-workout-changed'))}""")
-    p.wait(100);assert not last().startswith(('new_pr','workout_completed')),last()
+    p.wait(100);assert category() is not None and category() not in ('new_pr','workout_completed'),last()
     eq(p.err,[],'page errors')
+
+@test('GREET-MIX-01 opt-in local messages require confirmation, preserve edits and flag rollback','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'greetingMix':True},w=320,h=700)
+    # Seed synthetic existing regular messages, not any real greeting.
+    g.evaluate("""()=>{localStorage['fitco-greet']=JSON.stringify(Array(5).fill('Blue notebook time'));}""")
+    g.evaluate("FitcoShell.go('prefs')");p.wait(500)
+    prefs=g.locator('#content details',has_text='Welcome messages');prefs.locator('summary').click()
+    g.select_option('#greetingMode','mix')
+    assert g.locator('#mixVerify').is_visible()
+    g.click('#close');g.evaluate("FitcoShell.go('today')");p.wait(500)
+    title=g.locator('#page h1.fresh-welcome')
+    assert title.is_visible();assert title.inner_text()!='Blue notebook time'
+    g.evaluate("FitcoShell.go('prefs')");p.wait(300);g.locator('#content details',has_text='Welcome messages').locator('summary').click()
+    g.click('#mixVerify');assert 'may now rotate' in g.locator('#mixNote').inner_text()
+    slot=g.evaluate("(()=>{const h=new Date().getHours();return h>=3&&h<7?0:h>=7&&h<12?1:h>=12&&h<17?2:h>=17&&h<22?3:4})()")
+    g.fill('[data-welcome="'+str(slot)+'"]','Hello, sample person');g.keyboard.press('Tab')
+    eq(g.locator('#greetingMode').input_value(),'mix')
+    eq(g.evaluate("localStorage.getItem('"+VIEW+"greeting-mode')"),'mix')
+    eq(g.evaluate("JSON.parse(localStorage['fitco-greet'])["+str(slot)+"]"),'Hello, sample person')
+    g.click('#close');g.evaluate("FitcoShell.go('today')");p.wait(500)
+    shown=title.inner_text();g.evaluate("FitcoShell.go('food')");p.wait(400);g.evaluate("FitcoShell.go('today')");p.wait(400);eq(title.inner_text(),shown)
+    assert 'Hello, sample person' not in g.evaluate("localStorage.getItem('"+VIEW+"greeting-history')")
+    g.evaluate("(()=>{const f=JSON.parse(localStorage['fitco-flags']);f.greetingMix=false;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))})()");p.wait(500)
+    eq(g.evaluate("localStorage.getItem('"+VIEW+"greeting-mode')"),'mix')
+    g.evaluate("FitcoShell.go('prefs')");p.wait(350);g.locator('#content details',has_text='Welcome messages').locator('summary').click()
+    eq(g.locator('#greetingMode option[value=mix]').count(),0);eq(g.locator('#greetingMode').input_value(),'own')
+    eq(p.err,[],'page errors');p.c.close()
 
 def r1_target_fixture(b):
     f,p,g=daily(b,flags={'combined':True,'nutrition':True,'weight':True,'photos':True,'workouts':True,'smartTargets':True},w=390,h=844)
