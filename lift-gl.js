@@ -122,7 +122,7 @@ function draw(t){
 /* Macro rings: round, glossy tubes with a ball on each end, each ring tipped its own way. The lap over target rides on top.
    Whole tubes are built once, in order round the circle, so a frame only chooses how many pieces to draw. */
 const ringColors={light:['#7C8A1C','#D06A12','#2C7BBE','#C62828','#B9C6D2','#EF6A60'],dark:['#C4CE69','#FFAC64','#6FB9F2','#FF4438','#1C4A70','#FF8A7C']};
-const PIECES=144,SIDES=12,PIECE=SIDES*6,RADIUS=[70.5,57,43.5],WIDE=11.4,TIP=[[.10,.20],[.13,-.17],[-.12,.15]];
+const PIECES=144,SIDES=12,PIECE=SIDES*6,RADIUS=[70.5,56.5,42.5],WIDE=9.8,TIP=[[.25,.18],[.02,-.25],[-.13,.25]];
 let ringFrame=null,ringSerial=0,ringMesh=null;
 const tipped=(i,[x,y,z])=>{const [a,b]=TIP[i],y1=y*cos(a)-z*sin(a),z1=y*sin(a)+z*cos(a);return [x*cos(b)+z1*sin(b),y1,-x*sin(b)+z1*cos(b)]};
 function tube(i,w,d,z,c,g){
