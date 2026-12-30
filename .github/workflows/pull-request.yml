@@ -36,6 +36,8 @@ jobs:
           test -x /usr/bin/google-chrome || "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium
       - name: Built-in checks
         run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/builtin.py --app .'
+      - name: Planned and eaten food, historical confirmation and recovery
+        run: 'bash tests/browser/loopback-only.sh /usr/bin/env FITCO_SHOTS="$RUNNER_TEMP/food-plan-shots" "$RUNNER_TEMP/qa/bin/python" tests/browser/food_plan.py --app .'
 
   app:
     name: Full app ${{ matrix.part }} of 8

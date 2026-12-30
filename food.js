@@ -424,12 +424,132 @@ window.FoodKit = (() => {
     openCustom(null,{photoKey:j.id,original:j.image,basis:'serving',name:j.name||name||'',brand:j.brand||brand||'',day:j.day});
   }
 
+  function planSummary(all, targets) {
+    const planned = totals(all), ate = totals(all.filter(confirmed));
+    const rows = [['kcal','Calories'],['protein','Protein · g'],['carbs','Carbs · g'],['fat','Fat · g']];
+    return '<section class="card glass"><table style="width:100%;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;border-spacing:0 7px"><thead><tr><th></th><th>Planned</th><th>Eaten</th><th>Left</th></tr></thead><tbody>' +
+      rows.map(([k,label]) => {
+        const target = k==='protein' ? targets.proteinMin : targets[k];
+        const delta = target == null ? null : Math.round(target-planned[k]);
+        const left = delta == null ? '—' : k==='protein' ? fmt(Math.max(0,delta)) :
+          delta < 0 ? fmt(-delta)+' over' : fmt(delta);
+        return '<tr><th style="text-align:left">'+label+'</th><td>'+fmt(planned[k])+'</td><td>'+fmt(ate[k])+'</td><td>'+left+'</td></tr>';
+      }).join('')+'</tbody></table><div class="small muted">Left after all planned food · protein to minimum</div></section>';
+  }
+
+  // Save the exact additions before touching any day. A missing completion marker
+  // leaves a replayable operation even when storage fills on the last write.
+  function historyKey() {
+    if (!on('plannedMeals') || !on('pastBookings') || !on('nutrition')) return '';
+    const owner = FitcoGuard.owner(), email = FitcoFlags.me()?.email, id = SHEET_ID();
+    return email && id && owner?.email===email && owner.id===id &&
+      loadJSON('fitco-flags-owner')===email ? scoped('history_v1') : '';
+  }
+  function check(ok) {
+    if (!ok) throw Error('Review the account, saved data and phone storage before retrying.');
+  }
+  function historyState() {
+    const key = historyKey(), today = todayStr();
+    check(key && !DB.lost);
+    const raw = localStorage.getItem(key), journal = raw===null ? null : JSON.parse(raw);
+    const valid = day => typeof day==='string' && /^\d{4}-\d\d-\d\d$/.test(day) &&
+      Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10)===day;
+    const ids = a => Array.isArray(a) && a.every(x=>typeof x==='string' && x.length);
+    if (raw!==null) check(journal && ['apply','done','undo'].includes(journal.mode) &&
+      valid(journal.cut) && journal.cut<=today && Array.isArray(journal.rows));
+    const cut = journal?.cut || today, groups = new Map();
+    for (const [id,e] of Object.entries(T('FoodEntries'))) {
+      if (!e.bookingId) continue;
+      check(valid(e.day) && id===e.id && id);
+      if (e.day>=cut) continue;
+      if (!groups.has(e.day)) groups.set(e.day,new Set());
+      groups.get(e.day).add(id);
+    }
+    const rows = journal ? journal.rows : [...groups.keys()].sort().map(day=>[day,[...groups.get(day)].sort()]);
+    const changes = [], additions = [];
+    for (const [day,list] of rows) {
+      check(valid(day) && day<cut && ids(list));
+      const k = scoped('plan_'+day), before = localStorage.getItem(k);
+      const old = before===null ? [] : JSON.parse(before);
+      check(ids(old));
+      const selected = new Set(list), existing = new Set(old);
+      const add = [...selected].filter(id=>groups.get(day)?.has(id) && !existing.has(id));
+      if (!journal && add.length) additions.push([day,add]);
+      const remove = old.filter(id=>selected.has(id));
+      changes.push({day,k,before,old,add,remove});
+    }
+    return {key,raw,cut,today,mode:journal?.mode||'apply',rows:journal?.rows||additions,changes};
+  }
+  function applyHistory(snapshot, undo) {
+    const s = historyState();
+    check(JSON.stringify(s)===snapshot && (undo ? s.raw!==null : s.mode==='apply'));
+    const save = (key,value) => {
+      check(historyKey()===s.key && todayStr()===s.today);
+      const raw = JSON.stringify(value);
+      localStorage.setItem(key,raw);
+      check(localStorage.getItem(key)===raw);
+    };
+    const mark = mode => save(s.key,{mode,cut:s.cut,rows:s.rows});
+    if (!s.raw || (undo && s.mode!=='undo')) mark(undo?'undo':'apply');
+    for (const c of s.changes) {
+      if (!(undo ? c.remove : c.add).length) continue;
+      check(localStorage.getItem(c.k)===c.before);
+      save(c.k,undo ? c.old.filter(id=>!c.remove.includes(id)) : c.old.concat(c.add));
+    }
+    if (!undo) mark('done');
+    else {
+      check(historyKey()===s.key);
+      localStorage.removeItem(s.key);
+      check(localStorage.getItem(s.key)===null);
+    }
+  }
+  function previewHistory(undo=false) {
+    let s;
+    try { s = historyState(); }
+    catch { return showBanner('Cannot verify history. Check your account, sync and phone storage. Reopen Food to retry.',null); }
+    const snapshot = JSON.stringify(s);
+    undo = undo || s.mode!=='apply';
+    const dates = s.changes.filter(c=>(undo?c.remove:c.add).length);
+    const n = c => (undo?c.remove:c.add).length;
+    const label = undo ? 'Undo past confirmations' : 'Confirm past booked meals';
+    const w = openSheet(label,
+      '<p><b>'+dates.reduce((t,c)=>t+n(c),0)+' foods · '+dates.length+' dates</b></p>'+
+      '<p>On this phone only. '+(undo?'Remove confirmations added by this batch, including any selected again.':'Count these saved bookings as eaten through '+esc(longDate(addDays(s.cut,-1)))+'. Sync first for complete history. Deleted, unsynced from other phones and schedule-only meals are excluded.')+'</p>'+
+      '<div style="max-height:32vh;overflow:auto">'+dates.map(c=>'<p>'+esc(longDate(c.day))+' · '+n(c)+'</p>').join('')+'</div>'+
+      (dates.length || s.raw ? '<button class="btn big mt" id="pastApply">'+(undo?label:'Confirm as eaten')+'</button>':'')+
+      (!undo && s.raw ? '<button class="btn soft mt" id="pastUndo">Undo partial confirmation</button>':''));
+    const back = $('#pastUndo',w);
+    if (back) back.onclick = () => { closeSheet(); previewHistory(true); };
+    const run = $('#pastApply',w);
+    if (run) run.onclick = () => {
+      if (!w.isConnected || SHEETSTACK.at(-1)!==w || run.disabled) return;
+      run.disabled=true;
+      let ok=false;
+      try { applyHistory(snapshot,undo); ok=true; }
+      catch { /* Reload the durable journal below, never assume a failed day was written. */ }
+      closeSheet(); render();
+      if (!ok) showBanner('Stopped. Check account, data and free space. Reopen past meals to review, resume or undo. Keep this app’s storage.',null);
+      else toast(undo?'Past confirmations undone':'Past meals confirmed on this phone');
+    };
+  }
+
   function tools(d) {
     const all = Object.values(d.meals).flat(), booked = all.filter(e=>e.bookingId), left = booked.filter(e=>!confirmed(e));
     const remaining = d.remaining;
     const kcal = remaining.kcal == null ? fmt(d.totals.kcal)+' kcal' : fmt(Math.abs(remaining.kcal))+' kcal '+(remaining.kcal<0?'over':'left');
     const p = remaining.proteinToFloor == null ? fmt(d.totals.protein)+' g protein' : fmt(Math.max(0,remaining.proteinToFloor))+' g protein left';
     let html = on('compactMacros') ? '<div class="fk-compact glass"><b>' + kcal + '</b><b>' + p + '</b></div>' : '';
+    if (on('plannedMeals')) {
+      html = planSummary(all,d.targets);
+      if (historyKey()) {
+        let label = 'Confirm past booked meals';
+        try {
+          const saved = JSON.parse(localStorage.getItem(historyKey()));
+          if (saved) label = saved.mode==='done' ? 'Undo past confirmations' : saved.mode==='undo' ? 'Resume undo' : 'Resume or undo past meals';
+        } catch { label = 'Check past meal storage'; }
+        html += button('past',label);
+      }
+    }
     const buttons = [on('foodIdeas') ? button('ideas','What can I eat?') : '',button('inbox',inboxLabel())].join('');
     if (buttons) html += '<div class="fk-pair mt">' + buttons + '</div>';
     if (on('plannedMeals') && booked.length) {
@@ -447,6 +567,7 @@ window.FoodKit = (() => {
     if (cmd === 'copy') { UI.openMenu = null;copyTo(el.dataset.meal); }
     if (cmd === 'ideas' && on('foodIdeas')) openIdeas();
     if (cmd === 'inbox') inbox();
+    if (cmd === 'past' && historyKey()) previewHistory();
     if (cmd === 'plan' && on('plannedMeals')) managePlan();
     if (cmd === 'confirm' && on('plannedMeals')) plan(UI.day, entriesFor(UI.day).map(e=>e.id));
     if (cmd === 'adjust' || cmd === 'repeat') repeat(el,cmd === 'adjust');

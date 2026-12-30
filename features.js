@@ -56,6 +56,7 @@ pauseEnhancements Pause optional enhancements
 compactMacros Compact food summary
 dailyBurn Daily burn estimate
 resumeScans Resume queued photos after reconnect
+pastBookings Confirm past booked meals
 plannedMeals Confirm planned meals`,{def:false});
   group('tracker',`
 supportInbox Support inbox
@@ -128,7 +129,8 @@ window.FITCO_FLAG_HELP = Object.freeze({
   pauseEnhancements: "Turns off every optional extra for this person at once, such as Signals, focus mode, set check marks and moving backgrounds. Food, workouts, saving and access stay on.",
   compactMacros: "Shows a shorter calorie and macro summary in the food log. Turn off for the full display.",
   resumeScans: "Resumes unsent food scans when online with the app open and signed in. Needs background reading. Interrupted reads still need a manual retry.",
-  plannedMeals: "Counts planned foods toward totals only after confirmation. Turning it off includes unconfirmed bookings in the totals.",
+  pastBookings: "Allow one reviewed batch of past booked meals on this phone. Requires Confirm planned meals. Includes Undo.",
+  plannedMeals: "Shows all planned food alongside eaten totals. Bookings count as eaten after confirmation. Turning it off includes unconfirmed bookings in the totals.",
   scanBudget: "Allows photo reads within the server limits. Turning it off pauses scans for this account. Neither setting removes the daily cap.",
   workerControls: "Allows server processing of food photos and phone reminders. Turning it off pauses both for this person.",
   approveProgram: "Lets the user save a reviewed program as a new copy. Turning it off leaves the preview read-only.",
