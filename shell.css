@@ -577,3 +577,7 @@ html[data-one] #page>h1.fresh-welcome,#page>h1.fresh-welcome,#hello.single b.fre
 /* Keep the small title readable over the brightest frame of a new modular
    scene. The legacy renderer, light theme and AMOLED remain unchanged. */
 :root[data-theme=dark]:is([data-scene=pacific],[data-scene=aurora],[data-scene=rain],[data-scene=orbit],[data-scene=nebula],[data-scene=volcano],[data-scene=chalk],[data-scene=redwoods],[data-scene=gearOrbit],[data-scene=cityNight],[data-scene=mistyPeaks],[data-scene=stormClouds],[data-scene=lavaFlow]):not([data-amoled])[data-view=today] #scenery[data-modular]~header{background:color-mix(in srgb,var(--bg) 80%,transparent)}
+[data-scene-gauge][data-scene="cityNight"]{--crest:#8daee2;--depth:#233759}
+[data-scene-gauge][data-scene="mistyPeaks"]{--crest:#a0d4d1;--depth:#254b57}
+[data-scene-gauge][data-scene="stormClouds"]{--crest:#7f9fc2;--depth:#26354b}
+[data-scene-gauge][data-scene="lavaFlow"]{--crest:#e9803f;--depth:#772d1a}
