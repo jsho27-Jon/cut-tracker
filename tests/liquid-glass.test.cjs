@@ -1,0 +1,20 @@
+// Liquid Glass 2: off means off, nothing is fetched from outside, and every page has the sheet offline.
+const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),crypto=require('crypto');
+const css=fs.readFileSync('liquid-glass.css','utf8'),bare=css.replace(/\/\*[\s\S]*?\*\//g,'');
+test('every rule needs both switches',()=>{
+  const heads=bare.replace(/@media[^{]*\{/g,'').match(/[^{}]+(?=\{)/g).map(s=>s.trim()).filter(Boolean);
+  assert.ok(heads.length>25);
+  const split=s=>{const o=[];let d=0,b='';for(const c of s){if('(['.includes(c))d++;if(')]'.includes(c))d--;if(c===','&&!d){o.push(b);b=''}else b+=c}return [...o,b]};
+  for(const h of heads)for(const one of split(h)){assert.match(one.trim(),/^html/);assert.ok(one.includes('[data-glass]')&&one.includes('[data-lg]'),one)}
+});
+test('no outside or extra files, no animation, no colour flashing',()=>{assert.doesNotMatch(bare,/url\(|@import|@font-face|@keyframes|animation|will-change/)});
+test('switch is off for everyone, admins too, and depends on Glass',()=>{
+  const row=fs.readFileSync('features.js','utf8');const window={};require('vm').runInNewContext(row,{window});const entry=window.FITCO_FEATURES.find(f=>f.key==='liquidGlass');assert.equal(entry.def,false);assert.equal(entry.adminDefault,false);assert.equal(window.FITCO_FEATURES.some(f=>f.key==='futureFoodPlan'),false,'retired feature must not return');
+  const flags=fs.readFileSync('flags.js','utf8');assert.match(flags,/liquidGlass:'glassUI'/);
+  assert.match(fs.readFileSync('shell.js','utf8'),/if\(document\.documentElement\.hasAttribute\('data-lg'\)!==on\('liquidGlass'\)\)theme\(\);/);   // a changed switch or a pause shows at once
+  assert.match(fs.readFileSync('shell.js','utf8'),/toggleAttribute\('data-lg',ready&&on\('liquidGlass'\)\)/);
+});
+test('linked last on all three pages and saved for offline',()=>{
+  for(const f of['index.html','tracker.html','fitness.html']){const h=fs.readFileSync(f,'utf8');assert.equal(h.split('liquid-glass.css').length,2);assert.ok(h.indexOf('liquid-glass.css')>h.indexOf('href="ui.css'),f)}
+  assert.ok(fs.readFileSync('sw.js','utf8').includes('"liquid-glass.css": "'+crypto.createHash('sha256').update(css).digest('hex')+'"'));
+});

@@ -1745,8 +1745,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.32.261231",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Normal future meal logging restored; saved phone plans can be recovered."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.33.261231",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Optional Liquid Glass 2 gives cards and navigation deeper glass styling."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2753,6 +2753,29 @@ def _(b):
     timing_wait(p,lambda:f.time_writes==2,'fresh confirmed import creates only timing tombstone of removed root')
     tomb=timing_drained(p,f,timing_rows(f)[1][5],[])
     eq(tomb[0],first[0]);eq(tomb[7],'tombstone');eq(tomb[6],first[5]);eq(p.err,[])
+
+
+@test('LG-01 Liquid Glass toggles in place with a typed workout and pending food','fail','pass')
+def _(b):
+    # Real application routes/flags, fake account and Sheet only. Same state probe as the handoff.
+    f=TimingFake(flags={**T2_FLAGS,'restTimer':True,'glassUI':True,'workoutTimesSync':True,'plannedMeals':True});f.admin=False
+    p=Eater(b,f,w=390,h=844);p.setup('ul');p.fsetup();g=p.pg
+    lg=lambda:[x.evaluate("document.documentElement.hasAttribute('data-lg')") for x in g.frames]
+    eq(any(lg()),False,'off by default');p.show();p.wait(500);timing_start(p);p.wait(1500)
+    x=fit(g);x.locator('.rows input').nth(0).fill('100');x.locator('.rows input').nth(1).fill('6');p.wait(500)
+    p.c.set_offline(True);p.fj("CT.addentry({day:todayStr(),meal:'snack',grams:50,food:{id:'zz',name:'Offline rice',p100:3,c100:28,f100:1,fib100:0}})");p.wait(800)
+    x.evaluate("for(const e of [document.scrollingElement,document.querySelector('main')])if(e)e.scrollTop=420");p.wait(300)
+    look=lambda:{'food waiting':len(json.loads(g.evaluate("localStorage['ct_queue_v1']||'[]'"))),'typed':[x.locator('.rows input').nth(i).input_value() for i in (0,1)],'scroll':x.evaluate("Math.max(document.scrollingElement.scrollTop,document.querySelector('main')?.scrollTop||0)"),'timer runs':p.js("!!JSON.parse(localStorage['tfc-workout-clock-v1']||'{}')[clockScope()]")}
+    a=look();assert a['food waiting']>0 and a['timer runs'],a;g.evaluate("window.__same=1");x.evaluate("window.__same=1")
+    for v in (True,False,True,False,True):
+        wan_flag(f,g,v,'liquidGlass');p.wait(700);assert all(q==v for q in lg()),(v,lg());eq(look(),a,'glass '+str(v))
+    eq([g.evaluate("window.__same"),x.evaluate("window.__same")],[1,1],'no reload');eq(g.evaluate("FitcoFlags.on('futureFoodPlan')"),False,'food retirement remains off')
+    # OS accessibility should disable new full-screen frost as well as card frost.
+    cdp=p.c.new_cdp_session(g);cdp.send('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-transparency','value':'reduce'}]})
+    eq(g.evaluate("getComputedStyle(document.querySelector('#scenery'),':after').backdropFilter"),'none','reduced transparency')
+    wan_flag(f,g,False,'glassUI');p.wait(700);eq(any(lg()),False,'master off');wan_flag(f,g,True,'glassUI');p.wait(500);assert all(lg())
+    p.c.set_offline(False);p.fj("syncNow('x')");p.wait(3000);eq(len(json.loads(g.evaluate("localStorage['ct_queue_v1']||'[]'"))),0,'offline food synced');eq(len([r for r in f.tabs['CT_FoodEntries'] if any('Offline rice' in str(c) for c in r)]),1,'once');eq(p.err,[])
+
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch

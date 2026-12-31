@@ -1,0 +1,82 @@
+/* Liquid Glass 2. Every rule needs data-glass AND data-lg: with the switch off, nothing here applies.
+   Light comes from the top left. Raised pieces catch it there; pressed-in pieces catch it along the bottom.
+   #lg in the lists matches nothing. It only lifts these rules above the older ones. */
+html[data-glass][data-lg]{
+ --lg-smoke:9,22,40;--lg-body:.48;--sub:#c8d7e8;--one-sub:#c8d7e8;--mute:#bac5d1;
+ --lg-lip:#ffffffe6;--lg-lip2:#ffffff85;--lg-in:#ffffff38;--lg-core:#ffffff14;--lg-band:#ffffff24;--lg-deep:#0007;
+ --lg-drop:0 1px 0 #0004,0 10px 14px -8px #0009,0 26px 40px -18px #000c;
+ --lg-sheen:radial-gradient(130% 70px at 14% -14px,#ffffff59,#ffffff14 55%,transparent 74%),radial-gradient(80% 60px at 96% calc(100% + 18px),#a9dcff40,transparent 72%),linear-gradient(180deg,#ffffff17,transparent 34%,transparent 72%,#00000033);
+ --lg-pane:var(--lg-sheen),rgba(var(--lg-smoke),var(--lg-body));
+ /* thickness: lit lip, its reflection opposite, a 7px bevel, soft light inside it, shade along the foot */
+ --lg-raise:inset 1.6px 1.8px .6px -.8px var(--lg-lip),inset -1.6px -1.8px .6px -.8px var(--lg-lip2),inset 0 0 0 7px var(--lg-core),inset 5px 6px 7px 2px var(--lg-band),inset -5px -7px 10px -6px var(--lg-in),inset 0 -16px 22px -20px var(--lg-deep),var(--lg-drop);
+ --lg-small:inset 1.2px 1.4px .5px -.6px var(--lg-lip),inset -1.2px -1.4px .5px -.6px var(--lg-lip2),inset 0 7px 9px -8px var(--lg-in),inset 0 -8px 10px -8px var(--lg-deep),0 4px 9px -4px #0009;
+ --lg-well:inset 0 2px 5px #000a,inset 0 0 0 1px #0004,inset 0 -1.4px .6px -.6px var(--lg-lip2),0 1px 0 #ffffff1f;
+ --lg-chip:linear-gradient(180deg,#ffffff3d,#ffffff12 40%,#ffffff08 60%,#ffffff24),rgba(9,22,40,.42);
+ --lg-press:linear-gradient(180deg,#0000004d,#00000026);--lg-field:linear-gradient(180deg,#000000a6,#00000080);--lg-drop-fill:radial-gradient(90% 9px at 34% 0,#ffffff70,transparent),linear-gradient(180deg,color-mix(in srgb,var(--accent) 20%,transparent),color-mix(in srgb,var(--accent) 7%,transparent) 45%,color-mix(in srgb,var(--accent) 26%,transparent)),rgba(var(--lg-smoke),.78);--lg-tube:#02091494;
+ --lg-see:blur(5px) saturate(190%) brightness(.76);--lg-halo:0 0 2px #020a16b3,0 1px 9px #020a16e6,0 0 22px #020a1699;
+}
+html[data-glass][data-lg][data-theme=light]{
+ --lg-smoke:252,254,255;--lg-body:.58;--sub:#2f445b;--one-sub:#2f445b;--mute:#374351;
+ --lg-lip:#fff;--lg-lip2:#ffffffe6;--lg-in:#ffffffd9;--lg-core:#ffffff4d;--lg-band:#ffffff80;--lg-deep:#2b567a40;
+ --lg-drop:0 0 0 .6px #41698c4d,0 1px 1px #23486b2b,0 10px 14px -8px #1d43664d,0 26px 38px -18px #1d436666;
+ --lg-sheen:radial-gradient(130% 70px at 14% -14px,#fff,#ffffff73 55%,transparent 76%),radial-gradient(80% 60px at 96% calc(100% + 18px),#8fd0ff4d,transparent 72%),linear-gradient(180deg,#ffffff80,transparent 34%,transparent 74%,#6a9cc42e);
+ --lg-small:inset 1.2px 1.4px .5px -.6px #fff,inset -1.2px -1.4px .5px -.6px #fff,inset 0 -8px 10px -8px #2b567a4d,0 0 0 .6px #41698c4d,0 4px 8px -3px #1d43664d;
+ --lg-well:inset 0 2px 4px #1d436647,inset 0 0 0 .7px #41698c52,0 1.2px 0 #fff;
+ --lg-chip:linear-gradient(180deg,#fff,#ffffff8c 48%,#e4f1fb8c 54%,#ffffffcc);
+ --lg-press:linear-gradient(180deg,#c3d6e759,#ffffffa6);--lg-field:var(--lg-press);--lg-drop-fill:linear-gradient(180deg,#fff,color-mix(in srgb,var(--accent) 5%,#fff) 70%,color-mix(in srgb,var(--accent) 16%,#fff));--lg-tube:#c9d9e8a8;
+ --lg-see:blur(5px) saturate(165%) brightness(1.1);--lg-halo:0 0 2px #ffffffd9,0 0 9px #fffffff2,0 0 20px #ffffffcc;
+}
+html[data-glass][data-lg][data-amoled]{
+ --lg-smoke:0,0,0;--lg-body:1;--lg-in:#ffffff2b;--lg-core:#ffffff14;--lg-band:#ffffff1a;
+ --lg-sheen:radial-gradient(130% 74px at 14% -14px,#ffffff3d,#ffffff0f 55%,transparent 76%),radial-gradient(80% 60px at 96% calc(100% + 18px),#8fcfff2b,transparent 72%),linear-gradient(160deg,#17191dcc,#08090acc 46%,#000 78%);
+ --lg-drop:0 0 0 .6px #ffffff14;--lg-tube:#1c1f24;--lg-press:linear-gradient(180deg,#000,#0c0d0f);--lg-field:var(--lg-press);
+ --lg-chip:linear-gradient(180deg,#ffffff2b,#ffffff0d 46%,#ffffff05 54%,#ffffff17);
+ --lg-well:inset 0 2px 5px #000,inset 0 0 0 1px #ffffff24,inset 0 -1.4px .6px -.6px #ffffff6b;--lg-see:none;--lg-halo:none;
+}
+/* Two old backgrounds are daylight pictures even at night. White words need more body there. */
+html[data-glass][data-lg][data-theme=dark]:not([data-amoled]):is([data-scene=sky],[data-scene=meadow]){--lg-body:.72;--lg-press:linear-gradient(180deg,#000000a6,#00000080);--lg-see:blur(5px) saturate(150%) brightness(.55)}
+html[data-glass][data-lg][data-theme=dark]:not([data-amoled]):is([data-scene=sky],[data-scene=meadow]) nav{--lg-body:.6}
+html[data-glass][data-lg][data-theme=dark]:not([data-amoled]):is([data-scene=sky],[data-scene=meadow])[data-view=today] #scenery#scenery#scenery:after{background:#041020a3}
+html[data-glass][data-lg][data-theme=dark]:not([data-amoled]):is([data-scene=sky],[data-scene=meadow]):not([data-view=today]) #scenery#scenery#scenery:after{background:linear-gradient(#041020b8,#041020a3)}
+html[data-glass][data-lg][data-theme=light] :is(#lg,.add-waist) b{color:color-mix(in srgb,currentColor 78%,#000)}
+/* 1. Let the scene in. Today it fades out through the middle of every page but Today, then is dimmed twice. */
+html[data-glass][data-lg]:not([data-amoled]) #scenery#scenery{mask-image:none;-webkit-mask-image:none}
+html[data-glass][data-lg][data-theme=dark]:not([data-amoled]) #scenery#scenery:after{background:linear-gradient(90deg,#0410206b,#0410201f 84%),linear-gradient(#0410208c,#04102094 96px,#0410202e 172px,#04102026 60%,#04102059)}
+html[data-glass][data-lg][data-theme=light] #scenery#scenery:after{background:linear-gradient(95deg,#f4faffa8,#f0f8ff59),linear-gradient(#f4faff8c,transparent 20%)}
+/* Food, Workout and Progress are frames, and glass in a frame cannot see the scene behind the frame.
+   So the frost and the dimming for those pages happen once, here, for the whole screen. */
+html[data-glass][data-lg][data-theme=dark]:not([data-amoled]):not([data-view=today]) #scenery#scenery:after{background:linear-gradient(#041020a6,#04102059 22%,#04102061 70%,#04102080)}
+html[data-glass][data-lg][data-theme=light]:not([data-view=today]) #scenery#scenery:after{background:linear-gradient(#f4faffd1,#f2f8ffa3 24%,#f0f8ff94)}
+html[data-glass][data-lg]:not([data-amoled]):not([data-view=today]) #scenery#scenery:after{-webkit-backdrop-filter:blur(5px) saturate(150%);backdrop-filter:blur(5px) saturate(150%)}
+html[data-glass][data-lg]:not([data-embedded]) :is(#lg,header){background:none!important}
+html[data-embedded][data-glass][data-lg]:not([data-amoled]) body{background:transparent!important}
+/* Words straight on the scene carry their own soft shade. Words on glass do not need it. */
+html[data-glass][data-lg] :is(header,#page,main,.wrap){text-shadow:var(--lg-halo)}
+html[data-glass][data-lg] :is(#lg,.box,.sig,.st-who,.st-group>div,.folder>details,.card,.hero,.ex,.day,.panel,.datebar,.tabs,#progressSwitch,nav,.qbar,.bar-save,button,.btn,input,dialog,.sheet,.modal){text-shadow:none}
+/* The workout's name and week have no card, so they get a soft pool of shade. It takes no room. */
+html[data-embedded=fitness][data-glass][data-lg]:not([data-amoled]) :is(#lg,.hero){border-radius:22px;background:rgba(var(--lg-smoke),.66)!important;box-shadow:0 0 14px 12px rgba(var(--lg-smoke),.66)!important}
+html[data-glass][data-lg] :is(#lg,#page>h2,.settings-hub>h2,.st-group>h2){color:var(--text)}
+html[data-glass][data-lg][data-theme=dark] :is(#lg,.box .eyebrow,.plan-top strong){color:color-mix(in srgb,var(--accent) 78%,#fff)}
+html[data-glass][data-lg][data-theme=light] :is(#lg,.plan-top strong){color:color-mix(in srgb,var(--accent) 88%,#000)}
+/* 2. Slabs */
+html[data-glass][data-lg] :is(#lg,.box,.sig,.st-who,.st-group>div,.folder>details,.card.glass:not(.fatal),.hero[data-card],.ex,.day,.panel,.datebar,.tabs,#progressSwitch,nav,.qbar){background:var(--lg-pane)!important;border-color:transparent!important;box-shadow:var(--lg-raise)!important}
+html[data-glass][data-lg] :is(#lg,.box,.sig,.st-group>div,.card.glass,.hero[data-card],.ex,.day,.panel){border-radius:26px}
+html[data-glass][data-lg]:not([data-embedded]) :is(#lg,.box,.sig,.st-who,.st-group>div,.folder>details,#progressSwitch,nav){-webkit-backdrop-filter:var(--lg-see);backdrop-filter:var(--lg-see)}
+html[data-glass][data-lg]:not([data-amoled]) :is(#lg,nav){--lg-body:.36}
+html[data-glass][data-lg][data-theme=light] :is(#lg,nav){--lg-body:.74}
+html[data-glass][data-lg] :is(#lg,.card) svg text[opacity]{opacity:.92}
+html[data-glass][data-lg] :is(#lg,.bar-save){background:var(--lg-sheen),rgba(var(--lg-smoke),.80)!important;border:0;border-radius:26px 26px 0 0;box-shadow:var(--lg-raise)!important;-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+/* 3. The chosen tab is a drop of the person's accent */
+html[data-glass][data-lg] :is(#lg,nav button[aria-current],#progressSwitch button:is([aria-current],[aria-pressed=true],[aria-selected=true])){background:var(--lg-drop-fill)!important;border-color:transparent!important;box-shadow:var(--lg-small),0 0 14px -4px var(--accent)!important}
+/* 4. Buttons */
+html[data-glass][data-lg] :is(#lg#lg,.btn.soft,.btn.ghost,.icon-btn,.ib,.compact-notes>summary,.ex-h>button,.meal-actions .btn,.fx-work-tools .btn,.compact-tools .btn,.pair .action:not(.primary),.phase-tags button,.phase-tags button,[data-act=takePhoto],[data-act=smartSkip],#cutCards .btn:not(.danger,.sm),[data-act=switchPhase],.box .action:not(.primary,.folder *,.alert-row)){background:var(--lg-chip)!important;border-color:transparent!important;box-shadow:var(--lg-small)!important}
+html[data-glass][data-lg] :is(#lg,.action.primary,.btn.pri,.fx-b.pri,button.primary,.save,.btn.big:not(.soft,.danger,.ghost,.mt,.btn+.btn)),html[data-embedded=tracker][data-glass][data-lg] :is(#lg,#qbar .btn:not(.soft),.btn:not(.soft,.danger,.ghost,.meal-actions .btn,[data-act=takePhoto],#cutCards .btn:not(.danger,.sm),[data-act=switchPhase],.sheet .btn[data-food=repeat],.admin-only .btn)){color:#1b1005!important;border-color:transparent!important;background:radial-gradient(90% 26px at 30% 0,#ffffffb8,transparent 78%),linear-gradient(180deg,#ffffff57,transparent 48%,#7a2f0033 100%),var(--pick,#ffa052)!important;box-shadow:inset 1.4px 1.6px .6px -.6px #fffffff0,inset -1.4px -1.6px .6px -.6px #ffffffb0,inset 0 -10px 14px -10px #8a3a00a6,0 6px 12px -5px color-mix(in srgb,var(--pick,#ffa052) 70%,#000),0 14px 24px -14px #000b!important}
+html[data-glass][data-lg] :is(#lg,.badge,.num){background:linear-gradient(180deg,#ffffff29,transparent 40%,#ffffff17),rgba(var(--lg-smoke),.66)!important;border-color:transparent!important;box-shadow:var(--lg-small)!important}
+/* 5. Pressed in: fields, tiles and tubes */
+html[data-glass][data-lg] :is(#lg,input:not([type=checkbox],[type=radio],[type=range],[type=date]),textarea,select:not(:is(h1,h2,h3,.sheet-head) select),.hero-grid>div,.kpi){background:var(--lg-press)!important;border-color:transparent!important;box-shadow:var(--lg-well)!important}
+html[data-glass][data-lg] :is(#lg,input:not([type=checkbox],[type=radio],[type=range],[type=date]),textarea,select:not(:is(h1,h2,h3,.sheet-head) select)){background:var(--lg-field)!important}
+html[data-glass][data-lg] :is(#lg,.bar){background-color:var(--lg-tube);box-shadow:var(--lg-well)}
+html[data-glass][data-lg] :is(#lg,.bar>i){box-shadow:inset 0 2px 2px -1px #ffffffc7,inset 0 -3px 4px -2px #0007}
+html[data-glass][data-lg] input::placeholder{color:var(--sub,var(--mute));opacity:1}
+/* 6. People who ask for less see-through, or more contrast, get solid pieces with the same shape */
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){html[data-glass][data-lg]{--lg-body:.97!important;--lg-see:none}html[data-glass][data-lg] :is(#lg,nav){--lg-body:.97}html[data-glass][data-lg]:not([data-amoled]):not([data-view=today]) #scenery#scenery:after,html[data-glass][data-lg] :is(#lg,.bar-save){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
