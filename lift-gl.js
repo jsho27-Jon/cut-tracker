@@ -67,38 +67,114 @@ const glide=u=>{u=min(1,max(0,u));return u*u*u*(u*(u*6-15)+10)},soft=u=>{u=min(1
 function spin([x,y,z]){const a=cos(x),b=sin(x),c=cos(y),d=sin(y),e=cos(z),f=sin(z);
  return [e*c,f*c,-d, e*d*b-f*a,f*d*b+e*a,c*b, e*d*a+f*b,f*d*a-e*b,c*a]}
 
-const metal=hex('#aebcc9'),black=hex('#1b2936'),dark=hex('#244664');
-function cyl(r,x0,x1,c=metal,at=[0,0,0],axis=0){
- return turn([[0,x0,c,.6,1],[r*.92,x0,c,.7,1],[r,x0+1,c,.55,1],[r,x1-1,c,.55,1],[r*.92,x1,c,.7,1],[0,x1,c,.6,1]],axis,40,at);
+// ---- New PR gear. Everything from here to start() is for the celebration only; the rings never use it ----
+const INK=hex('#0D2C48'),ORANGE=hex('#FFAC64'),BLUE=hex('#6FB9F2'),shade=(c,k)=>c.map(v=>v*k);
+const PLATE={45:[88,15,LIME,DEEP],35:[75,14,DEEP,CREAM],25:[63,12,CREAM,LIME],10:[52,9.5,ORANGE,INK],5:[44,8,STEEL,DEEP],2.5:[37,7,BLUE,INK]};   // radius, width, face, band
+const END=1300,LAND=1000;   // the moment is still over at 1.3 s; the weight lands at 1 s
+const mul=(a,b)=>[0,1,2].flatMap(c=>[0,1,2].map(r=>a[r]*b[c*3]+a[r+3]*b[c*3+1]+a[r+6]*b[c*3+2])),app=(a,v)=>[0,1,2].map(r=>a[r]*v[0]+a[r+3]*v[1]+a[r+6]*v[2]);
+const RX=a=>[1,0,0,0,cos(a),sin(a),0,-sin(a),cos(a)],RY=a=>[cos(a),0,-sin(a),0,1,0,sin(a),0,cos(a)],ID=RX(0);
+const step=(t,a,d)=>min(1,max(0,(t-a)/d)),land=u=>1+2.5*(u-1)**3+1.5*(u-1)**2;   // land: goes a little past, then settles
+const both=line=>[...turn(line,0,40),...turn(line.map((p,i)=>[p[0],-p[1],...line[min(i+1,line.length-1)].slice(2)]).reverse(),0,40)];
+const rod=(r,a,b,c=STEEL,axis=0)=>turn([[0,a,c,.8,1],[r-.8,a,c,.8,1],[r,a+.8,c,.8,1],[r,b-.8,c,.8,1],[r-.8,b,c,.8,1],[0,b,c,.8,1]],axis,24);
+const box=(w,h,d,c,side,g=.4,r=5)=>{const x=w/2-r,y=h/2-r;return raise([...arc(x,y,r,0,90,4),...arc(-x,y,r,90,180,4),...arc(-x,-y,r,180,270,4),...arc(x,-y,r,270,360,4)],-d/2,d/2,2.5,c,side,g)};
+function plate([r,w,c,b]){
+ const h=w/2,g=.5,q=shade(c,.72),half=[[0,h,STEEL,.7,1],[13,h,STEEL,.75,1],[14,h+1,STEEL,.75,1],[17,h+1,STEEL,.75,1],[18,h-1.5,q,g],[r*.52,h-1.5,q,g],[r*.56,h,b,g],[r*.62,h,b,g],[r*.66,h-1.2,c,g],[r*.90,h-1.2,c,g],[r*.94,h,c,g],[r-1.6,h,c,g],[r,h-1.6,c,g]];
+ return turn([...half.map((p,i)=>[p[0],-p[1],...half[i].slice(2)]),...half.map((p,i)=>[p[0],p[1],...half[min(i+1,half.length-1)].slice(2)]).reverse()],0,44);
 }
-function cube(x,y,z,w,h,d,c){const p=[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x-w/2,y+h/2]];return raise(p,z-d/2,z+d/2,Math.min(1,w/5,h/5,d/5),c,c.map(v=>v*.5))}
-// Small raised numerals are part of the same mesh, not a guessed machine scale.
-function digits(value,x,y,z,size,axis=0){
- const text=String(Math.abs(value)),out=[],segments=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
- const boxes={a:[0,5,5,1],b:[3,2.5,1,5],c:[3,-2.5,1,5],d:[0,-5,5,1],e:[-3,-2.5,1,5],f:[-3,2.5,1,5],g:[0,0,5,1]};
- [...text].forEach((n,i)=>{const shift=(i-(text.length-1)/2)*8*size;const draw=([u,v,w,h])=>out.push(...(axis?cube(x,y+v*size,z+shift+u*size,1,h*size,w*size,WHITE):cube(x+shift+u*size,y+v*size,z,w*size,h*size,1,WHITE)));if(n==='.')draw([0,-5,1,1]);else for(const k of segments[+n]||'')draw(boxes[k])});return out;
+function bend(points,r,c){   // a round bar that follows a path
+ const path=[],o=[],N=14;for(let i=0;i<points.length-1;i++){const p=[points[max(0,i-1)],points[i],points[i+1],points[min(points.length-1,i+2)]];for(let k=0;k<7;k++){const t=k/7;path.push([0,1].map(d=>.5*(2*p[1][d]+(p[2][d]-p[0][d])*t+(2*p[0][d]-5*p[1][d]+4*p[2][d]-p[3][d])*t*t+(3*p[1][d]-p[0][d]-3*p[2][d]+p[3][d])*t*t*t)))}}
+ path.push(points.at(-1));
+ const at=(i,k)=>{const a=path[max(0,i-1)],b=path[min(path.length-1,i+1)],t=normalise([b[0]-a[0],b[1]-a[1]]),q=k*2*PI/N,u=cos(q),v=sin(q);return [path[i][0]-t[1]*u*r,path[i][1]+t[0]*u*r,v*r,-t[1]*u,t[0]*u,v,...c,.8,1]};
+ for(let i=1;i<path.length;i++)for(let k=0;k<N;k++){const A=at(i-1,k),B=at(i-1,k+1),C=at(i,k+1),D=at(i,k);tri(o,A,C,B);tri(o,A,D,C)}
+ return o;
+}
+/* Our own numerals, drawn as thick lines, so no font is loaded and they look the same on every phone. */
+const NUM={0:'M1 3a2 2 0 0 1 4 0v4a2 2 0 0 1-4 0z',1:'M.9 2.9L3 1.2V10',2:'M1 3.5V3a2 2 0 0 1 4 0C5 5 1.7 6.4 1.4 9H6',3:'M1 3.3V3a2 2 0 0 1 4 0C5 4.2 4.2 4.9 2.6 4.9C4.2 4.9 5 5.7 5 7a2 2 0 0 1-4 0V6.7',4:'M3.2 .3L1.1 7.2H6.2M4.5 4.4V10',5:'M5.7 1H1.7L1.4 5C2.2 4.2 5 3.9 5 6.6V7a2 2 0 0 1-4 0V6.6',6:'M5 3.2V3a2 2 0 0 0-4 0v4a2 2 0 0 0 4 0V6.4a2 2 0 0 0-4 0',7:'M.6 1H4.8C3.5 4 2.8 6.6 2.7 10',8:'M3 4.8a1.8 1.9 0 1 1 .01 0a2 2.1 0 1 1-.01 0z',9:'M1 6.8V7a2 2 0 0 0 4 0V3a2 2 0 0 0-4 0v.6a2 2 0 0 0 4 0','.':'M0 9H2'},WIDE_NUM={1:5.4,'.':3.2};
+function label(text,color,twice){   // twice: near the top and the bottom edge, as on a real plate
+ const c=new OffscreenCanvas(256,256),x=c.getContext('2d'),wide=[...text].reduce((a,n)=>a+(WIDE_NUM[n]||7),0)-1,k=twice?3.8:min(24,236/wide),t=gl.createTexture();t.high=k*10/128;
+ x.strokeStyle=color;x.lineWidth=2;
+ for(const y of twice?[.108,.892]:[.5]){x.setTransform(k,0,0,k,128-wide*k/2,256*y-5*k);for(const n of text){x.stroke(new Path2D(NUM[n]));x.translate(WIDE_NUM[n]||7,0)}}
+ gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);return t;
+}
+const BEND=[[-168,0],[-128,0],[-92,24],[-52,-14],[-22,0],[22,0],[52,-14],[92,24],[128,0],[168,0]];
+/* Each kind gives its shapes once, and where every piece is at any moment: {m: shape, p: place, r: turn, a: how solid}. */
+const KINDS={
+ bar(d,add,text){
+  const post=d.kind==='plates',curl=d.kind==='curlbar',S=curl?168:post?0:178,side=d.plates.map(p=>PLATE[p]),wide=side.reduce((a,p)=>a+p[1]+2,0),out=max(post?58:86,wide+(post?34:46)),n=side.length;
+  d.plates.forEach((p,i)=>{if(d.plates.indexOf(p)===i)add('p'+p,plate(PLATE[p]))});
+  if(post){add('bar',[...rod(10,-14,out),...rod(17,-10,0)]);add('beam',box(52,236,34,shade(DEEP,.8),INK))}
+  else{add('bar',[...curl?bend(BEND,6.5,shade(STEEL,.85)):rod(6.5,-S,S,shade(STEEL,.85)),...[-1,1].flatMap(e=>{const x=(a,b)=>e>0?[a,b]:[-b,-a];return [...rod(10,...x(S,S+out)),...rod(15,...x(S-11,S))]})]);
+   add('clip',[...turn([[0,-7,INK,.6,0],[18,-7,INK,.6,0],[20,-5,INK,.6,0],[20,5,INK,.6,0],[18,7,INK,.6,0],[0,7,INK,.6,0]],0,32),...turn([[0,-3,LIME,.5,0],[20.6,-3,LIME,.5,0],[20.6,3,LIME,.5,0],[0,3,LIME,.5,0]],0,32)])}
+  const last=d.plates.at(-1),face=n&&text(String(last),last===35?'#F6F1E2':'#06233C',true),gap=n>1?min(190,480/(n-1)):0;
+  return {tilt:.17,yaw:-1.0,items(t){
+   const o=[{m:'bar',a:step(t,0,220)}];if(post)o.push({m:'beam',p:[-28,-62,0],r:RY(PI/2),a:step(t,0,220)});let x=S;
+   side.forEach((p,i)=>{const u=step(t,LAND-260-(n-1-i)*gap,260),q=x+p[1]/2+2+(1-land(u))*42,r=RX((1-u)*2.2+(i-n+1)*.9);x+=p[1]+2;if(!u)return;
+    for(const e of post?[1]:[-1,1])o.push({m:'p'+d.plates[i],p:[e*q,0,0],r,a:min(1,u*2.5),hot:.05});
+    if(i===n-1)o.push({text:face,p:[q+p[1]/2+1,0,0],r:mul(r,RY(PI/2)),size:p[0],a:min(1,u*2.5)})});
+   if(!post)for(const e of [-1,1])o.push({m:'clip',p:[e*(x+9),0,0],a:n?step(t,LAND,160):step(t,0,220)});
+   return o}};
+ },
+ dumbbell(d,add,text){
+  add('db',[...rod(10.6,-40,40),...both([[0,38,DEEP,.5],[42,38,DEEP,.5],[54,42,DEEP,.55],[58,48,DEEP,.55],[58,60,DEEP,.55],[56.5,61,LIME,.5],[59,62,LIME,.5],[59,72,LIME,.5],[56.5,73,LIME,.5],[58,74,DEEP,.55],[58,92,DEEP,.55],[53,98,DEEP,.55],[45,99,LIME,.45],[40,97,LIME,.45],[0,97,LIME,.45]])]);
+  const face=d.weight>0&&text(String(+Number(d.weight).toFixed(2)),'#06233C');
+  return {tilt:.30,yaw:-.78,swing:.16,room:.80,items:t=>[[-52,-88,LAND-480],[34,34,LAND]].flatMap(([x,z,at],i)=>{const u=step(t,at-300,300),y=(1-u*u)*24,p=[x,y,z];return u?[{dark:1,p:[x,-60,z],size:[118,70],a:.75*u},{m:'db',p,r:RX((1-u)*1.1),a:min(1,u*3),hot:.05},...face?[{text:face,p:[x+98.5,y,z],r:RY(PI/2),size:43,a:min(1,u*3)}]:[]]:[]})};
+ },
+ stack(d,add,text){
+  const cable=d.kind==='cable',N=7,on=4,H=32,face=text(String(+Number(d.weight).toFixed(2)),'#06233C');
+  add('slab',box(128,H-2,62,shade(DEEP,.75),INK));add('pinned',box(128,H-2,62,LIME,shade(LIME,.42)));add('top',box(196,24,72,shade(DEEP,.95),INK));add('foot',box(196,16,72,shade(DEEP,.95),INK));
+  add('post',box(20,300,20,shade(STEEL,.6),shade(STEEL,.32),.6));add('guide',rod(3,-150,150,STEEL,1));add('pin',[...rod(3.6,-34,18),...turn([[0,18,ORANGE,.5],[11,18,ORANGE,.5],[13,20,ORANGE,.5],[13,34,ORANGE,.5],[11,36,ORANGE,.5],[0,36,ORANGE,.5]],0,28)]);add('line',rod(2.4,-.5,.5,STEEL,1).map((v,i)=>i%11===1?Math.sign(v)*.5:v));
+  if(cable){add('wheel',both([[0,7,STEEL,.7,1],[8,7,STEEL,.7,1],[8,6,CREAM,.5],[30,6,CREAM,.5],[32,7,LIME,.5],[34,7,LIME,.5],[30,0,LIME,.5]].reverse()));add('grip',turn([[0,-46,INK,.35],[7,-46,INK,.35],[9,-43,INK,.35],[9,-34,LIME,.4],[9,-31,LIME,.4],[9,31,INK,.35],[9,34,LIME,.4],[9,43,INK,.35],[7,46,INK,.35],[0,46,INK,.35]],0,28))}
+  return {tilt:.12,yaw:-.50,items(t){
+   const a=step(t,0,220),pin=step(t,280,320),lift=46*land(step(t,LAND-300,300)),y=i=>106-i*H+(i<on?lift-42:-42),o=[];
+   for(const x of [-86,86])o.push({m:'post',p:[x,0,-18],a});for(const x of [-44,44])o.push({m:'guide',p:[x,0,0],a});o.push({m:'top',p:[0,160,-8],a},{m:'foot',p:[0,-156,-8],a});
+   for(let i=N;i--;)o.push({m:i===on-1&&pin===1?'pinned':'slab',p:[0,y(i),0],a,hot:i===on-1?.08:0});
+   const line=(x,y0,y1)=>o.push({m:'line',p:[x,(y0+y1)/2,0],long:y1-y0,a});line(0,y(0)+H/2,148);
+   if(pin)o.push({m:'pin',p:[98+(1-land(pin))*70,y(on-1),16],a:min(1,pin*3)});
+   if(pin===1)o.push({text:face,p:[-8,y(on-1),31.8],size:23/face.high,a:1});
+   if(cable){const X=150,hy=62-lift;for(const x of [0,X])o.push({m:'wheel',p:[x,196,0],r:mul(RY(PI/2),RX(lift*.05)),a});o.push({m:'line',p:[X/2,224,0],r:spin([0,0,PI/2]),long:X,a});line(X+28,hy,196);o.push({m:'grip',p:[X+28,hy-8,0],a})}
+   return o}};
+ }
+};
+const FLAT_VS=`attribute vec2 q;uniform mat3 R;uniform vec3 O;uniform vec2 V,S;varying vec2 u;void main(){u=q;vec3 p=R*vec3(q*S,0.)+O;float w=1.-p.z/900.;gl_Position=vec4(p.xy*2./V,-p.z/1600.,w);}`;
+const FLAT_FS=`precision highp float;varying vec2 u;uniform float A,M;uniform sampler2D X;void main(){gl_FragColor=M<.5?vec4(0.,0.,0.,max(1.-length(u),0.)*A):texture2D(X,vec2(u.x*.5+.5,.5-u.y*.5))*A;}`;
+let stage=null;
+function program(vs,fs,names){
+ const p=gl.createProgram();for(const [k,t] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(k);gl.shaderSource(s,t);gl.compileShader(s);gl.attachShader(p,s)}
+ gl.bindAttribLocation(p,0,'q');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link');return {p,U:Object.fromEntries(names.map(n=>[n,gl.getUniformLocation(p,n)]))};
 }
 function gear(d){
- const a=[],put=x=>a.push(...x);
- if(d.kind==='logo'){put(raise(tile,-64,0,9,NAVY,DEEP,.55));put(raise(C,0,24,4,WHITE,STEEL,.5));put(raise(T,0,38,4,LIME,DEEP,.5));put(raise(F,0,38,4,LIME,DEEP,.5));return {a,k:.30}}
- if(d.kind==='stack'||d.kind==='cable'){
-  for(const x of [-54,54])put(cyl(3,-63,68,metal,[x,0,0],1));
-  for(let i=0;i<8;i++)put(cube(0,-54+i*13,0,92,10,34,i===4?LIME:black));
-  put(digits(d.weight,0,-2,18,0.65));put(cube(54,-2,18,5,5,8,LIME));put(cyl(2,0,65,metal,[0,10,0],1));
-  if(d.kind==='cable'){put(cyl(10,-8,8,metal,[0,68,0]));put(cube(0,80,0,32,4,5,metal))}
-  return {a,k:1.6}
- }
- if(d.kind==='dumbbell'){
-  put(cyl(5,-26,26));for(const side of [-1,1])put(cyl(24,side<0?-54:27,side<0?-27:54,dark));
-  put(digits(d.weight,55,0,0,1,1));put(digits(d.weight,-55,0,0,1,1));return {a,k:2.2}
- }
- const len=d.kind==='curlbar'?103:126;
- if(d.kind==='plates'){put(cube(0,-30,0,170,8,14,metal));for(const x of [-64,64])put(cube(x,-12,0,8,36,10,metal))}else if(d.kind==='curlbar'){put(cyl(4,-len,-20));put(cyl(4,20,len));put(cube(0,-8,0,40,8,8,metal));for(const x of [-20,20])put(cube(x,-4,0,8,12,8,metal))}else put(cyl(4,-len,len));
- for(const side of [-1,1]){
-  let off=64;
-  for(const p of d.plates){const thick=4+Math.sqrt(p),r=13+4*Math.sqrt(p),x0=side>0?off:-off-thick,x1=side>0?off+thick:-off;put(cyl(r,x0,x1,p===45?dark:p===35?STEEL:p===25?LIME:black));off+=thick+1}
- }
- return {a,k:1};
+ stage=null;
+ if(d.kind==='logo'){const a=[],put=x=>a.push(...x);put(raise(tile,-64,0,9,NAVY,DEEP,.55));put(raise(C,0,24,4,WHITE,STEEL,.5));put(raise(T,0,38,4,LIME,DEEP,.5));put(raise(F,0,38,4,LIME,DEEP,.5));return {a,k:.30}}
+ const shapes={},add=(name,a)=>{const v=new Float32Array(a),b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);shapes[name]={b,v,n:v.length/11}};
+ const kind=KINDS[{cable:'stack',stack:'stack',dumbbell:'dumbbell'}[d.kind]||'bar'](d,add,label),quad=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]),gl.STATIC_DRAW);
+ stage={...kind,shapes,quad,solid:gl.getParameter(gl.CURRENT_PROGRAM),flat:program(FLAT_VS,FLAT_FS,[...'ROVSAM'])};
+ Object.assign(stage,frame(d.width,d.height));return {a:[],k:1};
+}
+const facing=t=>mul(RX(stage.tilt),RY(stage.yaw-(stage.swing||.42)*(1-glide(t/END))));
+/* Size and place the finished picture so all of it is inside the stage, whatever was lifted. */
+function frame(W,H){
+ const R=facing(END),dots=[];
+ for(const i of stage.items(END))if(i.m){const {v}=stage.shapes[i.m],m=mul(R,i.r||ID),at=app(R,i.p||[0,0,0]),k=i.long||1;for(let j=0;j<v.length;j+=319){const x=v[j],y=v[j+1]*k,z=v[j+2];dots.push([0,1,2].map(n=>m[n]*x+m[n+3]*y+m[n+6]*z+at[n]))}}
+ const mid=[0,1,2].map(k=>{let a=1e9,b=-1e9;for(const p of dots){a=min(a,p[k]);b=max(b,p[k])}return (a+b)/2});
+ let z=.5,cx=0,cy=0;
+ for(let n=0;n<14;n++){let a=1e9,b=-1e9,c=1e9,e=-1e9;for(const p of dots){const w=1-(p[2]-mid[2])*z/900,x=((p[0]-mid[0])*z+cx)/w,y=((p[1]-mid[1])*z+cy)/w;a=min(a,x);b=max(b,x);c=min(c,y);e=max(e,y)}
+  cx-=(a+b)/2;cy-=(c+e)/2;z*=(stage.room||.87)*min(W/(b-a),H/(e-c))}
+ return {z,mid,cx,cy};
+}
+function paint(t){
+ const {z,mid,cx,cy,shapes,flat,solid,quad}=stage,R=facing(t),q=step(t,LAND,END-LAND),kick=t<LAND?0:(1-q)**2,shake=sin(q*4*PI)*4*(1-q)**2*z;
+ const place=p=>app(R,p).map((v,i)=>(v-mid[i])*z+[cx,cy+shake,0][i]);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.CULL_FACE);
+ const list=stage.items(t),flats=(some)=>{
+  gl.useProgram(flat.p);gl.uniform2f(flat.U.V,S.width,S.height);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(0,2,gl.FLOAT,false,8,0);gl.depthMask(false);gl.disable(gl.CULL_FACE);
+  for(const i of some){const s=i.dark?i.size:[i.size,i.size];gl.uniformMatrix3fv(flat.U.R,false,mul(R,i.dark?RX(-PI/2):i.r||ID));gl.uniform3f(flat.U.O,...place(i.p));gl.uniform2f(flat.U.S,s[0]*z,s[1]*z);gl.uniform1f(flat.U.A,i.a);gl.uniform1f(flat.U.M,i.dark?0:1);if(i.text)gl.bindTexture(gl.TEXTURE_2D,i.text);gl.drawArrays(gl.TRIANGLES,0,6)}
+  gl.depthMask(true);gl.enable(gl.CULL_FACE)};
+ flats(list.filter(i=>i.dark));
+ gl.useProgram(solid);gl.uniform2f(U.V,S.width,S.height);gl.uniform3f(U.H,...LIME);gl.uniform1f(U.K,z);gl.uniform1f(U.L,1);gl.uniform1f(U.W,-1.6+3.6*glide((t-LAND+320)/620));
+ for(const i of list)if(i.m){const s=shapes[i.m],r=mul(R,i.r||ID);if(i.long)for(const k of [3,4,5])r[k]*=i.long;
+  attributes(s.b);gl.uniformMatrix3fv(U.R,false,r);gl.uniform3f(U.O,...place(i.p||[0,0,0]));gl.uniform1f(U.A,i.a);gl.uniform1f(U.B,(i.hot||0)*kick);gl.drawArrays(gl.TRIANGLES,0,s.n)}
+ flats(list.filter(i=>i.text));
 }
 function start(d){
  S=d;gl=d.canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power'});if(!gl)throw Error('webgl');
@@ -117,6 +193,7 @@ function start(d){
 function draw(t){
  if(gl.isContextLost())throw Error('lost');
  const u=S.still?1:glide(t/1300);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ if(stage)return paint(S.still?END:min(t,END));
  gl.uniform2f(U.V,S.width,S.height);gl.uniform3f(U.H,...NAVY);gl.uniformMatrix3fv(U.R,false,spin([.15,.40+.75*(1-u),-.13]));gl.uniform3f(U.O,0,(1-u)*85,0);gl.uniform1f(U.K,S.scale);gl.uniform1f(U.A,1);gl.uniform1f(U.L,1);gl.uniform1f(U.W,2*u-1);gl.uniform1f(U.B,0);gl.drawArrays(gl.TRIANGLES,0,count);
 }
 /* Macro rings: round, glossy tubes with a ball on each end, each ring tipped its own way. The lap over target rides on top.

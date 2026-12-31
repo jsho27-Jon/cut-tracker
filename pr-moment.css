@@ -2,6 +2,8 @@
 [data-amoled] .pr-moment{background:#000}
 .pr-art{width:min(92vw,440px);height:min(43vh,360px);position:relative}
 .pr-art canvas{width:100%;height:100%;position:relative;z-index:1}
+.pr-art::before{content:"";position:absolute;inset:0;background:radial-gradient(closest-side,#1a4a70,#1a4a7000)}
+[data-amoled] .pr-art::before{display:none}
 .pr-ring{position:absolute;inset:25% 8%;border:1px solid #c4ce69;border-radius:50%;opacity:0;animation:pr-light 1s 1.3s ease-out both}
 .pr-copy{display:flex;flex-direction:column;gap:.45rem;max-width:100%;animation:pr-words .4s 1.3s both}
 .pr-copy small{font:600 clamp(16px,5vw,24px)/1.2 inherit;color:#c4ce69;text-transform:uppercase;letter-spacing:.12em}
