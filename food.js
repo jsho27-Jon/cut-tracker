@@ -7,12 +7,12 @@ window.FoodKit = (() => {
   const count = list => list.length + (list.length === 1 ? ' item' : ' items');
   const button = (cmd, label) => '<button class="btn soft sm" data-food="' + cmd + '">' + esc(label) + '</button>';
   function confirmed(e) {
-    if (window.FutureFood && (FutureFood.pending(e.id) || (e.bookingId ? e.day>todayStr() : FutureFood.held(e)))) return false;
+    if (window.FutureFood && (FutureFood.pending(e.id) || (FutureFood.enabled() && (e.bookingId ? e.day>todayStr() : FutureFood.held(e))))) return false;
     return !e.bookingId || (loadJSON(scoped('plan_' + e.day)) || []).includes(e.id);
   }
   function eaten(list) {
     if (on('plannedMeals')) return list.filter(confirmed);
-    return window.FutureFood ? list.filter(e=>e.bookingId ? e.day<=todayStr() : confirmed(e)) : list;
+    return window.FutureFood ? list.filter(e=>!FutureFood.pending(e.id) && (!FutureFood.enabled() || (e.bookingId ? e.day<=todayStr() : confirmed(e)))) : list;
   }
   function planTag(e) {
     if (FutureFood.get(e.id)) return ' · planned on this phone';
@@ -188,7 +188,7 @@ window.FoodKit = (() => {
       const b = e.target.closest('[data-idea]'); if (!b) return;
       if (JSON.stringify(CT.getday(day).totals) !== JSON.stringify(d.totals)) { closeSheet();openIdeas();return; }
       const entries = list[b.dataset.idea].items.map(x => ({day,meal:$('#fkMeal',w).value,food:x.food,grams:x.grams,unit:'g',clientRequestId:uid('choice')}));
-      tapAuth(); run('Logging…', () => withUndo(() => { entries.forEach(x=>CT.addentry(x)); return {message:(day>todayStr()?'Planned on this phone · ':'Logged ') + count(entries)}; }), closeAllSheets);
+      tapAuth(); run('Logging…', () => withUndo(() => { entries.forEach(x=>CT.addentry(x)); return {message:(FutureFood.enabled() && day>todayStr()?'Planned on this phone · ':'Logged ') + count(entries)}; }), closeAllSheets);
     });
   }
 
@@ -454,7 +454,7 @@ window.FoodKit = (() => {
       if (key && JSON.parse(localStorage.getItem(key))?.mode === 'done')
         undo = button('past','Undo past confirmations');
     } catch { /* Main screen retains the storage warning. */ }
-    return '<section class="card glass"><h2>Food recovery</h2><div class="row wrap">'+undo+button('inbox',inboxLabel())+'</div></section>';
+    return '<section class="card glass"><h2>Food recovery</h2><div class="row wrap">'+undo+button('inbox',inboxLabel())+(window.FutureFood?.recoveryTools?.()||'')+'</div></section>';
   }
   function planSummary(all, targets, dayTotals, dayPlannedTotals) {
     const clean = on('foodCleanup');
@@ -595,7 +595,7 @@ window.FoodKit = (() => {
         if (!on('foodCleanup') || !completed) html += button('past',label);
       }
     }
-    if (!on('plannedMeals') && all.some(e=>FutureFood.get(e.id) || FutureFood.held(e) || e.day>todayStr()))
+    if (FutureFood.enabled() && !on('plannedMeals') && all.some(e=>FutureFood.get(e.id) || FutureFood.held(e) || e.day>todayStr()))
       html=planSummary(all,d.targets);
     html += FutureFood.panel(UI.day);
     if (on('foodCleanup') && on('essentialMode')) html += button('recovery','Food settings');

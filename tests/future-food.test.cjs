@@ -94,10 +94,10 @@ test('owner, selected Sheet, flag identity, access removal, emergency pause and 
     a.equal(b.FutureFood.list().length,0);a.throws(()=>b.FutureFood.confirm([x]));
   }
   w.flags.futureFoodPlan=false;w.flags.plannedMeals=false;
-  a.throws(()=>w.add('other'));a.throws(()=>w.CT.deleteentry(x.id));w.day=tomorrow;
-  a.equal(w.readDay(tomorrow).totals.kcal,0);a.throws(()=>w.FutureFood.confirm([x]));
-  a.equal(w.FutureFood.list().length,1);w.flags.futureFoodPlan=true;w.FutureFood.confirm([x]);
-  a.equal(w.readDay(tomorrow).totals.kcal,100);
+  const y=w.add('other');a.equal(w.T('FoodEntries')[y.id].id,y.id);a.throws(()=>w.CT.deleteentry(x.id));w.day=tomorrow;
+  a.equal(w.readDay(tomorrow).totals.kcal,100);a.throws(()=>w.FutureFood.confirm([x]));
+  a.equal(w.FutureFood.list().length,1);w.FutureFood.confirm([x],true);
+  a.equal(w.readDay(tomorrow).totals.kcal,200);
 });
 test('edits, swap, delete, exact undo and confirmation undo do not change unrelated rows',()=>{
   const w=phone(),x=w.add(),history=w.add('old','supper',today);
@@ -173,4 +173,32 @@ test('mixed replacement rollback preserves all existing plans when a legacy dest
   const before=JSON.stringify(w.DB);
   a.throws(()=>w.batch(()=>w.CT.copydaytotomorrow(today,true)));
   a.equal(JSON.stringify(w.DB),before);
+});
+
+test('retired feature: actual future logs and copied meals use the old wire format, pending plans remain recoverable',()=>{
+  a.ok(!read('features.js').includes('futureFoodPlan'));
+  const w=phone(),pending=w.add('legacyPending'),old=w.add('today','lunch',today);
+  w.flags.futureFoodPlan=false;
+  const booked=w.add('newNormal','supper',tomorrow);
+  a.equal(w.T('FoodEntries')[booked.id].id,booked.id);
+  w.batch(()=>w.CT.copymealtotomorrow(today,'lunch',false));
+  a.equal(w.entriesFor(tomorrow).length,2);
+  a.equal(w.readDay(tomorrow).totals.kcal,200);
+  a.equal(w.FutureFood.list().length,1);
+  a.ok(!w.FutureFood.held(booked));
+  a.equal(w.DB.futureFood.pending[pending.id].id,pending.id);
+  const b=phone(w.disk);b.flags.futureFoodPlan=false;
+  a.equal(b.readDay(tomorrow).totals.kcal,200);
+  a.equal(b.FutureFood.list().length,1);
+  b.FutureFood.confirm([pending],true);
+  a.equal(b.readDay(tomorrow).totals.kcal,300);
+  a.equal(b.FutureFood.list().length,0);
+  a.equal(b.QUEUE.filter(q=>q.key===pending.id).length,1);
+  a.ok(b.QUEUE.find(q=>q.key===pending.id).planScope);
+  a.throws(()=>b.FutureFood.confirm([pending],true));
+  a.equal(b.T('FoodEntries')[old.id].id,old.id);
+  b.FutureFood.undo(b.FutureFood.state().undo,true);
+  a.equal(b.FutureFood.list().length,1);
+  a.equal(b.readDay(tomorrow).totals.kcal,200);
+  a.equal(b.T('FoodEntries')[old.id].id,old.id);
 });
