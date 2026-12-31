@@ -40,7 +40,7 @@
   const baseValue = (f, admin) => (admin && typeof f.adminDefault === 'boolean') ? f.adminDefault : !!f.def;
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
   const canPause = new Set(`finishing workoutBar welcomeMotion askCoach coachQuestions coachWording trainingWelcomeV2 freshGreetings greetingMix coachNudge smartDrift inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers prMoment macroRings dailyBurn pastBookings focusMode quietWorkout daySwap recordTypes
-    plateauGuide setChecks setCounter workoutClock workoutClockAuto progressionModels guidedProgressionV2 approveProgram stillBackground signalDepth
+    plateauGuide setChecks setCounter workoutClock workoutClockAuto workoutTimesSync progressionModels guidedProgressionV2 approveProgram stillBackground signalDepth
     signalRecovery signalPreview essentialMode compactMacros foodCleanup resumeScans signalAdvice signals gestures glassUI sceneMotion modularScenes
     personalReports csvReports pdfReports milestones mealMacros backgroundReads aiRouting foodIdeas guidedPhotos smartReminders`.split(/\s+/));
   const overrides = () => {
@@ -48,7 +48,7 @@
     if (owner && owner !== me()?.email && !window.FITCO_SANDBOX) return {};
     return get(K_FL) || {};
   };
-  const blockedBy = {prMoment:'prCheers',dailyBurn:'nutrition',backgroundReads:'photoRead',smartReminders:'reminders',coachNudge:'reminders',smartDrift:'reminders',askCoach:'weight',coachWording:'coachQuestions'};   // needs the other one
+  const blockedBy = {workoutTimesSync:'workoutClock',prMoment:'prCheers',dailyBurn:'nutrition',backgroundReads:'photoRead',smartReminders:'reminders',coachNudge:'reminders',smartDrift:'reminders',askCoach:'weight',coachWording:'coachQuestions'};   // needs the other one
   function on(key) {
     const f = feature(key);
     if (!f) return false;

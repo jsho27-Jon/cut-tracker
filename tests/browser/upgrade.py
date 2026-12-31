@@ -41,4 +41,35 @@ with sync_playwright() as pw:
         p.js('loadAll(true)');p.wait(2500);eq(count(),[130,720]);assert p.pg.evaluate("!!localStorage.getItem('cpb-older')&&!!(localStorage.getItem('ct_older_a')||localStorage.getItem('ct_older_b'))"),'nothing was packed'
         use(U_.old);p.reload();p.openfood();p.wait(2500);p.js('loadAll(true)');p.wait(2500);eq(count(),[130,720],'everything is back on the old version');gone=p.fj("(e=>{CT.deleteentry(e.id);return e.id})(Object.values(T('FoodEntries')).find(e=>e.day<addDays(todayStr(),-90)))");p.fj('syncNow("x")');p.wait(3000)
         use(U_.new);p.reload();p.openfood();p.wait(2500);eq(count(),[130,719],'and on the new one again');eq(p.fj("T('FoodEntries')['%s']??null"%gone),None);eq(sum(1 for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]),719,'Sheet');eq(p.err,[],'page errors');print('ok  packed history survives going back and updating again')
+    if os.path.exists(os.path.join(U_.new,'workout-times-sync.js')) and not os.path.exists(os.path.join(U_.old,'workout-times-sync.js')):
+        # Old T1 -> T2, normal flag opt-in after update, then clean downgrade.
+        # Old builds cannot honor unresolved sidecars: never downgrade pending.
+        use(U_.old);f=TimingFake(flags=dict(T2_FLAGS));f.admin=False;p=Phone(b,f);p.setup('ul');p.log3(100);work_drained(p)
+        old_rows=workout_rows(f);eq(f.time_writes,0);eq(f.time_creates,0)
+        f.flags['workoutTimesSync']=True;use(U_.new);p.reload();p.show()
+        fit(p.pg).wait_for_function("""()=>typeof __t==='function'&&__t("FitcoFlags.on('workoutTimesSync')")&&
+            !!JSON.parse(localStorage['tfc-workout-times-cache-v1']||'{}')[__t('clockScope()')]""",timeout=30000)
+        eq(workout_rows(f),old_rows,'forward update leaves old workout rows exactly unchanged')
+        eq(timing_cache(p)['tabId'],None,'no backfilled historical timing or tab creation');eq(f.time_writes,0)
+        # Remove the ordinary synthetic old workout, then log one new timed one
+        # via actual T2 controls; no old time was fabricated.
+        p.js('undo()');work_drained(p);eq(workout_rows(f),[])
+        timing_start(p);s=timing_finish(p)
+        timing_wait(p,lambda:f.time_writes==1,'new time reached Sheet after upgrade')
+        first=timing_drained(p,f,timing_rows(f)[0][5],normalized_rows(p.js('sessions.flatMap(sessionRows)')))
+        eq(first[0],s['id']);eq(timing_jobs(p),[])
+        ledger=copy.deepcopy(f.tabs[TIME_TAB]);log=workout_rows(f)
+        use(U_.old);p.reload();p.show();work_loaded(p);work_drained(p)
+        eq(workout_rows(f),log,'clean old build sees strong root and exact ordinary rows')
+        eq(f.tabs[TIME_TAB],ledger,'old build must not change private timing tab')
+        # Old build can delete its own workout normally, but cannot make a new
+        # T2 tombstone. On re-upgrade orphan timing must remain hidden while
+        # the private Sheet audit row survives unchanged.
+        p.js('undo()');work_drained(p);eq(workout_rows(f),[]);eq(f.tabs[TIME_TAB],ledger)
+        use(U_.new);p.reload();p.show()
+        fit(p.pg).wait_for_function("""()=>typeof __t==='function'&&__t('!loading&&!flushing&&lastPull>0')&&
+            !!JSON.parse(localStorage['tfc-workout-times-cache-v1']||'{}')[__t('clockScope()')]""",timeout=30000)
+        eq(p.js('sessions.length'),0);eq(f.tabs[TIME_TAB],ledger);eq(timing_jobs(p),[]);eq(f.time_writes,1)
+        assert not p.js("mySessions().some(s=>!!timingHistory(s))"),'orphan timing must never display'
+        eq(p.err,[]);p.c.close();print('ok  T2 clean forward/back update preserves old rows, timing ledger, and hides orphaned old-client deletion')
     b.close()
