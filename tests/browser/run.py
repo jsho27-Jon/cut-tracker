@@ -1510,7 +1510,7 @@ def scene_day(b,**k):
     f,p,g=daily(b,flags=dict(k.pop('flags',SCENES)),w=390,h=844,at='14:00',**k);return f,p,g,Eye(b,g)
 moving_ones=lambda g:g.evaluate("Object.entries(FitSceneList.scenes).filter(([,v])=>v.loop).map(([k])=>k)")
 # The least of the screen that must visibly change in 0.9 s, full motion, dark. About a third of what each approved loop measured.
-LEAST={'pacific':3,'orbit':1.2,'nebula':.6,'meadow':1.2,'aurora':1.2,'rain':1.2,'volcano':2,'chalk':.8,'redwoods':.2,'gearOrbit':.6,'cityNight':.2,'mistyPeaks':.2,'stormClouds':.6,'lavaFlow':.6}
+LEAST={'pacific':3,'orbit':1.2,'nebula':.6,'meadow':1.2,'aurora':1.2,'rain':1.2,'volcano':2,'chalk':.8,'redwoods':.2,'gearOrbit':.6,'cityNight':.2,'mistyPeaks':.2,'stormClouds':.6,'lavaFlow':.6,'embers':.3,'ekgAccent':.1}
 @test('SCN-01 every moving background really moves, and Off is perfectly still','fail','pass')
 def _(b):
     f,p,g,eye=scene_day(b);only_background(g)
@@ -1605,7 +1605,7 @@ def readable(g,eye,s,t,moments=6,again=2):
     g.evaluate("document.querySelector('#nowords').remove();document.querySelector('#probe').remove()")
     if g.evaluate("document.querySelector('#page>h1').textContent")!=LONG and again:return readable(g,eye,s,t,moments,again-1)   # the app wrote its own greeting meanwhile: look again
     assert not bad,(s,t,g.viewport_size['width'],bad)
-    if s!='redwoods':assert max(eye.diff(seen[0],x) for x in seen[1:])>.05,(s,'really different moments')
+    if s!='redwoods':assert max(eye.diff(seen[0],x) for x in seen[1:])>(0 if s=='ekgAccent' else .05),(s,'really different moments')   # one thin line on a small screen
     return low
 def restart_step(eye,g,file):
     """Decoded frames of the shipped file: how much of the picture the restart changes, next to the biggest normal step."""
@@ -1648,7 +1648,21 @@ def _(b):
 for _s,_n,_least in(('cityNight','City at night',1.2),('mistyPeaks','Misty mountains',.02),('stormClouds','Thunderstorm',2),('lavaFlow','Lava flow',3)):
     @test('SCN-R3-'+_s+' '+_n+': moves, readable, joins up, rests, falls back and goes black','fail','pass')
     def _(b,s=_s,least=_least):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,s,least);eq(p.err,[],'page errors')
-@test('SC-R1 modular background switch preserves exact Embers still, pure AMOLED and workout draft','fail','pass')
+for _s,_n,_least in(('embers','Glowing Embers',.3),('ekgAccent','EKG',.1)):
+    @test('SCN-REC-'+_s+' '+_n+', recorded: moves, readable, joins up, rests, falls back and goes black','fail','pass')
+    def _(b,s=_s,least=_least):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,s,least);eq(g.locator('#scenery canvas').count(),0,'nothing drawn live');eq(p.err,[],'page errors')
+@test('SCN-REC-SAME the recorded two look the same as the live drawing, and the EKG follows the accent','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);only_background(g)
+    for s,t,accent in(('embers','dark',''),('embers','light',''),('ekgAccent','dark','orange'),('ekgAccent','dark','blue'),('ekgAccent','light','crimson')):
+        g.evaluate("a=>{localStorage['fitco-accent']=a}",accent);scene(p,'classic','off',t);scene(p,s,'off',t);g.wait_for_function("document.querySelector('#scenery img')?.naturalWidth>0");p.wait(400);new=eye.shot()
+        wan_flag(f,g,False,'modularScenes');g.wait_for_selector('#scenery:not([data-modular]) canvas');p.wait(400);old=eye.shot();wan_flag(f,g,True,'modularScenes');p.wait(400)
+        d=eye.diff(old,new);assert d<.5,(s,t,accent,d);print('          ',s,t,accent,'differs on',d,'%',flush=True)
+        if accent=='blue':assert eye.diff(new,orange)>.2,'another accent really is another color'
+        orange=new
+    g.evaluate("localStorage['fitco-accent']='orange'");scene(p,'ekgAccent');playing(g);g.evaluate("window.__v=document.querySelector('#scenery video')");c="getComputedStyle(document.querySelector('#scenery video').parentNode.querySelector('div')).backgroundColor";was=g.evaluate(c)
+    g.evaluate("localStorage['fitco-accent']='emerald'");scene(p,'ekgAccent');p.wait(300);assert g.evaluate(c)!=was;assert g.evaluate("window.__v===document.querySelector('#scenery video')"),'a new accent does not start the loop again';eq(p.err,[],'page errors')
+@test('SC-R1 modular background switch: Embers still looks the same, pure AMOLED and workout draft','fail','pass')
 def _(b):
     f,p,g=daily(b,flags={**STILL,'sceneMotion':True,'modularScenes':False},w=390,h=844,at='14:00')
     def theme(t):
@@ -1659,12 +1673,13 @@ def _(b):
     g.evaluate("v=>{localStorage[v+'scene']='embers';localStorage[v+'motion']='off'}",VIEW)
     theme('dark')
     pixels=lambda:g.evaluate("[...document.querySelectorAll('#scenery canvas')].map(c=>c.toDataURL())")
-    original=pixels();assert original
+    eye=Eye(b,g);only_background(g);p.wait(300);original=pixels();assert original;live=eye.shot();only_background(g,False)
+    def same(why):only_background(g);p.wait(400);d=eye.diff(live,eye.shot());only_background(g,False);assert d<.5,(why,d)
     enter(p,2);draft=p.js("JSON.stringify(dd())")
-    flag(True);g.wait_for_selector('#scenery[data-modular] canvas');eq(pixels(),original,'exact original still with modular mode')
+    flag(True);g.wait_for_selector('#scenery[data-modular] img');same('the same still with modular mode')
     theme('amoled');eq(g.evaluate("document.querySelector('#scenery').children.length"),0)
     eq(g.evaluate("getComputedStyle(document.querySelector('#scenery')).backgroundColor"),'rgb(0, 0, 0)')
-    theme('dark');g.wait_for_selector('#scenery[data-modular] canvas');eq(pixels(),original,'exact still restored')
+    theme('dark');g.wait_for_selector('#scenery[data-modular] img');same('the same still restored')
     flag(False);g.wait_for_selector('#scenery:not([data-modular]) canvas');eq(pixels(),original)
     eq(g.evaluate("v=>[localStorage[v+'scene'],localStorage[v+'motion']]",VIEW),['embers','off'])
     eq(p.js("JSON.stringify(dd())"),draft);eq(p.err,[],'page errors')
@@ -1718,8 +1733,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.28.261231",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Four new animated backgrounds: City, Misty Mountains, Thunderstorm and Lava Flow.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.29.261231",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Recorded Glowing Embers and EKG backgrounds.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
