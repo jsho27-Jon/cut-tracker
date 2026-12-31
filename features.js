@@ -75,7 +75,6 @@ scanBudget Enforce scan budget or pause reading
 workerControls Worker processing`,{safety:true});
   group('tracker',`
 foodCleanup Food display and recovery
-futureFoodPlan Future meals on this phone
 signalAdvice Personal trend suggestions
 signals Weekly nutrition and training signals
 gestures Gesture controls
@@ -143,7 +142,6 @@ window.FITCO_FLAG_HELP = Object.freeze({
   scanBudget: "Allows photo reads within the server limits. Turning it off pauses scans for this account. Neither setting removes the daily cap.",
   workerControls: "Allows server processing of food photos and phone reminders. Turning it off pauses both for this person.",
   approveProgram: "Lets the user save a reviewed program as a new copy. Turning it off leaves the preview read-only.",
-  futureFoodPlan: "Plan future food on this phone. Pausing keeps pending plans available for recovery and stops new future entries.",
   signalAdvice: "Adds a suggested next step to Signals when enough comparable data exists. No diet or program changes are made automatically.",
   signals: "Compares weekly food intake and repeated lifts on Today and in Progress. Needs Nutrition, Workouts and at least three comparable weeks.",
   gestures: "Enables pull-down refresh on supported screens. Food date swipes have their own switch.",

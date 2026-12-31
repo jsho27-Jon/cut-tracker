@@ -56,12 +56,14 @@ with sync_playwright() as pw:
     p.fsetup()
     g=p.pg
     js=p.fj
-    assert js('FutureFood.enabled() && !!FutureFood.scope()')
+    assert js('!FutureFood.enabled() && !!FutureFood.scope()')
+    js("FitcoFlags.FEATURES.push({key:'futureFoodPlan',app:'tracker',def:true})")
     if food(g).locator('#fx-ok').is_visible():food(g).click('#fx-ok')
     day=js('addDays(todayStr(),1)')
     p.c.set_offline(True)
     key=js("CT.addentry({day:"+json.dumps(day)+",meal:'supper',clientRequestId:'boundary-shake',grams:100,food:{id:'shake',name:'Boundary shake',p100:25,c100:0,f100:0}}).entry.id")
     eq(js('FutureFood.list().map(r=>r.id)'),[key])
+    js("FitcoFlags.FEATURES.splice(FitcoFlags.FEATURES.findIndex(f=>f.key==='futureFoodPlan'),1)")
     eq(count(f,key),0)
     # Move the fake phone to the planned day even on subsequent reloads.
     # Advance the synthetic credential with the phone. Its original one-hour token expires overnight.
@@ -78,7 +80,7 @@ with sync_playwright() as pw:
     snapshot=js("[localStorage.getItem(LS_DB),localStorage.getItem(LS_Q)]")
     result=js("""(()=>{const old=Storage.prototype.setItem;let hit=0,failed=false;
       Storage.prototype.setItem=function(k,v){if(k===LS_DB&&!hit++){throw new DOMException('synthetic DB quota','QuotaExceededError')}return old.call(this,k,v)};
-      try{FutureFood.confirm(FutureFood.list())}catch(e){failed=true}finally{Storage.prototype.setItem=old}
+      try{FutureFood.confirm(FutureFood.list(),true)}catch(e){failed=true}finally{Storage.prototype.setItem=old}
       return {failed,hit}})()""")
     assert result['failed'] and result['hit']>=1,'commit must fail at DB boundary'
     eq(js("[localStorage.getItem(LS_DB),localStorage.getItem(LS_Q)]"),snapshot,'old commit and queue restored')
@@ -86,7 +88,7 @@ with sync_playwright() as pw:
     eq(js('readDay(todayStr()).totals.kcal'),0)
     eq(count(f,key),0)
     print('PASS commit boundary rolls back without a phantom meal or upload',flush=True)
-    js('FutureFood.confirm(FutureFood.list())')
+    js('FutureFood.confirm(FutureFood.list(),true)')
     eq(js('FutureFood.list().length'),0)
     eq(js('readDay(todayStr()).totals.kcal'),100)
     queued=js("JSON.parse(localStorage[LS_Q]).filter(o=>o.tab==='FoodEntries')")

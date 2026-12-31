@@ -19,7 +19,7 @@ window.FutureFood = (() => {
   const get = id => pending(id) ? state()?.pending[id] : undefined;
   const actual = id => T('FoodEntries')[id];
   const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
-  const paused = 'Future planning is paused. Your plans are still on this phone.';
+  const paused = 'Future planning was removed. Restore saved meals to the Food log when you are ready.';
   function write(fn,allowPaused=false) {
     return TrackerStore.batch(()=>{
       const key=scope();
@@ -98,11 +98,11 @@ window.FutureFood = (() => {
     check((await visible())===!deleting);
     setSynced(tab,id,!deleting);
   }
-  function confirm(rows) {
+  function confirm(rows,restore=false) {
     return write(s=>{
       requireState(rows.length && new Set(rows.map(r=>r.id)).size===rows.length);
       for (const r of rows) {
-        requireState(r.day<=todayStr(),'Confirm on the planned day or later.');
+        requireState(r.day<=todayStr() || (restore && !enabled()),'Confirm on the planned day or later.');
         requireState(same(s.pending[r.id],r) && !actual(r.id) &&
           !Object.values(T('FoodEntries')).some(x=>x.clientRequestId===r.clientRequestId),
           'Already confirmed or changed. Reopen the plan.');
@@ -116,10 +116,10 @@ window.FutureFood = (() => {
         sent.push(e);
       }
       s.undo={kind:'confirm',sent};
-      return {status:'ok',message:'Confirmed on this phone · check Sync for upload'};
-    });
+      return {status:'ok',message:restore?'Restored to Food log · check Sync for upload':'Confirmed on this phone · check Sync for upload'};
+    },restore && !enabled());
   }
-  function undo(expected) {
+  function undo(expected,recover=false) {
     return write(s=>{
       const u=s.undo;
       requireState(u && same(u,expected),'This change is no longer the latest one.');
@@ -143,11 +143,12 @@ window.FutureFood = (() => {
       }
       delete s.undo;
       return {message:'Plan change undone on this phone'};
-    });
+    },recover && !enabled());
   }
   // Existing future direct rows retain their Sheet IDs. Only mark what we actually
   // observed in the future. Never infer historical intent from a timestamp.
   function observe() {
+    if (!enabled()) return;
     const today=todayStr();
     const rows=Object.values(T('FoodEntries')).filter(r=>!r.bookingId && r.day>today &&
       DB.futureFood?.review?.[r.id]!==r.day);
@@ -155,7 +156,7 @@ window.FutureFood = (() => {
     write(s=>{for(const r of rows)s.review[r.id]=r.day;},true);
   }
   function held(r) {
-    return !r.bookingId && (r.day>todayStr() || !!r.day && DB.futureFood?.review?.[r.id]===r.day);
+    return enabled() && !r.bookingId && (r.day>todayStr() || !!r.day && DB.futureFood?.review?.[r.id]===r.day);
   }
   function accept(r) {
     return write(s=>{
@@ -172,6 +173,11 @@ window.FutureFood = (() => {
   function action(cmd,label,value='') {
     return '<button class="btn soft sm" style="min-height:44px" data-future="'+cmd+'" data-plan-id="'+esc(value)+'">'+esc(label)+'</button>';
   }
+  function recoveryTools() {
+    const u=state()?.undo;
+    return !enabled() && u && (u.kind==='edit' || u.sent.every(r=>sameRow(actual(r.id),r)))
+      ? action('recoveryUndo','Undo last saved meal change') : '';
+  }
   function panel(day) {
     const s=state();
     if (DB.futureFood && !s) return '<p role="alert">'+issue+'</p>';
@@ -179,10 +185,10 @@ window.FutureFood = (() => {
     const rows=Object.values(s.pending), here=rows.filter(r=>r.day===day);
     const review=Object.keys(s.review).map(actual).filter(r=>r && held(r));
     const days=[...new Set([...rows,...review].map(r=>r.day))].sort();
-    const canUndo=s.undo && (s.undo.kind==='edit' || s.undo.sent.every(r=>sameRow(actual(r.id),r)));
+    const canUndo=enabled() && s.undo && (s.undo.kind==='edit' || s.undo.sent.every(r=>sameRow(actual(r.id),r)));
     if (!days.length && !canUndo) return '';
     const active=enabled(), due=day<=todayStr();
-    let h='<section class="card glass"><h2>Plans on this phone</h2><p class="small">'+
+    let h='<section class="card glass"><h2>'+(active?'Plans on this phone':'Recover saved meals')+'</h2><p class="small">'+
       (active?'Pending meals stay here until you confirm them. Clearing this phone’s storage removes them.':paused)+'</p>';
     if (days.some(d=>d!==day)) h+='<div class="row wrap">'+days.filter(d=>d!==day).map(d=>action('jump',shortDate(d),d)).join('')+'</div>';
     if (here.length && due && active && FitcoFlags.on('plannedMeals')) {
@@ -193,7 +199,7 @@ window.FutureFood = (() => {
       }
     }
     for (const r of here) h+='<div class="mt"><b>'+esc(MEAL_NAME[r.meal]+' · '+r.name)+'</b><div class="row wrap">'+
-      (active ? (due?action('confirm','Confirm',r.id):'')+action('edit','Edit',r.id)+action('swap','Swap',r.id)+action('delete','Delete',r.id) : '')+'</div></div>';
+      (active ? (due?action('confirm','Confirm',r.id):'')+action('edit','Edit',r.id)+action('swap','Swap',r.id)+action('delete','Delete',r.id) : action('restore','Restore to Food log',r.id))+'</div></div>';
     for(const r of review.filter(r=>r.day===day)) h+='<p>Existing Sheet row · '+esc(r.name+' · '+amountText(r))+
       ' · excluded until reviewed on this phone.</p>'+(active && due?action('review','Review existing entry',r.id):'');
     if (canUndo && active) h+='<div class="mt">'+action('undo',s.undo.kind==='confirm'?'Undo phone confirmation':'Undo last phone plan change')+'</div>';
@@ -211,7 +217,16 @@ window.FutureFood = (() => {
         return fn();
       },done,{verifyWrites:true});
     }
-    if (!s || !enabled()) return;
+    if (!s) return;
+    if (!enabled()) {
+      if(cmd==='recoveryUndo' && s.undo) {
+        const u=s.undo;
+        if(await confirmBox('Undo saved meal change?','Only the last saved meal change will be undone. Check Sync first if an upload is waiting.','Undo')) apply(()=>undo(u,true));
+      }
+      if(cmd==='restore' && r && r.day===day && await confirmBox('Restore saved meal?',r.name+' · '+amountText(r)+' on '+longDate(day)+'. This will count as a normal logged food on that date.','Restore'))
+        apply(()=>confirm([r],true));
+      return;
+    }
     if (cmd==='undo') {
       const u=s.undo;
       if(!u)return;
@@ -243,5 +258,5 @@ window.FutureFood = (() => {
     const before=snapshot();
     return ()=>requireState(before===snapshot(),'The meal or date changed. Review the copy again.');
   }
-  return {pending,copyGuard,send,enabled,scope,state,list,get,stage,remove,swap,confirm,undo,observe,held,protect,accept,panel};
+  return {pending,copyGuard,send,enabled,scope,state,list,get,stage,remove,swap,confirm,undo,observe,held,protect,accept,panel,recoveryTools};
 })();
