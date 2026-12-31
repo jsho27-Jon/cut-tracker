@@ -1,7 +1,7 @@
 """Full-app regression tests in Chrome. Fake Google account, Sheet and server. Every other address is blocked.
    python3 tests/browser/run.py --app .
    Each test lists what should happen on the audited commit and after the patches."""
-import argparse,json,os,re,sys,copy,datetime
+import argparse,base64,json,os,re,sys,copy,datetime
 from harness import *
 a=argparse.ArgumentParser();a.add_argument('--app',required=True);a.add_argument('--expect',choices=['base','patched'],default='patched');a.add_argument('--only',default='');a.add_argument('--shard',default='1/1',help='2/6 runs the second sixth of the tests');A=a.parse_args()
 SHARD,OF=map(int,A.shard.split('/'));assert 1<=SHARD<=OF,'--shard must look like 2/6'
@@ -1635,8 +1635,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.24.261230",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['The new background engine is ready for upcoming scenes.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.25.261230",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['New personal records celebrate with more dimensional 3D equipment.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2150,6 +2150,65 @@ def _(b):
     pr_worker(p,"onmessage=()=>postMessage('failed')");g.evaluate(f"FitPR.start('no-gl',{rec},()=>true)");p.wait(1100);eq(g.evaluate('FitPR.busy()'),False);eq(g.locator('.pr-moment').count(),0)
     pr_worker(p);g.evaluate("document.documentElement.dataset.motion='off'");g.evaluate(f"FitPR.start('motion-off',{rec},()=>true)");pr_show(g);eq(g.locator('.pr-moment.pr-still').count(),1)
     g.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))");eq(g.locator('.pr-moment').count(),0);eq(g.evaluate('FitPR.busy()'),False);eq(p.err,[])
+# New PR gear, drawn for real: no stand-in worker, every check reads the pixels on the screen.
+PRL_LIFTS=[('barbell','Barbell Bench Press',275),('curlbar','EZ-Bar Curl',95),('dumbbell','Incline DB Press',100),('cable','Rope Pressdown',70),('stack','Leg Extension',180),('plates','45 Leg Press',540),('logo','Pull-Up',25)]
+def HELD(js):   # the same drawing with its clock stopped at one moment
+    a='const t=now()-S.at;draw(t);if(t<1300&&!S.still)';assert js.count(a)==1;return js.replace(a,'draw(S.hold);if(0)')
+class Gear:
+    def __init__(s,b,g):s.g=g;s.c=b.new_context();s.q=s.c.new_page();s.q.goto('about:blank');s.n=0;s.live=False
+    def show(s,name,w,wait=0):
+        s.n+=1;s.g.evaluate("FitPR.stop()");s.g.evaluate("([id,name,w,live])=>{if(live)document.documentElement.dataset.motion='immersive';FitPR.start(id,[{score:w+20,was:w,w,r:3,name}],()=>true)}",['gear-%d'%s.n,name,w,s.live]);s.g.wait_for_selector('.pr-moment',timeout=3000);s.g.wait_for_timeout(wait or 250)
+    def shot(s):return base64.b64encode(s.g.locator('.pr-art').screenshot(animations='allow')).decode()
+    def moving(s):s.live=True   # the shared fixture has motion off
+    def bare(s):s.g.evaluate("document.querySelector('.pr-art canvas').style.visibility='hidden'");x=s.shot();s.g.evaluate("document.querySelector('.pr-art canvas').style.visibility=''");return x
+    def read(s,a,b,least=14):
+        """What differs between two pictures: how much, how close to the edge, its box, and the share of each color in the first."""
+        return s.q.evaluate("""async([a,b,least])=>{const px=async t=>{const i=new Image();i.src='data:image/png;base64,'+t;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);return x.getImageData(0,0,c.width,c.height)};
+        const A=await px(a),B=await px(b),W=A.width,H=A.height;let n=0,x0=W,x1=-1,y0=H,y1=-1,black=0;const share={lime:0,cream:0,orange:0},tone=[];
+        for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=4*(y*W+x),[r,g,u]=[A.data[i],A.data[i+1],A.data[i+2]];if(!(r|g|u))black++;if(Math.max(Math.abs(r-B.data[i]),Math.abs(g-B.data[i+1]),Math.abs(u-B.data[i+2]))<=least)continue;
+         n++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);const l=.2*r+.7*g+.1*u;
+         if(g>90&&g>=r&&g>u*1.35){share.lime++;tone.push(l)}else if(r>170&&g>165&&u>140&&r>=u&&r-u<60)share.cream++;else if(r>150&&r>g*1.25&&g>u*1.15)share.orange++}
+        tone.sort((p,q)=>p-q);for(const k in share)share[k]=100*share[k]/(W*H);
+        return {share:100*n/(W*H),edge:n?Math.min(x0,y0,W-1-x1,H-1-y1):999,w:x1-x0+1,h:y1-y0+1,...share,depth:tone.length?tone[Math.floor(tone.length*.95)]/tone[Math.floor(tone.length*.05)]:0,black:100*black/(W*H)}}""",[a,b,least])
+@test('PRL-01/02 all seven objects are whole, large and shaded on every phone size','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=PR_FLAGS);g.emulate_media(reduced_motion='reduce');G=Gear(b,g)
+    want={'barbell':('lime',5),'curlbar':('cream',.8),'dumbbell':('lime',8),'cable':('cream',1.2),'stack':('orange',.15),'plates':('lime',15),'logo':('lime',1)}
+    for w,h in((320,568),(390,844),(430,932)):
+        g.set_viewport_size({'width':w,'height':h});p.wait(200)
+        for kind,name,load in PRL_LIFTS:
+            G.show(name,load);r=G.read(G.shot(),G.bare());print('          ',w,kind,{k:round(v,1) for k,v in r.items()},flush=True)
+            assert r['edge']>=8,(w,kind,'touches the edge',r);color,least=want[kind];assert r[color]>=least,(w,kind,color,r)
+            if kind!='logo':assert r['share']>=20,(w,kind,'too small',r)
+            if color=='lime' and kind!='logo':assert r['depth']>=1.3,(w,kind,'looks flat',r)
+    eq(p.err,[],'page errors')
+@test('PRL-01b nothing is cut off while it moves, from an empty bar to eight plates a side','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=PR_FLAGS);G=Gear(b,g);G.moving()
+    p.c.route('**/lift-gl.js',lambda q:q.fulfill(status=200,content_type='text/javascript',body=HELD(open(A.app+'/lift-gl.js').read())));g.add_style_tag(content='.pr-ring{visibility:hidden!important}')
+    g.evaluate("()=>{const W=Worker;window.Worker=function(u){const w=new W(u),post=w.postMessage.bind(w);w.postMessage=(m,t)=>post({...m,hold:window.__hold},t);return w}}")
+    for kind,name,load in PRL_LIFTS[:-1]+[('barbell','Barbell Bench Press',45),('barbell','Barbell Bench Press',900),('plates','45 Leg Press',900)]:
+        low=999
+        for at in range(100,1200,100):   # hold its clock at each moment
+            g.evaluate('t=>{window.__hold=t}',at);G.show(name,load,120);eq(g.locator('.pr-still').count(),0);low=min(low,G.read(G.shot(),G.bare(),8)['edge'])
+        print('          ',kind,load,'closest to the edge',low,flush=True);assert low>=4,(kind,load,low)
+    eq(p.err,[],'page errors')
+@test('PRL-03 the logged weight is on the dumbbell and on the pinned slab, large enough to read','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=PR_FLAGS);g.emulate_media(reduced_motion='reduce');G=Gear(b,g)
+    for name,one,two,least in(('Incline DB Press',100,188,30),('Leg Extension',180,988,12),('Rope Pressdown',70,98,10),('Rope Pressdown',72.5,48.5,10)):
+        G.show(name,one);a=G.shot();G.show(name,two);r=G.read(a,G.shot(),40);print('          ',name,one,two,'differs on',round(r['share'],2),'%, height',r['h'],flush=True);assert .02<r['share']<6,(name,r);assert r['h']>=least,(name,'too small to read',r)
+    eq(p.err,[],'page errors')
+@test('PRL-04/05 in time on a slow phone; plays once and rests; still means still; AMOLED stays pure black','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=PR_FLAGS);G=Gear(b,g);cdp=p.c.new_cdp_session(g);cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
+    for kind,name,load in PRL_LIFTS:G.show(name,load);g.evaluate("FitPR.stop()")
+    cdp.send('Emulation.setCPUThrottlingRate',{'rate':1})
+    g.add_style_tag(content='.pr-ring,.pr-copy{visibility:hidden!important}');g.evaluate("()=>{const W=Worker;window.Worker=function(u){const w=new W(u),post=w.postMessage.bind(w);w.postMessage=(m,t)=>post({...m,at:m.at+(window.__late||0)},t);return w}}")
+    G.moving();g.evaluate('window.__late=1e6');G.show('Leg Extension',180);a=G.shot();g.evaluate('window.__late=0')   # its clock has not started yet: the very first moment
+    G.show('Leg Extension',180);p.wait(1500);c=G.shot();p.wait(400);d=G.shot();moved=G.read(a,c)['share'];assert moved>3,('it moves',moved);eq(G.read(c,d,3)['share'],0,'then it rests')
+    g.emulate_media(reduced_motion='reduce');G.show('Leg Extension',180,60);a=G.shot();p.wait(900);eq(G.read(a,G.shot(),3)['share'],0,'reduced motion: one still picture');eq(G.read(a,c,12)['share']<.5,True,'and it is the finished one')
+    g.evaluate("document.documentElement.toggleAttribute('data-amoled',true)");G.show('Leg Extension',180);r=G.read(G.shot(),G.bare());assert r['black']>50,r;eq(G.read(G.bare(),G.bare())['black'],100,'nothing but black behind the gear');eq(p.err,[],'page errors')
 # Release B: same live entry point, synthetic nutrition snapshots and a worker stub.
 def mr_snapshot(p,targets,totals):
     p.fj("""(()=>{window.__mrReal ||= TrackerBridge.snapshot;const actual=window.__mrReal();
