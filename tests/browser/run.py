@@ -1493,6 +1493,120 @@ def _(b):
     eq(got,[],'never fetch retired image');eq(p.err,[],'page errors')
     # The prior image remains available to the old client/cache, without fetching it on the new UI.
     n=json.loads(re.search(r'const later=(\{[\s\S]*?\})',open(A.app+'/sw.js',encoding='utf-8').read())[1]);import hashlib;eq(n['gym.webp'],hashlib.sha256(open(A.app+'/gym.webp','rb').read()).hexdigest())
+# ---- FITCO-SCENES-MODULAR-01: what the screen really shows. Every check compares real screenshots or decoded video frames, never a setting. ----
+SCENES={**STILL,'sceneMotion':True,'modularScenes':True}
+class Eye:
+    """Compares two screenshots inside a blank page, so no picture library is needed."""
+    def __init__(s,b,g):s.g=g;s.q=b.new_context().new_page()
+    def shot(s):import base64;return base64.b64encode(s.g.screenshot(animations='allow')).decode()
+    def diff(s,a,b):return s.q.evaluate("""async([a,b])=>{const px=async t=>{const i=new Image();i.src='data:image/png;base64,'+t;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);return x.getImageData(0,0,c.width,c.height).data};
+        const A=await px(a),B=await px(b);let n=0;for(let i=0;i<A.length;i+=4)if(Math.max(Math.abs(A[i]-B[i]),Math.abs(A[i+1]-B[i+1]),Math.abs(A[i+2]-B[i+2]))>8)n++;return Math.round(1e4*n/(A.length/4))/100}""",[a,b])
+    def moved(s,ms=900):a=s.shot();s.g.wait_for_timeout(ms);return s.diff(a,s.shot())
+    def black(s):return s.q.evaluate("""async t=>{const i=new Image();i.src='data:image/png;base64,'+t;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let n=0;for(let k=0;k<d.length;k+=4)if(d[k]||d[k+1]||d[k+2])n++;return n}""",s.shot())
+def only_background(g,on=True):g.evaluate("on=>{document.querySelector('#onlybg')?.remove();if(on)document.head.insertAdjacentHTML('beforeend','<style id=onlybg>body>*:not(#scenery),body>*:not(#scenery) *{visibility:hidden!important}</style>')}",on)
+def scene(p,s,m='immersive',t='dark'):p.pg.evaluate("([v,s,m,t])=>{localStorage[v+'scene']=s;localStorage[v+'motion']=m;localStorage['fitco-theme']=t;dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))}",[VIEW,s,m,t]);p.pg.keyboard.press('Shift')   # a real key press, or it would rest after a minute
+def playing(g,ms=12000):g.wait_for_function("(()=>{const v=document.querySelector('#scenery video');return v&&!v.paused&&v.currentTime>.3&&+v.style.opacity>.5})()",timeout=ms)
+def scene_day(b,**k):
+    f,p,g=daily(b,flags=dict(k.pop('flags',SCENES)),w=390,h=844,at='14:00',**k);return f,p,g,Eye(b,g)
+moving_ones=lambda g:g.evaluate("Object.entries(FitSceneList.scenes).filter(([,v])=>v.loop).map(([k])=>k)")
+# The least of the screen that must visibly change in 0.9 s, full motion, dark. About a third of what each approved loop measured.
+LEAST={'pacific':3,'orbit':1.2,'nebula':.6,'meadow':1.2,'aurora':1.2,'rain':1.2,'volcano':2,'chalk':.8,'redwoods':.2,'gearOrbit':.6,'cityNight':.2,'mistyPeaks':.2,'stormClouds':.6,'lavaFlow':.6}
+@test('SCN-01 every moving background really moves, and Off is perfectly still','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);only_background(g)
+    for s in moving_ones(g):
+        scene(p,s);playing(g);p.wait(400);best=0
+        for _ in range(4):   # calm loops have quiet moments
+            best=max(best,eye.moved());
+            if best>=LEAST[s]:break
+        assert best>=LEAST[s],(s,best,LEAST[s]);scene(p,s,'off');p.wait(700);eq(eye.moved(),0,s+' off');eq(g.locator('#scenery video').count(),0,s)
+    eq(p.err,[],'page errors')
+@test('SCN-02 less motion, background motion off and the emergency pause each stop it at once, and it comes back','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);only_background(g);scene(p,'pacific');playing(g)
+    g.emulate_media(reduced_motion='reduce');p.wait(250);eq(eye.moved(),0,'less motion');g.emulate_media(reduced_motion='no-preference');playing(g);assert eye.moved()>1
+    for key,off in(('sceneMotion',False),('pauseEnhancements',True)):
+        now=g.evaluate("([k,v])=>{const f=JSON.parse(localStorage['fitco-flags']);f[k]=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'));return !!document.querySelector('#scenery video')}",[key,off]);eq(now,False,key+': gone in the same step')
+        if key=='pauseEnhancements':eq(g.locator('#scenery[data-modular]').count(),0,'the whole new engine is off')
+        p.wait(500);eq(eye.moved(),0,key);wan_flag(f,g,not off,key);playing(g);assert eye.moved()>1,key
+    eq(g.evaluate("v=>[localStorage[v+'scene'],localStorage[v+'motion']]",VIEW),['pacific','immersive']);eq(p.err,[],'page errors')
+@test('SCN-03 Leave stops it in the same step, also while its video is still on the way','fail','pass')
+def _(b):
+    for late in(False,True):
+        f,p,g,eye=scene_day(b);held=[]
+        if late:p.c.route('**/bg*.mp4*',lambda r:held.append(r))
+        scene(p,'pacific');(g.wait_for_selector('#scenery video',state='attached') if late else playing(g))
+        r=g.evaluate("()=>{const v=document.querySelector('#scenery video');FitcoShell.freezeLeave().catch(()=>{});return {left:document.querySelectorAll('#scenery video,#scenery img').length,paused:v.paused,src:v.getAttribute('src')}}");eq(r,{'left':0,'paused':True,'src':None},'late' if late else 'playing')
+        if late:
+            p.wait(300);assert held
+            for r in held:
+                try:r.continue_()
+                except Exception:pass
+        g.mouse.click(200,300);g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");p.wait(900);eq(g.locator('#scenery video,#scenery img').count(),0,'nothing comes back');eq(eye.moved(),0);eq(p.err,[],'page errors');p.c.close()
+@test('SCN-04 another person on this phone never inherits it, and signing out ends it','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);scene(p,'pacific');playing(g)
+    r=g.evaluate("""()=>{const old=document.querySelector('#scenery video'),em='second.person@example.test',me=JSON.parse(localStorage['fitco-me']),own=JSON.parse(localStorage['fitco-owner-v2']);localStorage['fitco-me']=JSON.stringify({...me,email:em});dispatchEvent(new StorageEvent('storage',{key:'fitco-me'}));
+      return {old:old.isConnected,paused:old.paused,src:old.getAttribute('src'),any:document.querySelectorAll('#scenery video').length}}""");eq(r,{'old':False,'paused':True,'src':None,'any':0});p.wait(700);eq(g.locator('#scenery video').count(),0);eq(p.err,[],'page errors')
+@test('SCN-05 AMOLED and black at night are pure black, with nothing left running, and it returns after','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);only_background(g);scene(p,'pacific');playing(g);scene(p,'pacific',t='amoled');p.wait(400);eq(eye.black(),0,'every pixel');eq(g.locator('#scenery *').count(),0);scene(p,'pacific');playing(g)
+    night=lambda on:g.evaluate("on=>{localStorage['fitco-early']='true';localStorage['fitco-black-hours']=JSON.stringify(on?['13:00','15:00']:['21:00','06:00']);dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))}",on)
+    night(True);p.wait(400);eq(eye.black(),0,'scheduled black');eq(g.locator('#scenery *').count(),0);night(False);g.wait_for_selector('#scenery img',state='attached',timeout=1000);playing(g);assert eye.moved()>1;eq(p.err,[],'page errors')
+@test('SCN-06 rests after a real minute; touches inside Food keep it going; the waking tap still works','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);scene(p,'pacific');g.locator('nav [data-go=food]').click();playing(g);on=lambda:g.evaluate("!document.querySelector('#scenery video').paused")
+    p.wait(40000);g.mouse.move(200,400);g.mouse.wheel(0,200);p.wait(30000);eq(on(),True,'70 s in, touched inside Food at 40 s')   # the scroll lands in the Food frame
+    p.wait(31500);eq(on(),False,'rests a minute after the last touch');only_background(g);eq(eye.moved(),0,'frozen');only_background(g,False)
+    g.locator('nav [data-go=workout]').click();p.wait(700);eq(route(g),'workout','the tap did its job');eq(on(),True,'and woke it');eq(p.err,[],'page errors')
+@test('SCN-07 a refused, broken or frozen video becomes its still picture; no picture leaves the plain color; nothing is drawn live','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);only_background(g);g.evaluate("()=>{window.__play=HTMLMediaElement.prototype.play}")
+    def still(why):g.wait_for_function("!document.querySelector('#scenery video')&&document.querySelector('#scenery img')?.naturalWidth>0",timeout=20000);eq(g.locator('#scenery canvas').count(),0,why);eq(eye.moved(),0,why)
+    g.evaluate("()=>{HTMLMediaElement.prototype.play=()=>Promise.reject(new DOMException('no','NotAllowedError'))}");scene(p,'pacific');still('refused');g.evaluate("()=>{HTMLMediaElement.prototype.play=window.__play}")
+    p.c.route('**/bg*.mp4*',lambda r:r.fulfill(status=200,content_type='video/mp4',body=b'not a video'));scene(p,'orbit');still('broken');p.c.unroute('**/bg*.mp4*')
+    scene(p,'pacific');playing(g);g.evaluate("()=>{const v=document.querySelector('#scenery video');Object.defineProperty(v,'playbackRate',{set(){}, get(){return 0}});Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'playbackRate').set.call(v,0)}");still('says it plays, but is frozen')
+    p.c.route(re.compile(r'\.(mp4|webp)\?scene'),lambda r:r.abort());scene(p,'orbit');p.wait(900);eq(g.locator('#scenery *').count(),0);assert g.evaluate("getComputedStyle(document.querySelector('#scenery')).backgroundColor") is not None;eq(p.err,[],'page errors')
+@test('SCN-08 the picked background moves with no connection, piece by piece, and a damaged file is refused','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);p.wait(2500);phone=p.c.storage_state();p.c.close();H.real=os.path.abspath(A.app)
+    try:
+        c=context(b,f,service_workers='allow',storage_state=phone,w=390,h=844);q=new_test_page(c);err=[];q.on('pageerror',lambda e:err.append(str(e)[:200]));q.goto(B);q.evaluate("navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)");q.wait_for_function("!!navigator.serviceWorker.controller",timeout=30000);q.reload();q.wait_for_timeout(4500)
+        P=lambda s,m='immersive':q.evaluate("([v,s,m])=>{localStorage[v+'scene']=s;localStorage[v+'motion']=m;localStorage['fitco-theme']='dark';dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))}",[VIEW,s,m]);kept=lambda:q.evaluate("(async()=>{const n=(await caches.keys()).find(k=>k.startsWith('cut-tracker-verified-'));return (await (await caches.open(n)).keys()).map(r=>r.url.split('/').pop()).filter(u=>u.includes('?scene=1')).sort()})()")
+        two=lambda s:q.evaluate("s=>{const e=FitSceneList.scenes[s];return [e.loop+'?scene=1',e.still+'?scene=1'].sort()}",s)
+        P('orbit');playing(q,20000);q.wait_for_timeout(400);eq(kept(),two('orbit'));P('pacific');playing(q,20000);q.wait_for_timeout(400);eq(kept(),two('pacific'),'one background is kept, not two')
+        r=q.evaluate("async()=>{const u=FitSceneList.scenes.pacific.loop+'?scene=1&pick=99999',part=await fetch(u,{headers:{Range:'bytes=100-199'}}),b=await part.arrayBuffer(),all=await (await fetch(u)).arrayBuffer(),bad=await fetch(u,{headers:{Range:'bytes=99999999-'}});const A=new Uint8Array(all).slice(100,200),B=new Uint8Array(b);return [part.status,B.length,A.every((x,i)=>x===B[i]),bad.status,all.byteLength]}");eq(r[:4],[206,100,True,416]);eq(r[4],os.path.getsize(A.app+'/'+two('pacific')[0].split('?')[0]) if two('pacific')[0].startswith('bg') else r[4])
+        c.set_offline(True);q.goto(B);q.wait_for_timeout(5500);playing(q,15000);e=Eye(b,q);only_background(q);assert e.moved()>1,'moves offline'
+        P('meadow');q.wait_for_timeout(1500);eq(q.locator('#scenery canvas').count(),0,'never picked before: plain, not drawn live');P('pacific');playing(q,15000);eq(kept(),two('pacific'),'the kept one survives the try');c.set_offline(False)
+        # A file that does not match its fingerprint is never shown or saved, and the good one stays.
+        c.route('**/bg1.mp4*' if two('orbit')[0]=='bg1.mp4?scene=1' else '**/bg-orbit-3d.mp4*',lambda r:r.fulfill(status=200,content_type='video/mp4',body=b'x'*5000));P('orbit');q.wait_for_timeout(2500);eq(q.locator('#scenery video').count(),0,'refused');assert set(two('pacific'))<=set(kept()),kept();eq(err,[],'page errors')
+    finally:H.real=None
+@test('SCN-09 sixty quick changes leave one picture, one video and an untouched workout','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);enter(p,2);draft=p.js("JSON.stringify(dd())");ids=g.evaluate("Object.keys(FitSceneList.scenes)")
+    for i in range(60):scene(p,ids[i%len(ids)],t=('dark','light')[i%2])
+    scene(p,'pacific');playing(g);eq(g.evaluate("[document.querySelectorAll('#scenery video').length,document.querySelectorAll('#scenery img').length,document.querySelectorAll('#scenery canvas').length,document.querySelectorAll('video').length]"),[1,1,0,1]);eq(p.js("JSON.stringify(dd())"),draft);eq(p.err,[],'page errors')
+@test('SC-R1 modular background switch preserves exact Embers still, pure AMOLED and workout draft','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'sceneMotion':True,'modularScenes':False},w=390,h=844,at='14:00')
+    def theme(t):
+        g.evaluate("t=>{localStorage['fitco-theme']=t;dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))}",t);p.wait(350)
+    def flag(v):
+        f.flags['modularScenes']=v
+        g.evaluate("v=>{const f=JSON.parse(localStorage['fitco-flags']);f.modularScenes=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}",v);p.wait(600)
+    g.evaluate("v=>{localStorage[v+'scene']='embers';localStorage[v+'motion']='off'}",VIEW)
+    theme('dark')
+    pixels=lambda:g.evaluate("[...document.querySelectorAll('#scenery canvas')].map(c=>c.toDataURL())")
+    original=pixels();assert original
+    enter(p,2);draft=p.js("JSON.stringify(dd())")
+    flag(True);g.wait_for_selector('#scenery[data-modular] canvas');eq(pixels(),original,'exact original still with modular mode')
+    theme('amoled');eq(g.evaluate("document.querySelector('#scenery').children.length"),0)
+    eq(g.evaluate("getComputedStyle(document.querySelector('#scenery')).backgroundColor"),'rgb(0, 0, 0)')
+    theme('dark');g.wait_for_selector('#scenery[data-modular] canvas');eq(pixels(),original,'exact still restored')
+    flag(False);g.wait_for_selector('#scenery:not([data-modular]) canvas');eq(pixels(),original)
+    eq(g.evaluate("v=>[localStorage[v+'scene'],localStorage[v+'motion']]",VIEW),['embers','off'])
+    eq(p.js("JSON.stringify(dd())"),draft);eq(p.err,[],'page errors')
+
 def nudge(p,x,name,text='',days=None,time=None,date=None):
     x.locator('[data-act=nudgeNew]').click();p.wait(250);x.fill('#nd-name',name);x.fill('#nd-text',text)
     if days is not None:x.click('[data-kind=week]');[x.click(f'[data-day="{d}"]') for d in days]
@@ -1521,8 +1635,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.23.261230",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['200 more welcome messages, with Mix both for your own messages and Fresh greetings.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.24.261230",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['The new background engine is ready for upcoming scenes.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')

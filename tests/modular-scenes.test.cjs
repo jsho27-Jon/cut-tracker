@@ -1,0 +1,67 @@
+'use strict';
+const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),crypto=require('node:crypto').webcrypto;
+const read=f=>fs.readFileSync(f,'utf8');
+function worker({bad='',offline=false,fetchWait}={}){
+ const callbacks={},kept=new Map(),asked=[];
+ const c={match:async k=>kept.get(k)?.clone(),put:async(k,r)=>kept.set(k,r.clone()),delete:async k=>kept.delete(k)};
+ vm.runInNewContext(read('sw.js'),{self:{registration:{scope:'https://app.test/'},addEventListener:(k,f)=>callbacks[k]=f},importScripts(){},URL,crypto,Response,Uint8Array,Array,caches:{open:async()=>c},fetch:async(path)=>{asked.push(path);if(fetchWait)await fetchWait(path);if(offline)throw Error('offline');return new Response(path===bad?'bad source':fs.readFileSync(path),{headers:{'Content-Type':path.endsWith('.mp4')?'video/mp4':'image/webp'}})}});
+ const get=async(path,range,pick=1)=>{let ret;callbacks.fetch({clientId:'phone',request:{method:'GET',url:'https://app.test/'+path+'?scene=1&pick='+pick,headers:new Headers(range?{Range:range}:{})},respondWith:r=>ret=r});return ret};
+ const choose=pick=>callbacks.message({source:{id:'phone'},data:{kind:'scene-pick',id:pick}});
+ return {get,kept,asked,choose};
+}
+test('modular cache validates bundled video, slices single ranges, preserves group offline',async()=>{
+ const w=worker(),raw=fs.readFileSync('bg0.mp4');
+ await w.get('still0.webp');let r=await w.get('bg0.mp4','bytes=5-17');
+ a.equal(r.status,206);a.equal(r.headers.get('Content-Range'),'bytes 5-17/'+raw.length);a.deepEqual(Buffer.from(await r.arrayBuffer()),raw.subarray(5,18));
+ const n=w.asked.length;r=await w.get('bg0.mp4','bytes=-9');a.deepEqual(Buffer.from(await r.arrayBuffer()),raw.subarray(-9));a.equal(w.asked.length,n);
+ a.equal((await w.get('bg0.mp4','bytes=2-1')).status,416);
+ const other=worker({offline:true});for(const [k,v] of w.kept)other.kept.set(k,v);a.equal((await other.get('bg0.mp4','bytes=0-4')).status,206);a.equal(other.asked.length,0);
+});
+test('bad asset does not evict prior group; static group evicts old once checked',async()=>{
+ const w=worker({bad:'bg1.mp4'});await w.get('still0.webp');await w.get('bg0.mp4');await w.get('still1.webp',null,2);
+ a.equal((await w.get('bg1.mp4',null,2)).type,'error');a.ok(w.kept.has('bg0.mp4?scene=1'));a.ok(!w.kept.has('bg1.mp4?scene=1'));
+ await w.get('scene-r1-rain.webp',null,3);a.deepEqual([...w.kept.keys()],['scene-r1-rain.webp?scene=1']);
+});
+test('late or cancelled media for prior generation cannot evict checked selected group',async()=>{
+ let unblock,entered;const started=new Promise(r=>entered=r),hold=new Promise(r=>unblock=r);
+ const w=worker({fetchWait:async path=>{if(path==='bg1.mp4'){entered();await hold}}});
+ await w.get('still0.webp',null,1);await w.get('bg0.mp4',null,1);
+ w.choose(2);await w.get('still1.webp',null,2);const stale=w.get('bg1.mp4',null,2);await started;
+ w.choose(3);const still=w.get('still2.webp',null,3),loop=w.get('bg2.mp4',null,3);unblock();await Promise.all([stale,still,loop]);
+ a.deepEqual([...w.kept.keys()].sort(),['bg2.mp4?scene=1','still2.webp?scene=1']);
+ await w.get('still0.webp',null,1);await w.get('bg0.mp4',null,1);
+ a.deepEqual([...w.kept.keys()].sort(),['bg2.mp4?scene=1','still2.webp?scene=1']);
+});
+test('retired IDs not shown; existing labels only; assets exist and no new video or first install media',()=>{
+ const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
+ a.deepEqual(Object.keys(s),['pacific','orbit','glacier','midnight','classic','aurora','rain','embers','nebula','meadow','ekgAccent','sky']);
+ a.equal(s.embers.kind,'legacy');a.equal(s.ekgAccent.kind,'legacy');for(const {loop,still} of Object.values(s))for(const f of [loop,still].filter(Boolean))a.ok(fs.existsSync(f));
+ const manifests=read('sw.js');const pre=JSON.parse(/const files=(\{[\s\S]*?\});/.exec(manifests)[1]);a.ok(!Object.keys(pre).some(f=>f.endsWith('.mp4')||f.startsWith('scene-r1-')));
+ a.match(read('features.js'),/modularScenes Modular animated backgrounds[\s\S]*?\{def:false,adminDefault:false\}/);
+});
+function phone(){
+ const listeners={},frameListeners={},m={matches:false,addEventListener:(k,f)=>listeners['media-'+k]=f};let now=0,timers=[],legacy=[],children=[];
+ const host={style:{removeProperty(k){delete this[k]}},setAttribute(){},removeAttribute(){},replaceChildren(){children=[]},append(v){children.push(v)}};
+ const document={hidden:false,addEventListener(k,f){listeners[k]=f},createElement(tag){return {tag,style:{},paused:true,play(){this.paused=false;this.onplaying?.();return Promise.resolve()},pause(){this.paused=true},removeAttribute(){},load(){},remove(){children=children.filter(v=>v!==this)}}}};
+ const window={};const ctx={document,window,matchMedia:()=>m,navigator:{connection:{saveData:false,addEventListener:(k,f)=>listeners['connection-'+k]=f}},Date:{now:()=>now},setTimeout(f,ms){const t={f,at:now+ms};timers.push(t);return t},clearTimeout(t){timers=timers.filter(x=>x!==t)},FitScenes:{show:(...args)=>legacy.push(args.slice(1)),pause:(h,v)=>legacy.push(['pause',v])}};
+ vm.createContext(ctx);vm.runInContext(read('scene-list.js'),ctx);ctx.FitSceneList=window.FitSceneList;vm.runInContext(read('scene-engine.js'),ctx);const engine=window.FitModularScenes;
+ const advance=ms=>{now+=ms;const due=timers.filter(t=>t.at<=now);timers=timers.filter(t=>t.at>now);due.forEach(t=>t.f())};
+ return {show:(id='pacific',motion='immersive',black=false)=>engine.show(host,id,motion,black),engine,advance,host,document,ctx,listeners,m,frameListeners,legacy,children:()=>children,frame:()=>engine.bind({addEventListener(k,f){frameListeners[k]=f}})};
+}
+test('one loop, idle freezes, real iframe activity resumes, synthetic ignored',()=>{
+ const p=phone();p.show();a.deepEqual(p.children().map(x=>x.tag),['img','video']);let v=p.children()[1];a.equal(v.paused,false);
+ p.frame();p.advance(59000);p.frameListeners.pointerdown({isTrusted:true});p.advance(3000);a.equal(v.paused,false);
+ p.advance(60010);a.equal(v.paused,true);p.listeners.pointerdown({isTrusted:false});a.equal(v.paused,true);p.frameListeners.keydown({isTrusted:true});a.equal(v.paused,false);a.equal(p.children().length,2);
+});
+test('night removes media completely; reduced motion and save data stop video; failed autoplay uses still',()=>{
+ const p=phone();p.show();let v=p.children()[1];p.m.matches=true;p.listeners['media-change']();a.equal(v.paused,true);
+ p.m.matches=false;p.listeners['media-change']();a.equal(v.paused,false);
+ p.ctx.navigator.connection.saveData=true;p.listeners['connection-change']();a.equal(v.paused,true);
+ p.ctx.navigator.connection.saveData=false;p.listeners['connection-change']();v.onerror();a.deepEqual(p.children().map(x=>x.tag),['img']);
+ p.show('pacific','immersive',true);a.equal(p.children().length,0);a.equal(p.host.style.background,'#000');
+ p.show('pacific','immersive',false);a.deepEqual(p.children().map(x=>x.tag),['img','video']);
+});
+test('Embers explicit legacy exception; ordinary static renderer never invokes live drawing',()=>{
+ const p=phone();p.show('embers');a.ok(p.legacy.some(x=>x[0]==='embers'));p.advance(60020);a.ok(p.legacy.some(x=>x[0]==='pause'&&x[1]===true));
+ p.show('rain');a.deepEqual(p.children().map(x=>x.tag),['img']);a.ok(!p.legacy.some(x=>x[0]==='rain'));
+});

@@ -90,9 +90,10 @@ test('exercise check-ins are on by default and can be paused; SW verifies every 
  const flags=fs.readFileSync('flags.js','utf8'),sw=fs.readFileSync('sw.js','utf8');
  const list=(()=>{const w={};vm.runInNewContext(fs.readFileSync('features.js','utf8'),{window:w});return Object.fromEntries(w.FITCO_FEATURES.map(f=>[f.key,f]))})();assert.equal(list.inlineExerciseFeedback.def,true);
  assert.match(flags,/const canPause = new Set\(`[^`]*\binlineExerciseFeedback\b/);
- const raw=sw.match(/const files=(\{[\s\S]*?\});/)[1],crypto=require('crypto');
- for(const [file,want] of Object.entries(JSON.parse(raw)))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),want,file);
- assert.equal(crypto.createHash('sha256').update(raw).digest('hex').slice(0,12),sw.match(/self\.APP_VERSION\+'-([0-9a-f]+)'/)[1]);
+ // The modular scene cache is part of the versioned identity, including checked on-demand assets.
+ const parts=['later','sceneMedia','files'].map(k=>sw.match(new RegExp('const '+k+'=(\\{[\\s\\S]*?\\});'))[1]),crypto=require('crypto');
+ for(const raw of parts)for(const [file,want] of Object.entries(JSON.parse(raw)))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),want,file);
+ assert.equal(crypto.createHash('sha256').update(parts.join('')).digest('hex').slice(0,12),sw.match(/self\.APP_VERSION\+'-([0-9a-f]+)'/)[1]);
 });
 
 test('two switches are on by default; one off and emergency pause preserve independent settings',()=>{

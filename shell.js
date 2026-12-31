@@ -32,6 +32,7 @@ const accents={orange:['Original orange','#ffa052','#984810'],olive:['Brand oliv
 const palette=()=>({...accents,gold:['Gold','#ffd05e','#815200'],coral:['Coral','#ff9879','#ac3e22'],indigo:['Indigo','#a9abff','#4542a4'],rose:['Rose','#ff99bb','#aa2756'],ice:['Ice blue','#a4eafa','#12637a']});
 const sceneNames={pacific:'Moonlit Pacific',orbit:'Orbital Drift',lagoon:'Lagoon',glacier:'Glacier',midnight:'Midnight Ocean',classic:'Classic'};
 const availableScenes=()=>{
+ if(on('modularScenes'))return FitSceneList.choices();
  const scenes={...sceneNames,
  ...{aurora:'Northern Lights',rain:'Rain on Glass',embers:'Glowing Embers'},
  ...{nebula:'Nebula Flight',meadow:'Windblown Meadow'},
@@ -248,6 +249,9 @@ function visualPrefs(){
  return select('scene','Background',availableScenes(),scene)+(on('sceneMotion')?select('motion','Motion',motionNames,motion):'')+select('meter','Calorie display',meterChoices(),meterKind());
 }
 const essential=()=>on('essentialMode');
+/* The new background engine may run only for the signed-in person on their own Sheet, and never while leaving. */
+const sceneOwner=()=>{const me=F.me()?.email;return me&&G.owner()?.email===me?me:''};
+const sceneAllowed=()=>ready&&!X.leavePending()&&on('modularScenes')&&!!sceneOwner();
 function applyStyle(root){
  root.toggleAttribute('data-safe-controls',ready);
  root.toggleAttribute('data-shared-layout',ready);
@@ -263,7 +267,10 @@ function applyStyle(root){
    root.style.setProperty('--pick',pick[1]);
    root.style.setProperty('--accent',pick[root.dataset.theme==='light'?2:1]);
  }else for(const key of ['--accent','--pick'])root.style.removeProperty(key);
- if(root===document.documentElement)FitScenes.show($('#scenery'),scene,root.dataset.motion);
+ if(root===document.documentElement){
+   if(sceneAllowed())FitModularScenes.show($('#scenery'),scene,motion,root.hasAttribute('data-amoled'),sceneOwner(),sceneAllowed);
+   else {FitModularScenes.dispose();if(!ready||!on('modularScenes'))FitScenes.show($('#scenery'),scene,root.dataset.motion)}
+ }else FitModularScenes.bind(root.ownerDocument);
 }
 function fitTabs(){
  const root=document.documentElement,v=window.visualViewport;
@@ -392,6 +399,7 @@ async function welcome(){
  }catch{}
 }
 function lockScreen(){
+ FitModularScenes.dispose();
  globalThis.FitPR?.stop();
  reveal();
  page.innerHTML=head('The Fit Company','Already open')+'<p>Close the other window with The Fit Company, then try again. Only one window can edit at a time.</p>'+act('reload','Try again');status.hidden=true;
@@ -456,8 +464,9 @@ async function showAnalysis(k){
    source:{...log,canFood:!!ct&&on('nutrition'),canBody:!!ct&&on('weight'),canFit:!!ft,
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
 }
-function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','macroRings','askCoach','coachQuestions','coachWording','trainingWelcomeV2','freshGreetings','greetingMix','coachNudge','smartDrift'].map(on)])}
+function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','modularScenes','macroRings','askCoach','coachQuestions','coachWording','trainingWelcomeV2','freshGreetings','greetingMix','coachNudge','smartDrift'].map(on)])}
 function accessChanged(){
+ if(!sceneAllowed())FitModularScenes.dispose();   // first: nothing below may keep it moving
  if(!on('macroRings')||!permits('tracker'))FitMacros.stop();
  if(!on('prMoment')||!on('prCheers')||G.owner()?.email!==F.me()?.email)globalThis.FitPR?.stop();
  if(!ready||X.leavePending())return;
@@ -1454,7 +1463,7 @@ function notifyWorkouts(){
 window.addEventListener('fit-workout-changed',()=>{freshMessage();if(route==='today')today();notifyWorkouts()});
 function leaveScreen(){
  FitMacros.stop();ringFood=null;
- ready=false;route='leave';panes.hidden=nav.hidden=true;page.hidden=false;status.hidden=true;
+ ready=false;FitModularScenes.dispose();route='leave';panes.hidden=nav.hidden=true;page.hidden=false;status.hidden=true;
  reveal();page.innerHTML=head('The Fit Company','Removal incomplete')+'<p>Local data is kept. Sign in with your original account and resume removal.</p>'+act('login','Sign in')+act('leave','Resume removal',true);
 }
 async function freezeLeave(){

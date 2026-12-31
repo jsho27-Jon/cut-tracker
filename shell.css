@@ -555,3 +555,8 @@ html[data-one] #page>h1.fresh-welcome,#page>h1.fresh-welcome,#hello.single b.fre
 .macro-dot.protein{--macro-dot:#C4CE69}.macro-dot.carbs{--macro-dot:#FFAC64}.macro-dot.fat{--macro-dot:#6FB9F2}
 [data-theme=light] .macro-dot.protein{--macro-dot:#7C8A1C}[data-theme=light] .macro-dot.carbs{--macro-dot:#C2660F}[data-theme=light] .macro-dot.fat{--macro-dot:#2C7BBE}
 @media(max-width:349px){.waterline.macro-waterline{flex-direction:column;text-align:center}.waterline.macro-waterline .cal-summary{max-width:none}}
+
+/* Modular engine: no dimmed picture in AMOLED/night. Preserve the old renderer switch-off behavior. */
+:root[data-amoled] #scenery[data-modular]{display:block!important;background:#000!important;opacity:1!important;mask-image:none!important}
+:root[data-amoled] #scenery[data-modular]:after{display:none}
+[data-scene=meadow][data-theme=dark] #scenery[data-modular]:after{background:linear-gradient(90deg,#051528de,transparent 84%),linear-gradient(#061227b8 0%,#06122799 28%,#06122799 74%,#06122733)}
