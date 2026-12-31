@@ -3,16 +3,16 @@
 const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),crypto=require('node:crypto').webcrypto;
 const read=f=>fs.readFileSync(f,'utf8');
 function phone(){
- let now=0,timers=[],kids=[];const on={},made=[],legacy=[],posts=[];
+ let now=0,timers=[],kids=[],accent='#ffa052';const on={},made=[],legacy=[],posts=[];
  const host={style:{removeProperty(k){delete this[k]}},attrs:new Set(),setAttribute(k){this.attrs.add(k)},removeAttribute(k){this.attrs.delete(k)},replaceChildren(){kids=[]},append(v){kids.push(v)}};
- const element=tag=>{const e={tag,style:{},paused:true,currentTime:0,frames:0,lost:0,src:'',held:null,play(){this.paused=false;return new Promise((ok,no)=>this.held={ok:()=>{this.onplaying?.();ok()},no})},pause(){this.paused=true},removeAttribute(k){if(k==='src')this.src=''},load(){},remove(){kids=kids.filter(v=>v!==this)},getVideoPlaybackQuality(){return {totalVideoFrames:this.frames,droppedVideoFrames:this.lost}}};made.push(e);return e};
+ const element=tag=>{const e={tag,style:{},append(){},paused:true,currentTime:0,frames:0,lost:0,src:'',held:null,play(){this.paused=false;return new Promise((ok,no)=>this.held={ok:()=>{this.onplaying?.();ok()},no})},pause(){this.paused=true},removeAttribute(k){if(k==='src')this.src=''},load(){},remove(){kids=kids.filter(v=>v!==this)},getVideoPlaybackQuality(){return {totalVideoFrames:this.frames,droppedVideoFrames:this.lost}}};made.push(e);return e};
  const window={},media={matches:false,addEventListener(){}};
- const ctx={window,matchMedia:()=>media,document:{hidden:false,addEventListener:(k,f)=>on[k]=f,createElement:element},navigator:{connection:{saveData:false},serviceWorker:{controller:{postMessage:m=>posts.push(m)}}},addEventListener:(k,f)=>on['win-'+k]=f,Date:{now:()=>now},
+ const ctx={window,getComputedStyle:()=>({getPropertyValue:()=>accent}),matchMedia:()=>media,document:{hidden:false,addEventListener:(k,f)=>on[k]=f,createElement:element},navigator:{connection:{saveData:false},serviceWorker:{controller:{postMessage:m=>posts.push(m)}}},addEventListener:(k,f)=>on['win-'+k]=f,Date:{now:()=>now},
   setTimeout(f,ms){const t={f,at:now+ms};timers.push(t);return t},clearTimeout(t){timers=timers.filter(x=>x!==t)},FitScenes:{show:(...x)=>legacy.push(x.slice(1)),pause:(h,v)=>legacy.push(['pause',v])}};
  vm.createContext(ctx);vm.runInContext(read('scene-list.js'),ctx);ctx.FitSceneList=window.FitSceneList;vm.runInContext(read('scene-engine.js'),ctx);
  const E=window.FitModularScenes,may={ok:true};
  const wait=ms=>{const end=now+ms;for(;;){const t=timers.filter(x=>x.at<=end).sort((x,y)=>x.at-y.at)[0];if(!t)break;now=t.at;timers=timers.filter(x=>x!==t);t.f()}now=end};
- return {E,host,on,media,ctx,legacy,posts,may,wait,kids:()=>kids,made,video:()=>kids.find(k=>k.tag==='video'),timers:()=>timers.length,
+ return {E,host,on,media,ctx,legacy,posts,may,wait,kids:()=>kids,made,accent:x=>accent=x,video:()=>kids.find(k=>k.tag==='video'),timers:()=>timers.length,
   show:(id='pacific',{motion='immersive',black=false,owner='a'}={})=>E.show(host,id,motion,black,owner,()=>may.ok)};
 }
 const gone=p=>{a.equal(p.kids().length,0);a.ok(!p.host.attrs.has('data-modular'));a.equal(p.host.style.background,undefined);a.equal(p.timers(),0,'no timer left')};
@@ -34,7 +34,18 @@ test('a new person never keeps the last one’s picture, even with the same choi
  const p=phone();p.show('pacific',{owner:'a'});const v=p.video();v.held.ok();p.show('pacific',{owner:'a'});a.equal(p.video(),v,'same person: untouched');
  p.show('pacific',{owner:'b'});a.notEqual(p.video(),v);a.equal(v.paused,true);a.equal(v.src,'');const picks=p.posts.map(x=>x.id);a.ok(picks.every((n,i)=>!i||n>picks[i-1]),'each pick is newer than the last');
 });
-test('live-drawn exceptions stop with it',()=>{const p=phone();p.show('embers');p.may.ok=false;p.on.visibilitychange();a.deepEqual(p.legacy.at(-1),['classic','off'])});
+test('the recorded two stop with it, and the picture never shows through the moving one',()=>{
+ for(const id of ['embers','ekgAccent'])for(const motion of ['immersive','subtle']){
+  const p=phone();p.show(id,{motion});const [img,v]=['img','video'].map(t=>p.made.find(x=>x.tag===t));const dim=id==='embers'&&motion==='subtle';a.ok(img.style.cssText.endsWith('fill;opacity:'+(dim?'.65':'1')));
+  v.held.ok();a.equal(img.style.visibility,'hidden');a.equal(v.style.opacity,dim?'.65':'1');v.onerror();a.equal(img.style.visibility,'','the picture is back when the loop fails');
+  p.show(id,{motion,owner:'b'});p.may.ok=false;p.on.visibilitychange();gone(p);a.ok(p.made.filter(x=>x.tag==='video').every(x=>x.paused&&x.src===''));
+ }
+});
+test('the EKG takes the accent of the moment, without starting again',()=>{
+ const p=phone();p.show('ekgAccent');const v=p.made.find(x=>x.tag==='video'),color=p.made.filter(x=>x.tag==='div')[1],n=p.made.length;a.equal(color.style.background,'rgb(255,150,47)');
+ p.accent('#ffffff');p.show('ekgAccent');a.equal(color.style.background,'rgb(255,255,255)');p.accent('not a color');p.show('ekgAccent');a.equal(color.style.background,'rgb(255,150,47)');
+ a.equal(p.made.length,n);a.equal(v.src!=='',true);
+});
 test('leaving the page empties the video, coming back plays again',()=>{const p=phone();p.show();const v=p.video();v.held.ok();p.on['win-pagehide']();a.equal(v.paused,true);a.equal(p.video(),undefined);p.on['win-pageshow']();a.ok(p.video()&&p.video()!==v)});
 test('a video that says it plays but does not move, or drops most frames, becomes the still picture',()=>{
  const run=step=>{const p=phone();p.show();const v=p.video();v.held.ok();for(let i=0;i<6;i++){step(v,i);p.on.pointerdown({isTrusted:true});p.wait(6000)}return p};

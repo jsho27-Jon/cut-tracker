@@ -1,8 +1,10 @@
 // Scene IDs are preferences, never reused. Legacy renderer remains available when the switch is off.
 window.FitSceneList=(()=>{
  const source='FitCo existing scene renderer / existing bundled media; static frames generated from that renderer.';
- const row=(label,still,loop,base,legacy=false)=>Object.freeze({label,kind:legacy?'legacy':loop?'loop':still?'photo':'plain',still,loop,base,speed:Object.freeze({subtle:.55,immersive:1}),source});
+ const row=(label,still,loop,base)=>Object.freeze({label,kind:loop?'loop':still?'photo':'plain',still,loop,base,speed:Object.freeze({subtle:.55,immersive:1}),source});
  const drawn=(label,still,loop,base,crest,depth)=>Object.freeze({...row(label,still,loop,base),crest,depth,shade:true,source:"Made for The Fit Company with its own drawing code, December 2026"});
+ /* Recorded frame by frame from scenes.js, so it looks the same without being drawn live. tint: recorded in gray, colored with the person's accent. */
+ const recorded=(label,still,loop,base,tint=false)=>Object.freeze({...row(label,still,loop,base),recorded:true,tint,source:"Recorded from The Fit Company's own drawing in scenes.js, December 2026"});
  const scenes=Object.freeze({
   pacific:drawn('Moonlit Pacific','still-pacific-3d.webp','bg-pacific-3d.mp4','#09283f','#25a9c4','#07345f'),
   orbit:drawn('Orbital Drift','still-orbit-3d.webp','bg-orbit-3d.mp4','#211b42','#9469e3','#2a135e'),
@@ -17,10 +19,10 @@ window.FitSceneList=(()=>{
   classic:row('Classic',null,null,'transparent'),
   aurora:drawn('Northern Lights','still-aurora-3d.webp','bg-aurora-3d.mp4','#101932','#2fceb2','#4e287e'),
   rain:drawn('Rain on Glass','still-rain-3d.webp','bg-rain-3d.mp4','#20354a','#74b9ef','#223857'),
-  embers:row('Glowing Embers',null,null,'#301018',true),
+  embers:recorded('Glowing Embers','still-embers.webp','bg-embers.mp4','#301018'),
   nebula:drawn('Nebula Flight','still-nebula-3d.webp','bg-nebula-3d.mp4','#321b35','#d163a3','#461357'),
   meadow:row('Windblown Meadow','still3.webp','bg3.mp4','transparent'),
-  ekgAccent:row('EKG · Accent pulse',null,null,'#07192b',true),
+  ekgAccent:recorded('EKG · Accent pulse','still-ekg.webp','bg-ekg.mp4','#07192b',true),
   sky:row('Daytime Sky','scene-r1-sky.webp',null,'linear-gradient(#2586d6,#7ec4e8 46%,#3776b2)')
  });
  return Object.freeze({scenes,choices:()=>Object.fromEntries(Object.entries(scenes).map(([id,e])=>[id,e.label]))});

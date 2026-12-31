@@ -35,7 +35,7 @@ test('late or cancelled media for prior generation cannot evict checked selected
 test('retired IDs not shown; assets exist and no video or first install media',()=>{
  const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
  a.equal(s.midnight,undefined);a.equal(s.glacier,undefined);a.equal(s.gymActive,undefined);a.equal(s.gym,undefined);a.equal(s.orbit.loop,'bg-orbit-3d.mp4');a.equal(s.gearOrbit.loop,'bg-gearOrbit-3d.mp4');
- a.equal(s.embers.kind,'legacy');a.equal(s.ekgAccent.kind,'legacy');for(const {loop,still} of Object.values(s))for(const f of [loop,still].filter(Boolean))a.ok(fs.existsSync(f));
+ a.deepEqual([s.embers.loop,s.ekgAccent.loop],['bg-embers.mp4','bg-ekg.mp4']);for(const {loop,still} of Object.values(s))for(const f of [loop,still].filter(Boolean))a.ok(fs.existsSync(f));
  const manifests=read('sw.js');const pre=JSON.parse(/const files=(\{[\s\S]*?\});/.exec(manifests)[1]);a.ok(!Object.keys(pre).some(f=>f.endsWith('.mp4')||f.startsWith('scene-r1-')));
  a.match(read('features.js'),/modularScenes Modular animated backgrounds[\s\S]*?\{def:false,adminDefault:false\}/);
 });
@@ -61,8 +61,9 @@ test('night removes media completely; reduced motion and save data stop video; f
  p.show('pacific','immersive',true);a.equal(p.children().length,0);a.equal(p.host.style.background,'#000');
  p.show('pacific','immersive',false);a.deepEqual(p.children().map(x=>x.tag),['img','video']);
 });
-test('Embers explicit legacy exception; ordinary static renderer never invokes live drawing',()=>{
- const p=phone();p.show('embers');a.ok(p.legacy.some(x=>x[0]==='embers'));p.advance(60020);a.ok(p.legacy.some(x=>x[0]==='pause'&&x[1]===true));
+test('nothing is drawn live any more: Embers is one picture and one loop that rests, like the others',()=>{
+ const p=phone();p.show('embers');a.deepEqual(p.children().map(x=>x.tag),['img','video']);const v=p.children()[1];a.equal(v.paused,false);p.advance(60020);a.equal(v.paused,true);
+ a.ok(!p.legacy.some(x=>x[0]!=='classic'));
  p.show('sky');a.deepEqual(p.children().map(x=>x.tag),['img']);a.ok(!p.legacy.some(x=>x[0]==='sky'));
 });
 
@@ -70,7 +71,7 @@ test('approved new scene pairs are checked, sized, distinct and never preinstall
  const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
  const maps=k=>JSON.parse(new RegExp('const '+k+'=(\\{[\\s\\S]*?\\});').exec(read('sw.js'))[1]);
  const media=maps('sceneMedia'),groups=maps('sceneGroups'),pre=maps('files');
- for(const [id,row] of Object.entries(s))if(row.source.startsWith('Made for')){
+ for(const [id,row] of Object.entries(s))if(/^(Made for|Recorded from)/.test(row.source)){
   a.equal(groups[row.loop],row.still);a.equal(groups[row.still],row.still);
   a.ok(fs.statSync(row.loop).size<=750*1024);a.ok(fs.statSync(row.still).size<=45*1024);
   for(const asset of [row.loop,row.still]){a.equal(pre[asset],undefined);a.equal(media[asset],require('crypto').createHash('sha256').update(fs.readFileSync(asset)).digest('hex'))}
