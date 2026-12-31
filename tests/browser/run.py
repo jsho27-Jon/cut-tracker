@@ -1586,6 +1586,65 @@ def _(b):
     f,p,g,eye=scene_day(b);enter(p,2);draft=p.js("JSON.stringify(dd())");ids=g.evaluate("Object.keys(FitSceneList.scenes)")
     for i in range(60):scene(p,ids[i%len(ids)],t=('dark','light')[i%2])
     scene(p,'pacific');playing(g);eq(g.evaluate("[document.querySelectorAll('#scenery video').length,document.querySelectorAll('#scenery img').length,document.querySelectorAll('#scenery canvas').length,document.querySelectorAll('video').length]"),[1,1,0,1]);eq(p.js("JSON.stringify(dd())"),draft);eq(p.err,[],'page errors')
+READ="""(()=>{const out=[];for(const [e,need] of [[document.querySelector('#page .eyebrow'),4.5],[document.querySelector('#page h1'),0],[document.querySelector('#screen')?.textContent.trim()?document.querySelector('#screen'):[...document.querySelectorAll('header *')].find(e=>e.children.length===0&&e.textContent.trim()==='The Fit Company'),0]]){if(!e||!e.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(e);const b=r.getBoundingClientRect();const S=getComputedStyle(e),z=parseFloat(S.fontSize);out.push({t:e.textContent.trim().slice(0,20),need:need||(z>=24||z>=18.66&&+S.fontWeight>=700?3:4.5),x:b.left,y:b.top,w:b.width,h:b.height,c:getComputedStyle(e).color.match(/[\\d.]+/g).map(Number).slice(0,3)})}return out})()"""
+# The test server cannot jump inside a video, so the same bytes are loaded whole first. Every jump is checked.
+WHOLE="async()=>{const v=document.querySelector('#scenery video'),b=await (await fetch(v.currentSrc)).blob(),n=v.cloneNode();document.querySelector('#probe')?.remove();n.id='probe';n.removeAttribute('src');n.loop=false;n.preload='auto';n.style.opacity='1';n.src=URL.createObjectURL(b);v.after(n);await new Promise((r,x)=>{n.onloadeddata=r;n.onerror=()=>x(Error('cannot decode'))});return n.duration}"
+JUMP="async t=>{const v=document.querySelector('#probe');await new Promise(r=>{v.onseeked=()=>requestAnimationFrame(()=>requestAnimationFrame(r));v.currentTime=t});return v.currentTime}"
+def readable(g,eye,s,t,moments=6,again=2):
+    """Words that sit straight on the picture, at several moments of the loop. The faintest 5% of the picture behind them counts."""
+    LONG='How was the whole day today, Beta?';g.wait_for_timeout(700);g.evaluate("t=>{document.querySelector('#page>h1').textContent=t}",LONG);g.wait_for_timeout(150)   # greetings can be 40 characters
+    W=g.evaluate(READ);assert W
+    if t=='dark':   # nothing may lie over the words: their brightest dots are the color they should have
+        for x in eye.q.evaluate("""async([t,W,vw])=>{const i=new Image();i.src='data:image/png;base64,'+t;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const k=i.width/vw;return W.map(w=>{const d=x.getImageData(w.x*k|0,w.y*k|0,Math.max(1,w.w*k|0),Math.max(1,w.h*k|0)).data;let m=0;for(let p=0;p<d.length;p+=4)m=Math.max(m,d[p]+d[p+1]+d[p+2]);return [w.t,Math.round(100*m/(w.c[0]+w.c[1]+w.c[2]))]})}""",[eye.shot(),W,g.viewport_size['width']]):assert x[1]>=88,(s,'something dims',x)
+    g.evaluate("document.head.insertAdjacentHTML('beforeend','<style id=nowords>*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;transition:none!important}</style>')");g.wait_for_timeout(150);D=g.evaluate(WHOLE);low=99;seen=[];bad=None
+    for k in range(moments):
+        at=D*(k+.5)/moments;got=g.evaluate(JUMP,at);assert abs(got-at)<.1,('jump',got,at);seen.append(eye.shot())
+        for x in eye.q.evaluate("""async([t,W,vw])=>{const i=new Image();i.src='data:image/png;base64,'+t;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const k=i.width/vw,f=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4,L=(r,g,b)=>.2126*f(r)+.7152*f(g)+.0722*f(b);
+            return W.map(w=>{const d=x.getImageData(w.x*k|0,w.y*k|0,Math.max(1,w.w*k|0),Math.max(1,w.h*k|0)).data,a=[],m=L(...w.c);for(let p=0;p<d.length;p+=4){const l=L(d[p],d[p+1],d[p+2]);a.push((Math.max(l,m)+.05)/(Math.min(l,m)+.05))}a.sort((p,q)=>p-q);return [w.t,w.need,Math.round(a[a.length*.05|0]*100)/100]})}""",[seen[-1],W,g.viewport_size['width']]):
+            bad=bad or (x if x[2]<x[1] else None);low=min(low,x[2])
+    g.evaluate("document.querySelector('#nowords').remove();document.querySelector('#probe').remove()")
+    if g.evaluate("document.querySelector('#page>h1').textContent")!=LONG and again:return readable(g,eye,s,t,moments,again-1)   # the app wrote its own greeting meanwhile: look again
+    assert not bad,(s,t,g.viewport_size['width'],bad)
+    if s!='redwoods':assert max(eye.diff(seen[0],x) for x in seen[1:])>.05,(s,'really different moments')
+    return low
+def restart_step(eye,g,file):
+    """Decoded frames of the shipped file: how much of the picture the restart changes, next to the biggest normal step."""
+    return eye.q.evaluate("""async src=>{const v=document.createElement('video');v.muted=true;v.src=src;await new Promise((r,n)=>{v.onloadeddata=r;v.onerror=()=>n(Error('cannot decode'))});const c=document.createElement('canvas');c.width=200;c.height=436;const x=c.getContext('2d',{willReadFrequently:true}),D=v.duration,F=1/24;
+        const at=async t=>{v.currentTime=t;await new Promise(r=>v.onseeked=()=>setTimeout(r,45));x.drawImage(v,0,0,200,436);return x.getImageData(0,0,200,436).data};const ch=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]))>14)n++;return 100*n/(a.length/4)};
+        let normal=0;for(let k=0;k<32;k++){const t=D*(k+.3)/32;normal=Math.max(normal,ch(await at(t+F/2),await at(t+F*1.5)))}return [normal,ch(await at(D-F/2),await at(F/2)),D]}""","data:video/mp4;base64,"+__import__('base64').b64encode(open(A.app+'/'+file,'rb').read()).decode())
+def whole_scene(p,g,eye,s,least):
+    """Everything one new background has to prove, on the screen itself."""
+    row=g.evaluate("s=>FitSceneList.scenes[s]",s)
+    for t in('dark','light'):
+        scene(p,'classic',t=t);scene(p,s,t=t);playing(g);eq(g.evaluate("document.querySelector('#scenery video').currentSrc.split('/').pop().split('?')[0]"),row['loop']);only_background(g);best=max(eye.moved() for _ in range(3));only_background(g,False);assert best>=least,(s,t,'moves',best)
+        low=readable(g,eye,s,t)
+        if t=='dark':g.set_viewport_size({'width':320,'height':640});p.wait(200);low=min(low,readable(g,eye,s,t));g.set_viewport_size({'width':390,'height':844})
+        print('         ',s,t,'moves',best,'% words',low,flush=True)
+    n,r,d=restart_step(eye,g,row['loop']);assert r<=n+6,(s,'restart',r,'normal',n);assert d<=(16.1 if s=='gearOrbit' else 10),d
+    scene(p,'classic');only_background(g);scene(p,s,'subtle');playing(g);eq(g.evaluate("document.querySelector('#scenery video').playbackRate"),.55);g.emulate_media(reduced_motion='reduce');p.wait(300);eq(eye.moved(),0,s+' less motion');eq(g.locator('#scenery img').count(),1);g.emulate_media(reduced_motion='no-preference')
+    p.c.route('**/'+row['loop']+'*',lambda r:r.abort());scene(p,'classic');scene(p,s);p.wait(1200);eq(g.locator('#scenery video').count(),0);assert g.evaluate("document.querySelector('#scenery img').naturalWidth")>0,'falls back to its own still';eq(eye.moved(),0);p.c.unroute('**/'+row['loop']+'*')
+    scene(p,s,t='amoled');p.wait(400);eq(eye.black(),0,s+' pure black');only_background(g,False);print('          ',s,'restart',round(r,2),'normal',round(n,2),flush=True)
+@test('SCN-R2-RAIN Rain on Glass: moves, readable, joins up, rests, falls back and goes black','fail','pass')
+def _(b):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,'rain',.8);eq(p.err,[],'page errors')
+@test('SCN-R2-REST the other eight redrawn backgrounds: the same proof','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b)
+    for s,least in(('pacific',3),('aurora',1),('orbit',1.2),('nebula',.6),('volcano',2),('chalk',.6),('redwoods',.05),('gearOrbit',1.5)):whole_scene(p,g,eye,s,least)
+    eq(p.err,[],'page errors')
+@test('SCN-R2-RETIRED Midnight Ocean and Glacier: gone from the menu, saved choice untouched, the old ones back when the switch is off','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b)
+    for s in('midnight','glacier'):
+        scene(p,s);playing(g);eq(g.evaluate("document.querySelector('#scenery video').currentSrc.includes(FitSceneList.scenes.pacific.loop)"),True);eq(g.evaluate("v=>localStorage[v+'scene']",VIEW),s)
+        wan_flag(f,g,False,'modularScenes');p.wait(500);eq(g.evaluate("document.documentElement.dataset.scene"),s,'the live app still has it');assert g.locator('#scenery canvas').count()>0;eq(g.evaluate("v=>localStorage[v+'scene']",VIEW),s);wan_flag(f,g,True,'modularScenes');p.wait(400)
+    eq(g.evaluate("['midnight','glacier','gym','gymActive'].filter(k=>k in FitSceneList.choices())"),[]);eq(p.err,[],'page errors')
+@test('SCN-R2-GREETING the shade behind the greeting never changes its size or place, for every greeting','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b,flags={**SCENES,'freshGreetings':True});scene(p,'orbit');p.wait(900);assert g.locator('#page>h1.fresh-welcome').count()==1
+    size="""()=>{const el=document.querySelector('#page>h1'),was=el.innerHTML,out=[];for(const m of FitGreetingData.messages){FitGreetings.paint(el,FitGreetings.message(m,'ABCDEFGHIJK'));FitGreetings.fit(el);const r=el.getBoundingClientRect();out.push([getComputedStyle(el).fontSize,Math.round(r.top),Math.round(r.height)].join())}el.innerHTML=was;return out}"""
+    for w in(320,390):
+        g.set_viewport_size({'width':w,'height':760});p.wait(250);g.evaluate("document.querySelector('#scenery').setAttribute('data-modular','')");on=g.evaluate(size);g.evaluate("document.querySelector('#scenery').removeAttribute('data-modular')");off=g.evaluate(size);g.evaluate("document.querySelector('#scenery').setAttribute('data-modular','')");assert len(on)>100;eq(on,off,w)
+    eq(p.err,[],'page errors')
 @test('SC-R1 modular background switch preserves exact Embers still, pure AMOLED and workout draft','fail','pass')
 def _(b):
     f,p,g=daily(b,flags={**STILL,'sceneMotion':True,'modularScenes':False},w=390,h=844,at='14:00')
@@ -1606,6 +1665,27 @@ def _(b):
     flag(False);g.wait_for_selector('#scenery:not([data-modular]) canvas');eq(pixels(),original)
     eq(g.evaluate("v=>[localStorage[v+'scene'],localStorage[v+'motion']]",VIEW),['embers','off'])
     eq(p.js("JSON.stringify(dd())"),draft);eq(p.err,[],'page errors')
+
+@test('SC-R2 retired and redrawn choices retain saved preferences, gear and orbit distinct','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'sceneMotion':True,'modularScenes':True},w=390,h=844,at='14:00')
+    def pick(id):
+        g.evaluate("([v,id])=>{localStorage[v+'scene']=id;localStorage[v+'motion']='off';localStorage['fitco-theme']='dark';dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))}",[VIEW,id])
+        p.wait(350)
+    scene=lambda:g.evaluate("document.documentElement.dataset.scene")
+    saved=lambda:g.evaluate("v=>localStorage[v+'scene']",VIEW)
+    still=lambda:g.evaluate("document.querySelector('#scenery .scene-still')?.getAttribute('src')")
+    for retired in ['midnight','glacier']:
+        pick(retired);eq(scene(),'pacific');eq(saved(),retired);assert still().startswith('still-pacific-3d.webp?')
+    for id in ['pacific','aurora','rain','orbit','nebula','volcano','chalk','redwoods','gearOrbit']:
+        pick(id);eq(scene(),id);eq(saved(),id);assert still().startswith('still-'+id+'-3d.webp?')
+    pick('volcano')
+    f.flags['modularScenes']=False
+    g.evaluate("()=>{const f=JSON.parse(localStorage['fitco-flags']);f.modularScenes=false;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}");p.wait(500)
+    eq(scene(),'pacific');eq(saved(),'volcano')
+    f.flags['modularScenes']=True
+    g.evaluate("()=>{const f=JSON.parse(localStorage['fitco-flags']);f.modularScenes=true;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}");p.wait(500)
+    eq(scene(),'volcano');eq(saved(),'volcano');eq(p.err,[])
 
 def nudge(p,x,name,text='',days=None,time=None,date=None):
     x.locator('[data-act=nudgeNew]').click();p.wait(250);x.fill('#nd-name',name);x.fill('#nd-text',text)
@@ -1635,8 +1715,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.26.261230",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Food totals use consistent rounding, with clearer over-target warnings and recovery moved to settings.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.27.261231",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Nine new animated 3D backgrounds are ready in the modular scene system.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
