@@ -60,7 +60,7 @@ const files={
   "past-workouts.js": "beb2bfe9f62b1165c9217ecb58f09081f2a7383978bc4727551029251a459290",
   "settings.js": "c9c6ffec0af7b0f61d903fad4a597c63d7b4e35d2ff8deddb37299477f293245",
   "setup.js": "467b09f686f3c2ad22ee1499157881249ff4cffda7af168d97ea6855ed6f53d8",
-  "shell.css": "cbaf89df2eb5f6ec11bd1c3f01d35efda0c41cc3c0faa8ce6e6c4eb0c5e1f4aa",
+  "shell.css": "fe84c87e24469249e8c1e779850c433d72b25fbb7436a57b5dc7698916d6a1fb",
   "shell.js": "e9bca8b970612594abfd5766b48d00ec38a1b62d3634130bd4739313466754b5",
   "signals.js": "19a96b7db95e5583b1a574479ad2008de90f982ca57be15fe6272759b29957ec",
   "still0.webp": "ef57bb3cd113c9d4828f1b6a795bdcead79ba889750f51dfefd268413b0f9fa3",
@@ -123,7 +123,7 @@ const sceneMedia={
   "still-nebula-3d.webp": "31d7c8645d176d642280b08a2e3da9da3dad2268c99306d5bb6260bb2e7429f4",
   "bg-nebula-3d.mp4": "64e985909e2d577466c202d59f33d75ed0b1f6182a89293e24c9afd1a96eebf2"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-be449c9a1921';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-c41af611d1b6';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
