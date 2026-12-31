@@ -27,13 +27,13 @@ const files={
   "engine-glass.css": "561e2d1f5304ec9ce5d5d4dbb3ecef8af08e4a998cd8396dd5a3ccce63326cca",
   "extras.js": "23a4ded61c26a99c8a156cefa22b4f29923a734dc467c903b6d7fe6cf99cf3b6",
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
-  "features.js": "8cbb78a8403ebe672a17677565161846ea0b1b4355343a660f44497ef8fc3d43",
+  "features.js": "b75abb108220b6046ee853cab23eb5180b6b48f620e77d210730743c0a36c07c",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "7f3ab8b1bb59a5695b380a3cd75cea616273786c10f09072702769b6a80b44db",
-  "flags.js": "58585aaa48b73755b6b2c946029409b36c76790dc2b002b48418cdfdab587eb3",
+  "fitness.html": "131457e3d0e0cd926754b9da723a4494be7954b4e95b4b87ca48dadf325ea548",
+  "flags.js": "ed59e42bf4b4edff1f906e875c5a5c7ee85f038aeacd2c58e1b95aa16c628082",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
-  "food.css": "dbcdf60785fbef0306186600757b58a73e4f00892b676f95294b99af19465c32",
-  "food.js": "33f068b16c457997d99ecac1d01e361fe01fdf8d3c77944d358b07a8dbf90077",
+  "food.css": "a6c361e50bce1fe61cd47c58828208986b7647cb15fbae29d71c6930b729acff",
+  "food.js": "bf76b06cd3966d023779fa012c152e9ef98ccdbc6c1b5ad4954562c57c0b64d6",
   "go-weigh.png": "e6136145015af68af66206032bd2f5244bcf7cefac89f9af371343edb8da917e",
   "go-food.png": "5d78aa22468c6937dc84fe281db1d2ac90093d24ffa749aa0c1444024b64545a",
   "go-workout.png": "ef0334225b192a5e2525dadd72aefe771990635bebd920e63a1ff91957ac1884",
@@ -51,7 +51,7 @@ const files={
   "progression-models.js": "ed67bfb820369c0bafbf9ada9606711fe9cf995211695e1e5289142396eb8035",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "a03e85b962979a6fcfcf7b3579e94f0be9adff22e0e1e9db85f173fb9151a08e",
+  "qa-tests.js": "b908f5c95bdba9f6ad894b069ec993f46e95545f35ae8fc8b2b5af21f4544b33",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
@@ -71,8 +71,8 @@ const files={
   "tracker-checkins.js": "99ac61c666ad50a7daba6f8976b226111cbdadfad876879859871f1596a1813b",
   "tracker-setup.js": "c4165a764f3084e8759b832151303c754ae307b0d1a9dd9568cb1dd8c7a21d0d",
   "tracker-store.js": "112a1b3fb19aa3e64025855d6389b5370b4e667e7bb3a226a9465260516f27e7",
-  "tracker.html": "ec3814888ac091b57dced2046c2ba3d914381f0d63c377dcf0e9957bf778673b",
-  "version.js": "ef5289a31eb155a234e31ff3ddf8712d81a3f3ada7227ee9d5a0123bd6b57844",
+  "tracker.html": "7d72839545e7cad08e706d1257a5104d9776e76c10d38dfc3f25fdc98ffa6dc4",
+  "version.js": "c2a5143fa4f0ae2e765e594892ffd7224c3999c7a22748b6f43addc30bcd3ecd",
   "welcome.css": "2877a364b76b9de73f54526faa90094c79fba90c7c2689f4438fe3008dfcd4c3",
   "welcome-gl.js": "e245f5a03b86f95418a5911f6080bd264bbb733bef8c04350340e09a12280f49",
   "welcome.js": "4647b81bba7b1ce9b3ac6414bef043d899f9f2ed7c4cfd2ad2823719a5a00490",
@@ -105,7 +105,7 @@ const sceneMedia={
   "scene-r1-rain.webp": "58c49ffe470c0afd44162ce2146d063eb05185a8ca0c1506d591a473e52459e5",
   "scene-r1-sky.webp": "de19d2439b08357e93cd69b3397269619c1fb5e6186bafbde3a790eccd2b5950"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-f29ddbe946ac';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-5922bfa5616a';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;

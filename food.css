@@ -46,3 +46,8 @@ html[data-accent] .btn:not(.soft,.danger,.ghost,[disabled]){background:var(--pic
 /* A compact but fully readable pill size on phone-width screens. Keep wrapping
    available at narrower widths or enlarged system text, never clip a label. */
 @media(max-width:440px){.day-pills .badge{font-size:var(--t12,12px);padding-inline:4px}}
+
+:root{--food-excess:#ff9999}
+:root[data-theme=light]{--food-excess:#a31925}
+#view .food-over,#view .food-over :is(.muted,.n,.lbl,.lbl span,b){color:var(--food-excess)!important}
+#view .food-over.bar>i:first-child,#view .food-over .bar>i:first-child{background:var(--food-excess)!important}

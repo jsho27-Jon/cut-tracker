@@ -78,3 +78,29 @@ test('planned/eaten summary counts each row once, missing targets and protein mi
   assert.match(h,/<th[^>]*>Carbs · g<\/th><td>55<\/td><td>20<\/td><td>—<\/td>/);
   assert.match(h,/<th[^>]*>Fat · g<\/th><td>15<\/td><td>7<\/td><td>5<\/td>/);
 });
+
+test('Food displayed operands, range ceilings, floors, neutral targets and exact boundaries',()=>{
+  const {balance}=setup().api;
+  for(const k of ['kcal','carbs','fat']){
+    assert.equal(balance({[k]:100},k,98.5).left,'1');
+    assert.equal(balance({[k]:100},k,100.49).over,false);
+    assert.equal(balance({[k]:100},k,100.5).left,'1 over');
+    assert.equal(balance({},k,500).note,'');
+  }
+  assert.equal(balance({kcal:100,kcalHigh:120},'kcal',110).left,'10');
+  assert.equal(balance({proteinMin:120},'protein',300).over,false);
+  assert.equal(balance({proteinMin:120,proteinMax:120},'protein',300).over,false);
+  assert.equal(balance({proteinMin:120,proteinMax:150},'protein',150).over,false);
+  assert.equal(balance({proteinMin:120,proteinMax:150},'protein',151).over,true);
+});
+
+test('Food summary reuses the exact headline eaten totals at a decimal tie',()=> {
+  const w=setup();w.flags.foodCleanup=true;w.ctx.fmt=v=>String(Math.round(v));
+  const rows=[{...w.rows.direct,kcal:1256.3},{...w.rows.direct,id:'small1',kcal:.1},{...w.rows.direct,id:'small2',kcal:.1}];
+  // Meal-group order sums to 1256.49999999999977, raw day order to 1256.5.
+  const dayTotals=w.ctx.totals([rows[1],rows[2],rows[0]]);
+  assert.equal(Math.round(w.ctx.totals(rows).kcal),1256);
+  assert.equal(Math.round(dayTotals.kcal),1257);
+  const h=w.api.planSummary(rows,{kcal:1735,proteinMin:170,carbs:140,fat:55},dayTotals,dayTotals);
+  assert.match(h,/<th[^>]*>Calories<\/th><td>1257<\/td><td>1257<\/td><td>478<\/td>/);
+});

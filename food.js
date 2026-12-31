@@ -424,11 +424,43 @@ window.FoodKit = (() => {
     openCustom(null,{photoKey:j.id,original:j.image,basis:'serving',name:j.name||name||'',brand:j.brand||brand||'',day:j.day});
   }
 
-  function planSummary(all, targets) {
-    const planned = totals(all), ate = totals(all.filter(confirmed));
+  // Round each displayed operand once. Keep raw totals for all calculations outside the UI.
+  function balance(t, k, value) {
+    const protein = k === 'protein';
+    const low = protein ? t.proteinMin : t[k];
+    const high = protein ? t.proteinMax : k === 'kcal' ? t.kcalHigh : null;
+    if (low == null) return {over:false, left:'—', note:''};
+    const range = high != null && high > low;
+    const used = Math.round(value);
+    const delta = Math.round(range ? high : low) - used;
+    const over = (!protein || range) && delta < 0;
+    const left = over ? fmt(-delta)+' over' : fmt(protein ? Math.max(0,Math.round(low)-used) : delta);
+    const note = over ? left : protein ? used >= Math.round(low) ? 'minimum met ✓' : left+' g to go' :
+      left + (range ? ' to upper limit' : ' left');
+    return {over,left,note};
+  }
+  function recovery() {
+    if (!on('foodCleanup') || !on('nutrition')) return '';
+    let undo = '';
+    const key = historyKey();
+    try {
+      if (key && JSON.parse(localStorage.getItem(key))?.mode === 'done')
+        undo = button('past','Undo past confirmations');
+    } catch { /* Main screen retains the storage warning. */ }
+    return '<section class="card glass"><h2>Food recovery</h2><div class="row wrap">'+undo+button('inbox',inboxLabel())+'</div></section>';
+  }
+  function planSummary(all, targets, dayTotals, dayPlannedTotals) {
+    const clean = on('foodCleanup');
+    const planned = clean && dayPlannedTotals ? dayPlannedTotals : totals(all), ate = clean && dayTotals ? dayTotals : totals(all.filter(confirmed));
     const rows = [['kcal','Calories'],['protein','Protein · g'],['carbs','Carbs · g'],['fat','Fat · g']];
-    return '<section class="card glass"><table style="width:100%;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;border-spacing:0 7px"><thead><tr><th></th><th>Planned</th><th>Eaten</th><th>Left</th></tr></thead><tbody>' +
+    return '<section class="card glass"><table style="width:100%;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;border-spacing:0 7px"><thead><tr><th></th><th>Planned</th><th>Eaten</th><th>Left'+(clean?' to plan':'')+'</th></tr></thead><tbody>' +
       rows.map(([k,label]) => {
+        if (clean) {
+          const plan = balance(targets,k,planned[k]), actual = balance(targets,k,ate[k]);
+          const cell = (v,red) => '<td'+(red?' class="food-over"':'')+'>'+v+'</td>';
+          return '<tr><th style="text-align:left">'+label+'</th>'+cell(fmt(planned[k]),plan.over)+
+            cell(fmt(ate[k])+(actual.over?'<br><small>'+actual.left+'</small>':''),actual.over)+cell(plan.left,plan.over)+'</tr>';
+        }
         const target = k==='protein' ? targets.proteinMin : targets[k];
         const delta = target == null ? null : Math.round(target-planned[k]);
         const left = delta == null ? '—' : k==='protein' ? fmt(Math.max(0,delta)) :
@@ -539,18 +571,25 @@ window.FoodKit = (() => {
     const kcal = remaining.kcal == null ? fmt(d.totals.kcal)+' kcal' : fmt(Math.abs(remaining.kcal))+' kcal '+(remaining.kcal<0?'over':'left');
     const p = remaining.proteinToFloor == null ? fmt(d.totals.protein)+' g protein' : fmt(Math.max(0,remaining.proteinToFloor))+' g protein left';
     let html = on('compactMacros') ? '<div class="fk-compact glass"><b>' + kcal + '</b><b>' + p + '</b></div>' : '';
+    if (html && on('foodCleanup')) {
+      const c = balance(d.targets,'kcal',d.totals.kcal), protein = balance(d.targets,'protein',d.totals.protein);
+      const summary = (b,v,unit) => '<b class="'+(b.over?'food-over':'')+'">'+fmt(v)+' '+unit+(b.note?' · '+b.note:'')+'</b>';
+      html = '<div class="fk-compact glass">'+summary(c,d.totals.kcal,'kcal')+summary(protein,d.totals.protein,'g protein')+'</div>';
+    }
     if (on('plannedMeals')) {
-      html = planSummary(all,d.targets);
+      html = planSummary(all,d.targets,d.totals,d.plannedTotals);
       if (historyKey()) {
-        let label = 'Confirm past booked meals';
+        let completed = false, label = 'Confirm past booked meals';
         try {
           const saved = JSON.parse(localStorage.getItem(historyKey()));
+          completed = saved?.mode === 'done';
           if (saved) label = saved.mode==='done' ? 'Undo past confirmations' : saved.mode==='undo' ? 'Resume undo' : 'Resume or undo past meals';
         } catch { label = 'Check past meal storage'; }
-        html += button('past',label);
+        if (!on('foodCleanup') || !completed) html += button('past',label);
       }
     }
-    const buttons = [on('foodIdeas') ? button('ideas','What can I eat?') : '',button('inbox',inboxLabel())].join('');
+    if (on('foodCleanup') && on('essentialMode')) html += button('recovery','Food settings');
+    const buttons = [on('foodIdeas') ? button('ideas','What can I eat?') : '',on('foodCleanup') ? '' : button('inbox',inboxLabel())].join('');
     if (buttons) html += '<div class="fk-pair mt">' + buttons + '</div>';
     if (on('plannedMeals') && booked.length) {
       const current = UI.day <= todayStr();
@@ -566,13 +605,14 @@ window.FoodKit = (() => {
     if (job) { jobAction(job.dataset.job, cmd).catch(e=>showBanner(e.message,null)); return; }
     if (cmd === 'copy') { UI.openMenu = null;copyTo(el.dataset.meal); }
     if (cmd === 'ideas' && on('foodIdeas')) openIdeas();
+    if (cmd === 'recovery' && on('essentialMode')) openSheet('Food settings',recovery());
     if (cmd === 'inbox') inbox();
     if (cmd === 'past' && historyKey()) previewHistory();
     if (cmd === 'plan' && on('plannedMeals')) managePlan();
     if (cmd === 'confirm' && on('plannedMeals')) plan(UI.day, entriesFor(UI.day).map(e=>e.id));
     if (cmd === 'adjust' || cmd === 'repeat') repeat(el,cmd === 'adjust');
   });
-  return { resume,wake,tools, eaten, confirmed, planTag, withUndo, quick, evidence, copyPlan, ideas,
+  return { resume,balance,recovery,wake,tools, eaten, confirmed, planTag, withUndo, quick, evidence, copyPlan, ideas,
     validMeal, scalePortion, labelPreview, labelWarnings, inbox, track, manualLabel, label, meal, finishLabel, forget, openLabelResult,
     reviewImage:id=>jobs()[id]?.image,working:id=>active.has(id), background, canRead };
 })();

@@ -41,7 +41,7 @@
   // Emergency pause only affects optional UI enhancements. Never bypass identity, durability or module policy.
   const canPause = new Set(`finishing workoutBar welcomeMotion askCoach coachQuestions coachWording trainingWelcomeV2 freshGreetings greetingMix coachNudge smartDrift inlineExerciseFeedback groupCheckin autonomousTraining adaptiveTraining prCheers prMoment macroRings dailyBurn pastBookings focusMode quietWorkout daySwap recordTypes
     plateauGuide setChecks setCounter workoutClock workoutClockAuto progressionModels guidedProgressionV2 approveProgram stillBackground signalDepth
-    signalRecovery signalPreview essentialMode compactMacros resumeScans signalAdvice signals gestures glassUI sceneMotion modularScenes
+    signalRecovery signalPreview essentialMode compactMacros foodCleanup resumeScans signalAdvice signals gestures glassUI sceneMotion modularScenes
     personalReports csvReports pdfReports milestones mealMacros backgroundReads aiRouting foodIdeas guidedPhotos smartReminders`.split(/\s+/));
   const overrides = () => {
     const owner = get(K_OWNER);
