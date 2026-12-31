@@ -2616,9 +2616,11 @@ def timing_extra(p,root):
     x=fit(p.pg);p.js("showTab('history')")
     first=x.locator('#hist details.hist').first
     if first.get_attribute('open') is None:first.locator('summary').click()
-    b=x.locator('[data-clock-session="'+root+'"]:not([data-clock-cancel])');b.click()
+    b=first.locator('[data-clock-session="'+root+'"]:not([data-clock-cancel])');b.click()
     x.wait_for_function("root=>__t('clockRead(clockBook(),clockScope()).run?.target')==='session:'+root",arg=root,timeout=10000)
-    p.wait(400);b=x.locator('[data-clock-session="'+root+'"]:not([data-clock-cancel])')
+    p.wait(400);b=first.locator('[data-clock-session="'+root+'"]:not([data-clock-cancel])')
+    # Resuming rebuilds History and closes its details. Reopen the same workout.
+    if first.get_attribute('open') is None:first.locator('summary').click()
     eq(b.inner_text(),'Save extra time');b.click()
 
 @test('CLOCK-T2 real Finish waits for exact readback; Save extra time drains without legacy re-upload','fail','pass')
