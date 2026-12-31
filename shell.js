@@ -265,6 +265,7 @@ function applyStyle(root){
  const {scene,motion}=look();
  root.dataset.scene=scene;root.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'off':motion;
  root.toggleAttribute('data-glass',ready&&on('glassUI'));
+ root.toggleAttribute('data-lg',ready&&on('liquidGlass'));
  const pick=palette()[ls.getItem('fitco-accent')];
  root.toggleAttribute('data-accent',!!pick);
  if(pick){
@@ -475,6 +476,7 @@ function accessChanged(){
  if(!on('prMoment')||!on('prCheers')||G.owner()?.email!==F.me()?.email)globalThis.FitPR?.stop();
  if(!ready||X.leavePending())return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
+ if(document.documentElement.hasAttribute('data-lg')!==on('liquidGlass'))theme();   // only a look: change it in place, keep the screen and what is typed
  if(signature()!==grants){
    // Do not tear down a person's settings while their own feature save refreshes grants.
    // A changed account or lost admin permission still takes the normal guarded path.
