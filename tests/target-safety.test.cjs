@@ -20,7 +20,7 @@ function world({defaults=F4,phase={},loss=0,maintenance=null}={}){
   // Synthetic transaction recorder: asserts writes take place inside the same batch; not a browser/storage substitute.
   const batch=fn=>{if(depth)return fn();const prev=plain({settings,phases});const idx=writes.length;depth++;
     try{return fn()}catch(e){for(const obj of [settings,phases])for(const k of Object.keys(obj))delete obj[k];Object.assign(settings,prev.settings);Object.assign(phases,prev.phases);writes.length=idx;throw e}finally{depth--}};
-  const ctx=vm.createContext({FitTargets,T:n=>n==='Phases'?phases:{},S:k=>String(settings[k]??''),SN:k=>num(settings[k]),num,normDate:s=>s,CFG:{MIN_KCAL:1200,WARN_KCAL:1500},fmt:String,r1:x=>Math.round(x*10)/10,PHASE_NAME:{cut:'Cut'},todayStr:()=>currentDay,lastCheckin:()=>day,addDays,shortDate:String,longDate:String,esc:String,FitcoFlags:{on:()=>true,isAdmin:()=>false},FoodKit:{evidence:()=>({logged:14,loss})},computeStats:()=>({phase:phases.p1,anchor:day,lastDate:day,fresh:true,w1:loss,w2:loss}),entriesFor:()=>[{}],upcomingPhases:()=>Object.values(phases).filter(p=>p.startDate>currentDay).map(p=>p.startDate),TrackerStore:{batch},tapAuth(){},render(){},toast(){},showBanner:x=>errors.push(x),FitcoExtras:{ask:async()=>true},$:k=>nodes[k],document:{createElement:()=>({style:{},setAttribute(){}})},run:(_,fn)=>batch(fn),
+  const ctx=vm.createContext({FitTargets,T:n=>n==='Phases'?phases:{},S:k=>String(settings[k]??''),SN:k=>num(settings[k]),num,normDate:s=>s,CFG:{MIN_KCAL:1200,WARN_KCAL:1500},fmt:String,r1:x=>Math.round(x*10)/10,PHASE_NAME:{cut:'Cut'},todayStr:()=>currentDay,lastCheckin:()=>day,addDays,shortDate:String,longDate:String,esc:String,FitcoFlags:{on:()=>true,isAdmin:()=>false},FoodKit:{confirmed:e=>!e.pending&&!e.bookingId,evidence:()=>({logged:14,loss})},computeStats:()=>({phase:phases.p1,anchor:day,lastDate:day,fresh:true,w1:loss,w2:loss}),entriesFor:()=>[{}],upcomingPhases:()=>Object.values(phases).filter(p=>p.startDate>currentDay).map(p=>p.startDate),TrackerStore:{batch},tapAuth(){},render(){},toast(){},showBanner:x=>errors.push(x),FitcoExtras:{ask:async()=>true},$:k=>nodes[k],document:{createElement:()=>({style:{},setAttribute(){}})},run:(_,fn)=>batch(fn),
     putRec:(tab,r)=>{a.ok(depth>0,'target write must be in the batch');writes.push({tab,r:plain(r)});if(fail&&tab==='Phases')throw Error('synthetic storage failure');if(tab==='Phases')phases[r.id]=plain(r);if(tab==='Settings')settings[r.key]=r.value}});
   vm.runInContext(code,ctx);
   const js=expr=>vm.runInContext(expr,ctx),snapshot=()=>plain(js("targetEditorState('cut')"));
@@ -128,7 +128,7 @@ function storedWorld(storage){
   const c=vm.createContext({window:{},localStorage:storage,LS_DB:'db',LS_Q:'q',LS_META:'meta',SCHEMA:{Settings:{},Phases:{},FoodEntries:{}},
     loadJSON:k=>{try{return JSON.parse(storage.getItem(k))}catch(_){return null}},uid:()=>`new-${++id}`,todayStr:()=>day,addDays,showBanner:x=>errors.push(x),
     FitTargets,num,normDate:s=>s,CFG:{MIN_KCAL:1200,WARN_KCAL:1500},fmt:String,r1:x=>Math.round(x*10)/10,PHASE_NAME:{cut:'Cut'},lastCheckin:()=>day,shortDate:String,longDate:String,esc:String,
-    FitcoFlags:{on:()=>true,isAdmin:()=>false},FoodKit:{evidence:()=>({logged:14,loss:0})},entriesFor:()=>[{}],
+    FitcoFlags:{on:()=>true,isAdmin:()=>false},FoodKit:{confirmed:e=>!e.pending&&!e.bookingId,evidence:()=>({logged:14,loss:0})},entriesFor:()=>[{}],
     tapAuth(){},render(){},toast(){},FitcoExtras:{ask:async()=>true},$:k=>nodes[k],document:{createElement:()=>({style:{},setAttribute(){}})}});
   const js=expr=>vm.runInContext(expr,c);
   vm.runInContext(storeCode,c);
@@ -202,4 +202,12 @@ test('M3-13 adjusted calorie range is consumed by Today and Smart Drift (no send
   const d=vm.createContext({todayStr:()=>day,META:{lastSync:day},settled:()=>true,ymd:()=>day,readDay:()=>dayRow,CT:{getday:()=>{throw Error('Drift must not materialize food')}},FoodKit:{eaten:()=>[]},entriesFor:()=>[],FitcoFlags:{on:()=>false},S:()=>''});
   vm.runInContext(cut(fs.readFileSync('tracker-alerts.js','utf8'),' function today(w){',' let timer=0'),d);
   const result=plain(vm.runInContext('today(null)',d));a.equal(result.kcalGoal,1960);a.equal(result.kcal,2000);
+});
+test('fallback target suggestion ignores days with only pending plans and unconfirmed bookings',()=>{
+  const w=world();
+  w.js("FitcoFlags.on=()=>false; entriesFor=()=>[{pending:true},{bookingId:'b'}]");
+  a.equal(w.smart().logged,0);
+  a.equal(w.smart().change,0);
+  w.js("entriesFor=()=>[{pending:true},{bookingId:'b'},{}]");
+  a.equal(w.smart().logged,14);
 });

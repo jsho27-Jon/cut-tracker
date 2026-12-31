@@ -25,7 +25,7 @@ document.documentElement.dataset.theme=m;if(t==='amoled')document.documentElemen
 <script src="flags.js"></script>
 <script src="extras.js"></script>
 <script src="config.js"></script>
-<script src="auth.js"></script><script src="food.js"></script><link rel="stylesheet" href="food.css">
+<script src="auth.js"></script><script src="future-food.js"></script><script src="food.js"></script><link rel="stylesheet" href="food.css">
 <script src="older.js"></script><script src="tracker-store.js"></script>
 <script src="tracker-checkins.js"></script>
 <script src="targets.js"></script><script src="tracker-setup.js"></script>
@@ -459,6 +459,7 @@ function putRec(tab, rec) {
   if (tab === 'FoodEntries') { TrackerStore.touch(T(tab)[key]?.day); TrackerStore.touch(rec.day); }
   T(tab)[key] = rec;
   enqueue({ kind: 'upsert', tab, key });
+  if (tab==='FoodEntries' && !rec.bookingId && rec.day>todayStr()) FutureFood.observe();
   persist();
   return rec;
 }
@@ -866,6 +867,7 @@ const SYNC = { flushing: false, pulling: false, pullStart: 0, failStreak: 0, las
 function canNet() { return !window.FITCO_QA && !window.FITCO_QA_HOLD && CONFIGURED && navigator.onLine && signedIn(); }   // never sync while Run checks is going
 async function performOp(op) {
   await ensureSetup();
+  if (op.planScope) return FutureFood.send(op);
   if (op.kind === 'upsert') {
     const rec = T(op.tab)[op.key];
     if (!rec) return 'skipped';
@@ -946,7 +948,7 @@ async function pull(light) {
   let lastErr;
   try {
     for (let attempt = 1; attempt <= 3; attempt++) {
-      try { await ensureSetup(); const isLight = light && META.entryRows > 450; const server = await sheetReadAll(isLight); mergePulled(server, isLight ? new Set(['FoodEntries']) : null); if (!isLight) META.lastFull = Date.now(); META.lastSync = nowIso(); META.lastError = null; noteSuccess(); persist(); return; }
+      try { await ensureSetup(); const isLight = light && META.entryRows > 450; const server = await sheetReadAll(isLight); mergePulled(server, isLight ? new Set(['FoodEntries']) : null); window.FutureFood?.observe(); if (!isLight) META.lastFull = Date.now(); META.lastSync = nowIso(); META.lastError = null; noteSuccess(); persist(); return; }
       catch (e) { lastErr = e; if (e.kind === 'auth' || e.kind === 'client') break; noteFailure(e); if (attempt < 3) await sleep(800 * attempt * attempt); }
     }
     if (lastErr && (lastErr.status === 403 || lastErr.status === 404) && !ownSheet() && !UI.setupOffered) { UI.setupOffered = true; setTimeout(() => openSetup(true), 300); }
@@ -1173,7 +1175,7 @@ function miniCutCheck(ph, ws, anchor) {
 }
 
 /* ---------- 8. actions (brief §7) ---------- */
-function entriesFor(day, meal) { return Object.values(T('FoodEntries')).filter((e) => e.day === day && (!meal || e.meal === meal)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))); }
+function entriesFor(day, meal) { return Object.values(T('FoodEntries')).concat(window.FutureFood?.list() || []).filter((e) => e.day === day && (!meal || e.meal === meal)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))); }
 function photosFor(day, meal) { return Object.values(T('FoodPhotos')).filter((p) => p.day === day && (!meal || p.meal === meal)); }
 function totals(list) { const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }; for (const e of list) for (const k of Object.keys(t)) t[k] += num(e[k]) || 0; return t; }
 function snapshotFrom(food) { return { foodId: food.id || '', name: food.name, brand: food.brand || brandOf(food), servingLabel: food.servingLabel || '', servingGrams: food.servingGrams || '', p100: food.p100, c100: food.c100, f100: food.f100, fib100: food.fib100 ?? '', kcal100: listedKcal(food) ?? '', canned: !!bool(food.canned) }; }
@@ -1210,29 +1212,43 @@ const CT = {
   /* p: {clientRequestId, day, meal, food, grams, unit, photoId?, bookingId?, id?} – same clientRequestId twice returns the same entry. */
   addentry(p) {
     const crid = p.clientRequestId || uid('cr');
-    const dupe = Object.values(T('FoodEntries')).find((e) => e.clientRequestId === crid || (p.id && e.id === p.id));
-    if (dupe) return { status: 'ok', entry: dupe, duplicate: true, message: 'Already logged ✓' };
+    const dupe = Object.values(T('FoodEntries')).concat(FutureFood.list()).find((e) => e.clientRequestId === crid || (p.id && e.id === p.id));
+    if (dupe) return { status: 'ok', entry: dupe, duplicate: true, message: FutureFood.get(dupe.id)?'Already planned on this phone':'Already logged ✓' };
     if (!MEAL_NAME[p.meal]) throw new Error('Unknown meal: ' + p.meal);
     const grams = num(p.grams); if (!(grams > 0)) throw new Error('Enter an amount above zero.');
     let food = p.food;
-    if (food && food.source === 'off') food = saveFoodToLibrary(food);   // database pick → saved to library
+    const future = p.day>todayStr() && !p.bookingId;
+    if (FutureFood.pending(p.id || 'e_'+crid)) throw Error('Check the original account before retrying this plan.');
+    if (future && p.photoId) throw Error('Keep the photo for review. Log its estimate on the meal date.');
+    if (!future && food && food.source === 'off') food = saveFoodToLibrary(food);   // database pick → saved to library
     const e = Object.assign({ id: p.id || 'e_' + crid, day: p.day, meal: p.meal, grams: r1(grams), unit: p.unit || '', photoId: p.photoId || '', bookingId: p.bookingId || '',
       clientRequestId: crid, createdAt: nowIso(), updatedAt: nowIso() }, snapshotFrom(food));
-    recompute(e); putRec('FoodEntries', e); if (food && food.id) markUsed(food.id);
+    recompute(e);
+    if (future) return FutureFood.stage(e);
+    putRec('FoodEntries', e); if (food && food.id) markUsed(food.id);
     return { status: 'ok', entry: e, message: `Logged ${e.name} to ${MEAL_NAME[e.meal]} ✓` };
   },
   updateentry(id, ch) {
-    const e = T('FoodEntries')[id]; if (!e) throw new Error('That entry no longer exists.');
+    const local = FutureFood.get(id), e = local || T('FoodEntries')[id];
+    if (!local && FutureFood.pending(id)) throw Error('Reopen the original account to edit this plan.');
+    if (!e) throw new Error('That entry no longer exists.');
+    if (!local) FutureFood.protect(e);
     const n = Object.assign({}, e);
     if (ch.grams != null) { const g = num(ch.grams); if (!(g > 0)) throw new Error('Enter an amount above zero.'); n.grams = r1(g); }
     if (ch.unit != null) n.unit = ch.unit;
     if (ch.meal && MEAL_NAME[ch.meal]) n.meal = ch.meal;
     for (const k of ['p100', 'c100', 'f100', 'fib100', 'kcal100']) if (ch[k] !== undefined) n[k] = ch[k];
-    n.updatedAt = nowIso(); recompute(n); putRec('FoodEntries', n);
+    n.updatedAt = nowIso(); recompute(n);
+    if (local) return FutureFood.stage(n,local);
+    putRec('FoodEntries', n);
     return { status: 'ok', entry: n, message: 'Saved ✓' };
   },
   updateentrymeal(id, meal) { return CT.updateentry(id, { meal }); },
   deleteentry(id) {
+    const local=FutureFood.get(id);
+    if (local) return FutureFood.remove(local);
+    if (FutureFood.pending(id)) throw Error('Reopen the original account to delete this plan.');
+    if (T('FoodEntries')[id]) FutureFood.protect(T('FoodEntries')[id]);
     const e = T('FoodEntries')[id]; if (!e) return { status: 'ok', message: 'Already deleted ✓' };
     if (e.bookingId) skipBookingDate(e.bookingId, e.day);
     delRec('FoodEntries', id); return { status: 'ok', message: `Deleted ${e.name} ✓` };
@@ -1428,7 +1444,9 @@ function validateFood(f) {
 }
 function copyEntry(e, to) {
   const n = Object.assign({}, e, { id: uid('e'), day: to, clientRequestId: uid('cr'), bookingId: '', photoId: '', createdAt: nowIso(), updatedAt: nowIso() });
-  recompute(n); putRec('FoodEntries', n);
+  recompute(n);
+  if (to>todayStr()) return FutureFood.stage(n);
+  putRec('FoodEntries', n);
 }
 function ensurePhaseRow() {
   if (Object.keys(T('Phases')).length) return;
@@ -1670,11 +1688,18 @@ function clearLocalError() { if ($('#banner').dataset.here) hideBanner(); }
 /* Every action: immediate progress → clear result, or a plain error with a Retry that resends the same values. */
 function run(progress, fn, onDone, storeOptions) {
   hideBanner(); toast(progress, 'progress');
+  const planAction = ['Logging…','Copying…','Updating plan…'].includes(progress) && window.FutureFood;
+  const started = planAction && [todayStr(),FutureFood.scope()];
+  function retry() {
+    if (started && (todayStr()!==started[0] || FutureFood.scope()!==started[1]))
+      return showBanner('The date or account changed. Reopen the meal before retrying.',null);
+    return run(progress,fn,onDone,storeOptions);
+  }
   let res;
   let ringBefore=null;
   try{if(window.FITCO_EMBED&&FitcoFlags.on('macroRings')&&['Logging…','Logging estimate…'].includes(progress))ringBefore={ids:new Set(entriesFor(todayStr()).map(e=>e.id)),day:readDay(todayStr())}}catch(_){}
   try { res = TrackerStore.batch(fn,storeOptions); }
-  catch (err) { toast('', 'ok', 1); showBanner(err.message || String(err), () => run(progress, fn, onDone,storeOptions), true); return null; }
+  catch (err) { toast('', 'ok', 1); showBanner(err.message || String(err), retry, true); return null; }
   if (res && typeof res.then === 'function') {
     const guard = setTimeout(() => showBanner('Still working… this is taking longer than usual.', null), 20000);
     res.then((r) => { clearTimeout(guard); hideBanner(); finish(r); }).catch((err) => { clearTimeout(guard); toast('', 'ok', 1); showBanner(err.message || String(err), () => run(progress, fn, onDone,storeOptions)); });
@@ -2034,7 +2059,7 @@ function smartSuggestion() {
   const s = computeStats(), ph = s.phase, t = phaseTargets(ph), defaults=targetInputValues(ph.phase);
   if (!t || t.carbs == null || t.proteinMin == null || t.fat == null) return null;
   /* Judged on the same two weeks as the rest of Progress, not on the day the check-in fell on. */
-  const end = s.anchor, from = addDays(end, -13); let logged = 0; for (let d = from; d <= end; d = addDays(d, 1)) if (entriesFor(d).length) logged++;
+  const end = s.anchor, from = addDays(end, -13); let logged = 0; for (let d = from; d <= end; d = addDays(d, 1)) if (entriesFor(d).some(FoodKit.confirmed)) logged++;
   const base = { checkin: ci, phase: ph.phase, logged, w1: s.w1, w2: s.w2, kcal: t.kcal ?? macroKcal(t.proteinMin,t.carbs,t.fat), carbs: t.carbs, kcalHigh:t.kcalHigh,
     source:JSON.stringify([today,ph.id,ph.startDate,t,defaults]), updateDefaults: sameTargets(t,defaults) };
   if(Object.keys(FitTargets.validateTargets(targetInputValues(ph.phase,ph),{min:MIN_KCAL}).errors).length || base.kcal!==macroKcal(t.proteinMin,t.carbs,t.fat))
@@ -2432,6 +2457,12 @@ function openAmount(src, opts) {
   /* A serving such as "355 ml" starts at 355, not at 1 ml. */
   const wholeServing = (unit) => { const s = parseServing(src.servingLabel); return src.servingLabel && unit === s.unit && /^(ml|milliliter|millilitre|cl|l|liter|litre)$/.test(unit) ? s.qty : 1; };
   const isEdit = !!opts.entry; const e = opts.entry; const units = unitOptions(src);
+  const planOwner=FutureFood.scope(), wasPlan=!!(e && FutureFood.get(e.id)), futureDate=opts.day>todayStr();
+  function checkPlan(){
+    if ((wasPlan || futureDate) && (!planOwner || planOwner!==FutureFood.scope() ||
+      (wasPlan && JSON.stringify(e)!==JSON.stringify(FutureFood.get(e.id))) ||
+      (!e && futureDate && opts.day<=todayStr()))) throw Error('The plan or date changed. Reopen this meal.');
+  }
   const was = !e && !(opts.grams > 0) ? lastAmount(src) : null;
   const defUnit = (was && units.find((u) => u.unit === (was.unit || 'g'))) || (was && units.find((u) => u.unit === 'g')) || (e && e.unit && units.find((u) => u.unit === e.unit)) || units[0];
   const initQty = was ? num(was.grams) / defUnit.gPer : e ? (num(e.grams) / defUnit.gPer) : opts.grams>0 ? opts.grams/defUnit.gPer : wholeServing(defUnit.unit);
@@ -2451,7 +2482,7 @@ function openAmount(src, opts) {
     ${isEdit ? `<details class="mt"><summary>Edit macros per 100 g</summary><div class="grid2"><div><label class="f">Protein</label><input class="in" inputmode="decimal" id="mp" value="${esc(src.p100)}"></div><div><label class="f">Carbs</label><input class="in" inputmode="decimal" id="mc" value="${esc(src.c100)}"></div><div><label class="f">Fat</label><input class="in" inputmode="decimal" id="mf" value="${esc(src.f100)}"></div><div><label class="f">Fiber (optional)</label><input class="in" inputmode="decimal" id="mfb" value="${esc(src.fib100 ?? '')}"></div><div><label class="f" for="mk">Calories (optional)</label><input class="in" inputmode="decimal" id="mk" placeholder="Worked out" value="${esc(listedKcal(src) ?? '')}"></div></div><p class="muted small">Leave Calories empty to work them out from the macros.</p></details>`
     : `<details class="mt" id="bookBox"><summary>Book this on a schedule</summary><div class="grid2"><div><label class="f">From</label><input class="in" type="date" id="bkStart" value="${opts.day}"></div><div><label class="f">Through</label><input class="in" type="date" id="bkEnd" value="${addDays(opts.day, 6)}"></div></div>
       <label class="f">Days</label><select class="in" id="bkDays"><option value="all">Every day</option><option value="training">Training days</option><option value="rest">Rest days</option></select></details>`}
-    <button class="btn big mt" id="go">${isEdit ? 'Save' : `Log to ${MEAL_NAME[opts.meal]}${onDay(opts.day||UI.day)}`}</button>
+    <button class="btn big mt" id="go">${isEdit ? 'Save' : `${futureDate?'Plan for':'Log to'} ${MEAL_NAME[opts.meal]}${onDay(opts.day||UI.day)}`}</button>
     ${isEdit || !bool(src.custom) ? `<button class="btn soft big mt" id="saveCustom">Save as custom food</button>` : ''}
     ${isEdit ? `<button class="btn danger big mt" id="del">Delete entry</button>` : ''}`;
   const w = openSheet(src.name, body);
@@ -2462,24 +2493,24 @@ function openAmount(src, opts) {
     const k = g / 100; $('#pv', w).textContent = `≈ ${fmt(foodKcal(m) * k)} kcal · P ${r1(m.p100 * k)} · C ${r1(m.c100 * k)} · F ${r1(m.f100 * k)}`; };
   w.addEventListener('input', upd); w.addEventListener('change', upd); upd();
   $$('[data-q]', w).forEach((b) => b.addEventListener('click', () => { qtyEl.value = chipBase() === 1 ? b.dataset.q : fmtQty(parseQty(b.dataset.q) * chipBase()); upd(); }));
-  if (!isEdit) mealEl.addEventListener('change', () => { $('#go', w).textContent = `Log to ${MEAL_NAME[mealEl.value]}${onDay(opts.day||UI.day)}`; });
-  const bookBox = $('#bookBox', w); if (bookBox) bookBox.addEventListener('toggle', () => { $('#go', w).textContent = bookBox.open ? 'Book it' : `Log to ${MEAL_NAME[mealEl.value]}${onDay(opts.day||UI.day)}`; });
+  if (!isEdit) mealEl.addEventListener('change', () => { $('#go', w).textContent = `${futureDate?'Plan for':'Log to'} ${MEAL_NAME[mealEl.value]}${onDay(opts.day||UI.day)}`; });
+  const bookBox = $('#bookBox', w); if (bookBox) bookBox.addEventListener('toggle', () => { $('#go', w).textContent = bookBox.open ? 'Book it' : `${futureDate?'Plan for':'Log to'} ${MEAL_NAME[mealEl.value]}${onDay(opts.day||UI.day)}`; });
   $('#go', w).addEventListener('click', () => {
     tapAuth(); const g = grams(); const unit = unitEl.value, meal = mealEl.value;
     if (isEdit) {
       const m = macros();
-      run('Saving…', () => CT.updateentry(e.id, { grams: g, unit, meal, p100: m.p100, c100: m.c100, f100: m.f100, fib100: m.fib100, kcal100: m.kcal100 }), () => closeAllSheets());
+      run('Saving…', () => (checkPlan(),CT.updateentry(e.id, { grams: g, unit, meal, p100: m.p100, c100: m.c100, f100: m.f100, fib100: m.fib100, kcal100: m.kcal100 })), () => closeAllSheets());
     } else if (bookBox && bookBox.open) {
       const b = { food: src, meal, grams: g, unit, startDate: $('#bkStart', w).value, endDate: $('#bkEnd', w).value, days: $('#bkDays', w).value };
       run('Booking…', () => CT.addbooking(b), () => closeAllSheets());
     } else {
       const p = { clientRequestId: crid, day: opts.day, meal, food: src, grams: g, unit };
-      run('Logging…', () => FoodKit.withUndo(()=>CT.addentry(p)), () => closeAllSheets());
+      run('Logging…', () => FoodKit.withUndo(()=>(checkPlan(),CT.addentry(p))), () => closeAllSheets());
     }
   });
   const sc = $('#saveCustom', w);
   if (sc) sc.addEventListener('click', () => { const m = macros(); openCustom(null, customPrefill(Object.assign({}, src, { p100: m.p100, c100: m.c100, f100: m.f100, fib100: m.fib100, kcal100: m.kcal100 }), grams())); });
-  const del = $('#del', w); if (del) del.addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete entry?', `Delete ${e.name} from ${MEAL_NAME[e.meal]}?`, 'Delete', true)) run('Deleting…', () => FoodKit.withUndo(()=>CT.deleteentry(e.id)), () => closeAllSheets()); });
+  const del = $('#del', w); if (del) del.addEventListener('click', async () => { tapAuth(); if (await confirmBox('Delete entry?', `Delete ${e.name} from ${MEAL_NAME[e.meal]}?`, 'Delete', true)) run('Deleting…', () => FoodKit.withUndo(()=>(checkPlan(),CT.deleteentry(e.id))), () => closeAllSheets()); });
 }
 /* Prefill for "Save as custom food" from a logged entry or a search result: per-100 g macros as
    logged, plus the serving it was logged with (or the logged portion, e.g. a photo estimate). */
@@ -2567,7 +2598,7 @@ function openSwapBooking(id) {
     <label class="f">Use this logged food and amount</label><div id="swList"></div><p class="muted small mt" id="swMsg"></p>`);
   const list = () => {
     from = $('#swFrom', w).value;
-    const cands = entriesFor(from).filter((e) => e.bookingId !== b.id).sort((x, y) => (x.meal === b.meal ? -1 : 0) - (y.meal === b.meal ? -1 : 0));
+    const cands = entriesFor(from).filter((e) => !FutureFood.get(e.id) && e.bookingId !== b.id).sort((x, y) => (x.meal === b.meal ? -1 : 0) - (y.meal === b.meal ? -1 : 0));
     $('#swList', w).innerHTML = cands.map((e) => `<div class="res" data-sw="${esc(e.id)}"><div class="grow"><b>${esc(e.name)}</b><span class="muted small">${brandOf(e) ? esc(brandOf(e)) + ' · ' : ''}${esc(amountText(e))} · ${MEAL_NAME[e.meal]} · ${fmt(e.kcal)} kcal</span></div><span class="btn sm">Use</span></div>`).join('')
       || `<p class="muted">Nothing logged on ${longDate(from)} yet. Log the new food on that day first.</p>`;
   };
@@ -3040,7 +3071,7 @@ FitcoExtras.init({ app: 'tracker', version: APP_VERSION, onSetup: (name) => Trac
   help: [['How do I log food?', 'On Food, tap Log food to search your foods, scan a barcode or take a photo of your meal. Swipe left and right to change days.'],
     ['Why didn\'t my meal photo get read?', 'Google\'s photo reader is sometimes busy. The photo is saved; try again in a few minutes from your Photos list.'],
     ['How do reminders work?', 'In Reminders, choose times for weigh-ins, photos, missed workouts and upcoming phase changes as available. Your phone must allow notifications for this app.']],
-  whatsNew:{'3.2.30.261231':['Optional workout timing sync to your private Sheet.'],'3.2.29.261231':['Recorded Glowing Embers and EKG backgrounds.'],'3.2.28.261231':['Four new animated backgrounds: City, Misty Mountains, Thunderstorm and Lava Flow.'],'3.2.27.261231':['Nine new animated 3D backgrounds are ready in the modular scene system.'],'3.2.26.261230':['Food totals use consistent rounding, with clearer over-target warnings and recovery moved to settings.'],'3.2.25.261230':['New personal records celebrate with more dimensional 3D equipment.'],'3.2.24.261230':['The new background engine is ready for upcoming scenes.'],'3.2.23.261230':['200 more welcome messages, with Mix both for your own messages and Fresh greetings.'],'3.2.22.261230':['New PR celebrations finish smoothly when another one starts.'],'3.2.21.261230':['Planned and eaten food totals can be shown side by side; review past booked meals.'],'3.2.20.261230':['Macro rings have more separation and a stronger 3D tilt.'],'3.2.19.261230':['Macro rings have a more dimensional, glossy 3D appearance.'],'3.2.18.261230':['Optional workout timer starts on your first logged set; pause, resume or stop.'],'3.2.17.261230':['Optional Daily burn estimate on Progress.'],'3.2.16.261229':['Optional Macro rings on Today.'],'3.2.15.261229':['Optional 3D celebration for new personal records.'],'3.2.14.261229':['New Orbit opening with floating fitness gear.','Smoother screen transitions with reduced-motion support.'],'3.2.13.261229':['Smart Drift cancellation retries when you return online.','Leaving preserves local data if server cleanup is incomplete.'],'3.2.12.261228':['Editing a paused nudge keeps it paused, and a failed save keeps your draft.','Coaches Nudge uses the full delivery window across midnight and clock changes.'],'3.2.11.261228':['Renaming a workout program saves the name and upload together.','Imports wait until your pending workout uploads are safe.','Ask the Coach respects programs that manage sets for you and tells you when food logs look unfinished.'],'3.2.10.261227':['Volume Climb now adds sets only after you finish all your planned work for a muscle. Your sets may adjust once.','Partial workouts keep the right set weights and training max. The exercise helper uses your current rep range.','Looking at Today or Coach no longer saves scheduled foods. Food still saves them once.'],'3.2.9.261227':['Targets use your current phase. An unchanged Save keeps your numbers.','Invalid target entries are refused without changing your records.','Smart Targets shows the actual rounded calorie change and moves your calorie range with it.'],'3.2.8.261227':["Workout Undo and uploads recover more safely after a weak signal or an update.","Uncertain uploads stay pending while recovery checks run.","Theme switching is safe while screens load."],'3.2.7.261227':["Undo and destructive food changes require a verified recovery record before starting.","If local storage cannot safely hold recovery data, the change stays pending instead of risking unrelated history."],'3.2.6.261227':["Uploads with uncertain replies stay pending until their exact rows are checked.","Old uncertain workout uploads have a review and recovery option.","Setup will not create a second Sheet while a prior create is unresolved."],'3.2.5.261227':["A failed old upload cannot delete a newer entry when retried.","Safer sign-out and sign-in recovery.","Optional external wording help is paused for privacy; supported Coach questions still work locally."],'3.2.4.261225':['A fresh welcome matches the day, time and your training; your own greetings stay yours.','Optional holiday greetings and birthday month/day are under Appearance.'],'3.2.3.261225':['The workout welcome now stays readable for 2.5 seconds.','Privacy page last updated December 25, 2026.'],'3.2.2.261224':['Gym Floor has been retired. If you had it selected, Moonlit Pacific appears instead. Other backgrounds and your saved records are unchanged.'],'3.2.1.261224':['Five workout messages, Gym Floor, Coaches Nudge and Smart Drift are available by default. Reminder opt-in stays the same.','People & features stays open when a setting changes. The logo is no longer a duplicate menu, the gym scene moves more visibly, and successful Google sign-ins clear old sign-in errors.'],'3.2.0.20261224':['Ask the Coach now answers questions about your training, food and weight. Your coach can turn it on for you.','When you come back to the app, it tells you if an update is ready.'],'3.1.0.20261224':['Five new features are ready: Ask the Coach, your own reminders, Smart Drift, five workout messages and a gym background.','Your coach can turn them on for you.'],'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
+  whatsNew:{'3.2.31.261231':['Plan tomorrow\'s meals on your phone and confirm them when eaten.'],'3.2.30.261231':['Optional workout timing sync to your private Sheet.'],'3.2.29.261231':['Recorded Glowing Embers and EKG backgrounds.'],'3.2.28.261231':['Four new animated backgrounds: City, Misty Mountains, Thunderstorm and Lava Flow.'],'3.2.27.261231':['Nine new animated 3D backgrounds are ready in the modular scene system.'],'3.2.26.261230':['Food totals use consistent rounding, with clearer over-target warnings and recovery moved to settings.'],'3.2.25.261230':['New personal records celebrate with more dimensional 3D equipment.'],'3.2.24.261230':['The new background engine is ready for upcoming scenes.'],'3.2.23.261230':['200 more welcome messages, with Mix both for your own messages and Fresh greetings.'],'3.2.22.261230':['New PR celebrations finish smoothly when another one starts.'],'3.2.21.261230':['Planned and eaten food totals can be shown side by side; review past booked meals.'],'3.2.20.261230':['Macro rings have more separation and a stronger 3D tilt.'],'3.2.19.261230':['Macro rings have a more dimensional, glossy 3D appearance.'],'3.2.18.261230':['Optional workout timer starts on your first logged set; pause, resume or stop.'],'3.2.17.261230':['Optional Daily burn estimate on Progress.'],'3.2.16.261229':['Optional Macro rings on Today.'],'3.2.15.261229':['Optional 3D celebration for new personal records.'],'3.2.14.261229':['New Orbit opening with floating fitness gear.','Smoother screen transitions with reduced-motion support.'],'3.2.13.261229':['Smart Drift cancellation retries when you return online.','Leaving preserves local data if server cleanup is incomplete.'],'3.2.12.261228':['Editing a paused nudge keeps it paused, and a failed save keeps your draft.','Coaches Nudge uses the full delivery window across midnight and clock changes.'],'3.2.11.261228':['Renaming a workout program saves the name and upload together.','Imports wait until your pending workout uploads are safe.','Ask the Coach respects programs that manage sets for you and tells you when food logs look unfinished.'],'3.2.10.261227':['Volume Climb now adds sets only after you finish all your planned work for a muscle. Your sets may adjust once.','Partial workouts keep the right set weights and training max. The exercise helper uses your current rep range.','Looking at Today or Coach no longer saves scheduled foods. Food still saves them once.'],'3.2.9.261227':['Targets use your current phase. An unchanged Save keeps your numbers.','Invalid target entries are refused without changing your records.','Smart Targets shows the actual rounded calorie change and moves your calorie range with it.'],'3.2.8.261227':["Workout Undo and uploads recover more safely after a weak signal or an update.","Uncertain uploads stay pending while recovery checks run.","Theme switching is safe while screens load."],'3.2.7.261227':["Undo and destructive food changes require a verified recovery record before starting.","If local storage cannot safely hold recovery data, the change stays pending instead of risking unrelated history."],'3.2.6.261227':["Uploads with uncertain replies stay pending until their exact rows are checked.","Old uncertain workout uploads have a review and recovery option.","Setup will not create a second Sheet while a prior create is unresolved."],'3.2.5.261227':["A failed old upload cannot delete a newer entry when retried.","Safer sign-out and sign-in recovery.","Optional external wording help is paused for privacy; supported Coach questions still work locally."],'3.2.4.261225':['A fresh welcome matches the day, time and your training; your own greetings stay yours.','Optional holiday greetings and birthday month/day are under Appearance.'],'3.2.3.261225':['The workout welcome now stays readable for 2.5 seconds.','Privacy page last updated December 25, 2026.'],'3.2.2.261224':['Gym Floor has been retired. If you had it selected, Moonlit Pacific appears instead. Other backgrounds and your saved records are unchanged.'],'3.2.1.261224':['Five workout messages, Gym Floor, Coaches Nudge and Smart Drift are available by default. Reminder opt-in stays the same.','People & features stays open when a setting changes. The logo is no longer a duplicate menu, the gym scene moves more visibly, and successful Google sign-ins clear old sign-in errors.'],'3.2.0.20261224':['Ask the Coach now answers questions about your training, food and weight. Your coach can turn it on for you.','When you come back to the app, it tells you if an update is ready.'],'3.1.0.20261224':['Five new features are ready: Ask the Coach, your own reminders, Smart Drift, five workout messages and a gym background.','Your coach can turn them on for you.'],'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup helps choose among existing training methods and review settings before saving. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Signals has its own page under Progress. App settings and Sync now are in More → Account settings.','Choose workout greetings by time and find Help me choose under Progression.'],'2.5.1':['Moving between tabs dismisses food choices. Resume edited food forms on the same day.','Open Food and progress in My profile to check an existing connection or sync.'],'2.5.0':['Use My plan to find training and nutrition settings. Shared controls and clearer spacing carry through the app.','Open Progression to choose how the next workout is adjusted. Review changes when you finish.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.','Workout tools (rest timer, check marks, −/+ buttons) are now yours to turn on in Workout preferences.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Choose a background and motion in App settings.','Use the Wiki for illustrated help.','Set missed workout and upcoming phase reminders.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Protected setup and photo retries.','Review weekly trends in Progress.'],'2.0.1':['Pull down to sync, or use More.','Open Photo inbox to review a scan or enter values manually.','Today shows your targets and weekly Signals.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1': ['Swipe left or right on the Food screen to change days.', 'Meal and label photos wait longer for Google\'s reader, and a stuck "Reading…" message is gone.', 'Restart your current phase from Admin › Phase.', 'New Help card in Admin: Help & FAQ, Report a problem, What\'s new.'] } });
 window.addEventListener('fitco-flags', () => { if ((!FitcoFlags.on('reminders')||!['weight','photos','nutrition','workouts'].some(k=>FitcoFlags.on(k))) && pushState() === 'on') pushOff().catch(() => {}); softRender(); });
 function userDataHtml() {
   const id = SHEET_ID(), shared = FitcoFlags.sharedWithCoach(id);
@@ -3128,11 +3159,11 @@ const ACT = {
     if (!n) { toast(`${MEAL_NAME[m]} is already empty`, 'ok'); return; }
     if (await confirmBox('Clear meal?', `Remove everything in ${MEAL_NAME[m]} on ${longDate(UI.day)}? Other meals and days are untouched.`, 'Clear meal', true)) run('Clearing…', () => FoodKit.withUndo(()=>CT.clearmeal(UI.day, m))); },
   addTo: (el) => openAdd(el.dataset.meal),
-  copyMeal: (el) => { tapAuth(); const m = el.dataset.meal; const day = UI.day;
-    run('Copying…', () => FoodKit.withUndo(()=>CT.copymealtotomorrow(day, m, false)), async (r) => { if (r.status === 'needs_confirm' && await confirmBox('Replace tomorrow?', `${MEAL_NAME[m]} on ${longDate(addDays(todayStr(), 1))} already has ${r.existing} food${r.existing === 1 ? '' : 's'}. Replace ${r.existing === 1 ? 'it' : 'them'} with today's?`, 'Replace', false)) run('Copying…', () => FoodKit.withUndo(()=>CT.copymealtotomorrow(day, m, true))); }); },
-  copyDay: () => { tapAuth(); const day = UI.day;
-    run('Copying…', () => CT.copydaytotomorrow(day, false), async (r) => { if (r.status === 'needs_confirm' && await confirmBox('Replace tomorrow?', `${longDate(addDays(todayStr(), 1))} already has ${r.existing} food${r.existing === 1 ? '' : 's'} in the meals being copied. Replace them?`, 'Replace', false)) run('Copying…', () => CT.copydaytotomorrow(day, true)); }); },
-  editEntry: (el) => { const e = T('FoodEntries')[el.dataset.id]; if (e) openAmount(e, { entry: e, day: e.day, meal: e.meal }); },
+  copyMeal: (el) => { tapAuth(); const m = el.dataset.meal; const day = UI.day, guard=FutureFood.copyGuard(day,m);
+    run('Copying…', () => FoodKit.withUndo(()=>CT.copymealtotomorrow(day, m, false)), async (r) => { if (r.status === 'needs_confirm' && await confirmBox('Replace tomorrow?', `${MEAL_NAME[m]} on ${longDate(addDays(todayStr(), 1))} already has ${r.existing} food${r.existing === 1 ? '' : 's'}. Replace ${r.existing === 1 ? 'it' : 'them'} with today's?`, 'Replace', false)) run('Copying…', () => FoodKit.withUndo(()=>{guard();return CT.copymealtotomorrow(day, m, true)})); }); },
+  copyDay: () => { tapAuth(); const day = UI.day, guard=FutureFood.copyGuard(day);
+    run('Copying…', () => CT.copydaytotomorrow(day, false), async (r) => { if (r.status === 'needs_confirm' && await confirmBox('Replace tomorrow?', `${longDate(addDays(todayStr(), 1))} already has ${r.existing} food${r.existing === 1 ? '' : 's'} in the meals being copied. Replace them?`, 'Replace', false)) run('Copying…', () => {guard();return CT.copydaytotomorrow(day, true)}); }); },
+  editEntry: (el) => { const e = FutureFood.get(el.dataset.id) || T('FoodEntries')[el.dataset.id]; if (e) openAmount(e, { entry: e, day: e.day, meal: e.meal }); },
   pickFood: (el, ev) => { if (ev.target.closest('[data-act=fav]')) return; const f = STASH[el.dataset.id] || T('Foods')[el.dataset.id]; if (f) openAmount(f, { day: UI.day, meal: sheetMeal(el) }); },
   fav: (el, ev) => { ev.stopPropagation(); tapAuth(); try { const r = CT.togglefavorite(el.dataset.id); el.textContent = r.favorite ? '★' : '☆'; toast(r.message, 'ok'); syncNow('fav'); } catch (e) { showBanner(e.message, null); } },
   retrySearch: (el) => { const i = $('#q', el.closest('.sheet')); i.dispatchEvent(new Event('input')); },
@@ -3357,6 +3388,7 @@ if(!reminderOnly){setInterval(dateTick, 30000);setInterval(TrackerStore.poll, 60
 (function boot() {
   if(reminderOnly){ render();checkPushOnReturn();return; }
   if (Date.now() - Number(localStorage.getItem('ct_auto_reload') || 0) > 10 * 60 * 1000) localStorage.removeItem('ct_auto_reload');
+  try { FutureFood.observe(); } catch (e) { showBanner(e.message,null); }
   pruneLocalImages(); if (TrackerSetupFlow.module('nutrition')) materializeAll(); render(); registerSW();
   if (FA.lastError() && FA.lastError() !== 'expired') showBanner('Google sign-in did not finish (' + FA.lastError() + '). Your changes are safe on this phone.', () => signIn());
   const m = location.hash.match(/photo=([\w-]+)/); if (m) setTimeout(() => openPhoto(m[1]), 300);

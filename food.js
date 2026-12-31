@@ -7,10 +7,16 @@ window.FoodKit = (() => {
   const count = list => list.length + (list.length === 1 ? ' item' : ' items');
   const button = (cmd, label) => '<button class="btn soft sm" data-food="' + cmd + '">' + esc(label) + '</button>';
   function confirmed(e) {
+    if (window.FutureFood && (FutureFood.pending(e.id) || (e.bookingId ? e.day>todayStr() : FutureFood.held(e)))) return false;
     return !e.bookingId || (loadJSON(scoped('plan_' + e.day)) || []).includes(e.id);
   }
-  function eaten(list) { return on('plannedMeals') ? list.filter(confirmed) : list; }
+  function eaten(list) {
+    if (on('plannedMeals')) return list.filter(confirmed);
+    return window.FutureFood ? list.filter(e=>e.bookingId ? e.day<=todayStr() : confirmed(e)) : list;
+  }
   function planTag(e) {
+    if (FutureFood.get(e.id)) return ' · planned on this phone';
+    if (FutureFood.held(e)) return ' · review existing entry';
     return !e.bookingId ? '' : !on('plannedMeals') ? ' · booked' : confirmed(e) ? ' · confirmed' : ' · planned';
   }
   function plan(day, selected) {
@@ -95,7 +101,7 @@ window.FoodKit = (() => {
     return {add, remove};
   }
   function copyTo(meal) {
-    const day = UI.day, src = entriesFor(day, meal);
+    const day = UI.day, src = entriesFor(day, meal), owner=FutureFood.scope(), opened=todayStr();
     if (!src.length) return toast('No foods to copy', 'ok');
     const w = openSheet('Copy foods from ' + shortDate(day),
       '<label class="f">Destination date</label><input type="date" id="fkDate" class="in" value="' + addDays(todayStr(),1) + '">' +
@@ -124,6 +130,7 @@ window.FoodKit = (() => {
       if (plan.remove.length && !await confirmBox('Replace these foods?', 'This also skips any replaced bookings on ' + longDate(plan.to) + '.', 'Replace',true)) return;
       const {add,remove,to} = plan;
       tapAuth();run('Copying…', () => {
+        if (opened!==todayStr() || owner!==FutureFood.scope() || JSON.stringify(entriesFor(day,meal))!==JSON.stringify(src)) throw Error('Reopen the source meal.');
         if (JSON.stringify(preview()) !== JSON.stringify(plan)) throw new Error('The destination changed. Review the new preview.');
         materializeBookings(to);
         return withUndo(() => {
@@ -181,7 +188,7 @@ window.FoodKit = (() => {
       const b = e.target.closest('[data-idea]'); if (!b) return;
       if (JSON.stringify(CT.getday(day).totals) !== JSON.stringify(d.totals)) { closeSheet();openIdeas();return; }
       const entries = list[b.dataset.idea].items.map(x => ({day,meal:$('#fkMeal',w).value,food:x.food,grams:x.grams,unit:'g',clientRequestId:uid('choice')}));
-      tapAuth(); run('Logging…', () => withUndo(() => { entries.forEach(x=>CT.addentry(x)); return {message:'Logged ' + count(entries)}; }), closeAllSheets);
+      tapAuth(); run('Logging…', () => withUndo(() => { entries.forEach(x=>CT.addentry(x)); return {message:(day>todayStr()?'Planned on this phone · ':'Logged ') + count(entries)}; }), closeAllSheets);
     });
   }
 
@@ -451,7 +458,7 @@ window.FoodKit = (() => {
   }
   function planSummary(all, targets, dayTotals, dayPlannedTotals) {
     const clean = on('foodCleanup');
-    const planned = clean && dayPlannedTotals ? dayPlannedTotals : totals(all), ate = clean && dayTotals ? dayTotals : totals(all.filter(confirmed));
+    const planned = clean && dayPlannedTotals ? dayPlannedTotals : totals(all), ate = clean && dayTotals ? dayTotals : totals(eaten(all));
     const rows = [['kcal','Calories'],['protein','Protein · g'],['carbs','Carbs · g'],['fat','Fat · g']];
     return '<section class="card glass"><table style="width:100%;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;border-spacing:0 7px"><thead><tr><th></th><th>Planned</th><th>Eaten</th><th>Left'+(clean?' to plan':'')+'</th></tr></thead><tbody>' +
       rows.map(([k,label]) => {
@@ -588,13 +595,16 @@ window.FoodKit = (() => {
         if (!on('foodCleanup') || !completed) html += button('past',label);
       }
     }
+    if (!on('plannedMeals') && all.some(e=>FutureFood.get(e.id) || FutureFood.held(e) || e.day>todayStr()))
+      html=planSummary(all,d.targets);
+    html += FutureFood.panel(UI.day);
     if (on('foodCleanup') && on('essentialMode')) html += button('recovery','Food settings');
     const buttons = [on('foodIdeas') ? button('ideas','What can I eat?') : '',on('foodCleanup') ? '' : button('inbox',inboxLabel())].join('');
     if (buttons) html += '<div class="fk-pair mt">' + buttons + '</div>';
     if (on('plannedMeals') && booked.length) {
       const current = UI.day <= todayStr();
       html += '<section class="card glass"><b>' + left.length + ' planned · ' + fmt(totals(left).kcal) + ' kcal not counted</b>' +
-        (current ? '<div class="row wrap mt">' + (left.length ? button('confirm',UI.day === todayStr() ? "Confirm today's plan" : 'Confirm this plan') : '') +
+        (current ? '<div class="row wrap mt">' + (left.length ? button('confirm',all.some(e=>FutureFood.pending(e.id)) ? 'Confirm bookings' : UI.day === todayStr() ? "Confirm today's plan" : 'Confirm this plan') : '') +
         button('plan','Review plan') + '</div>' : '') + '</section>';
     }
     return html;
