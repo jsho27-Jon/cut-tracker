@@ -417,6 +417,18 @@ def _(b):
         g.evaluate("FitcoShell.go('workout')");g.wait_for_timeout(1500);w=fit(g);w.evaluate("FitcoExtras.whatsNew(true)");g.wait_for_timeout(500);assert w.locator('#fx').is_visible(),'help is not open'
         H.real=new;g.evaluate("FitcoShell.updates()");g.locator('#update button').first.wait_for(timeout=30000);eq(g.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)"),True,'a real update is waiting')
         w.evaluate("FitcoExtras.close?.()");w.evaluate("FitcoExtras.report()");g.wait_for_timeout(400);w.locator('#fx textarea').first.fill('Half written');g.locator('#update button').first.click();g.wait_for_timeout(1500);eq(g.evaluate('APP_VERSION'),now,'a half-written report holds the update');assert 'Finish editing' in g.inner_text('#content');g.click('#close');w.evaluate("FitcoExtras.close()")
+        if os.path.exists(os.path.join(A.app,'workout-times-sync.js')):
+            # A synthetic, correctly shaped time-only job with no corresponding log.
+            # No real mutation, and never any actual timing append. The pending
+            # guard must refuse the real waiting service worker's Apply.
+            proof=g.evaluate("""()=>{const o=FitcoGuard.owner(),row={scope:JSON.stringify([o.email,o.id]),event:{root:'s-synthetic-update',program:'cpb',logTs:123,version:'s-synthetic-update',rev:1,op:'d8000000-0000-4000-8000-000000000001',parent:'',state:'recorded',start:'2026-01-01T01:00:00.000Z',end:'2026-01-01T01:01:00.000Z',elapsed:60000},logRows:[],attempted:null};localStorage.setItem('tfc-workout-times-outbox-v1',JSON.stringify([row]));return localStorage.getItem('tfc-workout-times-outbox-v1')}""")
+            g.locator('#update button').first.click()
+            g.wait_for_selector('#content',timeout=10000)
+            assert 'Finish editing' in g.inner_text('#content')
+            eq(g.evaluate('APP_VERSION'),now,'time-only pending guard blocks Apply')
+            eq(g.evaluate("localStorage.getItem('tfc-workout-times-outbox-v1')"),proof,'guard kept exact synthetic pending job')
+            assert g.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)")
+            g.click('#close');g.evaluate("localStorage.removeItem('tfc-workout-times-outbox-v1')") # dispose synthetic-only fixture
         w.evaluate("FitcoExtras.whatsNew(true)");g.wait_for_timeout(500);was=g.evaluate(kept);assert w.locator('#fx').is_visible(),'help is open while Apply is tapped'
         g.locator('#update button').first.click();g.wait_for_function("window.APP_VERSION==='9.9.9.991231'",timeout=30000);g.wait_for_timeout(3500);eq(g.evaluate(kept),was,'nothing on the phone changed');eq(len([k for k in g.evaluate("caches.keys()") if 'verified' in k]),1,'the old copy is gone')
         c.set_offline(True);g.reload();g.wait_for_timeout(2500);eq(g.evaluate('[APP_VERSION,document.querySelector("nav").hidden]'),['9.9.9.991231',False],'the new version opens offline');eq(err,[],'page errors')
@@ -1733,8 +1745,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.29.261231",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Recorded Glowing Embers and EKG backgrounds.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.30.261231",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Optional workout timing sync to your private Sheet.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2476,6 +2488,272 @@ def _(b):
         eq(r['edge'],0,'nothing cut off '+theme)
         for k in('green','orange','blue'):assert r[k]['n']>800 and r[k]['shade']>28,(theme,k,r)
     eq(p.err,[])
+# T2 synthetic Google: exact Sheet ID, typed atomic tab+header, numerical
+# append and independent readback evidence. Never accept another Sheet.
+TIME_TAB='TFC Workout Times'
+TIME_HEAD=['Workout root ID','Program ID','Log timestamp ms','Log version ID','Revision','Operation ID','Parent operation ID','State','Started UTC','Ended UTC','Active elapsed ms']
+TIME_OUT='tfc-workout-times-outbox-v1'
+TIME_CACHE='tfc-workout-times-cache-v1'
+TIME_FIELDS=['root','program','logTs','version','rev','op','parent','state','start','end','elapsed']
+T2_FLAGS={**STILL,'finishing':False,'workoutClock':True,'workoutClockAuto':False,'inlineExerciseFeedback':False,'groupCheckin':False,'adaptiveTraining':False,'autonomousTraining':False}
+T2_ON={**T2_FLAGS,'workoutTimesSync':True}
+
+class TimingFake(Coach321):
+    def __init__(self,*a,**k):
+        super().__init__(*a,**k);self.time_writes=0;self.time_creates=0
+        self.time_events=[];self.legacy_writes=[];self.foreign=[]
+        self.lose_time_reply=False;self.block_sheet=False
+        self.hold_after_append=False;self.hold_next_time_read=False;self.held_time_read=None
+    def reply(self,route,body=None,code=200):
+        return route.fulfill(status=code,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*','content-type':'application/json'},body=json.dumps(body if body is not None else {}))
+    def read_response(self,route,rows):
+        self.time_events.append(('read',[r[5] for r in rows[1:] if len(r)>5]))
+        return self.reply(route,{'values':rows})
+    def release_time_read(self):
+        assert self.held_time_read is not None,'no timing read was actually held'
+        route,rows=self.held_time_read;self.held_time_read=None
+        return self.read_response(route,rows)
+    def handle(self,route):
+        q=route.request;u=U.urlsplit(q.url);path=U.unquote(u.path)
+        if u.netloc!='sheets.googleapis.com' or q.method=='OPTIONS':return super().handle(route)
+        m=re.match(r'^/v4/spreadsheets/([\w-]+)(.*)$',path)
+        if not m or m[1]!=SID:
+            self.foreign.append((q.method,path));return self.reply(route,{'error':{'message':'Foreign synthetic Sheet'}},403)
+        rest=m[2]
+        if self.block_sheet:return self.reply(route,{'error':{'message':'Synthetic Sheets offline'}},503)
+        if q.method=='GET' and rest.startswith('/values/') and rest[len('/values/'):].strip("'")==TIME_TAB:
+            eq(U.parse_qs(u.query).get('valueRenderOption'),['FORMULA'],'whole used tab with formula visibility')
+            if TIME_TAB not in self.tabs:return self.reply(route,{'error':{'message':'Unable to parse range'}},400)
+            rows=copy.deepcopy(self.tabs[TIME_TAB])
+            if self.hold_next_time_read:
+                self.hold_next_time_read=False
+                assert self.held_time_read is None,'unexpected second held read'
+                self.held_time_read=(route,rows);self.time_events.append(('held-read',[r[5] for r in rows[1:] if len(r)>5]));return
+            return self.read_response(route,rows)
+        if q.method=='POST' and rest==':batchUpdate':
+            requests=json.loads(q.post_data or '{}').get('requests',[])
+            if requests and ('appendCells' in requests[0] or requests[0].get('addSheet',{}).get('properties',{}).get('title')==TIME_TAB):
+                def values(r):
+                    vals=[]
+                    for v in r['values']:
+                        raw=v['userEnteredValue']
+                        assert len(raw)==1 and set(raw)<={'numberValue','stringValue'},'raw scalars only'
+                        vals.append(raw.get('numberValue',raw.get('stringValue','')))
+                    return vals
+                if 'addSheet' in requests[0]:
+                    props=requests[0]['addSheet']['properties'];t=props['title'];sid=props['sheetId']
+                    if t in self.tabs or sid in self.ids.values():return self.reply(route,{'error':{'message':'synthetic conflict'}},400)
+                    eq(len(requests),2);h=requests[1]['updateCells']
+                    eq(h['start'],{'sheetId':sid,'rowIndex':0,'columnIndex':0});eq(h['fields'],'userEnteredValue')
+                    eq([values(r) for r in h['rows']],[TIME_HEAD])
+                    self.tabs[t]=[list(TIME_HEAD)];self.ids[t]=sid;self.time_creates+=1;self.time_events.append(('create',sid));return self.reply(route,{'replies':[{},{}]})
+                a=requests[0]['appendCells'];t=next((k for k,v in self.ids.items() if v==a['sheetId']),None)
+                eq(t,TIME_TAB,'numerical tab identity');eq(len(requests),1);eq(a['fields'],'userEnteredValue');eq(len(a['rows']),1)
+                r=values(a['rows'][0]);eq(len(r),11);assert r[7] in ('recorded','tombstone')
+                if r[7]=='recorded':
+                    assert any(z[0]==r[3] for z in self.tabs['TFC Log'][1:]),'log version must exist before timing append'
+                    assert isinstance(r[10],int) and r[10]>=0
+                else:
+                    assert not any(str(z[0]).split('~')[0]==r[0] for z in self.tabs['TFC Log'][1:] if z and z[0]),'no tombstone until log root removed'
+                    eq(r[8:11],['','',''])
+                self.tabs[t].append(r);self.time_writes+=1;self.time_events.append(('append',r[5]))
+                if self.hold_after_append:self.hold_after_append=False;self.hold_next_time_read=True
+                if self.lose_time_reply:self.lose_time_reply=False;return route.abort()
+                return self.reply(route,{'replies':[{}]})
+        if q.method!='GET':self.legacy_writes.append((q.method,rest,copy.deepcopy(json.loads(q.post_data or '{}'))))
+        return super().handle(route)
+
+def timing_jobs(p):return p.js("JSON.parse(localStorage.getItem('"+TIME_OUT+"')||'[]')")
+def timing_cache(p):return p.js("JSON.parse(localStorage.getItem('"+TIME_CACHE+"')||'{}')[clockScope()]??null")
+def timing_rows(f):return f.tabs.get(TIME_TAB,[])[1:]
+def timing_wait(p,predicate,why,timeout=30000):
+    # Passive wait; never cause a flush or retry to make an assertion pass.
+    until=time.monotonic()+timeout/1000
+    while not predicate() and time.monotonic()<until:p.wait(100)
+    if not predicate():work_status(p);raise AssertionError(why)
+def timing_drained(p,f,operation,expected_rows=None,timeout=30000):
+    timing_wait(p,lambda:any(r[5]==operation for r in timing_rows(f)),f'expected remote timing operation {operation}',timeout)
+    x=fit(p.pg)
+    try:
+        x.wait_for_function("""op=>typeof window.__t==='function'&&__t('!flushing&&!loading&&!settingUp&&!activeUpload&&queue.length===0')&&
+          JSON.parse(localStorage['tfc-queue']||'[]').length===0&&JSON.parse(localStorage['tfc-workout-times-outbox-v1']||'[]').length===0&&
+          JSON.parse(localStorage['tfc-workout-times-cache-v1']||'{}')[__t('clockScope()')]?.heads?.some(x=>x.op===op)""",arg=operation,timeout=timeout)
+    except Exception:work_status(p);raise
+    matching=[r for r in timing_rows(f) if r[5]==operation];eq(len(matching),1,'one physical operation')
+    row=matching[0];cache=timing_cache(p)
+    eq(next(h for h in cache['heads'] if h['op']==operation),dict(zip(TIME_FIELDS,row)),'cache matches independent readback')
+    append_at=next(i for i,e in enumerate(f.time_events) if e==('append',operation))
+    assert any(evt[0]=='read' and operation in evt[1] for evt in f.time_events[append_at+1:]),'no complete timing readback'
+    if expected_rows is not None:eq(workout_rows(f),expected_rows,'exact ordinary workout rows')
+    eq(f.foreign,[],'no foreign Sheet request');return row
+def timing_phone(b,flags=T2_ON,admin=False):
+    f=TimingFake(flags=dict(flags));f.admin=admin
+    p=Phone(b,f,w=390,h=844);p.setup('ul');p.show();work_drained(p)
+    eq(f.time_writes,0);eq(f.time_creates,0)
+    if flags.get('workoutTimesSync'):
+        fit(p.pg).wait_for_function("""()=>typeof window.__t==='function'&&
+          !!JSON.parse(localStorage['tfc-workout-times-cache-v1']||'{}')[__t('clockScope()')]""",timeout=30000)
+        eq(timing_cache(p)['tabId'],None,'verified absence, no creation')
+    return f,p
+def timing_start(p):
+    p.show();x=fit(p.pg);btn=x.locator('#start-workout-clock')
+    if not btn.is_visible():btn=x.locator('#fx-clock')
+    btn.click();x.wait_for_function("()=>typeof __t==='function'&&!!__t('clockRead(clockBook(),clockScope()).run')",timeout=10000)
+    p.wait(400);return x
+def timing_finish(p,redo=False):
+    x=fit(p.pg);before=p.js('sessions.map(s=>s.id)');enter(p,99)
+    p.js('window.__hands=1');x.locator('#save').click()
+    if x.locator('#ovl').is_visible():x.locator('#m-act [data-act=fxfinish]').click()
+    if redo:x.locator('dialog.fx-ask[open] [value=REDO]').click()
+    x.wait_for_function("old=>typeof __t==='function'&&__t('sessions.map(s=>s.id)').some(x=>!old.includes(x))",arg=before,timeout=20000)
+    changed=[s for s in p.js('sessions') if s['id'] not in before];eq(len(changed),1,'one new durable workout');return changed[0]
+def timing_undo(p):
+    x=fit(p.pg);p.js("showTab('history')")
+    first=x.locator('#hist details.hist').first
+    if first.get_attribute('open') is None:first.locator('summary').click()
+    x.locator('#undo').click();x.locator('#undo').click()
+def timing_extra(p,root):
+    x=fit(p.pg);p.js("showTab('history')")
+    first=x.locator('#hist details.hist').first
+    if first.get_attribute('open') is None:first.locator('summary').click()
+    b=first.locator('[data-clock-session="'+root+'"]:not([data-clock-cancel])');b.click()
+    x.wait_for_function("root=>__t('clockRead(clockBook(),clockScope()).run?.target')==='session:'+root",arg=root,timeout=10000)
+    p.wait(400);b=first.locator('[data-clock-session="'+root+'"]:not([data-clock-cancel])')
+    # Resuming rebuilds History and closes its details. Reopen the same workout.
+    if first.get_attribute('open') is None:first.locator('summary').click()
+    eq(b.inner_text(),'Save extra time');b.click()
+
+@test('CLOCK-T2 real Finish waits for exact readback; Save extra time drains without legacy re-upload','fail','pass')
+def _(b):
+    f,p=timing_phone(b);f.hold_after_append=True
+    timing_start(p);s=timing_finish(p)
+    timing_wait(p,lambda:f.held_time_read is not None,'actual append must reach held readback')
+    eq(f.time_creates,1);eq(f.time_writes,1)
+    jobs=timing_jobs(p);eq(len(jobs),1);e=jobs[0]['event']
+    eq(e['root'],s['id']);eq(e['version'],s['id']);eq(e['state'],'recorded')
+    assert jobs[0]['dispatchSent'] is True and jobs[0]['attempted'] is not None
+    eq(p.js('queue.length'),0,'legacy drained before timing readback')
+    eq(timing_cache(p)['heads'],[],'held readback cannot claim synced')
+    expected=normalized_rows(p.js('sessions.flatMap(sessionRows)'));eq(workout_rows(f),expected)
+    f.release_time_read()
+    first=timing_drained(p,f,e['op'],expected)
+    eq(first[0],s['id']);eq(first[2],s['ts']);eq(first[4],1);eq(first[7],'recorded')
+    assert first[10]>0 and first[8].endswith('Z') and first[9].endswith('Z')
+    writes=len(f.legacy_writes);timing_extra(p,s['id'])
+    timing_wait(p,lambda:f.time_writes==2,'Save extra time must initiate guarded drain without manual sync')
+    second=timing_drained(p,f,timing_rows(f)[1][5],expected)
+    eq(second[0],first[0]);eq(second[4],2);eq(second[6],first[5]);eq(second[8],first[8]);assert second[10]>first[10]
+    eq(len(f.legacy_writes),writes,'extra time does not re-upload ordinary log');eq(p.err,[])
+
+@test('CLOCK-T2 default OFF for ordinary and admin; explicit feature enable captures only new timing','fail','pass')
+def _(b):
+    f,p=timing_phone(b,T2_FLAGS,False);eq(p.js("FitcoFlags.on('workoutTimesSync')"),False)
+    timing_start(p);s=timing_finish(p);work_drained(p)
+    eq(workout_rows(f),normalized_rows(p.js('sessions.flatMap(sessionRows)')));eq(timing_jobs(p),[]);eq(f.time_writes,0);eq(f.time_creates,0)
+    assert p.js("Number.isSafeInteger(clockRead(clockBook(),clockScope()).saved["+json.dumps(s['id'])+"])")
+    eq(p.err,[]);p.c.close()
+    f,p=timing_phone(b,T2_FLAGS,True);g=p.pg
+    eq(p.js("FitcoFlags.on('workoutTimesSync')"),False,'admin default OFF')
+    g.click('nav [data-go=more]');g.click('[data-row=people]');g.wait_for_selector('.pp-list [data-open="0"]');g.click('.pp-list [data-open="0"]')
+    person=g.locator('.pp-person:not([hidden])');person.locator('[role=tab]',has_text='Workout').click()
+    switch=person.locator('[role=switch][data-fc-key="workoutTimesSync"]');eq(switch.get_attribute('aria-checked'),'false')
+    switch.click();g.wait_for_function("FitcoFlags.on('workoutTimesSync')===true",timeout=10000);eq(switch.get_attribute('aria-checked'),'true')
+    calls=[c for c in f.calls if c[0]=='/admin/flag' and c[1].get('key')=='workoutTimesSync'];eq(len(calls),1)
+    eq(f.time_writes,0);eq(f.time_creates,0)
+    timing_start(p);s=timing_finish(p);timing_wait(p,lambda:f.time_writes==1,'new timed workout actually reaches ledger')
+    timing_drained(p,f,timing_rows(f)[0][5],normalized_rows(p.js('sessions.flatMap(sessionRows)')));eq(timing_rows(f)[0][0],s['id']);eq(p.err,[])
+
+@test('CLOCK-T2 offline Finish persists exact outbox across reload; lost reply recovered once by exact readback','fail','pass')
+def _(b):
+    f,p=timing_phone(b);timing_start(p);p.c.set_offline(True)
+    s=timing_finish(p);jobs=timing_jobs(p);eq(len(jobs),1);eq(jobs[0]['event']['root'],s['id'])
+    eq(jobs[0]['attempted'],None);eq(f.time_writes,0);eq(f.time_creates,0)
+    saved=copy.deepcopy(jobs[0]);legacy=p.js("JSON.parse(localStorage['tfc-queue'])");assert legacy and any(op['t']=='append' for op in legacy)
+    # Close before reconnect to prevent old page draining first. Block only
+    # synthetic remote Sheets so local app can reload without service worker.
+    p.pg.goto('about:blank');f.block_sheet=True;p.c.set_offline(False);p.pg.goto(B)
+    p.pg.wait_for_selector('iframe[src*=fitness]',state='attached',timeout=30000)
+    fit(p.pg).wait_for_function("()=>typeof __t==='function'&&__t('signedIn()&&!flushing&&!loading')",timeout=30000)
+    eq(timing_jobs(p),[saved],'unchanged timing intent on reopen')
+    eq(p.js("JSON.parse(localStorage['tfc-queue'])")[0]['rows'],legacy[0]['rows'],'exact ordinary pending sets survive')
+    assert any(z['id']==s['id'] for z in p.js('sessions'));eq(f.time_writes,0)
+    f.block_sheet=False;f.lose_time_reply=True;p.js('(flush(),1)') # intentional reconnect recovery
+    timing_wait(p,lambda:f.time_writes==1,'remote append actually commits before lost reply')
+    fit(p.pg).wait_for_function("()=>__t('!flushing')",timeout=10000)
+    eq(timing_jobs(p)[0]['event'],saved['event']);assert timing_jobs(p)[0]['dispatchSent']
+    p.c.set_offline(True);p.pg.goto('about:blank');f.block_sheet=True;p.c.set_offline(False);p.pg.goto(B)
+    p.pg.wait_for_selector('iframe[src*=fitness]',state='attached',timeout=30000)
+    fit(p.pg).wait_for_function("()=>typeof __t==='function'&&__t('signedIn()&&!flushing&&!loading')",timeout=30000)
+    assert timing_jobs(p)[0]['dispatchSent'];eq(timing_jobs(p)[0]['event'],saved['event']);eq(f.time_writes,1)
+    f.block_sheet=False;p.js('(flush(),1)') # explicit retry of known lost reply
+    timing_drained(p,f,saved['event']['op'],normalized_rows(p.js('sessions.flatMap(sessionRows)')))
+    eq(f.time_writes,1);eq(f.time_creates,1);eq(p.err,[])
+
+@test('CLOCK-T2 initial timing deletion proof, actual Undo tombstone and explicit redo preserve original root','fail','pass')
+def _(b):
+    f,p=timing_phone(b);timing_start(p);s=timing_finish(p)
+    timing_wait(p,lambda:f.time_writes==1,'initial timing reached Sheet')
+    first=timing_drained(p,f,timing_rows(f)[0][5],normalized_rows(p.js('sessions.flatMap(sessionRows)')))
+    original_rows=workout_rows(f)
+    p.js("localStorage.removeItem('"+TIME_CACHE+"')");timing_undo(p) # simulate fresh cache-missing device
+    x=fit(p.pg);assert 'Check Sync first' in x.locator('#warn-t').inner_text()
+    eq(p.js('sessions[0].id'),s['id']);eq(workout_rows(f),original_rows);eq(timing_jobs(p),[]);eq(f.time_writes,1)
+    p.js('(loadAll(true),1)') # user verifies timing before a previously refused Undo
+    x.wait_for_function("""op=>JSON.parse(localStorage['tfc-workout-times-cache-v1']||'{}')[__t('clockScope()')]?.heads?.some(h=>h.op===op)&&__t('!loading')""",arg=first[5],timeout=30000)
+    timing_undo(p);timing_wait(p,lambda:f.time_writes==2,'Undo creates private tombstone')
+    tomb=timing_drained(p,f,timing_rows(f)[1][5],[])
+    eq(tomb[0],first[0]);eq(tomb[2],first[2]);eq(tomb[4],2);eq(tomb[6],first[5]);eq(tomb[7],'tombstone');eq(tomb[8:11],['','',''])
+    eq(p.js('sessions.length'),0)
+    timing_start(p);redo=timing_finish(p,True)
+    timing_wait(p,lambda:f.time_writes==3,'explicit redo actually reaches ledger')
+    third=timing_drained(p,f,timing_rows(f)[2][5],normalized_rows(p.js('sessions.flatMap(sessionRows)')))
+    assert redo['id'].startswith(first[0]+'~')
+    eq(third[0],first[0]);eq(third[2],first[2]);eq(third[3],redo['id']);eq(third[4],3);eq(third[6],tomb[5]);eq(third[8],first[8]);assert third[10]>=first[10]
+    eq({r[0] for r in f.tabs['TFC Log'][1:] if r and r[0]},{redo['id']});eq(p.err,[])
+
+@test('CLOCK-T2 stale same-email Sheet or account during read keeps exact pending job on its original scope','fail','pass')
+def _(b):
+    f,p=timing_phone(b);timing_start(p);s=timing_finish(p)
+    timing_wait(p,lambda:f.time_writes==1,'initial timed workout synced');timing_drained(p,f,timing_rows(f)[0][5])
+    for i,change in enumerate(('sheet','account'),start=2):
+        f.hold_next_time_read=True;timing_extra(p,s['id'])
+        timing_wait(p,lambda:f.held_time_read is not None,'timing read actually in flight')
+        before=timing_jobs(p);eq(len(before),1)
+        original=p.js('clone(syncCfg)');p.js('window.__originalTimingOwner=FitcoGuard.owner')
+        if change=='sheet':
+            p.js("""(()=>{FitcoGuard.owner=()=>({...window.__originalTimingOwner(),id:'FOREIGN-SYNTHETIC-SHEET-NEVER-USE'});syncCfg={...syncCfg,url:'https://docs.google.com/spreadsheets/d/FOREIGN-SYNTHETIC-SHEET-NEVER-USE/edit'}})()""")
+        else:p.js("""FitcoGuard.owner=()=>({...window.__originalTimingOwner(),email:'other.synthetic@example.invalid'})""")
+        f.release_time_read();fit(p.pg).wait_for_function("()=>__t('!flushing')",timeout=15000)
+        eq(timing_jobs(p),before,'original scoped job stays exact');eq(f.time_writes,i-1);eq(f.foreign,[])
+        p.js("FitcoGuard.owner=window.__originalTimingOwner;syncCfg="+json.dumps(original))
+        p.js('(flush(),1)') # explicit restore of verified owner/sheet
+        timing_drained(p,f,before[0]['event']['op'],normalized_rows(p.js('sessions.flatMap(sessionRows)')))
+        eq(f.time_writes,i);eq(f.foreign,[])
+    eq(p.err,[])
+
+@test('CLOCK-T2 enabled actual import uses new proof; cache-missing collision and stale modal cannot mutate log','fail','pass')
+def _(b):
+    f,p=timing_phone(b);timing_start(p);s=timing_finish(p)
+    timing_wait(p,lambda:f.time_writes==1,'initial timed workout synced');first=timing_drained(p,f,timing_rows(f)[0][5])
+    before=workout_rows(f);x=fit(p.pg);p.js("showTab('admin')")
+    data=p.js("({program:{days:clone(PG)},state:clone(state),settings:clone(settings),notes:clone(notes),sessions:clone(sessions)})")
+    def choose(d):
+        x.locator('#g-file').set_input_files({'name':'synthetic-timing-export.json','mimeType':'application/json','buffer':json.dumps(d).encode()})
+        x.locator('#m-act [data-act=doimport]').wait_for()
+    bad=copy.deepcopy(data);bad['sessions'][0]['sets'][0]['w']+=1
+    p.js("localStorage.removeItem('"+TIME_CACHE+"')");choose(bad);x.locator('#m-act [data-act=doimport]').click()
+    timing_wait(p,lambda:x.locator('#warnbar').is_visible() and 'collides' in x.locator('#warn-t').inner_text(),'fresh ledger must reject import collision')
+    eq(workout_rows(f),before);eq(timing_jobs(p),[]);eq(f.time_writes,1);p.js('closeModal()')
+    removed=copy.deepcopy(data);removed['sessions']=[]
+    choose(removed);f.hold_next_time_read=True;x.locator('#m-act [data-act=doimport]').click()
+    timing_wait(p,lambda:f.held_time_read is not None,'actual import reads ledger')
+    p.js('closeModal()');f.release_time_read();x.wait_for_function("()=>__t('!timingImportFlight')",timeout=15000)
+    eq(workout_rows(f),before);eq(timing_jobs(p),[]);eq(f.time_writes,1)
+    choose(removed);x.locator('#m-act [data-act=doimport]').click()
+    timing_wait(p,lambda:f.time_writes==2,'fresh confirmed import creates only timing tombstone of removed root')
+    tomb=timing_drained(p,f,timing_rows(f)[1][5],[])
+    eq(tomb[0],first[0]);eq(tomb[7],'tombstone');eq(tomb[6],first[5]);eq(p.err,[])
+
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
     T=[t for t in T if not t[0].startswith(('Volume Climb','Check-in buttons','Power + Size','Switching an existing','Signals '))];print('Progression model tests skipped: patch not applied')

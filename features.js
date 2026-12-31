@@ -30,6 +30,8 @@ workoutClockAuto Automatic workout timer and pause
 progressionModels Volume Climb and Power + Size
 guidedProgressionV2 Guided progression setup
 approveProgram Save reviewed program as a new copy`,{def:false});
+  group('fitness',`
+workoutTimesSync Sync workout times to Google Sheet`,{def:false,adminDefault:false});
   group('app',`
 finishing Finishing touches
 workoutBar Workout bar on every screen
@@ -100,6 +102,7 @@ window.FITCO_FLAG_HELP = Object.freeze({
   restTimer: "Makes the rest timer available. Each person turns it on, and picks rest lengths, in Workout preferences; it starts off. Turn this off to hide the option from this person.",
   specialization: "Shows program controls for adding extra sets to selected muscles. Hiding these controls does not undo saved program changes.",
   inlineExerciseFeedback: "For feedback-based progression, log recovery before the exercise and reps left, pump and workload right after its main sets. Finish only asks for unanswered feedback; skipping still holds targets as before.",
+  workoutTimesSync: "With Workout duration timer on, save newly observed UTC start/end and active time in your private Google Sheet. Undo hides the time but retains prior ledger rows in your Sheet. Off stops new capture; pending recovery remains available.",
   workoutClockAuto: "With Workout duration timer on, start when you log your first valid set. Pause and resume or stop manually. Off by default; elapsed time remains on this phone.",
   workoutClock: "Optional stopwatch for today’s workout. Saves elapsed time in workout history on this device. Does not change the rest countdown, training rotation or Sheets sync.",
   progressionModels: "Adds the Volume Climb and Power + Size progression models and their two programs. Turning it off returns lifts to standard progression at their last targets.",

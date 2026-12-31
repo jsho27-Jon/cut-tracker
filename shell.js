@@ -9,8 +9,12 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const frames={},pos={},bridge=m=>frames[m]?.contentWindow?.[m==='tracker'?'TrackerBridge':'FitnessBridge'];
 let ready=false,route='',keys=[],reg,grants='',applying=false;
 function permits(m){return !X.leavePending()&&ready&&!!G.owner()?.email&&G.owner().email===F.me()?.email&&(m==='fitness'?on('workouts'):m==='tracker'&&['nutrition','weight','photos'].some(on))}
-const pending=()=>['ct_queue_v1','tfc-queue'].map(k=>read(k)?.length||0);
-const busy=()=>window.FitSetup?.busy()||Object.keys(frames).some(m=>bridge(m)?.busy()||frames[m].contentDocument.querySelector('#fx:not([data-info]),.fc-edit'));
+const pending=()=>{let t=0;try{const raw=ls.getItem('tfc-workout-times-outbox-v1');if(raw!==null){const jobs=JSON.parse(raw);t=Array.isArray(jobs)?jobs.length:1}}catch(e){t=1}return [read('ct_queue_v1')?.length||0,(read('tfc-queue')?.length||0)+t]};
+const timingHeld=()=>{try{
+ const create=ls.getItem('tfc-workout-times-create-v1'),cache=ls.getItem('tfc-workout-times-cache-v1'),book=ls.getItem('tfc-workout-clock-v1');
+ return !!(create&&Object.keys(JSON.parse(create)).length||cache&&Object.values(JSON.parse(cache)).some(v=>v?.conflicts?.length||v?.duplicates?.length)||book&&Object.values(JSON.parse(book)).some(v=>v?.observationV2?.active));
+}catch(e){return true}};
+const busy=()=>timingHeld()||window.FitSetup?.busy()||Object.keys(frames).some(m=>bridge(m)?.busy()||frames[m].contentDocument.querySelector('#fx:not([data-info]),.fc-edit'));
 const link=()=>ls.getItem('fitco-sheet-url')||read('ct_sheet_url_v1')||read('cpb-sync')?.url||'';
 const date=()=>new Date().toLocaleDateString('sv-SE');
 const act=(key,title,primary=false)=>`<button class="action ${primary?'primary':''}" data-go="${key}">${esc(title)}</button>`;

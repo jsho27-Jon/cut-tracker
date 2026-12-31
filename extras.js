@@ -147,12 +147,20 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     if(localStorage.getItem(leaveKey)!==raw)throw Error('Could not save removal progress. Local data kept.');
   }
   function leaveClear(){
-    for(const key of ['ct_queue_v1','tfc-queue']){
+    for(const key of ['ct_queue_v1','tfc-queue','tfc-workout-times-outbox-v1']){
       const raw=localStorage.getItem(key);
       if(raw!==null){const q=JSON.parse(raw);if(!Array.isArray(q)||q.length)throw Error('Finish syncing before removal. Local data kept.')}
     }
     for(const key of ['ct_commit_v2','ct_rescue_v1','ct_setup_pending','tfc-pending-write','tfc-rescue','tfc-pending-url','tfc-append-doubt']){
       const raw=localStorage.getItem(key);if(raw!==null&&raw!=='null')throw Error('Resolve saved recovery work before removal. Local data kept.');
+    }
+    for(const key of ['tfc-workout-times-create-v1','tfc-workout-times-cache-v1','tfc-workout-clock-v1']){
+      const raw=localStorage.getItem(key);if(raw===null)continue;
+      const data=JSON.parse(raw);if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Resolve saved workout time recovery first. Local data kept.');
+      if(key==='tfc-workout-times-create-v1'&&Object.keys(data).length||
+        key==='tfc-workout-times-cache-v1'&&Object.values(data).some(v=>v?.conflicts?.length||v?.duplicates?.length)||
+        key==='tfc-workout-clock-v1'&&Object.values(data).some(v=>v?.observationV2?.active))
+        throw Error('Resolve workout time recovery before removal. Local data kept.');
     }
     if(FitcoShell.busy())throw Error('Finish what you are editing and sync first. Local data kept.');
   }
