@@ -32,10 +32,10 @@ function launch(id,ps,eligible){
  if(!permitted()||!eligible()||last===id||active||document.hidden)return;
  const p=pick(ps);if(!p)return;
  last=id;
- const started=performance.now(),a=active={};
+ const started=performance.now(),a=active={motionPreference:calm.matches};
  // All asynchronous callbacks belong to this launch; a stale worker/timer cannot stop its successor.
  const cancel=()=>active===a&&stop();
- const still=calm.matches||root.dataset.motion==='off';
+ const still=a.motionPreference||root.dataset.motion==='off';
  const stage=()=>{
   if(active!==a)return;
   if(!eligible()||!permitted()||document.hidden)return cancel();
@@ -76,5 +76,7 @@ function launch(id,ps,eligible){
 }
 window.FitPR={start:(...a)=>{try{launch(...a)}catch(_){stop()}},stop,busy:()=>!!active};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});window.addEventListener('pagehide',stop);
-calm.addEventListener?.('change',stop);
+// A queued media-change event may belong to a dismissed celebration.
+// Cancel only if the currently active launch's preference is actually stale.
+calm.addEventListener?.('change',()=>{if(active&&active.motionPreference!==calm.matches)stop()});
 })();

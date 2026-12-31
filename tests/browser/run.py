@@ -1645,6 +1645,9 @@ def _(b):
     for w in(320,390):
         g.set_viewport_size({'width':w,'height':760});p.wait(250);g.evaluate("document.querySelector('#scenery').setAttribute('data-modular','')");on=g.evaluate(size);g.evaluate("document.querySelector('#scenery').removeAttribute('data-modular')");off=g.evaluate(size);g.evaluate("document.querySelector('#scenery').setAttribute('data-modular','')");assert len(on)>100;eq(on,off,w)
     eq(p.err,[],'page errors')
+for _s,_n,_least in(('cityNight','City at night',1.2),('mistyPeaks','Misty mountains',.02),('stormClouds','Thunderstorm',2),('lavaFlow','Lava flow',3)):
+    @test('SCN-R3-'+_s+' '+_n+': moves, readable, joins up, rests, falls back and goes black','fail','pass')
+    def _(b,s=_s,least=_least):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,s,least);eq(p.err,[],'page errors')
 @test('SC-R1 modular background switch preserves exact Embers still, pure AMOLED and workout draft','fail','pass')
 def _(b):
     f,p,g=daily(b,flags={**STILL,'sceneMotion':True,'modularScenes':False},w=390,h=844,at='14:00')
@@ -1715,8 +1718,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.27.261231",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),['Nine new animated 3D backgrounds are ready in the modular scene system.'],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.28.261231",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),['Four new animated backgrounds: City, Misty Mountains, Thunderstorm and Lava Flow.'],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')

@@ -84,3 +84,9 @@ test('approved new scene pairs are checked, sized, distinct and never preinstall
  a.equal((await offline.get('bg-gearOrbit-3d.mp4','bytes=5-17')).status,206);
  a.equal((await offline.get('bg-orbit-3d.mp4')).type,'error');a.ok(offline.kept.has('bg-gearOrbit-3d.mp4?scene=1'));
 });
+
+test('R3 four approved loops are available, never the gym',()=>{
+ const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
+ for(const [id,stem] of Object.entries({cityNight:'city',mistyPeaks:'peaks',stormClouds:'storm',lavaFlow:'lava'})){a.equal(s[id].loop,'bg-'+stem+'.mp4');a.equal(s[id].still,'still-'+stem+'.webp')}
+ a.equal(Object.keys(s).length,18);a.equal(s.gymActive,undefined);a.ok(!fs.existsSync('bg-gym.mp4'));a.ok(!fs.existsSync('still-gym.webp'));a.ok(fs.existsSync('gym.webp'));
+});
