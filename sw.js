@@ -5,7 +5,7 @@ const files={
   "scene-engine.js": "f882ba5477b19fab3769389924d8235d03125a3a8c5394e34adbb2f3929c6e83",
   "macro-rings.js": "18470f6fa001af05c6a073bffa65b3ba03e6e1d66b796a3f23744922f03f7c4b",
   "lift-gl.js": "818fea77fab4e70f7654d4c0ae375ef6ea0558fec7821ad915cea001ba5fa455",
-  "pr-moment.js": "17379cc868650e9dd574f084b6244a5de33ee8d4ddfab658909b397aeba28781",
+  "pr-moment.js": "49b08bf2c9595cccfed3a657c95fec1a90aac9717f6eae5a1cc0a71d79dff31b",
   "pr-moment.css": "2d8437b9f5a09c4069bde4458782de301e967f4d477083e69623bc91b7cb8c85",
   "greetings.js": "d7670d26cf13e14f0a3c3ea9e53e952c662b5c465fef4962868cfad3cf4fe936",
   "greetings-data.js": "b2d7ecc0de25570692d57e09a16ac405372fb214da5155297ce571b86579291e",
@@ -131,7 +131,7 @@ const sceneMedia={
   "still-nebula-3d.webp": "31d7c8645d176d642280b08a2e3da9da3dad2268c99306d5bb6260bb2e7429f4",
   "bg-nebula-3d.mp4": "64e985909e2d577466c202d59f33d75ed0b1f6182a89293e24c9afd1a96eebf2"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-eeb90dd8f449';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-de0563a43576';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;

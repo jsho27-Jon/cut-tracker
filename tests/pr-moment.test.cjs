@@ -16,13 +16,14 @@ function prWorld(){
   return e;
  }
  const document={hidden:false,documentElement:{dataset:{}},createElement:element,body:{append(e){e.isConnected=true;appended.push(e)}},addEventListener(){}};
- const w={document,performance:{now:()=>time,timeOrigin:1000},matchMedia:()=>({matches:false,addEventListener(){}}),innerWidth:390,innerHeight:844,devicePixelRatio:1,FitcoFlags:{on:()=>true},addEventListener(){},
+ let motionEvent;const calm={matches:false,addEventListener(type,fn){if(type==='change')motionEvent=fn}};
+ const w={document,performance:{now:()=>time,timeOrigin:1000},matchMedia:()=>calm,innerWidth:390,innerHeight:844,devicePixelRatio:1,FitcoFlags:{on:()=>true},addEventListener(){},
   setTimeout(fn,ms){const x={id:++next,at:time+ms,fn};all.push(x);timers.set(x.id,x);return x.id},clearTimeout(id){timers.delete(id)},
   Worker:class{constructor(){workers.push(this)} postMessage(){} terminate(){this.terminated=true}}
  };
  w.window=w;vm.createContext(w);vm.runInContext(fs.readFileSync('pr-moment.js','utf8'),w);
  const record=[{score:120,was:100,w:100,r:3,name:'Bench Press'}];
- return {pr:w.FitPR,workers,timers,all,appended,advance(ms){const end=time+ms;while(true){const t=[...timers.values()].filter(x=>x.at<=end).sort((a,b)=>a.at-b.at)[0];if(!t)break;time=t.at;timers.delete(t.id);t.fn()}time=end},start(id){w.FitPR.start(id,record,()=>true)},ready(){workers.at(-1).onmessage({data:'ready'})}};
+ return {pr:w.FitPR,workers,timers,all,appended,setMotion(value){calm.matches=value},deliverMotion(){motionEvent({matches:calm.matches})},advance(ms){const end=time+ms;while(true){const t=[...timers.values()].filter(x=>x.at<=end).sort((a,b)=>a.at-b.at)[0];if(!t)break;time=t.at;timers.delete(t.id);t.fn()}time=end},start(id){w.FitPR.start(id,record,()=>true)},ready(){workers.at(-1).onmessage({data:'ready'})}};
 }
 test('PR-F1 stale deadline and worker error cannot truncate a replacement launch',()=>{
  const w=prWorld();w.start('first');const old=w.workers[0],oldDeadline=w.all[0];w.ready();w.pr.stop();w.advance(100);
@@ -39,4 +40,19 @@ test('PR-F1 duplicate ready does not create orphan fade/end timers',()=>{
 test('PR-F3 replay of same ID is ignored after stop, a different ID still works',()=>{
  const w=prWorld();w.start('saved-session');w.ready();w.pr.stop();w.start('saved-session');assert.equal(w.workers.length,1);assert.equal(w.pr.busy(),false);
  w.start('next-session');assert.equal(w.workers.length,2);assert.equal(w.pr.busy(),true);
+});
+
+test('PR-F4 delayed reduced-motion event cannot cancel a new launch already using the current preference',()=>{
+ const w=prWorld();w.start('old');w.ready();w.setMotion(true);w.pr.stop();w.start('new-still');
+ w.deliverMotion();assert.equal(w.pr.busy(),true);assert.equal(w.workers[1].terminated,undefined);
+ w.ready();assert.equal(w.appended.at(-1).isConnected,true);
+ w.deliverMotion();assert.equal(w.pr.busy(),true);
+ // A real change relative to this launch still cancels immediately.
+ w.setMotion(false);w.deliverMotion();assert.equal(w.pr.busy(),false);assert.equal(w.workers[1].terminated,true);
+ w.start('new-moving');w.deliverMotion();w.ready();assert.equal(w.pr.busy(),true);
+ w.setMotion(true);w.deliverMotion();assert.equal(w.pr.busy(),false);assert.equal(w.workers[2].terminated,true);
+});
+test('PR-F4 real reduced-motion change cancels a worker that has not acknowledged ready',()=>{
+ const w=prWorld();w.start('moving');w.setMotion(true);w.deliverMotion();assert.equal(w.pr.busy(),false);
+ w.ready();assert.equal(w.appended.length,0);assert.equal(w.workers[0].terminated,true);
 });
