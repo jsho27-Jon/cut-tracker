@@ -1,17 +1,20 @@
-// Scene IDs are preferences, never reused. R1 retains existing choices; new art and retirements ship later.
+// Scene IDs are preferences, never reused. Legacy renderer remains available when the switch is off.
 window.FitSceneList=(()=>{
  const source='FitCo existing scene renderer / existing bundled media; static frames generated from that renderer.';
  const row=(label,still,loop,base,legacy=false)=>Object.freeze({label,kind:legacy?'legacy':loop?'loop':still?'photo':'plain',still,loop,base,speed:Object.freeze({subtle:.55,immersive:1}),source});
+ const drawn=(label,still,loop,base,crest,depth)=>Object.freeze({...row(label,still,loop,base),crest,depth,shade:true,source:"Made for The Fit Company with its own drawing code, December 2026"});
  const scenes=Object.freeze({
-  pacific:row('Moonlit Pacific','still0.webp','bg0.mp4','transparent'),
-  orbit:row('Orbital Drift','still1.webp','bg1.mp4','transparent'),
-  glacier:row('Glacier','scene-r1-glacier.webp',null,'linear-gradient(#37567c,#0a263f 43%,#345d7d)'),
-  midnight:row('Midnight Ocean','scene-r1-midnight.webp',null,'linear-gradient(#124575,#061628 45%,#09213a)'),
+  pacific:drawn('Moonlit Pacific','still-pacific-3d.webp','bg-pacific-3d.mp4','#09283f','#25a9c4','#07345f'),
+  orbit:drawn('Orbital Drift','still-orbit-3d.webp','bg-orbit-3d.mp4','#211b42','#9469e3','#2a135e'),
+  volcano:drawn('Volcano','still-volcano-3d.webp','bg-volcano-3d.mp4','#351713','#e78438','#711d16'),
+  chalk:drawn('Chalk','still-chalk-3d.webp','bg-chalk-3d.mp4','#172b2b','#a6c7be','#304d49'),
+  redwoods:drawn('Redwoods','still-redwoods-3d.webp','bg-redwoods-3d.mp4','#1c352b','#76a77b','#29492f'),
+  gearOrbit:drawn('Gear in Orbit','still-gearOrbit-3d.webp','bg-gearOrbit-3d.mp4','#172139','#7cb6e3','#263a6a'),
   classic:row('Classic',null,null,'transparent'),
-  aurora:row('Northern Lights','scene-r1-aurora.webp',null,'#101932'),
-  rain:row('Rain on Glass','scene-r1-rain.webp',null,'#20354a'),
+  aurora:drawn('Northern Lights','still-aurora-3d.webp','bg-aurora-3d.mp4','#101932','#2fceb2','#4e287e'),
+  rain:drawn('Rain on Glass','still-rain-3d.webp','bg-rain-3d.mp4','#20354a','#74b9ef','#223857'),
   embers:row('Glowing Embers',null,null,'#301018',true),
-  nebula:row('Nebula Flight','still2.webp','bg2.mp4','transparent'),
+  nebula:drawn('Nebula Flight','still-nebula-3d.webp','bg-nebula-3d.mp4','#321b35','#d163a3','#461357'),
   meadow:row('Windblown Meadow','still3.webp','bg3.mp4','transparent'),
   ekgAccent:row('EKG · Accent pulse',null,null,'#07192b',true),
   sky:row('Daytime Sky','scene-r1-sky.webp',null,'linear-gradient(#2586d6,#7ec4e8 46%,#3776b2)')
