@@ -80,3 +80,16 @@ html[data-glass][data-lg] :is(#lg,.bar>i){box-shadow:inset 0 2px 2px -1px #fffff
 html[data-glass][data-lg] input::placeholder{color:var(--sub,var(--mute));opacity:1}
 /* 6. People who ask for less see-through, or more contrast, get solid pieces with the same shape */
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){html[data-glass][data-lg]{--lg-body:.97!important;--lg-see:none}html[data-glass][data-lg] :is(#lg,nav){--lg-body:.97}html[data-glass][data-lg]:not([data-amoled]):not([data-view=today]) #scenery#scenery:after,html[data-glass][data-lg] :is(#lg,.bar-save){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+
+/* 7. Settings and pop-up surfaces. Same bevel, more opaque than cards for
+   readable forms. Preserve existing geometry and controls; no nested frost. */
+html[data-glass][data-lg]{--lg-dialog-body:.94;--lg-group-body:.84;--lg-dialog-sheen:linear-gradient(155deg,#ffffff16,transparent 36%,#ffffff08 76%,#00000020)}
+html[data-glass][data-lg][data-theme=light]{--lg-dialog-body:.96;--lg-group-body:.90;--lg-dialog-sheen:linear-gradient(155deg,#ffffffa6,transparent 48%,#92b3d520)}
+html[data-glass][data-lg][data-amoled]{--lg-dialog-body:1;--lg-group-body:1}
+html[data-glass][data-lg] :is(#lg#lg,#dialog,.fx-card,.sheet,.ovl .modal){background:var(--lg-dialog-sheen),rgba(var(--lg-smoke),var(--lg-dialog-body))!important;border-color:transparent!important;box-shadow:var(--lg-raise)!important}
+/* The shell dialog already has a blur under original Glass; use the less
+   expensive Glass 2 filter instead. Embedded forms and groups add none. */
+html[data-glass][data-lg]:not([data-embedded]) #dialog{-webkit-backdrop-filter:var(--lg-see);backdrop-filter:var(--lg-see)}
+html[data-glass][data-lg] :is(#lg,#dialog) .settings-hub section>div{background:var(--lg-dialog-sheen),rgba(var(--lg-smoke),var(--lg-group-body))!important;border-color:transparent!important;box-shadow:var(--lg-raise)!important}
+html[data-glass][data-lg] :is(#lg#lg,#dialog #close,.fx-card .fx-x,.sheet .sheet-head button[data-act=closeSheet],.ovl .modal #m-x){background:var(--lg-chip)!important;border-color:transparent!important;box-shadow:var(--lg-small)!important}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){html[data-glass][data-lg]{--lg-dialog-body:1;--lg-group-body:1}html[data-glass][data-lg]:not([data-embedded]) #dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}

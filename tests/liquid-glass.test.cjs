@@ -18,3 +18,11 @@ test('linked last on all three pages and saved for offline',()=>{
   for(const f of['index.html','tracker.html','fitness.html']){const h=fs.readFileSync(f,'utf8');assert.equal(h.split('liquid-glass.css').length,2);assert.ok(h.indexOf('liquid-glass.css')>h.indexOf('href="ui.css'),f)}
   assert.ok(fs.readFileSync('sw.js','utf8').includes('"liquid-glass.css": "'+crypto.createHash('sha256').update(css).digest('hex')+'"'));
 });
+test('settings, shell dialogs, food sheets and workout modals share coverage without changing geometry or adding nested frost',()=>{
+  const added=css.slice(css.indexOf('/* 7. Settings and pop-up surfaces'));
+  for(const s of ['#dialog','.fx-card','.sheet','.ovl .modal','.settings-hub section>div','#dialog #close'])assert.ok(added.includes(s),s);
+  assert.match(added,/background:var\(--lg-dialog-sheen\),rgba\(var\(--lg-smoke\),var\(--lg-dialog-body\)\)!important/);
+  assert.doesNotMatch(added,/\b(?:width|height|min-width|min-height|padding|margin|display|position|border-radius|transform|pointer-events)\s*:/);
+  for(const rule of added.split('}').filter(x=>/backdrop-filter:/.test(x)))assert.match(rule,/#dialog\{/,'only the existing shell dialog can receive frost');
+  assert.match(added,/prefers-reduced-transparency:reduce/);assert.match(added,/--lg-dialog-body:1;--lg-group-body:1/);
+});
