@@ -46,7 +46,7 @@ test('MATH-01 mixed standard weights maintain their set positions; old uniform b
   ])assert.deepEqual(run('',prev,rows).w,expected);
 });
 test('PROG-HELPER display strips only the obsolete suffix and never rewrites the note',()=>{
-  const ctx=vm.createContext({});vm.runInContext(cut('function savedProgressNote(','function renderList('),ctx);
+  const ctx=vm.createContext({settings:{vp:{}}});vm.runInContext(cut('const planEffort=','function planEffortBand(')+cut('function savedProgressNote(','function renderList('),ctx);
   const f=ctx.savedProgressNote;
   for(const [note,expected] of [
     ['Repeat 100 lb; build toward 20 on every set.','Repeat 100 lb.'],

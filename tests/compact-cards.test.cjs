@@ -17,6 +17,9 @@ function context({compact=true,drops=0,clear=true,tap=true,saveOkay=true}={}){
    dayExercises:()=>[e],state:{targets:{},last:{}},notes:{curl:'Keep elbows still.'},specAdd:()=>0,setsFor:()=>3,automatic:()=>true,feedbackLift:()=>true,
    showWorkTools(){},saving:false,clone:x=>JSON.parse(JSON.stringify(x)),saveDraft:()=>saveOkay,updateCount(){}};
  vm.createContext(ctx);
+ ctx.settings={vp:{}};
+ vm.runInContext(src.slice(src.indexOf('const planEffort='),src.indexOf('function planEffortBand(')),ctx);
+ vm.runInContext(src.slice(src.indexOf('function firstTimeEffort('),src.indexOf('const hasEffort=')),ctx);
  vm.runInContext(src.slice(src.indexOf('function rowHTML('),src.indexOf('function fillWeights(')),ctx);
  vm.runInContext(src.slice(src.indexOf('function recoveryField('),src.indexOf('function feedbackMarkup(')),ctx);
  return {ctx,list,draft,before,undoHost,fallback};
