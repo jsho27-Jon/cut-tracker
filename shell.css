@@ -576,6 +576,10 @@ html[data-one] #page>h1.fresh-welcome,#page>h1.fresh-welcome,#hello.single b.fre
 /* Keep the small title readable over the brightest frame of a new modular
    scene. The legacy renderer, light theme and AMOLED remain unchanged. */
 :root[data-theme=dark]:is([data-scene=pacific],[data-scene=aurora],[data-scene=rain],[data-scene=orbit],[data-scene=nebula],[data-scene=volcano],[data-scene=chalk],[data-scene=gearOrbit],[data-scene=cityNight],[data-scene=molecularDrift],[data-scene=lavaFlow]):not([data-amoled])[data-view=today] #scenery[data-modular]~header{background:color-mix(in srgb,var(--bg) 80%,transparent)}
+/* Light themes need a local, opaque-enough greeting backing on the three
+   dark-loop scenes. Keep the approved media and the heading geometry unchanged. */
+:root[data-theme=light]:is([data-scene=embers],[data-scene=lavaFlow],[data-scene=ekgAccent]):not([data-amoled])[data-view=today] #scenery[data-modular]~* #page>h1{position:relative;isolation:isolate}
+:root[data-theme=light]:is([data-scene=embers],[data-scene=lavaFlow],[data-scene=ekgAccent]):not([data-amoled])[data-view=today] #scenery[data-modular]~* #page>h1::before{content:"";position:absolute;z-index:-1;inset:-3px -2px;border-radius:12px;background:#ffffffbd;box-shadow:0 0 9px 4px #ffffff8a;pointer-events:none}
 [data-scene-gauge][data-scene="cityNight"]{--crest:#8daee2;--depth:#233759}
 [data-scene-gauge][data-scene="molecularDrift"]{--crest:#4fc4b4;--depth:#12444a}
 [data-scene-gauge][data-scene="lavaFlow"]{--crest:#e9803f;--depth:#772d1a}

@@ -946,9 +946,20 @@ def _(b):
         each(p,lambda route,x:eq(x.evaluate("()=>[Math.max(0,document.documentElement.scrollWidth-innerWidth),[...document.querySelectorAll('button,.btn')].filter(e=>e.checkVisibility({visibilityProperty:true})&&e.scrollWidth>e.clientWidth+2).map(e=>e.textContent.trim().slice(0,30))]"),[0,[]],f'{route} at {w} px'));p.c.close()
 @test('PWA-02 a new person sees a still picture and downloads no video, and can turn motion on','fail','pass')
 def _(b):
-    f=Fake(flags=dict(STILL));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=new_test_page(p.c);p.err=[];size={};p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000);p.setup('ul') if False else None
-    assert not [u for u in size if u.endswith('.mp4')],size;assert [u for u in size if 'still0' in u],'no still picture';total=sum(size.values());assert total<2_600_000,(total,sorted(((n,u[-24:]) for u,n in size.items()),reverse=True)[:6])
-    p.pg.evaluate("(localStorage.setItem('tfc-view-'+FitcoFlags.me().email+'-motion','subtle'),location.reload())");p.wait(4000);assert [u for u in size if u.endswith('.mp4')],'motion can be switched on'
+    from urllib.parse import urlsplit
+    f=Fake(flags=dict(STILL));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=new_test_page(p.c);p.err=[];size={};asked=[];path=lambda u:urlsplit(u).path.rsplit('/',1)[-1]
+    p.pg.on('request',lambda r:asked.append(r.url));p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000)
+    # modularScenes is ON by default, but stillBackground must continue to prevent video downloads.
+    eq(p.pg.evaluate("FitcoFlags.on('modularScenes')"),True,'modular default on')
+    eq(p.pg.evaluate("document.documentElement.dataset.motion"),'off','still default')
+    eq(p.pg.evaluate("document.querySelector('#scenery video')===null"),True,'no video element')
+    assert not [u for u in asked if path(u).endswith('.mp4')],asked
+    expected=p.pg.evaluate("FitSceneList.scenes.pacific.still");eq(expected,'still-pacific-3d.webp');assert [u for u in size if path(u)==expected],'no still picture'
+    assert p.pg.evaluate("(()=>{const i=document.querySelector('#scenery .scene-still');return !!i&&i.complete&&i.naturalWidth>0})()"),'decoded still image'
+    total=sum(size.values());assert total<2_600_000,(total,sorted(((n,u[-24:]) for u,n in size.items()),reverse=True)[:6])
+    p.pg.evaluate("(localStorage.setItem('tfc-view-'+FitcoFlags.me().email+'-motion','subtle'),location.reload())");p.wait(4000)
+    loop=p.pg.evaluate("FitSceneList.scenes.pacific.loop");eq(loop,'bg-pacific-3d.mp4');assert [u for u in asked if path(u)==loop],'motion can be switched on'
+    playing(p.pg);eq(p.pg.evaluate("document.querySelector('#scenery video').currentSrc.split('/').pop().split('?')[0]"),loop,'selected loop plays')
 
 @test('UX-09 food logged from Today is saved to today, even if Food was left on yesterday','fail','pass')
 def _(b):
@@ -2445,7 +2456,8 @@ def _(b):
     G.moving();g.evaluate('window.__late=1e6');G.show('Leg Extension',180);a=G.shot();g.evaluate('window.__late=0')   # its clock has not started yet: the very first moment
     G.show('Leg Extension',180);p.wait(1500);c=G.shot();p.wait(400);d=G.shot();moved=G.read(a,c)['share'];assert moved>3,('it moves',moved);eq(G.read(c,d,3)['share'],0,'then it rests')
     g.emulate_media(reduced_motion='reduce');G.show('Leg Extension',180,60);a=G.shot();p.wait(900);eq(G.read(a,G.shot(),3)['share'],0,'reduced motion: one still picture');eq(G.read(a,c,12)['share']<.5,True,'and it is the finished one')
-    g.evaluate("document.documentElement.toggleAttribute('data-amoled',true)");G.show('Leg Extension',180);r=G.read(G.shot(),G.bare());assert r['black']>50,r;eq(G.read(G.bare(),G.bare())['black'],100,'nothing but black behind the gear');eq(p.err,[],'page errors')
+    g.evaluate("localStorage.setItem('fitco-theme','amoled');dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))");g.wait_for_function("document.documentElement.hasAttribute('data-amoled')&&localStorage.getItem('fitco-theme')==='amoled'")
+    G.show('Leg Extension',180);eq(g.evaluate("document.documentElement.hasAttribute('data-amoled')"),True,'real AMOLED before capture');r=G.read(G.shot(),G.bare());assert r['black']>50,r;eq(G.read(G.bare(),G.bare())['black'],100,'nothing but black behind the gear');eq(g.evaluate("document.documentElement.hasAttribute('data-amoled')"),True,'real AMOLED during capture');eq(p.err,[],'page errors')
 # Release B: same live entry point, synthetic nutrition snapshots and a worker stub.
 def mr_snapshot(p,targets,totals):
     p.fj("""(()=>{window.__mrReal ||= TrackerBridge.snapshot;const actual=window.__mrReal();
@@ -2932,13 +2944,13 @@ def _(b):
     f=TimingFake(flags={**T2_FLAGS,'restTimer':True,'glassUI':True,'workoutTimesSync':True,'plannedMeals':True});f.admin=False
     p=Eater(b,f,w=390,h=844);p.setup('ul');p.fsetup();g=p.pg
     lg=lambda:[x.evaluate("document.documentElement.hasAttribute('data-lg')") for x in g.frames]
-    eq(any(lg()),False,'off by default');p.show();p.wait(500);timing_start(p);p.wait(1500)
+    assert all(lg()),('ON by default',lg());p.show();p.wait(500);timing_start(p);p.wait(1500)
     x=fit(g);x.locator('.rows input').nth(0).fill('100');x.locator('.rows input').nth(1).fill('6');p.wait(500)
     p.c.set_offline(True);p.fj("CT.addentry({day:todayStr(),meal:'snack',grams:50,food:{id:'zz',name:'Offline rice',p100:3,c100:28,f100:1,fib100:0}})");p.wait(800)
     x.evaluate("for(const e of [document.scrollingElement,document.querySelector('main')])if(e)e.scrollTop=420");p.wait(300)
     look=lambda:{'food waiting':len(json.loads(g.evaluate("localStorage['ct_queue_v1']||'[]'"))),'typed':[x.locator('.rows input').nth(i).input_value() for i in (0,1)],'scroll':x.evaluate("Math.max(document.scrollingElement.scrollTop,document.querySelector('main')?.scrollTop||0)"),'timer runs':p.js("!!JSON.parse(localStorage['tfc-workout-clock-v1']||'{}')[clockScope()]")}
     a=look();assert a['food waiting']>0 and a['timer runs'],a;g.evaluate("window.__same=1");x.evaluate("window.__same=1")
-    for v in (True,False,True,False,True):
+    for v in (False,True,False,True,False,True):
         wan_flag(f,g,v,'liquidGlass');p.wait(700);assert all(q==v for q in lg()),(v,lg());eq(look(),a,'glass '+str(v))
     eq([g.evaluate("window.__same"),x.evaluate("window.__same")],[1,1],'no reload');eq(g.evaluate("FitcoFlags.on('futureFoodPlan')"),False,'food retirement remains off')
     # OS accessibility should disable new full-screen frost as well as card frost.

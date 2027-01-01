@@ -70,7 +70,7 @@ const files={
   "past-workouts.js": "beb2bfe9f62b1165c9217ecb58f09081f2a7383978bc4727551029251a459290",
   "settings.js": "c07f2c7278d32d188fe190fd79168eb5fe88d74dc025eea8ff20fcf9b6b0977a",
   "setup.js": "467b09f686f3c2ad22ee1499157881249ff4cffda7af168d97ea6855ed6f53d8",
-  "shell.css": "838e99d1dff9b12fe3334f62502a59707c0424093d5a4be3c2de3c754e102bfd",
+  "shell.css": "df83028381935f757dbcc825f845ebc0532a7176c439ba49da31e0fa22382e98",
   "shell.js": "c3ed4a5d4dc45e3d99ae935f892fa9bf2b59c8922bdd4b9477fded7e433e3e83",
   "signals.js": "19a96b7db95e5583b1a574479ad2008de90f982ca57be15fe6272759b29957ec",
   "still0.webp": "ef57bb3cd113c9d4828f1b6a795bdcead79ba889750f51dfefd268413b0f9fa3",
@@ -99,7 +99,7 @@ const files={
   "plates.js": "953f223e5c5ba4a8c0b11372ab5b042494d733bde94cd74dcb7b785300de6e74",
   "plates.css": "03fd87f5c7fee513dfbac19fa65c0828a55d4665a8ff47667b5fbe672cbd619d",
   "muscle-map.js": "8078d7f6897c906cccb7bcd6f8b61c0644979d010a9976e4e3992a2d6066124c",
-  "muscle-map.css": "f35722bd277cc50668267fdd9d27e89f0b43378484cab2eb77ea4ead90e822a0",
+  "muscle-map.css": "cdb614ab0aaf80c5b174f874651f846740015e8a351f443d166af0082b6ef060",
   "motion.js": "5eb44bdad614758e41b1069cabb746d6d61cd4373431ac967405f4ed5823bc7d",
   "motion.css": "a8ec3bdf9c30e29adc7ff49c84fd7979f08bc4dfacfe229f3145d9e4a6f1cc46"
 };
@@ -157,7 +157,7 @@ const sceneMedia={
   "still-ekg.webp": "131665a574369af6503cc8a07891f0030ea9c0f5bc75be16668307409279dae9",
   "bg-ekg.mp4": "494a2649d32711736da8999aba32f9303c26407fd651d9bf9efb4e567061ef6d"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-6f5128e0aa69';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-ff2755e8172d';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
