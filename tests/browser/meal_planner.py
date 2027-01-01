@@ -1,0 +1,153 @@
+"""Private synthetic Smart Meal Planner acceptance; fake Google only."""
+from pathlib import Path
+import os
+exec(Path(__file__).with_name('run.py').read_text().split('\nbad=ran=0\n')[0])
+def planner_reload(phone):
+    # Slow cloud/CI static asset reload, not an app readiness assertion.
+    phone.pg.reload(timeout=20000);phone.wait(5000)
+Phone.reload=planner_reload
+def planner_eval(phone,code):
+    frame=food(phone.pg);frame.wait_for_function("typeof window.__t==='function'",timeout=20000);return frame.evaluate("c=>__t(c)",code)
+Eater.fj=planner_eval
+out=Path(os.environ.get('FITCO_SHOTS','/tmp/meal-planner-shots'));out.mkdir(exist_ok=True)
+with sync_playwright() as pw:
+    b=launch(pw)
+    f=Fake(flags={**STILL,'smartMealPlanner':True});p=Eater(b,f,w=390,h=844);p.fsetup();g=p.pg
+    g.evaluate("FitcoShell.go('food')");p.wait(1500);x=food(g);js=p.fj
+    # Dismiss the real first-visit What's new panel before interacting with Food.
+    if x.locator('#fx[data-info] #fx-ok').count(): x.locator('#fx[data-info] #fx-ok').click()
+    elif x.locator('#fx[data-info] .fx-x').count(): x.locator('#fx[data-info] .fx-x').click()
+    print('scope',js('SmartMeals.scope()'),flush=True)
+    assert x.locator('[data-smart-meals]').is_visible()
+    baseline=js("({rows:Object.keys(T('FoodEntries')).length,queue:QUEUE.length,eaten:readDay(todayStr()).totals.kcal})")
+    x.click('[data-smart-meals]')
+    x.click('[data-sm=tab][data-id=recipes]')
+    x.click('[data-sm=newRecipe]')
+    x.fill('#sm-name','Chicken & rice bowl')
+    x.fill('#sm-yield','6')
+    x.fill('[data-i=name]','Ground chicken')
+    x.fill('[data-i=amount]','2')
+    x.select_option('[data-i=unit]','lb')
+    x.fill('[data-i=pack]','2')
+    x.click('[data-sm=addIngredient]')
+    x.locator('[data-i=name]').nth(1).fill('Rice');x.locator('[data-i=amount]').nth(1).fill('3');x.locator('[data-i=unit]').nth(1).select_option('cup')
+    x.fill('#sm-kcal','400');x.fill('#sm-protein','35');x.fill('#sm-carbs','40');x.fill('#sm-fat','10');x.fill('#sm-weight','12')
+    x.click('[data-sm=saveRecipe]')
+    eq(js('SmartMeals.state().recipes.length'),1,'recipe saved')
+    x.click('[data-sm=recipeSchedule]')
+    eq(x.locator('#sm-days').input_value(),'6','batch yield default')
+    x.click('[data-sm=saveSchedule]')
+    eq(js('SmartMeals.state().entries.length'),6,'six meals planned')
+    eq(js("({rows:Object.keys(T('FoodEntries')).length,queue:QUEUE.length,eaten:readDay(todayStr()).totals.kcal})"),baseline,'draft has no log side effects')
+    print('PASS six days and no log side effects',flush=True)
+    for theme in ['light','dark','amoled']:
+        js("(localStorage.setItem('fitco-theme','%s'),applyTheme())"%theme)
+        for width in [320,390,430]:
+            g.set_viewport_size({'width':width,'height':844})
+            p.wait(120)
+            assert x.locator('.smp').evaluate("e=>e.scrollWidth<=e.clientWidth+1"),(theme,width,'overflow')
+            if width==390:g.screenshot(path=str(out/f'plan-{theme}.png'))
+    x.click('[data-sm=tab][data-id=shop]')
+    assert 'Ground chicken — 2 lb (1 × 2 lb pack)' in x.locator('#sm-list').input_value()
+    g.screenshot(path=str(out/'groceries.png'))
+    x.locator('.smp-day',has_text='Ground chicken').locator('[data-sm=haveAll]').click()
+    assert 'Ground chicken' not in x.locator('#sm-list').input_value()
+    eq(js('SmartMeals.state().stock.length'),1,'pantry amount saved')
+    print('PASS shopping list, package rounding, pantry',flush=True)
+    x.click('[data-sm=tab][data-id=share]')
+    draft=json.loads(x.locator('#sm-export').input_value());draft['plan']['notes']='Family supper Thursday'
+    x.fill('#sm-import',json.dumps(draft));x.click('[data-sm=preview]');assert x.locator('[data-sm=applyImport]').is_visible()
+    x.click('[data-sm=applyImport]');eq(js('SmartMeals.state().notes'),'Family supper Thursday','import')
+    x.fill('#sm-import',json.dumps(draft));x.click('[data-sm=preview]')
+    assert 'revision changed' in x.locator('.smp-status').inner_text()
+    print('PASS reviewed import and stale revision rejection',flush=True)
+    # Shared source on current fake Sheet. Single cell JSON (not real data).
+    draft=json.loads(x.locator('#sm-export').input_value());draft['plan']['notes']='Shared coach update'
+    f.add('CT_MealPlannerDraft');f.tabs['CT_MealPlannerDraft']=[[json.dumps(draft)]]
+    x.click('[data-sm=fetchDraft]');x.locator('[data-sm=applyImport]').wait_for(timeout=10000)
+    x.click('[data-sm=applyImport]');eq(js('SmartMeals.state().notes'),'Shared coach update','shared draft')
+    print('PASS read-only shared draft',flush=True)
+    f.add('CT_MealPlannerCurrent')
+    x.click('[data-sm=publish]');x.locator('.smp-status',has_text='published and verified').wait_for(timeout=10000)
+    shared=lambda: ''.join(r[0] for r in f.tabs['CT_MealPlannerCurrent'] if r and r[0])
+    eq(json.loads(shared()),json.loads(x.locator('#sm-export').input_value()),'exact current publication')
+    first=shared()
+    # Changes can publish after an exact prior handoff. Foreign current blocks overwrite.
+    x.click('[data-sm=tab][data-id=plan]');x.fill('#sm-notes','Update from phone');x.click('[data-sm=notes]')
+    x.click('[data-sm=tab][data-id=share]');x.click('[data-sm=publish]');x.locator('.smp-status',has_text='published and verified').wait_for(timeout=10000)
+    eq(json.loads(shared())['plan']['notes'],'Update from phone','subsequent current publication')
+    foreign=json.loads(shared());foreign['baseStamp']=foreign['plan']['stamp']='foreign'
+    f.tabs['CT_MealPlannerCurrent']=[[json.dumps(foreign)]]
+    x.click('[data-sm=tab][data-id=plan]');x.fill('#sm-notes','Do not overwrite');x.click('[data-sm=notes]')
+    x.click('[data-sm=tab][data-id=share]');x.click('[data-sm=publish]');x.locator('.smp-status',has_text='different current plan').wait_for(timeout=10000)
+    eq(json.loads(shared())['baseStamp'],'foreign','foreign current untouched')
+    print('PASS explicit exact publication and conflicting writer refusal',flush=True)
+    x.click('[data-sm=tab][data-id=plan]')
+    assert x.locator('[data-sm=log]').count()==1,'only today can confirm'
+    # Quota abort: DB failed write must preserve planner and actual log.
+    js("window.origSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===LS_DB)throw Error('quota');return window.origSet.call(this,k,v)}")
+    x.locator('[data-sm=log]').first.click()
+    js('Storage.prototype.setItem=window.origSet')
+    eq(js("Object.keys(T('FoodEntries')).length"),baseline['rows'],'quota no food write')
+    eq(js("SmartMeals.state().entries.filter(e=>e.status==='logged').length"),0,'quota no planner terminal state')
+    print('PASS quota rollback',flush=True)
+    # Confirm on phone A offline; exact ordinary food row must survive the queue
+    # and be readable from an independent phone, with no second write.
+    due=js("SmartMeals.state().entries.find(e=>e.day===todayStr()&&e.status==='planned').id")
+    row_id='e_smartmeal_'+due
+    staged=js("SmartMeals.state()")
+    remote=lambda: [r[:] for r in f.tabs['CT_FoodEntries'][1:] if r and r[0]==row_id]
+    eq(remote(),[],'no prior confirmed Sheet row')
+    p.c.set_offline(True)
+    eq(x.evaluate("()=>navigator.onLine"),False,'phone A offline')
+    x.locator('[data-sm=log]').first.click()
+    eq(js("SmartMeals.state().entries.filter(e=>e.status==='logged').length"),1,'explicit confirmation')
+    eq(js("readDay(todayStr()).totals.kcal"),baseline['eaten']+400,'confirmed calories exactly')
+    eq(js("Object.keys(T('FoodEntries')).length"),baseline['rows']+1,'single log row')
+    assert x.locator('[data-sm=log]').count()==0
+    print('PASS confirmed due only, exact calories, no duplicate button',flush=True)
+    eq(remote(),[],'offline confirmation has not written the Sheet')
+    assert js("QUEUE.some(o=>o.tab==='FoodEntries'&&o.key==="+json.dumps(row_id)+")"),'ordinary pending food write'
+    p.c.set_offline(False)
+    js('syncNow("action")')
+    x.wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending&&!META.lastError')",timeout=30000)
+    eq(len(remote()),1,'exactly one confirmed row after reconnect')
+    confirmed_remote=remote()
+    q=Eater(b,f,w=390,h=844)
+    q.openfood()
+    qx=food(q.pg)
+    qx.wait_for_function("id=>typeof __t==='function'&&__t('!!T(\"FoodEntries\")['+JSON.stringify(id)+']&&!SYNC.pending')",arg=row_id,timeout=30000)
+    eq(q.fj("T('FoodEntries')["+json.dumps(row_id)+"].kcal"),400,'phone B reads exact confirmed calories')
+    eq(q.fj("SmartMeals.state().entries.length"),0,'planner remains local to phone A')
+    eq(len(remote()),1,'phone B read cannot duplicate the row')
+    # Deliberately recreate the stale pre-confirm card on phone B in the synthetic
+    # fixture. This does NOT assert concurrent writes are safe across devices.
+    q.fj("SmartMeals.mutate(SmartMeals.scope(),SmartMeals.state().revision,()=>("+json.dumps(staged,separators=(',',':'))+"))")
+    before_b=q.fj("JSON.stringify([SmartMeals.state(),T('FoodEntries'),QUEUE])")
+    duplicate=q.fj("(()=>{try{SmartMeals.log(SmartMeals.scope(),SmartMeals.state().revision,"+json.dumps(due)+");return ''}catch(e){return e.message}})()")
+    assert 'already exists' in duplicate,duplicate
+    eq(q.fj("JSON.stringify([SmartMeals.state(),T('FoodEntries'),QUEUE])"),before_b,'stale confirmation did not change the draft, log or queue')
+    q.fj('syncNow("action")')
+    qx.wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending&&!META.lastError')",timeout=30000)
+    eq(remote(),confirmed_remote,'the original exact Sheet row is unchanged')
+    q.reload();q.openfood()
+    eq(q.fj("T('FoodEntries')["+json.dumps(row_id)+"].kcal"),400,'phone B reload preserves the exact food')
+    eq(remote(),confirmed_remote,'phone B reload did not re-upload')
+    eq(q.err,[],'second phone errors');q.c.close()
+    print('PASS two phones: offline due confirmation, exact sync readback, stale card rejection and reload',flush=True)
+    x.locator('.sheet-head button').last.click()
+    p.wait(800)
+    p.reload();g.evaluate("FitcoShell.go('food')");p.wait(1500);x=food(g);js=p.fj
+    eq(js("SmartMeals.state().entries.length"),6,'reload durable')
+    eq(js("SmartMeals.state().stock.length"),1,'stock durable')
+    eq(js("SmartMeals.state().entries.filter(e=>e.status==='logged').length"),1,'logged marker durable')
+    js("localStorage.setItem('fitco-flags',JSON.stringify({...loadJSON('fitco-flags'),smartMealPlanner:false}));render()")
+    eq(x.locator('[data-smart-meals]').count(),0,'OFF hidden')
+    eq(js("readDay(todayStr()).totals.kcal"),baseline['eaten']+400,'OFF preserves log')
+    js("localStorage.setItem('fitco-flags',JSON.stringify({...loadJSON('fitco-flags'),smartMealPlanner:true}));render()")
+    assert x.locator('[data-smart-meals]').is_visible()
+    eq(js("SmartMeals.state().entries.length"),6,'ON restores draft')
+    eq(js("(()=>{const old=localStorage.getItem('fitco-flags-owner');try{localStorage.setItem('fitco-flags-owner',JSON.stringify('other@example.test'));let blocked=false;try{SmartMeals.state()}catch{blocked=true}return [SmartMeals.panel(UI.day)==='',blocked]}finally{localStorage.setItem('fitco-flags-owner',old)}})()"),[True,True],'wrong owner blocked and hidden')
+    print('PASS reload, OFF/ON, account isolation',flush=True)
+    assert not p.err,p.err
+    b.close()
