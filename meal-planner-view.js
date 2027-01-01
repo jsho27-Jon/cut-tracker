@@ -121,10 +121,15 @@ window.SmartMeals=(()=>{
     }
     const range=()=>esc(week)+' – '+esc(P.shift(week,6));
     const top=()=>{w.querySelector('.sheet').scrollTop=0;};
-    function nav(){return '<div class="smp-tabs" aria-label="Meal planner sections">'+[['plan','Plan'],['recipes','Recipes'],['shop','Groceries'],['share','Coach handoff']].map(([k,t])=>'<button type="button" class="btn sm '+(tab===k?'':'soft')+'" aria-pressed="'+(tab===k)+'" data-sm="tab" data-id="'+k+'">'+t+'</button>').join('')+'</div>'}
+    function nav(){return '<div class="smp-tabs" aria-label="Meal planner sections">'+[['plan','Plan'],['shop','Groceries'],['recipes','Recipes'],['share','Advanced']].map(([k,t])=>'<button type="button" class="btn sm '+(tab===k?'':'soft')+'" aria-pressed="'+(tab===k)+'" data-sm="tab" data-id="'+k+'">'+t+'</button>').join('')+'</div>'}
     function weekBar(){return '<div class="smp-week">'+b('prev','‹ 7 days')+'<label>Week starting<input class="in" type="date" id="sm-week" value="'+esc(week)+'"></label>'+b('next','7 days ›')+'</div><div class="muted small">'+range()+'</div>'}
     function planView(){
-      let h=weekBar()+'<div class="smp-actions">'+b('schedule','Add batch','','')+b('today','Today')+'</div><p class="muted small">Plan any number of days to match your batch. Only explicitly logged meals count as eaten.</p>';
+      let h=weekBar()+'<section class="smp-day smp-coach"><h3>Plan with your coach</h3><p class="muted small">Tell your coach what sounds good. They can build the recipes and shopping list for you.</p>'+
+        '<label>What should we plan?<textarea class="in" id="sm-notes" rows="3" maxlength="3000" placeholder="Meals you like, family dinners, what you have">'+esc(s.notes)+'</textarea></label>'+
+        '<div class="smp-coach-steps">'+b('requestPlan','1. Share with coach','','')+b('reviewDraft','2. Review coach plan')+b('goGroceries','3. Shopping list')+'</div>'+
+        '<p class="muted small">Sharing sends your preferences and plan to your tracker Sheet. Tell your coach when it’s ready. Nothing is logged or applied automatically.</p>'+
+        '<div class="smp-actions">'+b('notes','Save notes just here')+'</div></section>'+
+        '<div class="smp-actions">'+b('schedule','Add batch')+b('today','Today')+'</div><p class="muted small">Only explicitly logged meals count as eaten.</p>';
       const entries=P.inWeek(s,week);
       for(let i=0;i<7;i++){
         const d=P.shift(week,i),es=entries.filter(e=>e.day===d),t=P.daily(s,d),target=targetsFor(d);
@@ -144,7 +149,6 @@ window.SmartMeals=(()=>{
         }
         h+='</article>';
       }
-      h+='<label>Notes for your coach<textarea class="in" id="sm-notes" rows="3" maxlength="3000" placeholder="Family dinners, preferences, what you have">'+esc(s.notes)+'</textarea></label>'+b('notes','Save notes');
       return h;
     }
     function recipeView(){
@@ -202,14 +206,26 @@ window.SmartMeals=(()=>{
       return h+'<textarea class="in" id="sm-list" rows="5" readonly aria-label="Shopping list">'+esc(shoppingText(rows))+'</textarea>'+b('copyList','Copy shopping list','','');
     }
     function shoppingText(rows){return rows.filter(r=>r.buy>1e-7).map(r=>r.name+' — '+fmtQty(r.purchase)+' '+r.unit+(r.packs!=null?' ('+r.packs+' × '+fmtQty(r.pack)+' '+r.unit+' pack'+(r.packs===1?'':'s')+')':'')+(r.conflict?' (check package size)':'')).join('\n')||'Nothing to buy for this plan.'}
+    function reviewCard(){
+      if(!preview)return '';
+      const es=preview.entries.filter(e=>e.status==='planned').slice().sort((a,b)=>a.day.localeCompare(b.day));
+      return '<article class="smp-day"><h4>Review draft</h4><p>'+preview.recipes.length+' recipes · '+es.length+' planned meals</p>'+
+        (preview.windowStart?'<p class="muted small">Week starting '+esc(longDate(preview.windowStart))+'</p>':'')+
+        '<div class="smp-ingredients">'+es.map(e=>esc(e.day+' · '+label(e.meal)+' · '+e.recipe.name+' · '+fmtQty(e.portions)+' portions')).join('<br>')+'</div>'+
+        '<p class="muted small">Replaces the local draft and recipe library. Confirmed and skipped meals must remain unchanged. No Food log rows are created.</p>'+
+        b('applyImport','Apply reviewed draft','','')+'</article>';
+    }
+    function coachReviewView(){
+      return '<h3>Review your coach’s plan</h3>'+reviewCard()+b('cancel','Back to plan');
+    }
     function shareView(){
       return '<p>Use one shared draft in the tracker Sheet. Publish your current plan to <b>CT_MealPlannerCurrent</b>; your coach prepares the next plan in <b>CT_MealPlannerDraft</b>. Fetch it, review, then apply. The draft never writes food entries or changes targets.</p><p class="muted small">Local revision '+s.revision+' · Edits stay on this phone until published or exported. A stale coach draft is rejected.</p><div class="smp-actions">'+b('publish',publishBusy?'Publishing…':'Publish current plan','','')+b('fetchDraft',loading?'Fetching…':'Fetch coach draft','','')+b('export','Copy current handoff')+'</div><label>Or paste handoff JSON<textarea class="in" id="sm-import" rows="6" placeholder="Paste the coach’s FitCo meal-plan JSON">'+esc(importRaw)+'</textarea></label>'+b('preview','Review import')+
-      (preview?'<article class="smp-day"><h4>Review draft</h4><p>'+preview.recipes.length+' recipes · '+preview.entries.filter(e=>e.status==='planned').length+' planned meals</p><div class="smp-ingredients">'+preview.entries.filter(e=>e.status==='planned').slice().sort((a,b)=>a.day.localeCompare(b.day)).map(e=>esc(e.day+' · '+label(e.meal)+' · '+e.recipe.name+' · '+fmtQty(e.portions)+' portions')).join('<br>')+'</div><p class="muted small">Replaces the local draft and recipe library. Confirmed and skipped meals must remain unchanged. No Food log rows are created.</p>'+b('applyImport','Apply reviewed draft','','')+'</article>':'')+
+      reviewCard()+
       '<label>Current export (copy or share)<textarea class="in" id="sm-export" rows="4" readonly>'+esc(P.exportDraft(s))+'</textarea></label><div class="smp-actions">'+b('archive','Archive completed plans older than 60 days')+'</div><p class="muted small">Export a backup first; archiving removes old planner cards, not Food log history.</p>';
     }
     function draw(){
       if(!active()){body.textContent='Account or access changed. Close and reopen Meal Planner.';return;}
-      body.innerHTML=nav()+(screen==='recipe'?recipeForm():screen==='schedule'||screen==='editMeal'?scheduleForm():tab==='recipes'?recipeView():tab==='shop'?groceriesView():tab==='share'?shareView():planView());
+      body.innerHTML=nav()+(screen==='review'?coachReviewView():screen==='recipe'?recipeForm():screen==='schedule'||screen==='editMeal'?scheduleForm():tab==='recipes'?recipeView():tab==='shop'?groceriesView():tab==='share'?shareView():planView());
       batchHint();
     }
     function copy(id){
@@ -230,9 +246,9 @@ window.SmartMeals=(()=>{
       const el=ev.target.closest('[data-sm]');if(!el||!active()||loading||publishBusy)return;
       const cmd=el.dataset.sm,id=el.dataset.id;note();
       try{
-        if(cmd==='tab'){tab=id;screen='';preview=null;draw();top();return;}
+        if(cmd==='tab'||cmd==='goGroceries'){tab=cmd==='goGroceries'?'shop':id;screen='';preview=null;draw();top();return;}
         if(cmd==='prev'||cmd==='next'||cmd==='today'){week=cmd==='today'?todayStr():P.shift(week,cmd==='prev'?-7:7);draw();top();return;}
-        if(cmd==='cancel'){screen='';draw();return;}
+        if(cmd==='cancel'){screen='';preview=null;importRaw='';draw();return;}
         if(cmd==='newRecipe'||cmd==='editRecipe'){screen='recipe';editId=id||'';draw();top();return;}
         if(cmd==='addIngredient'){assert(w.querySelectorAll('.smp-ingredient').length<30,'Maximum 30 ingredients.');get('sm-ingredients').insertAdjacentHTML('beforeend',ingredientRow());return;}
         if(cmd==='removeIngredient'){el.closest('.smp-ingredient').remove();return;}
@@ -265,18 +281,33 @@ window.SmartMeals=(()=>{
         if(cmd==='export'){copy('sm-export');return;}
         if(cmd==='archive'){const cutoff=P.shift(todayStr(),-60);if(confirm('Archive logged and skipped planner meals and pantry amounts before '+cutoff+'? Your Food log and recipes are unchanged. Export a backup first if desired.'))save(x=>({...x,entries:x.entries.filter(e=>e.status==='planned'||e.day>=cutoff),stock:x.stock.filter(v=>v.week>=cutoff)}),'Old completed planner cards archived.');return;}
         if(cmd==='preview'){importRaw=val('sm-import');preview=P.previewImport(importRaw,s);draw();return;}
-        if(cmd==='publish'){
-          if(publishBusy)return;assert(confirm('Share this recipe library and meal plan with anyone who already has access to your tracker Sheet? No actual food log is included.'),'Publication canceled.');
-          publishBusy=true;el.disabled=true;note('Publishing current plan…');
+        if(cmd==='publish'||cmd==='requestPlan'){
+          if(publishBusy)return;
+          const request=cmd==='requestPlan',notes=request?val('sm-notes'):s.notes;
+          if(!confirm('Share this recipe library and meal plan with anyone who already has access to your tracker Sheet? No actual food log is included.'))return;
+          // Save the selected week and new preferences only after explicit Share consent.
+          // If publishing fails, the local notes remain recoverable without changing the remote plan.
+          if(request&&(s.notes!==notes||s.windowStart!==week)){
+            s=mutate(owner,s.revision,x=>({...x,notes,windowStart:week}));render();
+          }
+          publishBusy=true;el.disabled=true;if(request&&get('sm-notes'))get('sm-notes').disabled=true;note('Publishing current plan…');
           try{await publish(owner,s.revision);if(active())note('Current plan published and verified. Your coach can read it.');}
           finally{publishBusy=false;if(active())draw();}return;
         }
-        if(cmd==='fetchDraft'){
-          if(loading)return;loading=true;el.disabled=true;note('Reading the shared draft…');
-          try{const raw=await readShared(owner,s.revision);if(!active())return;importRaw=raw;preview=P.previewImport(raw,s);note('Draft fetched. Review before applying.');}
-          finally{loading=false;if(active())draw();}return;
+        if(cmd==='fetchDraft'||cmd==='reviewDraft'){
+          if(loading)return;
+          const direct=cmd==='reviewDraft';
+          if(direct)assert(val('sm-notes')===s.notes,'Share your new preferences with your coach first.');
+          loading=true;el.disabled=true;if(direct&&get('sm-notes'))get('sm-notes').disabled=true;preview=null;importRaw='';note('Reading the shared draft…');
+          try{const raw=await readShared(owner,s.revision);if(!active())return;const next=P.previewImport(raw,s);importRaw=raw;preview=next;if(direct)screen='review';note('Draft fetched. Review before applying.');}
+          finally{loading=false;if(active()){draw();if(direct&&screen==='review')top();}}return;
         }
-        if(cmd==='applyImport'){assert(preview&&val('sm-import')===importRaw,'Review this exact draft first.');const raw=importRaw;if(preview.windowStart)week=preview.windowStart;save(x=>P.previewImport(raw,x),'Coach draft applied. Nothing logged.');importRaw='';draw();return;}
+        if(cmd==='applyImport'){
+          const direct=screen==='review';
+          assert(preview&&(direct||val('sm-import')===importRaw),'Review this exact draft first.');
+          const raw=importRaw;if(preview.windowStart)week=preview.windowStart;
+          if(direct)tab='plan';save(x=>P.previewImport(raw,x),'Coach draft applied. Nothing logged.');importRaw='';draw();if(direct)top();return;
+        }
       }catch(err){if(active())error(err);}
     });
     const guard=()=>{if(w.isConnected&&scope()!==owner){body.textContent='Account or access changed. Close and reopen Meal Planner.';note();}};
