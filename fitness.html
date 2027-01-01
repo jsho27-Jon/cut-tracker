@@ -1312,7 +1312,7 @@ function setGs(){}
 
 async function putState(n){commitWork({'cpb-state':n},['set','tg','sum'],true);state=n;flush()}
 async function putProg(p){commitWork({'cpb-prog3':p},['prog','sum'],true);PG=p;flush()}
-async function putSync(c){storeGroup({'cpb-sync':c});syncCfg=c}
+async function putSync(c){storeGroup({'cpb-sync':c});syncCfg=c;readOrigin()}
 let noteDirty=false,draftDirty=false;
 function queueNotes(){
   clearTimeout(noteTimer);
@@ -2299,7 +2299,7 @@ FitcoExtras.init({app:'fitness',version:self.TFC_VERSION,onSetup:()=>openTfcSetu
     ['Watch your progress','Workout history shows every workout and your records. Progress shows your trends.']],
   help:[['How are my target weights picked?','When every set hits the top of the rep range at one weight, the target goes up by the exercise’s weight step next time. Otherwise you repeat it and build reps.'],
     ['How do I change my program?','Workout settings › Exercises: change sets, reps, exercises and the progression for each one.']],
-  whatsNew:{'3.2.35.261231':['Liquid Glass 2 now covers settings, appearance panels and pop-up dialogs.'],'3.2.34.261231':['Volcano and Lava Flow have stronger motion, smoother restarts and more movement near the top.'],'3.2.33.261231':['Optional Liquid Glass 2 gives cards and navigation deeper glass styling.'],'3.2.32.261231':['Normal future meal logging restored; saved phone plans can be recovered.'],'3.2.31.261231':['Plan tomorrow\'s meals on your phone and confirm them when eaten.'],'3.2.30.261231':['Optional workout timing sync to your private Sheet.'],'3.2.29.261231':['Recorded Glowing Embers and EKG backgrounds.'],'3.2.28.261231':['Four new animated backgrounds: City, Misty Mountains, Thunderstorm and Lava Flow.'],'3.2.27.261231':['Nine new animated 3D backgrounds are ready in the modular scene system.'],'3.2.26.261230':['Food totals use consistent rounding, with clearer over-target warnings and recovery moved to settings.'],'3.2.25.261230':['New personal records celebrate with more dimensional 3D equipment.'],'3.2.24.261230':['The new background engine is ready for upcoming scenes.'],'3.2.23.261230':['200 more welcome messages, with Mix both for your own messages and Fresh greetings.'],'3.2.22.261230':['New PR celebrations finish smoothly when another one starts.'],'3.2.21.261230':['Planned and eaten food totals can be shown side by side; review past booked meals.'],'3.2.20.261230':['Macro rings have more separation and a stronger 3D tilt.'],'3.2.19.261230':['Macro rings have a more dimensional, glossy 3D appearance.'],'3.2.18.261230':['Optional workout timer starts on your first logged set; pause, resume or stop.'],'3.2.17.261230':['Optional Daily burn estimate on Progress.'],'3.2.16.261229':['Optional Macro rings on Today.'],'3.2.15.261229':['Optional 3D celebration for new personal records.'],'3.2.14.261229':['New Orbit opening with floating fitness gear.','Smoother screen transitions with reduced-motion support.'],'3.2.13.261229':['Smart Drift cancellation retries when you return online.','Leaving preserves local data if server cleanup is incomplete.'],'3.2.12.261228':['Editing a paused nudge keeps it paused, and a failed save keeps your draft.','Coaches Nudge uses the full delivery window across midnight and clock changes.'],'3.2.11.261228':['Renaming a workout program saves the name and upload together.','Imports wait until your pending workout uploads are safe.','Ask the Coach respects programs that manage sets for you and tells you when food logs look unfinished.'],'3.2.10.261227':['Volume Climb now adds sets only after you finish all your planned work for a muscle. Your sets may adjust once.','Partial workouts keep the right set weights and training max. The exercise helper uses your current rep range.','Looking at Today or Coach no longer saves scheduled foods. Food still saves them once.'],'3.2.9.261227':['Targets use your current phase. An unchanged Save keeps your numbers.','Invalid target entries are refused without changing your records.','Smart Targets shows the actual rounded calorie change and moves your calorie range with it.'],'3.2.8.261227':["Workout Undo and uploads recover more safely after a weak signal or an update.","Uncertain uploads stay pending while recovery checks run.","Theme switching is safe while screens load."],'3.2.7.261227':["Undo and destructive food changes require a verified recovery record before starting.","If local storage cannot safely hold recovery data, the change stays pending instead of risking unrelated history."],'3.2.6.261227':["Uploads with uncertain replies stay pending until their exact rows are checked.","Old uncertain workout uploads have a review and recovery option.","Setup will not create a second Sheet while a prior create is unresolved."],'3.2.5.261227':["A failed old upload cannot delete a newer entry when retried.","Safer sign-out and sign-in recovery.","Optional external wording help is paused for privacy; supported Coach questions still work locally."],'3.2.4.261225':['A fresh welcome matches the day, time and your training; your own greetings stay yours.','Optional holiday greetings and birthday month/day are under Appearance.'],'3.2.3.261225':['The workout welcome now stays readable for 2.5 seconds.','Privacy page last updated December 25, 2026.'],'3.2.2.261224':['Gym Floor has been retired. If you had it selected, Moonlit Pacific appears instead. Other backgrounds and your saved records are unchanged.'],'3.2.1.261224':['Five workout messages, Gym Floor, Coaches Nudge and Smart Drift are available by default. Reminder opt-in stays the same.','People & features stays open when a setting changes. The logo is no longer a duplicate menu, the gym scene moves more visibly, and successful Google sign-ins clear old sign-in errors.'],'3.2.0.20261224':['Ask the Coach now answers questions about your training, food and weight. Your coach can turn it on for you.','When you come back to the app, it tells you if an update is ready.'],'3.1.0.20261224':['Five new features are ready: Ask the Coach, your own reminders, Smart Drift, five workout messages and a gym background.','Your coach can turn them on for you.'],'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
+  whatsNew:{'3.2.36.261231':['Workout history automatically retries a discarded Sheet read once editing and uploads are idle.'],'3.2.35.261231':['Liquid Glass 2 now covers settings, appearance panels and pop-up dialogs.'],'3.2.34.261231':['Volcano and Lava Flow have stronger motion, smoother restarts and more movement near the top.'],'3.2.33.261231':['Optional Liquid Glass 2 gives cards and navigation deeper glass styling.'],'3.2.32.261231':['Normal future meal logging restored; saved phone plans can be recovered.'],'3.2.31.261231':['Plan tomorrow\'s meals on your phone and confirm them when eaten.'],'3.2.30.261231':['Optional workout timing sync to your private Sheet.'],'3.2.29.261231':['Recorded Glowing Embers and EKG backgrounds.'],'3.2.28.261231':['Four new animated backgrounds: City, Misty Mountains, Thunderstorm and Lava Flow.'],'3.2.27.261231':['Nine new animated 3D backgrounds are ready in the modular scene system.'],'3.2.26.261230':['Food totals use consistent rounding, with clearer over-target warnings and recovery moved to settings.'],'3.2.25.261230':['New personal records celebrate with more dimensional 3D equipment.'],'3.2.24.261230':['The new background engine is ready for upcoming scenes.'],'3.2.23.261230':['200 more welcome messages, with Mix both for your own messages and Fresh greetings.'],'3.2.22.261230':['New PR celebrations finish smoothly when another one starts.'],'3.2.21.261230':['Planned and eaten food totals can be shown side by side; review past booked meals.'],'3.2.20.261230':['Macro rings have more separation and a stronger 3D tilt.'],'3.2.19.261230':['Macro rings have a more dimensional, glossy 3D appearance.'],'3.2.18.261230':['Optional workout timer starts on your first logged set; pause, resume or stop.'],'3.2.17.261230':['Optional Daily burn estimate on Progress.'],'3.2.16.261229':['Optional Macro rings on Today.'],'3.2.15.261229':['Optional 3D celebration for new personal records.'],'3.2.14.261229':['New Orbit opening with floating fitness gear.','Smoother screen transitions with reduced-motion support.'],'3.2.13.261229':['Smart Drift cancellation retries when you return online.','Leaving preserves local data if server cleanup is incomplete.'],'3.2.12.261228':['Editing a paused nudge keeps it paused, and a failed save keeps your draft.','Coaches Nudge uses the full delivery window across midnight and clock changes.'],'3.2.11.261228':['Renaming a workout program saves the name and upload together.','Imports wait until your pending workout uploads are safe.','Ask the Coach respects programs that manage sets for you and tells you when food logs look unfinished.'],'3.2.10.261227':['Volume Climb now adds sets only after you finish all your planned work for a muscle. Your sets may adjust once.','Partial workouts keep the right set weights and training max. The exercise helper uses your current rep range.','Looking at Today or Coach no longer saves scheduled foods. Food still saves them once.'],'3.2.9.261227':['Targets use your current phase. An unchanged Save keeps your numbers.','Invalid target entries are refused without changing your records.','Smart Targets shows the actual rounded calorie change and moves your calorie range with it.'],'3.2.8.261227':["Workout Undo and uploads recover more safely after a weak signal or an update.","Uncertain uploads stay pending while recovery checks run.","Theme switching is safe while screens load."],'3.2.7.261227':["Undo and destructive food changes require a verified recovery record before starting.","If local storage cannot safely hold recovery data, the change stays pending instead of risking unrelated history."],'3.2.6.261227':["Uploads with uncertain replies stay pending until their exact rows are checked.","Old uncertain workout uploads have a review and recovery option.","Setup will not create a second Sheet while a prior create is unresolved."],'3.2.5.261227':["A failed old upload cannot delete a newer entry when retried.","Safer sign-out and sign-in recovery.","Optional external wording help is paused for privacy; supported Coach questions still work locally."],'3.2.4.261225':['A fresh welcome matches the day, time and your training; your own greetings stay yours.','Optional holiday greetings and birthday month/day are under Appearance.'],'3.2.3.261225':['The workout welcome now stays readable for 2.5 seconds.','Privacy page last updated December 25, 2026.'],'3.2.2.261224':['Gym Floor has been retired. If you had it selected, Moonlit Pacific appears instead. Other backgrounds and your saved records are unchanged.'],'3.2.1.261224':['Five workout messages, Gym Floor, Coaches Nudge and Smart Drift are available by default. Reminder opt-in stays the same.','People & features stays open when a setting changes. The logo is no longer a duplicate menu, the gym scene moves more visibly, and successful Google sign-ins clear old sign-in errors.'],'3.2.0.20261224':['Ask the Coach now answers questions about your training, food and weight. Your coach can turn it on for you.','When you come back to the app, it tells you if an update is ready.'],'3.1.0.20261224':['Five new features are ready: Ask the Coach, your own reminders, Smart Drift, five workout messages and a gym background.','Your coach can turn them on for you.'],'3.0.2.20261225':['A bar on every screen shows your sets and rest time. Tap it to go back to your workout.','Fill weights and Clear are one button on each exercise, and the timer sits next to Keep awake.','Log food: search, or pick one of five ways to add food in one row.','Drag a line across two progress photos to see the change.','On Android, hold the app icon to weigh in, log food or open your workout.'],'3.0.1.20261224':['Change your welcome messages again under Settings, Appearance.','A smaller, simpler app underneath. Everything you use is where it was.'],'3.0.0+20261227':['One look on every screen, with the screen’s name always in the same place.','Weigh in without leaving Today, and pick up a workout right where you stopped.','Log food is ready to type, and a food starts with the amount you had last time.','Finishing a workout asks the check-in first, then shows every record and what comes next.','Settings is one short list, and each setting has one home.','Progress gives one clear answer about your pace, and asks for a weigh-in when it needs one.','Check marks fill in last time’s reps.'],'2.91.0+20261226':['More is now one short settings list. Every setting has one place, and you can see its current value without opening it.','Search settings finds things by everyday words, such as macros, dark or missed workout.'],'2.9.0+20261225':['Every screen now shares one look.','New people start with a still background and a faster first visit.'],'2.8.0+20261224':['Fix, delete or add a past workout.','Years of history now fit on your phone.','Sync shows whether your phone protects your data.'],'2.7.0+20261223':['One short setup suggests your starting targets.','Log food opens the search right away.','Workouts show how hard to push each week.','Check-ins ask two questions per muscle.','Records match in Workout and Reports.'],'2.6.0+20261222':['Using two phones no longer loses workouts.','Restore your data on a new phone in one tap.','Food labels now use their own calories.','Guided setup helps you plan how your weekly sets grow.'],'2.5.6+20261222':['Guided progression setup shows every existing method and previews choices before the existing Save progression action. Optional flag defaults off.'],'2.5.5+20261222':['Optional workout duration timer records elapsed time in workout history on this device. It is off by default and does not change the rest countdown or training rotation.'],'2.5.4+20261222':['Feedback-based progression now offers recovery before each eligible exercise and a quick reps-left, pump and workload check-in after its main sets. Finish uses your answers and only asks for unanswered feedback.'],'2.5.3+20261222':['Workout exercise cards are more compact. Secondary actions are in More, and saved workouts and progression are unchanged.'],'2.5.2':['Open Progression → Help me choose to compare four methods. Review the form before saving.'],'2.5.1':['Back returns one menu at a time. Search is first in More. Buttons fit smaller screens.'],'2.5.0':['Progression now offers automatic or assisted adjustments with recovery checks, history and individual overrides. Review your saved method in My plan.'],'2.4.2':['More → My plan now holds Phase & targets. Search App settings for appearance, black background hours, launch greetings and progression. Try Daytime Sky, Rising graph and Progress ring. Weight trend distinguishes phase dates from estimates.'],'2.4.1':['Find Phase & targets in More or tap your phase on Today. Tabs return to the top. Workout review buttons stay visible. Try new backgrounds, matching gauge colors and five more accents.'],'2.4.0':['Today shows your daily plan. Find your plan and notifications in More. Try faster food and workout entry, clearer Signals and streamlined settings.'],'2.3.5':['Completed workouts stay on their own date. Preview your next routine from Today.','People & features switches are centered. Choose from three EKG backgrounds and try smoother water in the calorie gauge.'],'2.3.4':['Turn on the rest timer, set check marks and the −/+ buttons yourself in Workout preferences. They start off.','Back goes to Today, then asks before closing. Stay and Close now do what they say.','Buttons respond with a small press when tapped.'],'2.3.3':['Lists in settings and the More menu read A to Z.','Back asks before closing the app.','Buttons no longer flash a rectangle when tapped.','Your coach can switch on the rest timer, set check marks and the weight and reps counter for you.'],'2.3.1':['Follow system appearance automatically or keep your selected theme.','Choose Nebula Flight or Windblown Meadow in App settings.','Build a custom workout program one day at a time.'],'2.3.0':['Swipe between workout dates to review saved sessions or preview your rotation.','Try a guided recovery routine on rest days.','Choose a background in App settings and find help in the Wiki.'],'2.2.0':['Explore Trends and save personal reports in Progress.','Customize Today from More.'],'2.1.3':['Choose accent colors in App settings.','Review meal macros and compare workout targets.'],'2.1.2':['Phone reminders can reconnect after a subscription expires.'],'2.1.1':['New 8A icon and a single welcome screen.','People & features explains each setting.'],'2.1.0':['Preview programs before creating them.','See training insights in Progress.'],'2.0.1':['Clear all resets one exercise and offers Undo.','Today shows your last completed workout. Training weekdays are in Program.'],'2.0.0':['Use The Fit Company at the top for the menu. More includes setup, help and settings.','Check the sync button before changing devices.'],'1.6.1':['New Help card in Admin: Help & FAQ, Report a problem, What’s new.','Invites and a problem log for your coach.']}});
 window.addEventListener('fitco-flags',()=>{if(!FitcoFlags.on('restTimer')&&rest){rest=null;clearInterval(restIv);tickRest()}renderCoach()});
 const ownSheetTfc=()=>(ls.get('cpb-sync')||{}).url||'';
 function renderCoach(){const el=$('#u-coach');if(!el)return;const id=sheetId(ownSheetTfc()),sh=FitcoFlags.sharedWithCoach(id);
@@ -2610,7 +2610,7 @@ function pill(force){
   if(!signedIn())return setSync(waiting?`Sign in · ${waiting}`:'Sign in','warn');
   if(flushing)return setSync(`↑ ${waiting}`,'');
   if(waiting)return setSync(`${waiting} waiting`,'warn');
-  setSync(force==='warn'||lastFailure?'Check sync':loading?'Checking…':knownSheet()?'Synced ✓':'Set up workouts',force==='warn'||lastFailure?'warn':knownSheet()?'ok':'');
+  setSync(force==='warn'||lastFailure?'Check sync':loading?'Checking…':freshRead?'Check sync':knownSheet()?'Synced ✓':'Set up workouts',force==='warn'||lastFailure||freshRead?'warn':knownSheet()?'ok':'');
 }
 function authMsg(e){const t=(e&&(e.type||e.error||e.code))||'';
   if(t==='popup_closed'||t==='popup_failed_to_open')return 'Google sign-in was closed or blocked. Tap Sign in again; allow pop-ups for this site if asked.';
@@ -2628,16 +2628,18 @@ function signOut(){FA.signOut();FitcoFlags.signedOut();ls.set('tfc-hint',0);pill
 async function afterSignIn(){await flagsRefresh(true);if(!workoutAccess())return;if(queue.length||timingPending())await flush();else await loadAll(false);renderAdminSync()}
 function withAuth(fn){if(signedIn())return fn();signIn().then(fn).catch(e=>say(authMsg(e),'warn'))}
 
-async function gfetch(path,opt={},expectedScope=null){
+async function gfetch(path,opt={},expectedScope=null,workoutOrigin=null){
   let id,tok;
   try{
     id=sheetId(syncCfg.url);if(!id)throw {code:'nosheet'};
     tok=FA.token();
     if(!tok){try{tok=await FA.ensure()}catch(e){throw {code:e.code==='signin'?'auth':'net'}}}
     safeRemote();
+    if(workoutOrigin&&(!sameRead(workoutOrigin)||(workoutOrigin.auto&&(!readRetryEnabled()||workoutOrigin.auto!==freshRead))))throw {code:'paused',message:'Workout read account or Sheet changed.'};
     await window.FitcoGuard.check(tok,id);
     if(id!==sheetId(syncCfg.url)||tok!==FA.token())throw {code:'paused',message:'Your account or Sheet changed. Reopen to reconnect.'};
     safeRemote();
+    if(workoutOrigin&&(!sameRead(workoutOrigin)||(workoutOrigin.auto&&(!readRetryEnabled()||workoutOrigin.auto!==freshRead))))throw {code:'paused',message:'Workout read account or Sheet changed.'};
     if(expectedScope!==null&&(clockScope()!==expectedScope.scope||clockEpoch!==expectedScope.generation||queue.length))throw {code:'paused',message:'Workout time account or Sheet changed.'};
   }catch(e){
     // No Sheets fetch has been invoked yet. Append recovery may clear its
@@ -2650,9 +2652,11 @@ async function gfetch(path,opt={},expectedScope=null){
   try{
     return await Promise.race([(async()=>{
       if(expectedScope!==null&&(clockScope()!==expectedScope.scope||clockEpoch!==expectedScope.generation||queue.length))throw {code:'paused',message:'Workout time account or Sheet changed.'};
+      if(workoutOrigin&&(!sameRead(workoutOrigin)||(workoutOrigin.auto&&(!readRetryEnabled()||workoutOrigin.auto!==freshRead))))throw {code:'paused',message:'Workout read account or Sheet changed.'};
       const r=await fetch(API+id+path,{...opt,signal:ctrl.signal,headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'}});
       if(ctrl.signal.aborted)throw Object.assign(Error('Deadline exceeded'),{name:'AbortError'});
-      if(r.status===401){FA.invalidate();throw {code:'auth'}}
+      if(workoutOrigin&&(!sameRead(workoutOrigin)||(workoutOrigin.auto&&(!readRetryEnabled()||workoutOrigin.auto!==freshRead))))throw {code:'paused',message:'Workout read account or Sheet changed.'};
+      if(r.status===401){if(!workoutOrigin||tok===FA.token())FA.invalidate();throw {code:'auth'}}
       if(!r.ok){let j={};try{j=await r.json()}catch(e){if(ctrl.signal.aborted)throw e}throw {code:'http',status:r.status,message:(j.error&&j.error.message)||r.statusText}}
       return await r.json();
     })(),deadline]);
@@ -2729,18 +2733,86 @@ function applySet(m){
 }
 
 /* ---- read everything from the sheet ---- */
-async function loadAll(loud){
+// One volatile fresh-read intent. Never store a rejected response, mutate
+// a queue, or treat a storage/account conflict as a transient editing race.
+let freshRead=null,readEpoch=0,readKey='',normalPullScheduled=false;
+const READ_EXHAUSTED='Workout history needs a fresh read. Use Check sync.';
+function readOrigin(){
+  let key='';
+  try{
+    const o=FitcoGuard.owner(),id=sheetId(syncCfg.url);
+    // Guard.check may bind an initially unbound owner to this very Sheet.
+    // Normalise only that transition; a different id/email changes the key.
+    key=JSON.stringify([o?.email||'',o?.id||id,id,FitcoFlags.me()?.email||'',
+      localStorage.getItem('fitco_auth_epoch'),signedIn(),workoutAccess()]);
+  }catch(e){}
+  if(key!==readKey){readKey=key;readEpoch++;cancelFreshRead()}
+  return {key,epoch:readEpoch,scope:clockScope()};
+}
+function sameRead(origin){
+  const now=readOrigin();
+  return !!origin.key&&origin.key===now.key&&origin.epoch===now.epoch;
+}
+function invalidateRead(){readEpoch++;cancelFreshRead();readOrigin()}
+const readRetryEnabled=()=>FitcoFlags.on('workoutReadRetry');
+function cancelFreshRead(){if(freshRead){freshRead=null;if($('#warn-t')?.textContent===READ_EXHAUSTED)hideWarn();pill()}}
+function deferFreshRead(origin,attempt){
+  if(!readRetryEnabled()||!sameRead(origin)||!clockScope()||storageFault||conflict){cancelFreshRead();return}
+  // Keep an exhausted marker until a successful/manual read or a scope/flag
+  // change. Repeated legacy sync signals must not renew the retry budget.
+  if(attempt>=3){
+    freshRead={origin:{key:origin.key,epoch:origin.epoch,scope:origin.scope},attempt:3,exhausted:true};
+    pill();warn(READ_EXHAUSTED,'retry');return
+  }
+  freshRead={origin:{key:origin.key,epoch:origin.epoch,scope:origin.scope},attempt:attempt+1,notBefore:performance.now()+750*2**attempt};
+}
+function serviceFreshRead(){
+  const next=freshRead;
+  if(!next)return;
+  if(!readRetryEnabled()||!sameRead(next.origin)||!clockScope()||window.FITCO_QA||window.FITCO_SANDBOX||
+      !workoutAccess()||storageFault||conflict){cancelFreshRead();return}
+  if(next.exhausted)return;
+  if(normalPullScheduled||loading||flushing||activeUpload||settingUp||queue.length||timingPending()||
+      editingWorkout()||document.hidden||!navigator.onLine||!signedIn()||
+      performance.now()<next.notBefore)return;
+  try{
+    writable();
+    const disk=JSON.parse(localStorage.getItem('tfc-queue')||'[]');
+    if(localStorage.getItem(JOURNAL)!==null||!Array.isArray(disk)||disk.length){
+      cancelFreshRead();stopStorage();return;
+    }
+  }catch(e){cancelFreshRead();stopStorage();return}
+  // loadAll acquires its existing single-flight lock synchronously.
+  // No flush(), no bypass of editing/queue/identity, no replay of captured data.
+  void loadAll(false,next);
+}
+async function loadAll(loud,retry=null){
   if(window.FITCO_QA)return;   /* never sync while Run checks is going */
   if(!signedIn()||!sheetId(syncCfg.url)){pill();return}
   if (loading||settingUp||!workoutAccess()||editingWorkout()&&!loud)return;
+  if(retry&&(flushing||activeUpload||!readRetryEnabled()||document.hidden||!navigator.onLine))return;
   if(queue.length||(typeof timingPending==='function'&&timingPending())){await flush();return}
+  const origin={...readOrigin(),auto:retry};
+  if(retry&&(!sameRead(retry.origin)||retry!==freshRead))return;
+  if(!readRetryEnabled()||loud)cancelFreshRead();
+  const attempt=loud?0:(retry?.attempt||freshRead?.attempt||0);
+  // A normal read may satisfy a pending intent (including needPull). It is
+  // never held back by the retry scheduler. Keep the marker until resolution.
+  const current=()=>sameRead(origin)&&(!retry||(readRetryEnabled()&&retry===freshRead));
   loading=true;const rev=revision, before=workoutSnapshot();
   try{
-    const r=await gfetch('/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&'+['prog','log','tg','notes','set'].map(k=>'ranges='+enc(q(T[k])+'!A:Z')).join('&'));
+    const r=await gfetch('/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&'+['prog','log','tg','notes','set'].map(k=>'ranges='+enc(q(T[k])+'!A:Z')).join('&'),{},null,origin);
+    if(!current())return;
     const v={};['prog','log','tg','notes','set'].forEach((k,i)=>v[k]=(r.valueRanges[i]||{}).values||[]);
-    v.progs=[];try{const r2=await gfetch('/values/'+enc(q(T.progs)+'!A:Z')+'?valueRenderOption=UNFORMATTED_VALUE');v.progs=r2.values||[]}catch(e){if(!(e&&e.code==='http'&&e.status===400))throw e}   /* 400 = tab not created yet */
+    v.progs=[];try{const r2=await gfetch('/values/'+enc(q(T.progs)+'!A:Z')+'?valueRenderOption=UNFORMATTED_VALUE',{},null,origin);v.progs=r2.values||[]}catch(e){if(!(e&&e.code==='http'&&e.status===400))throw e}   /* 400 = tab not created yet */
     const pBy=parseProg(v.prog),tBy=parseTg(v.tg),reg=parseProgs(v.progs),hasTg=body(v.tg).length>0;
-    if(rev!==revision||queue.length||editingWorkout())return;
+    if(!current()||!clockScope()||!workoutAccess())return;
+    // A different tab's revision is not a retryable local mutation.
+    // Keep the existing stopStorage/writable fence; never refresh revision from disk.
+    writable();
+    if(conflict){cancelFreshRead();return}
+    if(localStorage.getItem(JOURNAL)!==null){stopStorage();throw {code:'paused',message:'Reopen before saving.'}}
+    if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){deferFreshRead(origin,attempt);return}
     if(!Object.keys(pBy).length){throw {code:'paused',message:'No workout program found. Set up workouts before saving.'}}
     PROGS=clone(PROGS);
     let activeId=PROGS.active;
@@ -2767,16 +2839,29 @@ async function loadAll(loud){
     settings.vp.perEx=1;
     if(!Object.keys(draft[dkey(PG[view])]||{}).length)view=Math.max(0,Math.min(state.dayIdx,PG.length-1));
     saveBase(FitcoMerge.tabs,Object.fromEntries(FitcoMerge.tabs.map(k=>[k,rowsFor(k)])),v,{...workoutData(),'tfc-read-sheet':sheetId(syncCfg.url)});
-    needPull=false;for(const id of stale)enqueue({t:'unlog',id,v:1},true);   // an older version of a corrected workout was left behind
+    cancelFreshRead();needPull=false;for(const id of stale)enqueue({t:'unlog',id,v:1},true);   // an older version of a corrected workout was left behind
     if(needSum){needSum=false;enqueue({t:'write',tabs:['sum']},true)}
     lastFailure='';lastPull=Date.now();syncCfg={...syncCfg,lastAt:lastPull};ls.set('cpb-sync',syncCfg);
     if(typeof timingPull==='function')try{await timingPull()}catch(e){lastFailure='Workout times need review; workout history loaded.'}
     renderAll();if(loud)say(lastFailure||'Reloaded from your sheet.',lastFailure?'warn':'ok');else pill();
-  }catch(e){ if(revision===rev)restoreWorkout(before);lastFailure=e.message||'Could not load workouts';
+  }catch(e){
+    if(!sameRead(origin)){
+      // Retain the ordinary auth failure on the same owner/Sheet, but don't
+      // restore or publish stale state into another account or epoch.
+      if(e?.code==='auth'&&origin.scope&&origin.scope===clockScope()){lastFailure='Google sign-in expired.';handleErr(e)}
+      return;
+    }
+    if(retry&&(!readRetryEnabled()||retry!==freshRead)){if(!readRetryEnabled())cancelFreshRead();return}
+    if(!freshRead?.exhausted)cancelFreshRead();
+    if(revision===rev)restoreWorkout(before);lastFailure=e.message||'Could not load workouts';
     if(e?.code==='http'&&/parse range|Unable to parse/i.test(e.message||'')){if(!knownSheet())lastFailure='';   /* workouts not set up yet: nothing is wrong, so no red Check sync */
       say('Set up your workouts to start.','warn');if(!setupOffered&&!modal){setupOffered=true;openTfcSetup(false)}}
     else handleErr(e);
-  }finally{loading=false;pill();if(queue.length||(typeof timingPending==='function'&&timingPending()))flush()}
+  }finally{
+    loading=false;pill();
+    if((!retry||sameRead(origin))&&(queue.length||(typeof timingPending==='function'&&timingPending())))flush();
+    serviceFreshRead();
+  }
 }
 /* ---- create missing tabs; fill only the ones just created ---- */
 async function setupTabs(){
@@ -3138,7 +3223,8 @@ async function flush(prefix,reviewedOp=null){
     if(timesWaiting()){await timingDrain();if(tab==='history')renderSessions();else if(tab==='workout')showCompleted()}
     lastFailure='';FitcoExtras.trackStep?.('sync');    syncCfg={...syncCfg,lastAt:Date.now(),msg:''};ls.set('cpb-sync',syncCfg);retryN=0;clearTimeout(retryTimer);hideWarn();
     flushing=false;pill();if(prefix)$('#s-msg').textContent=prefix+' Saved to your sheet.';
-    if(needPull)setTimeout(()=>loadAll(false),0);
+    if(needPull){normalPullScheduled=true;setTimeout(()=>{normalPullScheduled=false;loadAll(false)},0)}
+    else serviceFreshRead();
   }catch(e){
     // A timed-out write may have reached Google. Retain its original queued
     // intent and flag the uncertainty across reopen; the normal keyed retry
@@ -4165,7 +4251,7 @@ addEventListener('fitco-flags',()=>{
   inlineFeedbackWasOn=enabled;
   if(!saving)renderList();
 });
-setInterval(()=>{if(!document.hidden)paintWorkoutClock()},500);
+setInterval(()=>{if(!document.hidden){if(freshRead)serviceFreshRead();paintWorkoutClock()}},500);
 let clockWasAllowed=clockAllowed(),clockAutoWasAllowed=clockAutoAllowed(),lastClockScope=clockScope();
 addEventListener('fitco-flags',()=>{
   const allowed=clockAllowed();
@@ -4180,7 +4266,33 @@ addEventListener('fitco-flags',()=>{
   if(tab==='history')renderSessions();else if(tab==='workout'){showCompleted();if(autoChanged)showWorkTools()}
   paintWorkoutClock();
 });
-addEventListener('online',()=>flush());addEventListener('offline',()=>pill());
+addEventListener('online',()=>{flush();serviceFreshRead()});addEventListener('offline',()=>pill());
+addEventListener('fitco-flags',()=>{readOrigin();if(!readRetryEnabled())cancelFreshRead()});
+addEventListener('storage',e=>{
+  // Even an A->B->A change before the next tick invalidates the old flight.
+  const parse=raw=>{try{return JSON.parse(raw)}catch(err){return null}};
+  if(e.key===null||e.key==='fitco_auth_epoch'){invalidateRead();return}
+  if(e.key==='cpb-sync'&&sheetId(parse(e.oldValue)?.url)!==sheetId(parse(e.newValue)?.url)){invalidateRead();return}
+  if(e.key==='fitco-sheet-url'&&sheetId(e.oldValue)!==sheetId(e.newValue)){invalidateRead();return}
+  if(e.key==='fitco-flags-owner'&&e.oldValue!==e.newValue){invalidateRead();return}
+  if(e.key==='fitco-owner-v2'){
+    const old=parse(e.oldValue),next=parse(e.newValue),id=sheetId(syncCfg.url);
+    if(old?.email!==next?.email||(old?.id!==next?.id&&!(!old?.id&&next?.id===id))){invalidateRead();return}
+  }
+  if(e.key==='fitco-me'){
+    const old=parse(e.oldValue),next=parse(e.newValue);
+    if(old?.email!==next?.email){invalidateRead();return}
+    if(old?.admin!==next?.admin&&typeof ls.get('fitco-flags')?.workouts!=='boolean'){invalidateRead();return}
+  }
+  if(e.key==='fitco-flags'){
+    const old=parse(e.oldValue),next=parse(e.newValue);
+    const allowed=f=>typeof f?.workouts==='boolean'?f.workouts:!!FitcoFlags.me()?.admin;
+    if(allowed(old)!==allowed(next)){invalidateRead();return}
+    // An OFF edge cancels even if the flag is re-enabled before the next tick.
+    if(old?.workoutReadRetry!==false&&next?.workoutReadRetry===false)cancelFreshRead();
+  }
+  if(['fitco-owner-v2','fitco-me','fitco-flags','fitco-flags-owner','fitco_auth_token','fitco_auth_session','cpb-sync'].includes(e.key))readOrigin();
+});
 addEventListener('fitco-flags',()=>{if(modal?.guideV2&&!guideV2Current(modal.guideV2))closeModal();if(tab==='admin')progressionVisibility()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clockEpoch++;persistEdits();return}
   if(tab==='workout'&&!$('#finished-today').hidden&&latestSession()?.date!==ymd(Date.now()))showCompleted();
@@ -4221,7 +4333,7 @@ window.FitnessBridge={
  next(){fitDates.open();viewedAfterSave=latestSession()?.id;view=state.dayIdx;renderHero();renderList();scrollTo(0,0)},
  suspend:()=>{clockEpoch++;fitDates.pause();persistEdits();stopAwake()},show:showTab,sync:async(quiet=false)=>{
   if(quiet&&conflict)return false;
-  adoptSharedSheet();
+  adoptSharedSheet();readOrigin();
   if(conflict){
     const choice=await FitcoExtras.ask('Two versions of your workouts','This phone has older workout edits that never reached your Google Sheet. If you keep the Sheet, the edits stay saved on this phone. If you upload them, they replace the matching rows in the Sheet.',[['SHEET','Keep my Google Sheet'],['PHONE','Upload from this phone']]);
     if(!choice||!conflict)return;
@@ -4231,7 +4343,7 @@ window.FitnessBridge={
   }
   if(!signedIn())return false;if(!sheetId(syncCfg.url))return !queue.length&&!timingPending();   // no Sheet yet, so nothing is wrong
   if(queue.length||timingPending())await flush();else await loadAll(!quiet);
-  return !lastFailure&&!queue.length&&!timingPending()&&!loading&&!flushing;
+  return !freshRead&&!lastFailure&&!queue.length&&!timingPending()&&!loading&&!flushing;
 },setup:()=>openTfcSetup(false),busy:()=>editingWorkout()||flushing||loading||settingUp||!!rest||timingBusy(),
  nextPreview:()=>{
    const day=PG[state.dayIdx];
@@ -4239,7 +4351,7 @@ window.FitnessBridge={
    return {name:day.name,exercises:day.ex.map(e=>e.name)};
  },
  snapshot:()=>({last:latestSession(),next:PG[state.dayIdx]?.name,title:PG[view]?.name,done:document.querySelector('#h-sets')?.textContent,total:PG[view]?.ex?.length,rest:rest?.end,error:lastFailure,loading,known:knownSheet(),program:PROGS.list[PROGS.active]?.name})};
-FA.onChange(()=>{pill();if(tab==='admin')renderAdminSync()});
+FA.onChange(()=>{readOrigin();pill();if(tab==='admin')renderAdminSync()});
 if(FA.lastError()&&FA.lastError()!=='expired')say(authMsg({type:FA.lastError()}),'warn');
 if(signedIn()&&!window.FITCO_QA)afterSignIn().catch(e=>handleErr(e,'Couldn’t load from your sheet.'));
 /* Updates: the worker is network-first and re-checks on every return to the app; a new version takes
@@ -4362,7 +4474,7 @@ if(window.FitcoQA){const A=FitcoQA.add,wait=ms=>new Promise(r=>setTimeout(r,ms||
     const d=mk('<option>Tuesday</option><option>Monday</option><option>Friday</option>');FitcoPolish.sortSelect(d);eq(d.options[0].textContent,'Tuesday');
     const o=mk('<option>B</option><option>A</option><option>C</option>');o.dataset.noaz='';FitcoPolish.sortSelect(o);eq(o.options[0].textContent,'B')});
   A('Taps','2.3.3','No tap rectangle on buttons; keyboard focus outline stays',({assert})=>{const st=$('#fc-smooth-taps');assert(st&&/tap-highlight-color:transparent/.test(st.textContent)&&/:focus:not\(:focus-visible\)/.test(st.textContent),'tap style missing')});
-  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'3.2.35.261231'));
+  A('Safety','1.5.8','App version matches this release',({eq})=>eq(self.TFC_VERSION,'3.2.36.261231'));
   A('Workout math','1.0','Weights round to the plate step',({eq})=>{eq(rnd(101,2.5),100);eq(rnd(103.9,5),105);eq(rnd(-3,5),0)});
   A('Workout math','1.0','Estimated 1-rep max (Epley)',({eq})=>{eq(e1(100,10),133.3);eq(e1(0,12,true),12)});
   A('Workout math','1.4','Drop set is 75% of the last set',({eq})=>eq(fmt(rnd(200*.75,2.5)),'150'));
