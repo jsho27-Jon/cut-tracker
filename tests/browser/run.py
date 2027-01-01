@@ -3,7 +3,7 @@
    Each test lists what should happen on the audited commit and after the patches."""
 import argparse,base64,json,os,re,sys,copy,datetime
 from harness import *
-a=argparse.ArgumentParser();a.add_argument('--app',required=True);a.add_argument('--expect',choices=['base','patched'],default='patched');a.add_argument('--only',default='');a.add_argument('--shard',default='1/1',help='2/6 runs the second sixth of the tests');A=a.parse_args()
+a=argparse.ArgumentParser();a.add_argument('--app',required=True);a.add_argument('--expect',choices=['base','patched'],default='patched');a.add_argument('--only',default='');a.add_argument('--shard',default='1/1',help='2/6 runs the second sixth of the tests');a.add_argument('--rel02-trace',action='store_true');A=a.parse_args()
 SHARD,OF=map(int,A.shard.split('/'));assert 1<=SHARD<=OF,'--shard must look like 2/6'
 serve(A.app)
 FLAGS={'combined':True,'nutrition':True,'weight':True,'photos':True,'workouts':True,'progressionModels':True}
@@ -211,12 +211,58 @@ def _(b):
 @test('REL-01 Undo while offline, then reconnect','fail','pass')
 def _(b):
     f,p,q,before=two(b);q.c.set_offline(True);q.js('undo()');q.wait(500);p.log3(130);q.c.set_offline(False);q.wait(4000);eq(sheet(f)['workouts'],4)
+def rel02_trace_get(original):
+    # Diagnostic-only instrumentation served to a fake phone; production file unchanged.
+    def get(h):
+        if h.path.split('?')[0]!='/fitness.html':return original(h)
+        from pathlib import Path
+        d=Path(h.directory,'fitness.html').read_text()
+        if 'async function loadAll(loud,retry=null){' not in d:return original(h)
+        def add(a,b):
+            nonlocal d
+            assert d.count(a)==1,a
+            d=d.replace(a,b)
+        trace = '''
+function traceReload(event){
+    console.debug('REL02_ACTUAL '+JSON.stringify({event,hidden:document.hidden,online:navigator.onLine,access:workoutAccess(),signedIn:signedIn(),scope:!!clockScope(),retryOn:readRetryEnabled(),readEpoch,lastPull,loading,settingUp,flushing,queued:queue.length,editing:editingWorkout(),modal:!!modal,draftDirty,noteDirty,activeTag:document.activeElement?.tagName,storageFault,conflict,revisionMatch:revision===localStorage.getItem(REV),fresh:freshRead?{attempt:freshRead.attempt,exhausted:!!freshRead.exhausted}:null}));
+}
+'''
+        add('async function loadAll(loud,retry=null){',trace+'async function loadAll(loud,retry=null){\n  traceReload("load enter");')
+        add('if(!signedIn()||!sheetId(syncCfg.url)){pill();return}','if(!signedIn()||!sheetId(syncCfg.url)){traceReload("load missing sign-in or Sheet");pill();return}')
+        add('if (loading||settingUp||!workoutAccess()||editingWorkout()&&!loud)return;','if (loading||settingUp||!workoutAccess()||editingWorkout()&&!loud){traceReload("load early guard");return;}')
+        add('if(!current())return;','if(!current()){traceReload("load lost origin after first GET");return;}')
+        add('if(!current()||!clockScope()||!workoutAccess())return;','if(!current()||!clockScope()||!workoutAccess()){traceReload("load lost origin after second GET");return;}')
+        add('if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){deferFreshRead(origin,attempt);return}','if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){traceReload("discarded response");deferFreshRead(origin,attempt);traceReload("deferred");return}')
+        add("lastFailure='';lastPull=Date.now();","lastFailure='';lastPull=Date.now();traceReload('applied');")
+        add('}catch(e){\n    if(!sameRead(origin)){','}catch(e){traceReload("load error "+(e?.code||e?.name||"unknown"));\n    if(!sameRead(origin)){')
+        add('if(key!==readKey){readKey=key;readEpoch++;cancelFreshRead()}','if(key!==readKey){readKey=key;readEpoch++;cancelFreshRead();traceReload("origin changed")}')
+        add('async function afterSignIn(){await flagsRefresh(true);if(!workoutAccess())return;','async function afterSignIn(){await flagsRefresh(true);traceReload("flags ready");if(!workoutAccess())return;')
+        add("addEventListener('pagehide',persistEdits);","window.__t=c=>eval(c);\naddEventListener('pagehide',persistEdits);")
+        data=d.encode();h.send_response(200);h.send_header('Content-Type','text/html; charset=utf-8');h.send_header('Content-Length',str(len(data)));h.end_headers();h.wfile.write(data)
+    return get
+
 @test('REL-02 a stale Undo keeps every target the other phone has trained since','fail','pass')
 def _(b):
     f=Fake(flags=dict(FLAGS));p=Phone(b,f);p.setup('ul');p.log3(100);work_drained(p);removed=p.js('sessions[0].id');q=Phone(b,f);work_loaded(q);rows=lambda:{r[0]:r[2:5] for r in f.tabs['TFC Targets'][1:] if r and r[0]}
     for i in range(q.js('PG.length')):q.log3(110+i*5)                       # the other phone trains until the same day comes round again
     work_drained(q);was=rows();eq(len(was),12,'targets before');target_rows=normalized_rows(f.tabs['TFC Targets'][1:]);survivors=workout_rows(f,[r[0] for r in f.tabs['TFC Log'][1:] if r and r[0]!=removed]);p.js('undo()');work_drained(p);eq(rows(),was,'targets after the stale Undo');eq(normalized_rows(f.tabs['TFC Targets'][1:]),target_rows,'every target row unchanged');eq(sheet(f)['workouts'],4);eq(workout_rows(f),survivors,'all unrelated workout rows unchanged')
-    p.reload();q.reload();work_loaded(p);work_loaded(q);exact_workouts(p,f,survivors,'first phone reads surviving rows');exact_workouts(q,f,survivors,'second phone reads surviving rows');eq(p.js('state.targets'),q.js('state.targets'),'both phones agree');eq([len(p.js('Object.keys(state.targets)')),p.js('state.dayIdx')],[12,q.js('state.dayIdx')]);eq(p.err+q.err,[],'page errors')
+    traces=[]
+    for label,phone in [('first',p),('second',q)]:
+        phone.pg.on('console',lambda msg,label=label:traces.append((label,msg.text)) if msg.text.startswith('REL02_ACTUAL ') else None)
+    original=H.do_GET
+    if A.rel02_trace:H.do_GET=rel02_trace_get(original)
+    try:
+        p.reload();q.reload();work_loaded(p);work_loaded(q);exact_workouts(p,f,survivors,'first phone reads surviving rows');exact_workouts(q,f,survivors,'second phone reads surviving rows');eq(p.js('state.targets'),q.js('state.targets'),'both phones agree');eq([len(p.js('Object.keys(state.targets)')),p.js('state.dayIdx')],[12,q.js('state.dayIdx')]);eq(p.err+q.err,[],'page errors')
+    finally:
+        H.do_GET=original
+        for label,line in traces[-100:]:
+            print('         '+label+' '+line,flush=True)
+        for label,phone in [('first',p),('second',q)]:
+            try:
+                print('         '+label+' final state:',phone.js("({hidden:document.hidden,online:navigator.onLine,editing:editingWorkout(),signedIn:signedIn(),access:workoutAccess(),permitted:parent.FitcoShell.permits('fitness'),scope:!!clockScope(),lastPull,lastFailure,revisionMatch:revision===localStorage.getItem(REV),fresh:typeof freshRead!=='undefined'&&freshRead?{attempt:freshRead.attempt,exhausted:!!freshRead.exhausted}:null})"),flush=True)
+            except Exception as diagnostic:
+                print('         '+label+' trace unavailable:',str(diagnostic).splitlines()[0],flush=True)
+
 def concurrent_partial_workouts(b):
     # The first phone continues directly from setup. It does not reload before logging.
     f=Fake(flags=dict(FLAGS));p=Phone(b,f)

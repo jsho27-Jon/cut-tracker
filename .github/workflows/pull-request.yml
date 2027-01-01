@@ -74,6 +74,8 @@ jobs:
         run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/rel02_reload.py --app . --expect-retry'
       - name: Scoped retry controls and ordinary refresh
         run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/rel02_retry_controls.py --app .'
+      - name: Original stale Undo regression with trace (same assertions)
+        run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/run.py --app . --only "REL-02 a stale Undo" --rel02-trace'
 
   app:
     name: Full app ${{ matrix.part }} of 8
