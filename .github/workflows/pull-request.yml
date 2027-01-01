@@ -60,7 +60,7 @@ jobs:
   reload_recovery:
     name: Workout reload and bounded recovery
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -74,6 +74,14 @@ jobs:
         run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/rel02_reload.py --app . --expect-retry'
       - name: Scoped retry controls and ordinary refresh
         run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/rel02_retry_controls.py --app .'
+      - name: Initial read after normal pending upload drain (both retry settings)
+        run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/rel02_boot_drain.py --app . --mode proposal'
+      - name: Initial read after lost append reply and exact readback
+        run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/rel02_boot_lost_append.py --app . --mode proposal'
+      - name: Initial read safety and abandoned scope
+        run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/rel02_boot_guards.py --app . --mode proposal'
+      - name: Timing-only correction after boot
+        run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/run.py --app . --only "BOOT-DRAIN timing-only"'
       - name: Original stale Undo regression with trace (same assertions)
         run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/run.py --app . --only "REL-02 a stale Undo" --rel02-trace'
 

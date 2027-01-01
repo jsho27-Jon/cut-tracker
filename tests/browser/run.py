@@ -236,7 +236,7 @@ function traceReload(event){
         add('if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){deferFreshRead(origin,attempt);return}','if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){traceReload("discarded response");deferFreshRead(origin,attempt);traceReload("deferred");return}')
         add("lastFailure='';lastPull=Date.now();","lastFailure='';lastPull=Date.now();traceReload('applied');")
         add('}catch(e){\n    if(!sameRead(origin)){','}catch(e){traceReload("load error "+(e?.code||e?.name||"unknown"));\n    if(!sameRead(origin)){')
-        add('if(key!==readKey){readKey=key;readEpoch++;cancelFreshRead()}','if(key!==readKey){readKey=key;readEpoch++;cancelFreshRead();traceReload("origin changed")}')
+        add('if(key!==readKey){readKey=key;readEpoch++;initialRead=null;cancelFreshRead()}','if(key!==readKey){readKey=key;readEpoch++;initialRead=null;cancelFreshRead();traceReload("origin changed")}')
         add('async function afterSignIn(){await flagsRefresh(true);if(!workoutAccess())return;','async function afterSignIn(){await flagsRefresh(true);traceReload("flags ready");if(!workoutAccess())return;')
         add("addEventListener('pagehide',persistEdits);","window.__t=c=>eval(c);\naddEventListener('pagehide',persistEdits);")
         data=d.encode();h.send_response(200);h.send_header('Content-Type','text/html; charset=utf-8');h.send_header('Content-Length',str(len(data)));h.end_headers();h.wfile.write(data)
@@ -1792,8 +1792,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.39.270101",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Programs with explicit effort and rest guidance now show their planned reps in reserve and rest times."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.40.270101",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Workout history reads the Sheet after pending uploads finish on launch."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -3179,6 +3179,31 @@ def _(b):
     p.reload();work_loaded(p);eq(p.js('settings.vp.restProfile'),prof,'roundtrip after real synthetic write/read')
     assert len(workout_rows(f))==0,'no training history was fabricated'
     eq(p.err,[],'page errors')
+
+
+@test('BOOT-DRAIN timing-only pending correction drains then normal initial read, both flags','fail','pass')
+def _(b):
+    for enabled in (True,False):
+        f,p=timing_phone(b,flags={**T2_ON,'workoutReadRetry':enabled})
+        timing_start(p);s=timing_finish(p);timing_wait(p,lambda:f.time_writes==1,'first timing event')
+        expected=normalized_rows(p.js('sessions.flatMap(sessionRows)'))
+        first=timing_drained(p,f,timing_rows(f)[0][5],expected)
+        writes=len(f.legacy_writes)
+        p.c.set_offline(True);timing_extra(p,s['id'])
+        jobs=timing_jobs(p);eq(len(jobs),1,'timing-only durable correction')
+        pending=jobs[0]['event'];eq(p.js('queue.length'),0,'no ordinary upload');eq(f.time_writes,1)
+        p.pg.goto('about:blank');f.hold_after_append=True;p.c.set_offline(False)
+        p.pg.goto(B,wait_until='domcontentloaded',timeout=30000)
+        p.pg.wait_for_selector('iframe[src*=fitness]',state='attached',timeout=30000)
+        timing_wait(p,lambda:f.held_time_read is not None,'boot automatic timing append readback held')
+        eq(p.js('readRetryEnabled()'),enabled);eq(p.js('lastPull'),0,'no full read before exact drain')
+        eq(timing_jobs(p)[0]['event'],pending);eq(p.js('queue.length'),0)
+        eq(f.time_writes,2);eq(len(f.legacy_writes),writes)
+        f.release_time_read();second=timing_drained(p,f,pending['op'],expected)
+        work_loaded(p);eq(second[0],first[0]);eq(second[4],2);eq(second[6],first[5])
+        eq(len(f.legacy_writes),writes,'no ordinary reupload');eq(f.time_writes,2,'no duplicate timing')
+        exact_workouts(p,f,expected,'full initial read after timing-only drain')
+        eq(p.js('initialRead'),None);eq(p.err,[],'page errors');p.c.close()
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
