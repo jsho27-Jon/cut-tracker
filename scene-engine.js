@@ -56,7 +56,7 @@ window.FitModularScenes=(()=>{
  }
  /* owner: who this is for, so a new person never inherits the last one's picture. allow: may it be shown at all right now? */
  function show(host,id,motion,black,owner='',allow=()=>true){
-  if(!host)return;const item=FitSceneList.scenes[id]||FitSceneList.scenes.pacific;
+  if(!host)return;const item=FitSceneList.resolve(id);
   motion=['immersive','subtle'].includes(motion)?motion:'off';
   if(!allowed({allow})){dispose();return}
   if(current?.host===host&&current.item===item&&current.motion===motion&&current.black===black&&current.owner===owner){tint(current);refresh();return}

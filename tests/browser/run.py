@@ -1567,14 +1567,14 @@ def scene(p,s,m='immersive',t='dark'):p.pg.evaluate("([v,s,m,t])=>{localStorage[
 def playing(g,ms=12000):g.wait_for_function("(()=>{const v=document.querySelector('#scenery video');return v&&!v.paused&&v.currentTime>.3&&+v.style.opacity>.5})()",timeout=ms)
 def scene_day(b,**k):
     f,p,g=daily(b,flags=dict(k.pop('flags',SCENES)),w=390,h=844,at='14:00',**k);return f,p,g,Eye(b,g)
-moving_ones=lambda g:g.evaluate("Object.entries(FitSceneList.scenes).filter(([,v])=>v.loop).map(([k])=>k)")
+moving_ones=lambda g:g.evaluate("Object.entries(FitSceneList.scenes).filter(([,v])=>v.loop&&!v.retired).map(([k])=>k)")
 # The least of the screen that must visibly change in 0.9 s, full motion, dark. About a third of what each approved loop measured.
 LEAST={'pacific':3,'orbit':1.2,'nebula':.6,'meadow':1.2,'aurora':1.2,'rain':1.2,'volcano':2,'chalk':.8,'redwoods':.2,'gearOrbit':.6,'cityNight':.2,'mistyPeaks':.2,'stormClouds':.6,'lavaFlow':.6,'embers':.3,'ekgAccent':.1}
 @test('SCN-01 every moving background really moves, and Off is perfectly still','fail','pass')
 def _(b):
     f,p,g,eye=scene_day(b);only_background(g)
     for s in moving_ones(g):
-        scene(p,s);playing(g);p.wait(400);best=0
+        scene(p,s);playing(g);p.wait(400);eq(g.evaluate("s=>document.querySelector('#scenery video').currentSrc.includes(FitSceneList.scenes[s].loop)",s),True,s+' actual selected media');best=0
         for _ in range(4):   # calm loops have quiet moments
             best=max(best,eye.moved());
             if best>=LEAST[s]:break
@@ -1685,10 +1685,10 @@ def whole_scene(p,g,eye,s,least):
     scene(p,s,t='amoled');p.wait(400);eq(eye.black(),0,s+' pure black');only_background(g,False);print('          ',s,'restart',round(r,2),'normal',round(n,2),flush=True)
 @test('SCN-R2-RAIN Rain on Glass: moves, readable, joins up, rests, falls back and goes black','fail','pass')
 def _(b):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,'rain',.8);eq(p.err,[],'page errors')
-@test('SCN-R2-REST the other eight redrawn backgrounds: the same proof','fail','pass')
+@test('SCN-R2-REST the remaining redrawn backgrounds: the same proof','fail','pass')
 def _(b):
     f,p,g,eye=scene_day(b)
-    for s,least in(('pacific',3),('aurora',1),('orbit',1.2),('nebula',.6),('volcano',2),('chalk',.6),('redwoods',.05),('gearOrbit',1.5)):whole_scene(p,g,eye,s,least)
+    for s,least in(('pacific',3),('aurora',1),('orbit',1.2),('nebula',.6),('volcano',2),('chalk',.6),('gearOrbit',1.5)):whole_scene(p,g,eye,s,least)
     eq(p.err,[],'page errors')
 @test('SCN-R2-RETIRED Midnight Ocean and Glacier: gone from the menu, saved choice untouched, the old ones back when the switch is off','fail','pass')
 def _(b):
@@ -1704,12 +1704,26 @@ def _(b):
     for w in(320,390):
         g.set_viewport_size({'width':w,'height':760});p.wait(250);g.evaluate("document.querySelector('#scenery').setAttribute('data-modular','')");on=g.evaluate(size);g.evaluate("document.querySelector('#scenery').removeAttribute('data-modular')");off=g.evaluate(size);g.evaluate("document.querySelector('#scenery').setAttribute('data-modular','')");assert len(on)>100;eq(on,off,w)
     eq(p.err,[],'page errors')
-for _s,_n,_least in(('cityNight','City at night',1.2),('mistyPeaks','Misty mountains',.02),('stormClouds','Thunderstorm',2),('lavaFlow','Lava flow',3)):
+for _s,_n,_least in(('cityNight','City at night',1.2),('lavaFlow','Lava flow',3)):
     @test('SCN-R3-'+_s+' '+_n+': moves, readable, joins up, rests, falls back and goes black','fail','pass')
     def _(b,s=_s,least=_least):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,s,least);eq(p.err,[],'page errors')
 for _s,_n,_least in(('embers','Glowing Embers',.3),('ekgAccent','EKG',.1)):
     @test('SCN-REC-'+_s+' '+_n+', recorded: moves, readable, joins up, rests, falls back and goes black','fail','pass')
     def _(b,s=_s,least=_least):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,s,least);eq(g.locator('#scenery canvas').count(),0,'nothing drawn live');eq(p.err,[],'page errors')
+@test('SCN-R5 retired scenes fall back without rewriting choice, and old media remains readable','fail','pass')
+def _(b):
+    f,p,g,eye=scene_day(b);only_background(g)
+    for s in ['mistyPeaks','redwoods','stormClouds']:
+        eq(g.evaluate("s=>Object.hasOwn(FitSceneList.choices(),s)",s),False,'hidden')
+        scene(p,s);playing(g);eq(g.evaluate("document.documentElement.dataset.scene"),'pacific')
+        eq(g.evaluate("v=>localStorage[v+'scene']",VIEW),s,'saved preference')
+        assert g.evaluate("document.querySelector('#scenery video').currentSrc.includes(FitSceneList.scenes.pacific.loop)")
+        eq(g.evaluate("async s=>{const r=await fetch(FitSceneList.scenes[s].still);return r.ok}",s),True,'old still readable')
+        eq(g.evaluate("async s=>{const r=await fetch(FitSceneList.scenes[s].loop);return r.ok}",s),True,'old loop readable')
+        scene(p,s,'off');p.wait(500);eq(g.locator('#scenery video').count(),0,'motion off')
+        eq(g.evaluate("v=>localStorage[v+'scene']",VIEW),s)
+    scene(p,'chalk');playing(g);assert g.evaluate("document.querySelector('#scenery video').currentSrc.includes('bg-chalk-3d-v2.mp4')")
+    eq(p.err,[],'page errors')
 @test('SCN-REC-SAME the recorded two look the same as the live drawing, and the EKG follows the accent','fail','pass')
 def _(b):
     f,p,g,eye=scene_day(b);only_background(g)
@@ -1752,10 +1766,10 @@ def _(b):
     scene=lambda:g.evaluate("document.documentElement.dataset.scene")
     saved=lambda:g.evaluate("v=>localStorage[v+'scene']",VIEW)
     still=lambda:g.evaluate("document.querySelector('#scenery .scene-still')?.getAttribute('src')")
-    for retired in ['midnight','glacier']:
+    for retired in ['midnight','glacier','mistyPeaks','redwoods','stormClouds']:
         pick(retired);eq(scene(),'pacific');eq(saved(),retired);assert still().startswith('still-pacific-3d.webp?')
-    for id in ['pacific','aurora','rain','orbit','nebula','volcano','chalk','redwoods','gearOrbit']:
-        pick(id);eq(scene(),id);eq(saved(),id);assert still().startswith('still-'+id+'-3d.webp?')
+    for id in ['pacific','aurora','rain','orbit','nebula','volcano','chalk','gearOrbit']:
+        pick(id);eq(scene(),id);eq(saved(),id);assert still().startswith(('still-chalk-3d-v2.webp' if id=='chalk' else 'still-'+id+'-3d.webp')+'?')
     pick('volcano')
     f.flags['modularScenes']=False
     g.evaluate("()=>{const f=JSON.parse(localStorage['fitco-flags']);f.modularScenes=false;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}");p.wait(500)
@@ -1792,8 +1806,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.39.270101",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Programs with explicit effort and rest guidance now show their planned reps in reserve and rest times."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.40.270101",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Chalk has more animated dust while keeping the same bar.", "Redwoods, Misty Mountains and Thunderstorm are retired; saved choices fall back without changing your preferences."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')

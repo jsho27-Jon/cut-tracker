@@ -3,7 +3,7 @@ import re,json,hashlib,pathlib,subprocess
 p=pathlib.Path('sw.js');w=p.read_text(encoding='utf-8');sha=lambda b:hashlib.sha256(b).hexdigest()
 # Existing R1 media remains readable to an older open page; paths come from
 # the registry, never inferred from filename conventions.
-legacy_pairs=[['still0.webp','bg0.mp4'],['still1.webp','bg1.mp4'],['still2.webp','bg2.mp4'],['still3.webp','bg3.mp4'],['scene-r1-aurora.webp'],['scene-r1-glacier.webp'],['scene-r1-midnight.webp'],['scene-r1-rain.webp'],['scene-r1-sky.webp']]
+legacy_pairs=[['still-chalk-3d.webp','bg-chalk-3d.mp4'],['still0.webp','bg0.mp4'],['still1.webp','bg1.mp4'],['still2.webp','bg2.mp4'],['still3.webp','bg3.mp4'],['scene-r1-aurora.webp'],['scene-r1-glacier.webp'],['scene-r1-midnight.webp'],['scene-r1-rain.webp'],['scene-r1-sky.webp']]
 registry=json.loads(subprocess.check_output(['node','-e',"const vm=require('vm'),fs=require('fs'),window={};vm.runInNewContext(fs.readFileSync('scene-list.js','utf8'),{window});console.log(JSON.stringify(window.FitSceneList.scenes))"],text=True))
 pairs=legacy_pairs[:]
 for row in registry.values():

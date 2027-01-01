@@ -76,7 +76,7 @@ test('approved new scene pairs are checked, sized, distinct and never preinstall
   a.ok(fs.statSync(row.loop).size<=750*1024);a.ok(fs.statSync(row.still).size<=45*1024);
   for(const asset of [row.loop,row.still]){a.equal(pre[asset],undefined);a.equal(media[asset],require('crypto').createHash('sha256').update(fs.readFileSync(asset)).digest('hex'))}
  }
- const p=phone();for(const retired of ['glacier','midnight','gym']){p.show(retired);a.match(p.children()[0].src,/still-pacific-3d.webm?|still-pacific-3d.webp/)}
+ const p=phone();for(const retired of ['glacier','midnight','gym','mistyPeaks','redwoods','stormClouds']){p.show(retired);a.match(p.children()[0].src,/still-pacific-3d.webm?|still-pacific-3d.webp/)}
  p.show('gearOrbit');a.match(p.children()[1].src,/bg-gearOrbit-3d.mp4/);p.show('orbit');a.match(p.children()[1].src,/bg-orbit-3d.mp4/);
  const cache=worker();await cache.get('still-orbit-3d.webp');await cache.get('bg-orbit-3d.mp4');
  await cache.get('still-gearOrbit-3d.webp',null,2);a.ok(cache.kept.has('bg-orbit-3d.mp4?scene=1'));
@@ -86,8 +86,20 @@ test('approved new scene pairs are checked, sized, distinct and never preinstall
  a.equal((await offline.get('bg-orbit-3d.mp4')).type,'error');a.ok(offline.kept.has('bg-gearOrbit-3d.mp4?scene=1'));
 });
 
-test('R3 four approved loops are available, never the gym',()=>{
+test('R3 media remains available for older pages; retired choices are hidden, never the gym',()=>{
  const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
  for(const [id,stem] of Object.entries({cityNight:'city',mistyPeaks:'peaks',stormClouds:'storm',lavaFlow:'lava'})){a.equal(s[id].loop,'bg-'+stem+'.mp4');a.equal(s[id].still,'still-'+stem+'.webp')}
- a.equal(Object.keys(s).length,18);a.equal(s.gymActive,undefined);a.ok(!fs.existsSync('bg-gym.mp4'));a.ok(!fs.existsSync('still-gym.webp'));a.ok(fs.existsSync('gym.webp'));
+ a.equal(Object.keys(s).length,18);a.equal(Object.keys(w.FitSceneList.choices()).length,15);for(const id of ['mistyPeaks','redwoods','stormClouds']){a.equal(s[id].retired,true);a.equal(w.FitSceneList.choices()[id],undefined);a.equal(w.FitSceneList.resolve(id),s.pacific)}a.equal(s.gymActive,undefined);a.ok(!fs.existsSync('bg-gym.mp4'));a.ok(!fs.existsSync('still-gym.webp'));a.ok(fs.existsSync('gym.webp'));
+});
+
+test('approved Chalk v2 exact media and its original pair are retained and scene-only cached',()=>{
+ const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
+ a.equal(s.chalk.loop,'bg-chalk-3d-v2.mp4');a.equal(s.chalk.still,'still-chalk-3d-v2.webp');
+ const sw=read('sw.js'),maps=k=>JSON.parse(new RegExp('const '+k+'=(\\{[\\s\\S]*?\\});').exec(sw)[1]),media=maps('sceneMedia'),groups=maps('sceneGroups'),pre=maps('files');
+ for(const [still,video] of [['still-chalk-3d.webp','bg-chalk-3d.mp4'],[s.chalk.still,s.chalk.loop]]){
+  a.equal(groups[still],still);a.equal(groups[video],still);
+  for(const f of [still,video]){a.equal(pre[f],undefined);a.equal(media[f],require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex'))}
+ }
+ a.equal(media[s.chalk.loop],'48d189a4e39a6060c3b808db8ac440367b5c6390eb81c5fa2ec2bf9caa8d0f2d');a.equal(media[s.chalk.still],'fd913344fa379612052277cd1dc4983b8ca8e4010cf6dcc08ca9ed6791fa23d4');
+ const p=phone();p.show('chalk');a.match(p.children()[1].src,/bg-chalk-3d-v2.mp4/);
 });

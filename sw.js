@@ -9,8 +9,8 @@ const files={
   "coach-facts.js": "ed205e834b4075dd5273b5abe78e825a213b1d30108fee14c1dcf4d936f90d7b",
   "workout-times-sync.js": "df455ff26b7d966b3a282090d06c06e6dc4d48241bb8b1ce0134f1f970f18c60",
   "workout-times.js": "0cd089be467e7dba08a75f7fd9139ddb22ffe53ddd8e7ba4acb0aee60e9638d9",
-  "scene-list.js": "1b56b6bd7df0e9132814d085ae6f535bc20376eb71f709265902225b8c22c096",
-  "scene-engine.js": "80f370b9b7370d1df93afae77d10aa46fa44c3602d9dd648d4c818e5c955fe67",
+  "scene-list.js": "1322bf7254fe60cc83492ddb74d4c4ebdd8b0169fd89f3b3406c39fede0e3df9",
+  "scene-engine.js": "b74a85086b1473f1b5d5d89aa6f2fff09b200cd0d6a15580ca8dd299c4c468c5",
   "macro-rings.js": "18470f6fa001af05c6a073bffa65b3ba03e6e1d66b796a3f23744922f03f7c4b",
   "lift-gl.js": "818fea77fab4e70f7654d4c0ae375ef6ea0558fec7821ad915cea001ba5fa455",
   "pr-moment.js": "49b08bf2c9595cccfed3a657c95fec1a90aac9717f6eae5a1cc0a71d79dff31b",
@@ -38,7 +38,7 @@ const files={
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
   "features.js": "2e2651c7aaeab685c7642a0a43a9c73a4a5d9af6df66a6d65531faa9e80ef727",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "526e914d501591adc885d5eb1a1f3f2791f192fc047d19a000fcda85cce2f9e9",
+  "fitness.html": "205c0c056f52ea1e48dacebd15b3a1dd781c3e3a7d9b1e69b17a3555234a7f94",
   "flags.js": "b6506de204cc919119e386de3c99f6b81933a385d47845608bb85721f9db228d",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "a6c361e50bce1fe61cd47c58828208986b7647cb15fbae29d71c6930b729acff",
@@ -61,7 +61,7 @@ const files={
   "progression-models.js": "ed67bfb820369c0bafbf9ada9606711fe9cf995211695e1e5289142396eb8035",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "122e67f8f3b73ec7c2316a3db8324c45cc2595b3ef47dc7d88ae856f9f86da24",
+  "qa-tests.js": "c3820a7b8f28839d6c1c6f638ef7285e1ab2e2ed2e1f558a5e8f305af1d07855",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
@@ -81,8 +81,8 @@ const files={
   "tracker-checkins.js": "b8d73ae0f0421e25c504d485d6f9d542ef75616a34017b69f02ed30bfd6de73c",
   "tracker-setup.js": "c4165a764f3084e8759b832151303c754ae307b0d1a9dd9568cb1dd8c7a21d0d",
   "tracker-store.js": "112a1b3fb19aa3e64025855d6389b5370b4e667e7bb3a226a9465260516f27e7",
-  "tracker.html": "2a1c97ffeebae5907d0b31bf3b5950a0a2a0a09062b8abb08a3e0979d3a048b4",
-  "version.js": "48b48aa916fbe3b4db0ccd0d93974ed5b53ad3aa781cf9d9ad1f84df8101bf8b",
+  "tracker.html": "e6dc67f9dcce4906f3c7cbc301bed7f600e582e3c1eb9a567b62e91e5fced780",
+  "version.js": "91cbc92bc35d8ddf1665d368921819732c8f0d77048eb98d9c093c790ecb0a10",
   "welcome.css": "2877a364b76b9de73f54526faa90094c79fba90c7c2689f4438fe3008dfcd4c3",
   "welcome-gl.js": "e245f5a03b86f95418a5911f6080bd264bbb733bef8c04350340e09a12280f49",
   "welcome.js": "4647b81bba7b1ce9b3ac6414bef043d899f9f2ed7c4cfd2ad2823719a5a00490",
@@ -101,6 +101,8 @@ const later={
 };
 /* Selected modular media: checked on demand; no video in install precache. */
 const sceneMedia={
+  "still-chalk-3d.webp": "7197941ae172559d86bcb030c655b6ad89f24135fa15beff7258e36d16df07d9",
+  "bg-chalk-3d.mp4": "81394deab5326b246b895d92bf161db864e9dfdce1ae02b2edb3e74a31342c8b",
   "still0.webp": "ef57bb3cd113c9d4828f1b6a795bdcead79ba889750f51dfefd268413b0f9fa3",
   "bg0.mp4": "810e0132a1a99b326efc72e17b6b09673982354b7e6af17007040f95861dffe4",
   "still1.webp": "cfb9bf6999407652e388f9362eb6af5d9b5d068da37517f6fb685dc28194a7e2",
@@ -120,8 +122,8 @@ const sceneMedia={
   "bg-orbit-3d.mp4": "4749f7c89b618b30be6a1f54f3c42f1cf26d4f62cd2be8d4517ffad31ffd5594",
   "still-volcano-3d.webp": "b70f711eefc94b180391b81260086d132ed5230170eaf79900f01f5adbb95404",
   "bg-volcano-3d.mp4": "4e96055d5d6c5d15a416167002ae0a0ce797d2018b985503484a6a0753cc3096",
-  "still-chalk-3d.webp": "7197941ae172559d86bcb030c655b6ad89f24135fa15beff7258e36d16df07d9",
-  "bg-chalk-3d.mp4": "81394deab5326b246b895d92bf161db864e9dfdce1ae02b2edb3e74a31342c8b",
+  "still-chalk-3d-v2.webp": "fd913344fa379612052277cd1dc4983b8ca8e4010cf6dcc08ca9ed6791fa23d4",
+  "bg-chalk-3d-v2.mp4": "48d189a4e39a6060c3b808db8ac440367b5c6390eb81c5fa2ec2bf9caa8d0f2d",
   "still-redwoods-3d.webp": "13ce1466b575fcefec8ac3352381759baa92a3551fd27dc72115c32fef5b972e",
   "bg-redwoods-3d.mp4": "9af7af1df4712aa697ce24a6d3e357c1efdcac516cc3badbe6a31d1d4ab07a98",
   "still-gearOrbit-3d.webp": "16aee78b22511cf05675bef292547c68601d38dbd926c89df0f790a5bacf7b06",
@@ -145,7 +147,7 @@ const sceneMedia={
   "still-ekg.webp": "131665a574369af6503cc8a07891f0030ea9c0f5bc75be16668307409279dae9",
   "bg-ekg.mp4": "494a2649d32711736da8999aba32f9303c26407fd651d9bf9efb4e567061ef6d"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-594e3c21c301';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-bb271e1d4a20';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
@@ -156,6 +158,8 @@ async function picture(path,request){
 /* The query distinguishes modular requests from the original renderer. One selected still/loop group only.
    Serial writes ensure partially downloaded or corrupt media cannot evict the prior checked group. */
 const sceneGroups={
+  "still-chalk-3d.webp": "still-chalk-3d.webp",
+  "bg-chalk-3d.mp4": "still-chalk-3d.webp",
   "still0.webp": "still0.webp",
   "bg0.mp4": "still0.webp",
   "still1.webp": "still1.webp",
@@ -175,8 +179,8 @@ const sceneGroups={
   "bg-orbit-3d.mp4": "still-orbit-3d.webp",
   "still-volcano-3d.webp": "still-volcano-3d.webp",
   "bg-volcano-3d.mp4": "still-volcano-3d.webp",
-  "still-chalk-3d.webp": "still-chalk-3d.webp",
-  "bg-chalk-3d.mp4": "still-chalk-3d.webp",
+  "still-chalk-3d-v2.webp": "still-chalk-3d-v2.webp",
+  "bg-chalk-3d-v2.mp4": "still-chalk-3d-v2.webp",
   "still-redwoods-3d.webp": "still-redwoods-3d.webp",
   "bg-redwoods-3d.mp4": "still-redwoods-3d.webp",
   "still-gearOrbit-3d.webp": "still-gearOrbit-3d.webp",
