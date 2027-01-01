@@ -21,7 +21,8 @@ const act=(key,title,primary=false)=>`<button class="action ${primary?'primary':
 const head=(label,title)=>`<div class="eyebrow">${esc(label)}</div><h1>${esc(title)}</h1>`;
 function modal(html){$('#content').innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
 $('#close').onclick=()=>dialog.close();
-dialog.addEventListener('close',()=>{if(!dialog.open){$('#support-inbox')?.remove();if($('#ask'))$('#content').replaceChildren()}});   // a question and its answer go when the pop-up closes
+const emptied=()=>{if(!dialog.open){$('#support-inbox')?.remove();if($('#ask'))$('#content').replaceChildren()}};
+dialog.addEventListener('close',()=>globalThis.FitMotion?.moves()&&ready?setTimeout(emptied,260):emptied());   // a question and its answer go when the pop-up closes
 /* Pop-ups rest on the tab bar, and the tabs still work while one is open (flag: oneLook). */
 const tabs=new ResizeObserver(()=>document.documentElement.style.setProperty('--tabs',Math.max(0,innerHeight-$('main').getBoundingClientRect().bottom)+'px'));
 tabs.observe(nav);tabs.observe($('main'));tabs.observe(document.documentElement);
@@ -266,6 +267,8 @@ function applyStyle(root){
  root.dataset.scene=scene;root.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'off':motion;
  root.toggleAttribute('data-glass',ready&&on('glassUI'));
  root.toggleAttribute('data-lg',ready&&on('liquidGlass'));
+ root.toggleAttribute('data-clear',ready&&on('clearGlass'));
+ root.toggleAttribute('data-spring',ready&&on('springMotion'));root.toggleAttribute('data-slides',ready&&on('welcomeMotion'));
  const pick=palette()[ls.getItem('fitco-accent')];
  root.toggleAttribute('data-accent',!!pick);
  if(pick){
@@ -446,12 +449,13 @@ function progressModes(){
  const ct=permits('tracker'),fit=permits('fitness'),food=ct&&on('nutrition'),body=ct&&on('weight');
  const modes=[];
  if(ct&&(body||on('photos')))modes.push('cut');
+ if(!essential()&&fit&&on('muscleMap')&&!tidy())modes.push('muscles');
  if(!essential()&&on('signals')&&food&&fit)modes.push('insights');
  if(!essential()&&(food||body||fit)){
    modes.push('trends');
    if(on('personalReports'))modes.push('reports');
  }
- if(tidy()&&fit)modes.splice(+modes.includes('cut'),0,'history');   // workouts sit next to Body
+ if(tidy()&&fit)modes.splice(+modes.includes('cut'),0,'history',...(!essential()&&on('muscleMap')?['muscles']:[]));   // workouts sit next to Body
  return modes;
 }
 function progressHeader(k){
@@ -460,7 +464,8 @@ function progressHeader(k){
  host.hidden=modes.length<2||!modes.includes(k);
  host.classList.toggle('tidy',!host.hidden&&tidy());
  if(!host.hidden&&tidy()){const tabs=FitLayout.tabs(modes);host.style.setProperty('--n',tabs.length);host.innerHTML=tabs.map(t=>`<button data-go="${t.go}" aria-pressed="${t.routes.includes(k)}">${t.label}</button>`).join('');return}
- host.innerHTML=host.hidden?'':modes.map(m=>`<button data-go="${m}" aria-pressed="${m===k}">${({cut:'Check-ins',insights:'Signals',trends:'Trends',reports:'Reports'})[m]}</button>`).join('');
+ host.innerHTML=host.hidden?'':modes.map(m=>`<button data-go="${m}" aria-pressed="${m===k}">${({cut:'Check-ins',muscles:'Muscles',insights:'Signals',trends:'Trends',reports:'Reports'})[m]}</button>`).join('');
+ if(modes.length>4)host.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});   // only very large text can push it off the line
 }
 async function showAnalysis(k){
  const who=F.me()?.email,grant=signature();
@@ -475,7 +480,16 @@ async function showAnalysis(k){
     sessions:ft?ft.reportData():[],programOnly:!log.start,start:log.start||(ft?ft.programStart():'')}});
  if(k==='trends'&&tidy()&&progressModes().includes('insights')){const box=document.createElement('div');box.id='insight-signals';box.innerHTML=signals(true);page.append(box)}
 }
-function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','modularScenes','macroRings','askCoach','coachQuestions','coachWording','tidyLayout','coachInsight','trainingWelcomeV2','freshGreetings','greetingMix','coachNudge','smartDrift'].map(on),on('coachInsight')&&on('dailyBurn')])}
+/* The muscle map (switch: muscleMap). Reads the week from the workout screen each time it is drawn. */
+async function showMuscles(){
+ const who=F.me()?.email,grant=signature();
+ const allowed=()=>ready&&route==='muscles'&&grant===signature()&&who&&G.owner()?.email===who&&F.me()?.email===who&&progressModes().includes('muscles');
+ page.innerHTML='<p role="status">Counting your sets…</p>';
+ await openEngine('fitness');
+ if(!allowed()){if(route==='muscles')page.textContent='Check your account and sign in again.';return}
+ FitMuscles.mount(page,{allowed,today:date,read:(from,to)=>allowed()?bridge('fitness')?.muscleWeek?.(from,to)||null:null});
+}
+function signature(){return JSON.stringify([F.me()?.email,F.isAdmin(),on('supportInbox'),on('supportAlerts'),...['autonomousTraining','signalDepth','signalRecovery','signalPreview','adaptiveTraining','essentialMode','nutrition','workouts','photos','weight','personalReports','pdfReports','csvReports','milestones','reminders','glassUI','sceneMotion','modularScenes','macroRings','askCoach','coachQuestions','coachWording','tidyLayout','coachInsight','muscleMap','trainingWelcomeV2','freshGreetings','greetingMix','coachNudge','smartDrift'].map(on),on('coachInsight')&&on('dailyBurn')])}
 function accessChanged(){
  if(!sceneAllowed())FitModularScenes.dispose();   // first: nothing below may keep it moving
  coachWatch();   // an answer from before the change goes at once
@@ -483,6 +497,7 @@ function accessChanged(){
  if(!on('prMoment')||!on('prCheers')||G.owner()?.email!==F.me()?.email)globalThis.FitPR?.stop();
  if(!ready||X.leavePending())return;
  if(!F.me()||G.owner()?.email!==F.me()?.email)return startScreen('Sign in again to continue.');
+ if(document.documentElement.hasAttribute('data-clear')!==on('clearGlass')||document.documentElement.hasAttribute('data-spring')!==on('springMotion'))theme();
  if(document.documentElement.hasAttribute('data-lg')!==on('liquidGlass'))theme();   // only a look: change it in place, keep the screen and what is typed
  if(signature()!==grants){
    // Do not tear down a person's settings while their own feature save refreshes grants.
@@ -1282,7 +1297,7 @@ dialog.onchange=e=>{
 };
 /* What each screen is called (flag: oneLook). The name sits in the header, so it is always in the same place and
    matches the row or button that opened it. Today keeps the brand and says hello instead. */
-const SCREENS={food:'Food',workout:'Workout',cut:'Progress',weigh:'Progress',photo:'Progress',insights:'Progress',trends:'Progress',reports:'Progress',more:'Settings',
+const SCREENS={food:'Food',workout:'Workout',cut:'Progress',weigh:'Progress',photo:'Progress',insights:'Progress',trends:'Progress',reports:'Progress',muscles:'Progress',more:'Settings',
  history:'Workout history',diet:'Daily targets',program:'Program and exercises',ctAdmin:'Food settings',fitAdmin:'Workout settings',notifications:'Reminders',workoutAlerts:'Reminders',
  ctSetup:'Google Sheet',fitSetup:'Google Sheet',wiki:'Help Center',...FitLayout.HUBS};
 let lit='';
@@ -1290,7 +1305,7 @@ function nameScreen(k,name){
  const title=ready?name||(k==='fitAdmin'&&essential()?'Workout preferences':k==='history'&&tidy()?'Progress':SCREENS[k])||'':'',spot=$('#screen');
  spot.textContent=title;spot.hidden=!title;spot.toggleAttribute('data-long',title.length>12);document.documentElement.toggleAttribute('data-named',!!title);
  // The tab you came from stays lit on the screens inside it.
- const mine=['weigh','photo','reports','trends','insights',tidy()&&'history'].includes(k)?'cut':FitLayout.HUBS[k]?'more':k,has=x=>[...nav.children].some(b=>b.dataset.go===x);
+ const mine=['weigh','photo','reports','trends','insights','muscles',tidy()&&'history'].includes(k)?'cut':FitLayout.HUBS[k]?'more':k,has=x=>[...nav.children].some(b=>b.dataset.go===x);
  if(has(mine))lit=mine;else if(!has(lit))lit='more';
  for(const b of nav.children)b.dataset.go===lit?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
 }
@@ -1402,7 +1417,7 @@ async function go(k,name){
  if(k==='waist')return on('weight')&&permits('tracker')?weighHere(true):go('cut');
  if(k==='weighFull')k='weigh';
  if(k==='weigh'&&!on('weight')||k==='photo'&&!on('photos')||k==='food'&&!on('nutrition'))k=keys[0];
- if(['cut','reports','trends'].includes(k)&&!progressModes().includes(k))k=progressModes()[0]||'more';
+ if(['cut','reports','trends','muscles'].includes(k)&&!progressModes().includes(k))k=progressModes()[0]||'more';
  if(k==='demo'||k==='exitDemo')return go('more');
  if(k==='signalDetail')return go('insights');
  if(k==='insights'&&tidy()&&progressModes().includes('trends')){await go('trends');if(route==='trends')$('#insight-signals')?.scrollIntoView({block:'start'});return}
@@ -1413,7 +1428,7 @@ async function go(k,name){
    if(route==='cut')frames.tracker?.contentDocument.querySelector('.sig')?.scrollIntoView({block:'start'});
    return;
  }
- const analysis=k==='insights'||k==='trends'||k==='reports';
+ const analysis=k==='insights'||k==='trends'||k==='reports'||k==='muscles';
  const m=/^(fit|program|history|workout)/.test(k)?'fitness':'tracker';
  const engine=!analysis&&!['today','more','wiki','workoutAlerts','setup'].includes(k)&&!FitLayout.HUBS[k];
  if(engine&&!permits(m))k='more';
@@ -1421,7 +1436,7 @@ async function go(k,name){
  const alerts=$('#workout-alerts');if(alerts){alerts.hidden=true;if(!onlyWorkoutAlerts())alerts.remove()}
  if(before!==k&&prev===frames.tracker&&['food','ctSetup'].includes(before))bridge('tracker')?.leaveFood?.();
  if(prev)pos[route]=prev.contentWindow.scrollY;
- if(before==='insights'||before==='reports'||before==='trends')page.replaceChildren();
+ if(before==='insights'||before==='reports'||before==='trends'||before==='muscles')page.replaceChildren();
  route=k;document.documentElement.dataset.view=k;progressHeader(k);
  nameScreen(k,name);
  panes.hidden=!engine||k==='more';page.hidden=!panes.hidden;
@@ -1439,6 +1454,7 @@ async function go(k,name){
    page.innerHTML=signals(true);
    return;
  }
+ if(k==='muscles')return await showMuscles();
  if(analysis)return await showAnalysis(k);
  if(k==='more'||FitLayout.HUBS[k])return settingsPage();
  if(k==='today'){

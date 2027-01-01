@@ -8,8 +8,8 @@ test('every rule needs both switches',()=>{
   for(const h of heads)for(const one of split(h)){assert.match(one.trim(),/^html/);assert.ok(one.includes('[data-glass]')&&one.includes('[data-lg]'),one)}
 });
 test('no outside or extra files, no animation, no colour flashing',()=>{assert.doesNotMatch(bare,/url\(|@import|@font-face|@keyframes|animation|will-change/)});
-test('switch is off for everyone, admins too, and depends on Glass',()=>{
-  const row=fs.readFileSync('features.js','utf8');const window={};require('vm').runInNewContext(row,{window});const entry=window.FITCO_FEATURES.find(f=>f.key==='liquidGlass');assert.equal(entry.def,false);assert.equal(entry.adminDefault,false);assert.equal(window.FITCO_FEATURES.some(f=>f.key==='futureFoodPlan'),false,'retired feature must not return');
+test('switch defaults on for everyone, admins too, and depends on Glass',()=>{
+  const row=fs.readFileSync('features.js','utf8');const window={};require('vm').runInNewContext(row,{window});const entry=window.FITCO_FEATURES.find(f=>f.key==='liquidGlass');assert.equal(entry.def,true);assert.notEqual(entry.adminDefault,false);assert.equal(window.FITCO_FEATURES.some(f=>f.key==='futureFoodPlan'),false,'retired feature must not return');
   const flags=fs.readFileSync('flags.js','utf8');assert.match(flags,/liquidGlass:'glassUI'/);
   assert.match(fs.readFileSync('shell.js','utf8'),/if\(document\.documentElement\.hasAttribute\('data-lg'\)!==on\('liquidGlass'\)\)theme\(\);/);   // a changed switch or a pause shows at once
   assert.match(fs.readFileSync('shell.js','utf8'),/toggleAttribute\('data-lg',ready&&on\('liquidGlass'\)\)/);

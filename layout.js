@@ -52,7 +52,7 @@ window.FitLayout=(()=>{
  /* Progress: Body, Training and Insights, with Share at the end. modes is what this person may open. */
  function tabs(modes){
   const has=k=>modes.includes(k),insights=['trends','insights'].find(has);
-  return [has('cut')&&['cut','Body',['cut']],has('history')&&['history','Training',['history']],insights&&[insights,'Insights',['trends','insights']],has('reports')&&['reports','Share',['reports']]].filter(Boolean).map(([go,label,routes])=>({go,label,routes}));
+  return [has('cut')&&['cut','Body',['cut']],has('history')&&['history','Training',['history']],has('muscles')&&['muscles','Muscles',['muscles']],insights&&[insights,'Insights',['trends','insights']],has('reports')&&['reports','Share',['reports']]].filter(Boolean).map(([go,label,routes])=>({go,label,routes}));
  }
 
  /* Help text written for the older layout, said the new way. */

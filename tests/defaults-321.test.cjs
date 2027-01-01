@@ -30,3 +30,15 @@ test('retired gym preference falls back without rewriting another preference or 
   email='two@example.test';assert.equal(w.getLook().scene,'aurora');assert.equal(w.getLook().motion,'off');assert.deepEqual([...saved],before);
  }
 });
+
+test('Polish visual switches default on, retain saved overrides and respect dependencies and emergency pause',()=>{
+ const keys=['liquidGlass','modularScenes','clearGlass','springMotion','muscleMap','plateLoader'];
+ for(const admin of [false,true]){
+  const f=world({},admin);for(const k of keys)assert.equal(f.on(k),true,k);
+  for(const k of ['tidyLayout','coachInsight'])assert.equal(f.on(k),false,k);
+  for(const k of keys)assert.equal(world({[k]:false},admin).on(k),false,k);
+  for(const k of keys)assert.equal(world({pauseEnhancements:true},admin).on(k),false,k);
+  for(const k of ['liquidGlass','clearGlass'])assert.equal(world({glassUI:false},admin).on(k),false,k);
+  assert.equal(world({liquidGlass:false},admin).on('clearGlass'),false);
+ }
+});
