@@ -1083,7 +1083,7 @@ def _(b):
     eq(bad,[]);assert len(rows)>15,rows;eq(p.err,[],'page errors')
 @test('UX-29 dates are written one way on every screen','fail','pass')
 def _(b):
-    f,p,g=used(b);bad=[];pat=re.compile(r"\d{4}-\d{2}-\d{2}|\b\d{1,2}/\d{1,2}(/\d{2,4})?\b(?! *(days|food|sets|reps))|T\d{2}:\d{2}|, "+str(datetime.date.today().year)+r"\b")
+    f,p,g=used(b);bad=[];pat=re.compile(r"\d{4}-\d{2}-\d{2}|\b\d{1,2}/\d{1,2}(/\d{2,4})?\b(?! *(days|food|sets|reps))|T\d{2}:\d{2}|, "+str(g.evaluate("new Date().getFullYear()"))+r"\b")
     for k in('today','food','workout','cut','insights','trends','reports','history','diet','program','fitAdmin','ctAdmin','notifications','sync'):
         g.evaluate(f"FitcoShell.go('{k}')");p.wait(900);bad+=[(k,t[:90]) for t in g.evaluate(SHOWN) if pat.search(t) and not re.fullmatch(r"\d+ ?/ ?\d+(\.\d+)?.*",t)]
     eq(bad,[]);eq(p.err,[],'page errors')
