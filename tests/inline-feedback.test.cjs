@@ -20,6 +20,9 @@ function harness({on=true,auto=true,complete=true,write=true,drops=1,compact=tru
    repLo:()=>8,repHi:()=>12,fmt:String,isTop:()=>false,is531:()=>false,isEasy:()=>false,isWave:()=>false,suggestReps:()=>10,modelLift:()=>null,modelCheckin:()=>'',feedbackTarget:()=>false,
    effortText:()=>'',weekStop:()=>null,easyHalf:()=>false,prTimeline:()=>({best:{}}),mySessions:()=>[],lastLiftSlots:()=>new Map(),notes:{qa:'QA notes'},specAdd:()=>0,state:{targets:{},last:{}}};
  vm.createContext(c);
+ c.settings={vp:{}};
+ vm.runInContext(src.slice(src.indexOf('const planEffort='),src.indexOf('function planEffortBand(')),c);
+ vm.runInContext(src.slice(src.indexOf('function firstTimeEffort('),src.indexOf('const hasEffort=')),c);
  vm.runInContext(src.slice(src.indexOf('function feedbackMain('),src.indexOf('function feedbackProposal(')),c);
  vm.runInContext(src.slice(src.indexOf('function recoveryField('),src.indexOf('// Check-ins live inside')),c);
  vm.runInContext(src.slice(src.indexOf('function rowHTML('),src.indexOf('function fillWeights(')),c);

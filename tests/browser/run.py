@@ -1792,8 +1792,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.38.270101",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Optional tidier navigation and smarter on-device Ask the Coach. Both start off.","Ask the Coach is available offline and uses the same Daily burn estimate as Progress."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.39.270101",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Programs with explicit effort and rest guidance now show their planned reps in reserve and rest times."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -3148,6 +3148,37 @@ def _(b):
         q.wait_for_function("caches.keys().then(async k=>{const n=k.find(x=>x.startsWith('cut-tracker-verified-'));if(!n)return false;return !!await (await caches.open(n)).match('ask-coach.js')})",timeout=60000);q.reload();q.wait_for_function("!!navigator.serviceWorker.controller",timeout=20000)
         c.set_offline(True);q.goto(B);q.wait_for_timeout(6000);q.evaluate("FitcoShell.go('ask')");q.wait_for_timeout(900);eq(q.locator('#ask').count(),1,'it opens');q.fill('#ask-q','What is MEV and MRV for chest?');q.keyboard.press('Enter');q.wait_for_timeout(900);assert re.search(r'\d',q.locator('#ask-a strong').inner_text()),q.locator('#ask-a').inner_text()
     finally:H.real=None
+
+
+@test('PER-01 synthetic program profile survives Sheet reload, renders effort ranges and drives actual rest inputs','fail','pass')
+def _(b):
+    f=Fake(flags={**FLAGS,'restTimer':True,'effortTargets':True,'finishing':True,'setChecks':False})
+    p=Phone(b,f);p.setup('ul');work_drained(p);p.show()
+    ids=p.js('dayExercises().slice(0,2).map(e=>e.id)');assert len(ids)==2
+    pid=p.js('PROGS.active');prof={'compoundSeconds':120,'isolationSeconds':90,'compoundIds':[ids[0]],'isolationIds':[ids[1]]}
+    row=next(r for r in f.tabs['TFC Programs'][1:] if r and r[0]==pid)
+    orig=json.loads(row[12]);orig['vp']={**orig.get('vp',{}),'model':'','effortProfile':'rir2to1','restProfile':prof}
+    row[12]=json.dumps(orig);row[7]=1;row[8]=1;row[10]=5;row[11]=6
+    for r in f.tabs['TFC Settings'][1:]:
+        if r and r[0]=='week':r[1]=1
+    p.reload();work_loaded(p);p.show();eq(p.js('settings.vp.restProfile'),prof,'profile from fake Sheet')
+    p.js("restCfg={...restCfg,on:1,comp:150,iso:75};setTools={...setTools,checks:0};renderAll()")
+    eq(p.js('weekStop()'),3,'early RIR number')
+    assert '2–3 reps short' in fit(p.pg).locator('#h-push').inner_text()
+    for ex,secs in zip(ids,(120,90)):
+        sel='[data-ex='+json.dumps(ex)+'][data-k=m][data-i="0"][data-f=r]'
+        fit(p.pg).locator(sel).fill('10')
+        left=p.js('rest ? (rest.end-Date.now())/1000 : -1')
+        assert secs-5<left<=secs,('actual rest',ex,secs,left)
+    # A different unprofiled program gets the original curve and defaults;
+    # this is a synthetic explicit switch, not an activation of owner data.
+    p.js("switchProgram(createProgram('fb4','Synthetic legacy'))");work_drained(p)
+    eq(p.js('planEffort()'),False);eq(p.js('planRestProfile()'),None)
+    p.js('switchProgram('+json.dumps(pid)+')');work_drained(p)
+    eq(p.js('settings.vp.restProfile'),prof,'profile survives switching back')
+    p.reload();work_loaded(p);eq(p.js('settings.vp.restProfile'),prof,'roundtrip after real synthetic write/read')
+    assert len(workout_rows(f))==0,'no training history was fabricated'
+    eq(p.err,[],'page errors')
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch
