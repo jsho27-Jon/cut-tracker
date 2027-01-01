@@ -15,6 +15,8 @@ RULES=[  # first match wins: pattern, level, area, what a person checks
  (r'^(past-workouts|older)\.js$','high','Past workouts and stored history','On two phones, fix a weight in last week\'s workout and add one for yesterday. Both phones and the Sheet must match, and nothing else may change.'),
  (r'^(targets|setup)\.js$','high','Setup and calorie targets','Set up a new test person from an invite. Compare the suggested calories with a Mifflin-St Jeor calculator, and check that 1,100 calories and age 17 are refused.'),
  (r'^(nudges|drift|tracker-alerts)\.js$','high','Reminders','On a phone with notifications on, make two nudges for the same minute. Both must arrive, each with its own words. Then check that a fixed reminder still comes.'),
+ (r'^layout\.(js|css)$','normal','Tidier layout','Turn the switch on for one tester. Find Exercises, Sync, Help and Sign out from More, then press Back from each. Turn it off and check that the old layout is back.'),
+ (r'^coach-insight\.js$','normal','Ask the Coach','Ask what happens at 200 more calories a day and work it out by hand: 200 times 7, divided by 3,500 is 0.4 lb a week.'),
  (r'^(coach|coach-answers|coach-facts)\.js$','normal','Ask the Coach','Ask which lifts are stalled and for the average calories of the last 7 days. Check both by hand against History and Food.'),
  (r'^ask-coach\.js$','normal','Ask the Coach','Ask for the average of the last 7 days and work it out by hand from the weigh-ins.'),
  (r'^\.github/|^tools/|^tests/browser/(harness|builtin|upgrade)\.py$','high','The tests themselves','Plant two bugs of your own in a private copy. The tests must fail on both.'),
