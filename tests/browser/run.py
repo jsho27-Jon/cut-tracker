@@ -236,7 +236,7 @@ function traceReload(event){
         add('if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){deferFreshRead(origin,attempt);return}','if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){traceReload("discarded response");deferFreshRead(origin,attempt);traceReload("deferred");return}')
         add("lastFailure='';lastPull=Date.now();","lastFailure='';lastPull=Date.now();traceReload('applied');")
         add('}catch(e){\n    if(!sameRead(origin)){','}catch(e){traceReload("load error "+(e?.code||e?.name||"unknown"));\n    if(!sameRead(origin)){')
-        add('if(key!==readKey){readKey=key;readEpoch++;cancelFreshRead()}','if(key!==readKey){readKey=key;readEpoch++;cancelFreshRead();traceReload("origin changed")}')
+        add('if(key!==readKey){readKey=key;readEpoch++;initialRead=null;cancelFreshRead()}','if(key!==readKey){readKey=key;readEpoch++;initialRead=null;cancelFreshRead();traceReload("origin changed")}')
         add('async function afterSignIn(){await flagsRefresh(true);if(!workoutAccess())return;','async function afterSignIn(){await flagsRefresh(true);traceReload("flags ready");if(!workoutAccess())return;')
         add("addEventListener('pagehide',persistEdits);","window.__t=c=>eval(c);\naddEventListener('pagehide',persistEdits);")
         data=d.encode();h.send_response(200);h.send_header('Content-Type','text/html; charset=utf-8');h.send_header('Content-Length',str(len(data)));h.end_headers();h.wfile.write(data)
