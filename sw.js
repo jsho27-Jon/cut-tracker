@@ -99,7 +99,7 @@ const files={
   "plates.js": "953f223e5c5ba4a8c0b11372ab5b042494d733bde94cd74dcb7b785300de6e74",
   "plates.css": "03fd87f5c7fee513dfbac19fa65c0828a55d4665a8ff47667b5fbe672cbd619d",
   "muscle-map.js": "8078d7f6897c906cccb7bcd6f8b61c0644979d010a9976e4e3992a2d6066124c",
-  "muscle-map.css": "cdb614ab0aaf80c5b174f874651f846740015e8a351f443d166af0082b6ef060",
+  "muscle-map.css": "f1ce6c25e9da1039ea3b50dbbd23c3e243c34f606c125f380e910df12a256870",
   "motion.js": "5eb44bdad614758e41b1069cabb746d6d61cd4373431ac967405f4ed5823bc7d",
   "motion.css": "a8ec3bdf9c30e29adc7ff49c84fd7979f08bc4dfacfe229f3145d9e4a6f1cc46"
 };
@@ -157,7 +157,7 @@ const sceneMedia={
   "still-ekg.webp": "131665a574369af6503cc8a07891f0030ea9c0f5bc75be16668307409279dae9",
   "bg-ekg.mp4": "494a2649d32711736da8999aba32f9303c26407fd651d9bf9efb4e567061ef6d"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-ff2755e8172d';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-6567f69de8b7';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;

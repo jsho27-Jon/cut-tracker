@@ -23,7 +23,7 @@ button.mm-row{display:grid!important;grid-template-columns:1fr auto;gap:2px 10px
 .mm-more{padding:0 0 12px}.mm-more ul li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:15px}.mm-more p{margin:6px 0 0;font-size:14px;color:var(--sub);line-height:1.45}
 @media (prefers-reduced-motion:reduce){.mm-f{transition:none}}
 @media (forced-colors:active){.mm-bar s{background:Highlight}.mm-m.on .mm-f{stroke:Highlight}}
-/* Five tabs in Progress stay on one line. Very large text lets the line scroll instead of breaking. */
-html[data-safe-controls] #progressSwitch:has(>:nth-child(5)){display:grid;grid-template-columns:repeat(5,minmax(max-content,1fr));gap:1px;padding-inline:2px;max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
-html[data-safe-controls] #progressSwitch:has(>:nth-child(5))>button{min-height:44px;padding-inline:2px;font-size:clamp(.75rem,3.5vw,.875rem);white-space:nowrap;min-width:max-content;max-width:none}
+/* Five Progress tabs share the available width. Labels may wrap without clipping at narrow widths or large text. */
+html[data-safe-controls] #progressSwitch:has(>:nth-child(5)){display:grid;grid-template-columns:minmax(0,1.15fr) repeat(4,minmax(0,1fr));gap:1px;padding-inline:2px;width:min(calc(100% - 16px),618px);max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
+html[data-safe-controls] #progressSwitch:has(>:nth-child(5))>button{min-height:44px;padding-inline:2px;font-size:clamp(.75rem,3.5vw,.875rem);white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%;line-height:1.2}
 html[data-glass][data-lg][data-clear][data-theme=light] #progressSwitch>button:not([aria-pressed=true]){color:#14283c}
