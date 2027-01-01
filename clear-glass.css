@@ -1,0 +1,39 @@
+/* Glass on every screen, with the background left sharp (switch: clearGlass). Every rule needs data-glass, data-lg AND data-clear.
+   The frost under cards on Food, Workout and Progress comes from frost.js. #lg matches nothing; it only lifts a rule. */
+html[data-glass][data-lg][data-clear]{
+ --lg-tile:linear-gradient(180deg,#ffffff24,#ffffff0d 42%,#ffffff08 62%,#ffffff17),rgba(var(--lg-smoke),.36);
+ --lg-dialog-body:.46;--lg-group-body:.20;--lg-under:blur(16px) saturate(190%) brightness(.66);--panel:rgba(var(--lg-smoke),.44);
+}
+html[data-glass][data-lg][data-clear][data-theme=light]{
+ --lg-tile:linear-gradient(180deg,#fffffff2,#ffffff8c 48%,#eaf3fa80 54%,#ffffffbf);
+ --lg-dialog-body:.80;--lg-group-body:.44;--sub:#22364b;--one-sub:#22364b;--mute:#26384a;--lg-under:blur(18px) saturate(160%) brightness(1.2);--panel:rgba(var(--lg-smoke),.62);--one-mute:#22364b;
+}
+html[data-glass][data-lg][data-clear][data-amoled]{--lg-tile:linear-gradient(180deg,#ffffff1f,#ffffff0a 46%,#ffffff05 54%,#ffffff12),#0b0c0e;--lg-dialog-body:1;--lg-group-body:1;--lg-under:none;--panel:#0b0c0e}
+/* 1. The background is as sharp as on Today, with the same light shade for words that sit straight on it. */
+html[data-glass][data-lg][data-clear]:not([data-amoled]):not([data-view=today]) #scenery#scenery#scenery:after{-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-glass][data-lg][data-clear][data-theme=dark]:not([data-amoled],[data-scene=sky],[data-scene=meadow]):not([data-view=today]) #scenery#scenery#scenery:after{background:linear-gradient(90deg,#0410206b,#0410201f 84%),linear-gradient(#0410208c,#04102094 96px,#0410202e 172px,#04102026 60%,#04102059)}
+html[data-glass][data-lg][data-clear][data-theme=light]:not([data-view=today]) #scenery#scenery#scenery:after{background:linear-gradient(95deg,#f4faffa8,#f0f8ff59),linear-gradient(#f4faff8c,transparent 20%)}
+/* 2. One patch under each card, moved by frost.js. */
+html[data-glass][data-lg][data-clear] #frost{position:fixed;z-index:-1;overflow:hidden;pointer-events:none}
+html[data-glass][data-lg][data-clear] #frost[hidden]{display:none}
+html[data-glass][data-lg][data-clear] #frost>div{position:absolute;inset:0}
+html[data-glass][data-lg][data-clear] #frost i{position:absolute;display:block;-webkit-backdrop-filter:var(--lg-see);backdrop-filter:var(--lg-see)}
+/* 3. Pop-ups, everywhere: you can tell what is behind them, and the words stay clear. The dimming has its own layer, so the card itself can be glass. */
+html[data-glass][data-lg][data-clear]:not([data-amoled]) :is(#lg#lg,.fx,.ovl){background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-glass][data-lg][data-clear]:not([data-amoled]) :is(.fx,.ovl):before{content:"";position:absolute;inset:0;background:#040c187a;pointer-events:none}
+html[data-glass][data-lg][data-clear]:not([data-amoled]) :is(.fx-card,.ovl .modal){position:relative}
+html[data-glass][data-lg][data-clear]:not([data-amoled]) :is(#lg#lg,.sheet-backdrop){background:#040c187a!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-glass][data-lg][data-clear]:not([data-amoled]) #dialog::backdrop{background:#040c1861;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-glass][data-lg][data-clear]:not([data-amoled]) :is(#lg#lg,#dialog,.fx-card,.sheet,.ovl .modal,dialog.food-confirm){background:var(--lg-sheen),rgba(var(--lg-smoke),var(--lg-dialog-body))!important;border-color:transparent!important;box-shadow:var(--lg-raise)!important;-webkit-backdrop-filter:var(--lg-under)!important;backdrop-filter:var(--lg-under)!important}
+/* 4. What was still flat: tiles, lists, chips and plain buttons */
+html[data-glass][data-lg][data-clear] :is(#lg,button.action:not(.primary,.st-row),.exports>button:not(.primary),#content button:is(:not([class]),[class=""]):not([aria-pressed=true]),#page .wiki>button,.wiki-topics button:not([aria-pressed=true]),#content .wiki-topics button:not([aria-pressed=true]),.wiki details,.analytics .filters,.support-pref:not(:empty),#dialog details:not(details details,.folder>details,.fx-faq details),.fx-start,.fx-b:not(.pri,.danger),.fx-card button:not([class]),.tile,.pl .btn:not([aria-pressed=true]),#m-act .btn:not(.pri,.danger,.save),.pl-have input:not(:checked)+span){background:var(--lg-tile)!important;border-color:transparent!important;box-shadow:var(--lg-small)!important}
+html[data-glass][data-lg][data-clear] .analytics .values{background:none}
+html[data-glass][data-lg][data-clear] :is(#lg,.wiki-topics button[aria-pressed=true]){background:var(--lg-drop-fill)!important;border-color:transparent!important;box-shadow:var(--lg-small),0 0 14px -4px var(--accent)!important}
+html[data-glass][data-lg][data-clear] :is(#lg,input[type=date],.metric-grid>div){background:var(--lg-field)!important;border-color:transparent!important;box-shadow:var(--lg-well)!important}
+/* 5. Small words that sit straight on the background, and links in a pop-up, at full strength */
+html[data-glass][data-lg][data-clear]:not([data-amoled]) :is(#lg,.analytics .period-label,.analytics :is(small,p):not(.box *),.wiki>p,.wiki>small,.wiki [role=status],.analytics .filters button){color:var(--text)!important;opacity:1}
+html[data-glass][data-lg][data-clear]:not([data-amoled]) .analytics :is(small,p,.period-label):not(.box *,.filters *,.sig *){display:block;border-radius:12px;background:rgba(var(--lg-smoke),.62);box-shadow:0 0 8px 6px rgba(var(--lg-smoke),.62)}
+html[data-glass][data-lg][data-clear][data-theme=light] :is(#lg,.card .muted,.sheet .muted,.plan-step.done i){color:#22364b}
+html[data-glass][data-lg][data-clear][data-theme=light] .fx-card :is(summary,a){color:#0f3f78}
+html[data-glass][data-lg][data-clear][data-theme=light] .fx-card .fx-m{opacity:1}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){html[data-glass][data-lg][data-clear]{--lg-dialog-body:1!important;--lg-group-body:1!important;--panel:rgb(var(--lg-smoke))!important;--lg-under:none!important}}

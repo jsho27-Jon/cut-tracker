@@ -946,9 +946,20 @@ def _(b):
         each(p,lambda route,x:eq(x.evaluate("()=>[Math.max(0,document.documentElement.scrollWidth-innerWidth),[...document.querySelectorAll('button,.btn')].filter(e=>e.checkVisibility({visibilityProperty:true})&&e.scrollWidth>e.clientWidth+2).map(e=>e.textContent.trim().slice(0,30))]"),[0,[]],f'{route} at {w} px'));p.c.close()
 @test('PWA-02 a new person sees a still picture and downloads no video, and can turn motion on','fail','pass')
 def _(b):
-    f=Fake(flags=dict(STILL));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=new_test_page(p.c);p.err=[];size={};p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000);p.setup('ul') if False else None
-    assert not [u for u in size if u.endswith('.mp4')],size;assert [u for u in size if 'still0' in u],'no still picture';total=sum(size.values());assert total<2_600_000,(total,sorted(((n,u[-24:]) for u,n in size.items()),reverse=True)[:6])
-    p.pg.evaluate("(localStorage.setItem('tfc-view-'+FitcoFlags.me().email+'-motion','subtle'),location.reload())");p.wait(4000);assert [u for u in size if u.endswith('.mp4')],'motion can be switched on'
+    from urllib.parse import urlsplit
+    f=Fake(flags=dict(STILL));p=Phone.__new__(Phone);p.c=context(b,f);p.c.set_default_timeout(6000);p.pg=new_test_page(p.c);p.err=[];size={};asked=[];path=lambda u:urlsplit(u).path.rsplit('/',1)[-1]
+    p.pg.on('request',lambda r:asked.append(r.url));p.pg.on('response',lambda r:size.__setitem__(r.url,len(r.body())) if r.ok and '127.0.0.1' in r.url and r.status==200 else None);p.pg.goto(B);p.wait(5000)
+    # modularScenes is ON by default, but stillBackground must continue to prevent video downloads.
+    eq(p.pg.evaluate("FitcoFlags.on('modularScenes')"),True,'modular default on')
+    eq(p.pg.evaluate("document.documentElement.dataset.motion"),'off','still default')
+    eq(p.pg.evaluate("document.querySelector('#scenery video')===null"),True,'no video element')
+    assert not [u for u in asked if path(u).endswith('.mp4')],asked
+    expected=p.pg.evaluate("FitSceneList.scenes.pacific.still");eq(expected,'still-pacific-3d.webp');assert [u for u in size if path(u)==expected],'no still picture'
+    assert p.pg.evaluate("(()=>{const i=document.querySelector('#scenery .scene-still');return !!i&&i.complete&&i.naturalWidth>0})()"),'decoded still image'
+    total=sum(size.values());assert total<2_600_000,(total,sorted(((n,u[-24:]) for u,n in size.items()),reverse=True)[:6])
+    p.pg.evaluate("(localStorage.setItem('tfc-view-'+FitcoFlags.me().email+'-motion','subtle'),location.reload())");p.wait(4000)
+    loop=p.pg.evaluate("FitSceneList.scenes.pacific.loop");eq(loop,'bg-pacific-3d.mp4');assert [u for u in asked if path(u)==loop],'motion can be switched on'
+    playing(p.pg);eq(p.pg.evaluate("document.querySelector('#scenery video').currentSrc.split('/').pop().split('?')[0]"),loop,'selected loop plays')
 
 @test('UX-09 food logged from Today is saved to today, even if Food was left on yesterday','fail','pass')
 def _(b):
@@ -1569,7 +1580,7 @@ def scene_day(b,**k):
     f,p,g=daily(b,flags=dict(k.pop('flags',SCENES)),w=390,h=844,at='14:00',**k);return f,p,g,Eye(b,g)
 moving_ones=lambda g:g.evaluate("Object.entries(FitSceneList.scenes).filter(([,v])=>v.loop).map(([k])=>k)")
 # The least of the screen that must visibly change in 0.9 s, full motion, dark. About a third of what each approved loop measured.
-LEAST={'pacific':3,'orbit':1.2,'nebula':.6,'meadow':1.2,'aurora':1.2,'rain':1.2,'volcano':2,'chalk':.8,'redwoods':.2,'gearOrbit':.6,'cityNight':.2,'mistyPeaks':.2,'stormClouds':.6,'lavaFlow':.6,'embers':.3,'ekgAccent':.1}
+LEAST={'pacific':3,'orbit':1.2,'nebula':.6,'meadow':1.2,'aurora':1.2,'rain':1.2,'volcano':2,'chalk':.8,'gearOrbit':.6,'cityNight':.2,'molecularDrift':.6,'lavaFlow':.6,'embers':.3,'ekgAccent':.1}
 @test('SCN-01 every moving background really moves, and Off is perfectly still','fail','pass')
 def _(b):
     f,p,g,eye=scene_day(b);only_background(g)
@@ -1664,7 +1675,7 @@ def readable(g,eye,s,t,moments=6,again=2):
     g.evaluate("document.querySelector('#nowords').remove();document.querySelector('#probe').remove()")
     if g.evaluate("document.querySelector('#page>h1').textContent")!=LONG and again:return readable(g,eye,s,t,moments,again-1)   # the app wrote its own greeting meanwhile: look again
     assert not bad,(s,t,g.viewport_size['width'],bad)
-    if s!='redwoods':assert max(eye.diff(seen[0],x) for x in seen[1:])>(0 if s=='ekgAccent' else .05),(s,'really different moments')   # one thin line on a small screen
+    assert max(eye.diff(seen[0],x) for x in seen[1:])>(0 if s=='ekgAccent' else .05),(s,'really different moments')   # one thin line on a small screen
     return low
 def restart_step(eye,g,file):
     """Decoded frames of the shipped file: how much of the picture the restart changes, next to the biggest normal step."""
@@ -1688,15 +1699,17 @@ def _(b):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,'rain',.8);eq(p.err,[],'page
 @test('SCN-R2-REST the other eight redrawn backgrounds: the same proof','fail','pass')
 def _(b):
     f,p,g,eye=scene_day(b)
-    for s,least in(('pacific',3),('aurora',1),('orbit',1.2),('nebula',.6),('volcano',2),('chalk',.6),('redwoods',.05),('gearOrbit',1.5)):whole_scene(p,g,eye,s,least)
+    for s,least in(('pacific',3),('aurora',1),('orbit',1.2),('nebula',.6),('volcano',2),('chalk',.6),('gearOrbit',1.5)):whole_scene(p,g,eye,s,least)
     eq(p.err,[],'page errors')
 @test('SCN-R2-RETIRED Midnight Ocean and Glacier: gone from the menu, saved choice untouched, the old ones back when the switch is off','fail','pass')
 def _(b):
     f,p,g,eye=scene_day(b)
+    for s in('redwoods','mistyPeaks','stormClouds'):
+        scene(p,s);playing(g);eq(g.evaluate("document.querySelector('#scenery video').currentSrc.includes(FitSceneList.scenes.pacific.loop)"),True,s);eq(g.evaluate("v=>localStorage[v+'scene']",VIEW),s,'never rewritten')
     for s in('midnight','glacier'):
         scene(p,s);playing(g);eq(g.evaluate("document.querySelector('#scenery video').currentSrc.includes(FitSceneList.scenes.pacific.loop)"),True);eq(g.evaluate("v=>localStorage[v+'scene']",VIEW),s)
         wan_flag(f,g,False,'modularScenes');p.wait(500);eq(g.evaluate("document.documentElement.dataset.scene"),s,'the live app still has it');assert g.locator('#scenery canvas').count()>0;eq(g.evaluate("v=>localStorage[v+'scene']",VIEW),s);wan_flag(f,g,True,'modularScenes');p.wait(400)
-    eq(g.evaluate("['midnight','glacier','gym','gymActive'].filter(k=>k in FitSceneList.choices())"),[]);eq(p.err,[],'page errors')
+    eq(g.evaluate("['midnight','glacier','gym','gymActive','redwoods','mistyPeaks','stormClouds'].filter(k=>k in FitSceneList.choices())"),[]);eq(p.err,[],'page errors')
 @test('SCN-R2-GREETING the shade behind the greeting never changes its size or place, for every greeting','fail','pass')
 def _(b):
     f,p,g,eye=scene_day(b,flags={**SCENES,'freshGreetings':True});scene(p,'orbit');p.wait(900);assert g.locator('#page>h1.fresh-welcome').count()==1
@@ -1704,7 +1717,7 @@ def _(b):
     for w in(320,390):
         g.set_viewport_size({'width':w,'height':760});p.wait(250);g.evaluate("document.querySelector('#scenery').setAttribute('data-modular','')");on=g.evaluate(size);g.evaluate("document.querySelector('#scenery').removeAttribute('data-modular')");off=g.evaluate(size);g.evaluate("document.querySelector('#scenery').setAttribute('data-modular','')");assert len(on)>100;eq(on,off,w)
     eq(p.err,[],'page errors')
-for _s,_n,_least in(('cityNight','City at night',1.2),('mistyPeaks','Misty mountains',.02),('stormClouds','Thunderstorm',2),('lavaFlow','Lava flow',3)):
+for _s,_n,_least in(('cityNight','City at night',1.2),('molecularDrift','Molecular Drift',1),('lavaFlow','Lava flow',3)):
     @test('SCN-R3-'+_s+' '+_n+': moves, readable, joins up, rests, falls back and goes black','fail','pass')
     def _(b,s=_s,least=_least):f,p,g,eye=scene_day(b);whole_scene(p,g,eye,s,least);eq(p.err,[],'page errors')
 for _s,_n,_least in(('embers','Glowing Embers',.3),('ekgAccent','EKG',.1)):
@@ -1743,6 +1756,84 @@ def _(b):
     eq(g.evaluate("v=>[localStorage[v+'scene'],localStorage[v+'motion']]",VIEW),['embers','off'])
     eq(p.js("JSON.stringify(dd())"),draft);eq(p.err,[],'page errors')
 
+FROST_MISS="""()=>{const f=[...document.querySelectorAll('#panes>iframe')].find(x=>!x.hidden),d=f.contentDocument,b=f.getBoundingClientRect(),P=[...document.querySelectorAll('#frost i')].map(e=>e.getBoundingClientRect()),S='.card.glass,.hero[data-card],.ex,.day,.panel,.datebar,.tabs,.qbar,.sig,.box,.bar-save,.card',bad=[];let n=0;for(const e of d.querySelectorAll(S)){if(e.parentElement.closest(S)||!e.checkVisibility())continue;const q=e.getBoundingClientRect();if(q.width<8||q.height<8||q.bottom<0||q.top>f.contentWindow.innerHeight)continue;n++;if(!P.some(p=>Math.abs(p.x-q.x-b.x)<1&&Math.abs(p.y-q.y-b.y)<1&&Math.abs(p.width-q.width)<1&&Math.abs(p.height-q.height)<1))bad.push(e.className)}return [n,bad]}"""
+@test('CG-01 clear glass: the background is never blurred as a whole, and every card has its own frost wherever the page is scrolled','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'sceneMotion':True,'modularScenes':True,'glassUI':True,'liquidGlass':True,'dailyBurn':True},w=390,h=844,at='14:00')
+    veil=lambda:g.evaluate("getComputedStyle(document.querySelector('#scenery'),':after').backdropFilter")
+    for r in('food','workout','cut','program','food'):
+        go(p,r,1100);eq(veil(),'none',r)
+        for y in(0,140,430,900,60):
+            g.evaluate("y=>[...document.querySelectorAll('#panes>iframe')].find(x=>!x.hidden).contentWindow.scrollTo(0,y)",y);p.wait(320);n,bad=g.evaluate(FROST_MISS);eq(bad,[],(r,y));assert n>0 or y,(r,y,n)
+    for r in('more','today'):go(p,r,600);eq(veil(),'none',r);eq(g.evaluate("document.querySelector('#frost').hidden"),True,r+' has its own glass')
+    go(p,'food',700);g.evaluate("localStorage['fitco-theme']='amoled';dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))");p.wait(500);eq(g.evaluate("document.querySelector('#frost').hidden"),True,'black has none')
+    g.evaluate("localStorage['fitco-theme']='dark';dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))");p.wait(500);eq(g.evaluate(FROST_MISS)[1],[])
+    g.emulate_media(contrast='more');p.wait(500);eq(g.evaluate("document.querySelector('#frost').hidden"),True,'more contrast: solid cards');g.emulate_media(contrast='no-preference');p.wait(400)
+    wan_flag(f,g,False,'clearGlass');p.wait(600);eq(g.evaluate("document.querySelector('#frost').hidden"),True);assert 'blur' in veil(),'off: the earlier frosted background';eq(p.err,[],'page errors')
+MOVING={**STILL,'stillBackground':False,'sceneMotion':True,'glassUI':True,'liquidGlass':True,'welcomeMotion':True,'finishing':True,'askCoach':True}
+def pulls(g):
+    c=g.context.new_cdp_session(g)
+    def pull(x,y,far,steps=10,wait=16,rest=0):
+        c.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+        for i in range(1,steps+1):c.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y+far*i/steps}]});g.wait_for_timeout(wait)
+        g.wait_for_timeout(rest);c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    return pull
+def motion_to(p,g,m):g.evaluate("([v,m])=>{localStorage[v+'motion']=m;dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))}",[VIEW,m]);p.wait(300)
+@test('MOT-01 a pop-up in the shell: slides, follows a finger, comes back from a small pull, closes from a big one, and the app closes it at once','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=MOVING,w=390,h=844);motion_to(p,g,'immersive');pull=pulls(g);d=g.locator('#dialog');box=lambda:g.evaluate("(()=>{const q=document.querySelector('#dialog').getBoundingClientRect();return [q.x,q.y,q.height]})()");is_open=lambda:g.evaluate("document.querySelector('#dialog').open")
+    go(p,'more',500);g.evaluate("FitcoShell.go('prefs')");p.wait(60);assert 'mo-up' in g.evaluate("getComputedStyle(document.querySelector('#dialog')).animationName"),'slides in';p.wait(700);x,y,h=box()
+    pull(x+110,y+14,70,rest=160);p.wait(600);eq(is_open(),True,'small pull');eq(round(box()[1]),round(y),'back where it was')
+    pull(x+110,y+300,200);p.wait(300);eq(is_open(),True,'a pull that starts in the middle is only scrolling')
+    q=g.locator('#close').bounding_box();pull(q['x']+20,q['y']+20,200);p.wait(300);eq(is_open(),True,'starting on a button never drags')
+    g.evaluate("document.querySelector('#dialog').scrollTop=0");p.wait(100);pull(x+110,y+14,260);eq(is_open(),False,'closed for the app at once');p.wait(500);eq(g.evaluate("getComputedStyle(document.querySelector('#dialog')).display"),'none')
+    g.evaluate("FitcoShell.go('prefs')");p.wait(700);eq(round(box()[1]),round(y),'opens in the right place again');g.evaluate("document.querySelector('#close').click()");eq(is_open(),False);tab=g.locator('nav button').first;tab.click();p.wait(700);eq(g.evaluate("document.documentElement.dataset.view"),'today','nothing that is leaving catches a tap');eq(p.err,[],'page errors')
+@test('MOT-02 food sheets and workout windows: same pull, the leaving picture can never be pressed, found or counted','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=MOVING,w=390,h=844);motion_to(p,g,'immersive');pull=pulls(g);go(p,'food',900);x=food(g);x.locator('#qbar .btn').first.click();p.wait(800)
+    s=x.locator('.sheet').bounding_box();pull(s['x']+90,s['y']+10,190);p.wait(60);eq(x.evaluate("document.querySelectorAll('.sheet-wrap:not(.mo-ghost)').length"),0,'closed at once')
+    got=x.evaluate("(()=>{const e=document.querySelector('.mo-ghost');return e&&[e.inert,e.getAttribute('aria-hidden'),e.querySelectorAll('[id],[data-act],[name],[data-food]').length]})()");assert got in(None,[True,'true',0]),got;p.wait(500);eq(x.locator('.mo-ghost').count(),0,'gone')
+    go(p,'workout',900);y=fit(g);y.locator('[data-guide]').first.click();p.wait(700);m=y.locator('#ovl .modal,#fx .fx-card').first.bounding_box();pull(m['x']+80,m['y']+10,220);p.wait(600);eq(y.evaluate("document.querySelector('#ovl').hidden&&!document.querySelector('#fx')"),True);eq(p.err,[],'page errors')
+@test('MOT-03 Motion off and less motion: pop-ups appear and go at once; off brings back the earlier corners; a pull still works','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=MOVING,w=390,h=844);still=lambda:g.evaluate("[getComputedStyle(document.querySelector('#dialog')).animationName,FitMotion.moves()]")
+    motion_to(p,g,'off');go(p,'more',500);g.evaluate("FitcoShell.go('prefs')");p.wait(40);eq(still(),['none',False]);q=g.locator('#dialog').bounding_box();pulls(g)(q['x']+110,q['y']+14,260);p.wait(40);eq(g.evaluate("[document.querySelector('#dialog').open,getComputedStyle(document.querySelector('#dialog')).display]"),[False,'none'])
+    motion_to(p,g,'immersive');g.emulate_media(reduced_motion='reduce');p.wait(300);g.evaluate("FitcoShell.go('prefs')");p.wait(40);eq(still(),['none',False]);g.evaluate("document.querySelector('#close').click()");g.emulate_media(reduced_motion='no-preference');p.wait(200)
+    wan_flag(f,g,False,'springMotion');p.wait(400);g.evaluate("FitcoShell.go('prefs')");p.wait(60);assert 'mo-' not in still()[0],still();eq(g.evaluate("[document.documentElement.hasAttribute('data-spring'),FitMotion.moves()]"),[False,False]);eq(p.err,[],'page errors')
+@test('MOT-04 a tab change is one movement, not two','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=MOVING,w=390,h=844);motion_to(p,g,'immersive');names=[]
+    for r in('food','more','cut','today'):g.evaluate("k=>FitcoShell.go(k)",r);p.wait(50);names+=g.evaluate("document.getAnimations().filter(a=>a.playState==='running'&&a.effect.target?.closest?.('#panes,#page')&&!a.effect.target.closest('#scenery')).map(a=>a.animationName||a.id)");p.wait(600)
+    eq([n for n in names if n=='surface240'],[],'the old nudge');assert 'wa-go' in names,names;eq(p.err,[],'page errors')
+@test('MM-01 muscle map: counts main sets from saved workouts, Monday to today and last 7 days, every program, and writes nothing','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'glassUI':True,'finishing':True},w=390,h=844);[lift(p,a,100) for a in(12,6,3,0)];p.wait(900);want=lambda frm:p.js("JSON.stringify((()=>{const o={};for(const s of sessions){if(ymd(+s.ts)<'%s')continue;for(const x of s.sets)if(x.k==='m'&&+x.r>0)for(const m of (exOf(x.ex)?.m||[x.m]))o[m]=(o[m]||0)+1}return o})())"%frm)
+    p.js("(sessions[0].sets.push({...sessions[0].sets[0],k:'d',i:9},{...sessions[0].sets[0],i:8,r:0}),1)")   # a drop set and an empty set are not hard sets
+    before=g.evaluate("JSON.stringify(localStorage)");go(p,'muscles',1200);rows=lambda:g.evaluate("Object.fromEntries([...document.querySelectorAll('button.mm-row')].map(b=>[b.dataset.muscle,parseInt(b.querySelector('span').textContent)]).filter(x=>x[1]))")
+    planned=json.loads(p.js("JSON.stringify(weeklyPlan().d)"));eq(json.loads(p.js("JSON.stringify(muscleWeek('2020-01-01','2030-01-01').plan)")),planned,'actual program targets')
+    for muscle,count in planned.items():
+        desc=g.evaluate("m=>[...document.querySelectorAll('button.mm-row')].find(b=>b.dataset.muscle===m)?.querySelector('small')?.textContent",muscle)
+        assert desc and str(count)+' planned' in desc,(muscle,count,desc)
+    week,seven=g.evaluate("[FitMuscles.span(new Date().toLocaleDateString('sv-SE'),'week').from,FitMuscles.span(new Date().toLocaleDateString('sv-SE'),'7').from]");eq(rows(),json.loads(want(week)),'this week');g.click('[data-mm-days="7"]');p.wait(200);eq(rows(),json.loads(want(seven)),'seven days');assert sum(rows().values())>0
+    g.locator('.mm-m[data-muscle=Chest]').first.dispatch_event('click');p.wait(300);eq(g.evaluate("document.querySelector('button.mm-row[aria-expanded=true]').dataset.muscle"),'Chest');assert g.locator('.mm-more').count()==1
+    eq(g.evaluate("JSON.stringify(localStorage)"),before,'nothing saved');eq(g.evaluate("[...document.querySelectorAll('#progressSwitch button')].map(b=>b.textContent+(b.getAttribute('aria-pressed')==='true'?'*':''))").count('Muscles*'),1);eq(g.evaluate(NAMELESS),[]);eq(g.evaluate("document.documentElement.scrollWidth<=innerWidth"),True)
+    for w in(320,360,390):
+        g.set_viewport_size({'width':w,'height':740});p.wait(300);assert g.evaluate("(s=>s.scrollWidth<=s.clientWidth)(document.querySelector('#progressSwitch'))"),('no tab cut off',w);eq(g.evaluate("new Set([...document.querySelectorAll('#progressSwitch button')].map(b=>Math.round(b.getBoundingClientRect().top))).size"),1,('tabs on one line',w));eq(g.evaluate("[...document.querySelectorAll('button.mm-row,.mm-top button,#progressSwitch button')].filter(b=>b.getBoundingClientRect().height<44).length"),0,'finger size')
+    eq(p.err,[],'page errors')
+@test('MM-02 muscle map follows the switch, the Workouts module, Essential mode and sign-out','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'glassUI':True},w=390,h=844);has=lambda:g.evaluate("[...document.querySelectorAll('#progressSwitch button')].some(b=>b.dataset.go==='muscles')");view=lambda:g.evaluate("document.documentElement.dataset.view")
+    go(p,'muscles',1000);eq((has(),view()),(True,'muscles'));wan_flag(f,g,False,'muscleMap');p.wait(900);assert view()!='muscles' or not g.locator('.muscles').count(),'leaves the screen';go(p,'cut',700);eq(has(),False);eq(p.js("JSON.stringify(muscleWeek('2020-01-01','2030-01-01'))"),'null')
+    wan_flag(f,g,True,'muscleMap');p.wait(500);wan_flag(f,g,False,'workouts');p.wait(900);go(p,'cut',700);eq(has(),False,'no Workouts');wan_flag(f,g,True,'workouts');p.wait(600);wan_flag(f,g,True,'essentialMode');p.wait(700);go(p,'cut',600);eq(has(),False,'Essential');eq(p.err,[],'page errors')
+@test('PL-01 plates: the button is only on lifts that take plates, starts from the next set, never changes an entry, and remembers the gym','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'glassUI':True,'finishing':True},w=390,h=844);lift(p,7,185);go(p,'workout',900);x=fit(g)
+    eq(p.js("JSON.stringify(dayExercises().map((e,i)=>!!document.querySelector('[data-plates=\"'+i+'\"]')))"),p.js("JSON.stringify(dayExercises().map(e=>!e.bw&&!!FitPlates.kind(e.name)))"))
+    i=p.js("dayExercises().findIndex(e=>FitPlates.kind(e.name)==='barbell')");assert i>=0;w=x.locator('article').nth(i).locator('input[data-f=w]');w.nth(0).fill('185');x.locator('article').nth(i).locator('input[data-f=r]').nth(0).fill('8');w.nth(1).fill('225');p.wait(300);draft=p.js("JSON.stringify(dd())")
+    x.locator(f'[data-plates="{i}"]').click();p.wait(300);eq(x.input_value('#pl-w'),'225','the next set that is not done');assert '45 × 2' in x.inner_text('#pl-out');x.fill('#pl-w','187');t=x.inner_text('#pl-out');assert '185 lb' in t and '190 lb' in t,t;x.fill('#pl-w','abc');assert 'Enter a weight' in x.inner_text('#pl-out');x.fill('#pl-w','20');assert 'Lighter than the bar' in x.inner_text('#pl-out');x.click('[data-pl="5"]')
+    x.fill('#pl-w','115');x.locator('.pl-gear summary').click();x.locator('[data-pl-have="35"]').uncheck(force=True);assert '35' not in x.locator('.pl-say b').first.inner_text();x.select_option('#pl-bar','35');p.wait(150);assert 'with a 35 lb bar' in x.inner_text('#pl-out');x.locator('#m-act [data-act=cancel]').click();p.wait(400)
+    eq(p.js("JSON.stringify(dd())"),draft,'entries untouched');x.locator(f'[data-plates="{i}"]').click();p.wait(300);eq((x.input_value('#pl-bar'),x.is_checked('[data-pl-have="35"]')),('35',False),'remembered');x.locator('#m-act [data-act=cancel]').click();p.wait(300)
+    wan_flag(f,g,False,'plateLoader');go(p,'today',400);go(p,'workout',700);eq(x.locator('[data-plates]:visible').count(),0,'off');wan_flag(f,g,True,'plateLoader');p.wait(300);assert x.locator('[data-plates]:visible').count()>0;eq(p.js("JSON.stringify(dd())"),draft);eq(p.err,[],'page errors')
 @test('SC-R2 retired and redrawn choices retain saved preferences, gear and orbit distinct','fail','pass')
 def _(b):
     f,p,g=daily(b,flags={**STILL,'sceneMotion':True,'modularScenes':True},w=390,h=844,at='14:00')
@@ -1754,8 +1845,8 @@ def _(b):
     still=lambda:g.evaluate("document.querySelector('#scenery .scene-still')?.getAttribute('src')")
     for retired in ['midnight','glacier']:
         pick(retired);eq(scene(),'pacific');eq(saved(),retired);assert still().startswith('still-pacific-3d.webp?')
-    for id in ['pacific','aurora','rain','orbit','nebula','volcano','chalk','redwoods','gearOrbit']:
-        pick(id);eq(scene(),id);eq(saved(),id);assert still().startswith('still-'+id+'-3d.webp?')
+    for id in ['pacific','aurora','rain','orbit','nebula','volcano','chalk','gearOrbit']:
+        pick(id);eq(scene(),id);eq(saved(),id);assert still().startswith('still-'+id+'-3d'+('-v2' if id=='chalk' else '')+'.webp?')
     pick('volcano')
     f.flags['modularScenes']=False
     g.evaluate("()=>{const f=JSON.parse(localStorage['fitco-flags']);f.modularScenes=false;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))}");p.wait(500)
@@ -1792,8 +1883,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.40.270101",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Workout history reads the Sheet after pending uploads finish on launch."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.41.270101",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Clearer Liquid Glass cards and smoother pop-ups.", "New Muscle Map based on your planned weekly sets and Plate Loader.", "Updated background choices and livelier Chalk."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2365,7 +2456,8 @@ def _(b):
     G.moving();g.evaluate('window.__late=1e6');G.show('Leg Extension',180);a=G.shot();g.evaluate('window.__late=0')   # its clock has not started yet: the very first moment
     G.show('Leg Extension',180);p.wait(1500);c=G.shot();p.wait(400);d=G.shot();moved=G.read(a,c)['share'];assert moved>3,('it moves',moved);eq(G.read(c,d,3)['share'],0,'then it rests')
     g.emulate_media(reduced_motion='reduce');G.show('Leg Extension',180,60);a=G.shot();p.wait(900);eq(G.read(a,G.shot(),3)['share'],0,'reduced motion: one still picture');eq(G.read(a,c,12)['share']<.5,True,'and it is the finished one')
-    g.evaluate("document.documentElement.toggleAttribute('data-amoled',true)");G.show('Leg Extension',180);r=G.read(G.shot(),G.bare());assert r['black']>50,r;eq(G.read(G.bare(),G.bare())['black'],100,'nothing but black behind the gear');eq(p.err,[],'page errors')
+    g.evaluate("localStorage.setItem('fitco-theme','amoled');dispatchEvent(new StorageEvent('storage',{key:'fitco-theme'}))");g.wait_for_function("document.documentElement.hasAttribute('data-amoled')&&localStorage.getItem('fitco-theme')==='amoled'")
+    G.show('Leg Extension',180);eq(g.evaluate("document.documentElement.hasAttribute('data-amoled')"),True,'real AMOLED before capture');r=G.read(G.shot(),G.bare());assert r['black']>50,r;eq(G.read(G.bare(),G.bare())['black'],100,'nothing but black behind the gear');eq(g.evaluate("document.documentElement.hasAttribute('data-amoled')"),True,'real AMOLED during capture');eq(p.err,[],'page errors')
 # Release B: same live entry point, synthetic nutrition snapshots and a worker stub.
 def mr_snapshot(p,targets,totals):
     p.fj("""(()=>{window.__mrReal ||= TrackerBridge.snapshot;const actual=window.__mrReal();
@@ -2852,13 +2944,13 @@ def _(b):
     f=TimingFake(flags={**T2_FLAGS,'restTimer':True,'glassUI':True,'workoutTimesSync':True,'plannedMeals':True});f.admin=False
     p=Eater(b,f,w=390,h=844);p.setup('ul');p.fsetup();g=p.pg
     lg=lambda:[x.evaluate("document.documentElement.hasAttribute('data-lg')") for x in g.frames]
-    eq(any(lg()),False,'off by default');p.show();p.wait(500);timing_start(p);p.wait(1500)
+    assert all(lg()),('ON by default',lg());p.show();p.wait(500);timing_start(p);p.wait(1500)
     x=fit(g);x.locator('.rows input').nth(0).fill('100');x.locator('.rows input').nth(1).fill('6');p.wait(500)
     p.c.set_offline(True);p.fj("CT.addentry({day:todayStr(),meal:'snack',grams:50,food:{id:'zz',name:'Offline rice',p100:3,c100:28,f100:1,fib100:0}})");p.wait(800)
     x.evaluate("for(const e of [document.scrollingElement,document.querySelector('main')])if(e)e.scrollTop=420");p.wait(300)
     look=lambda:{'food waiting':len(json.loads(g.evaluate("localStorage['ct_queue_v1']||'[]'"))),'typed':[x.locator('.rows input').nth(i).input_value() for i in (0,1)],'scroll':x.evaluate("Math.max(document.scrollingElement.scrollTop,document.querySelector('main')?.scrollTop||0)"),'timer runs':p.js("!!JSON.parse(localStorage['tfc-workout-clock-v1']||'{}')[clockScope()]")}
     a=look();assert a['food waiting']>0 and a['timer runs'],a;g.evaluate("window.__same=1");x.evaluate("window.__same=1")
-    for v in (True,False,True,False,True):
+    for v in (False,True,False,True,False,True):
         wan_flag(f,g,v,'liquidGlass');p.wait(700);assert all(q==v for q in lg()),(v,lg());eq(look(),a,'glass '+str(v))
     eq([g.evaluate("window.__same"),x.evaluate("window.__same")],[1,1],'no reload');eq(g.evaluate("FitcoFlags.on('futureFoodPlan')"),False,'food retirement remains off')
     # OS accessibility should disable new full-screen frost as well as card frost.
@@ -2870,7 +2962,7 @@ def _(b):
 
 @test('LG-02 deeper glass covers actual settings and pop-ups with original geometry and OFF parity','fail','pass')
 def _(b):
-    f,p,g=daily(b,flags={**STILL,'glassUI':True,'liquidGlass':False},admin=True,w=390,h=844)
+    f,p,g=daily(b,flags={**STILL,'glassUI':True,'liquidGlass':False,'clearGlass':False},admin=True,w=390,h=844)
     sample="""q=>{const e=[...document.querySelectorAll(q)].filter(x=>x.checkVisibility()).pop();if(!e)throw Error(q+' missing');const s=getComputedStyle(e),r=e.getBoundingClientRect();return {paint:[s.backgroundColor,s.backgroundImage,s.boxShadow],box:[r.width,r.height].map(Math.round),blur:s.backdropFilter}}"""
     def check(fr,q,label):
         p.wait(400);off=fr.evaluate(sample,q)
@@ -2913,10 +3005,10 @@ def _(b):
     x.click();p.wait(700);eq(g.locator('#ask').count(),1);back(p);eq((g.locator('#dialog[open]').count(),route(g)),(0,'today'))
     for k in('askCoach','coachQuestions'):wan_flag(f,g,False,k)
     go(p,'today');eq(g.locator('.ask-bar').count(),0);eq(p.err,[],'page errors')
-@test('TL-03 Progress: Body, Training, Insights, Share. Each thing once, and Back works','fail','pass')
+@test('TL-03 Progress: Body, Training, Muscles, Insights, Share. Each thing once, and Back works','fail','pass')
 def _(b):
     f,p,g=daily(b,flags=TIDY);ci_log(p);g.locator('nav [data-go=cut]').click();p.wait(900);T=lambda:g.evaluate("[...document.querySelectorAll('#progressSwitch button')].map(b=>b.textContent+(b.getAttribute('aria-pressed')==='true'?'*':''))")
-    eq(T(),['Body*','Training','Insights','Share']);h=' | '.join(heads(food(g)))
+    wan_flag(f,g,False,'muscleMap');p.wait(700);go(p,'cut',700);eq(T(),['Body*','Training','Insights','Share'],'map off');wan_flag(f,g,True,'muscleMap');p.wait(700);go(p,'cut',700);eq(T(),['Body*','Training','Muscles','Insights','Share']);h=' | '.join(heads(food(g)))
     for gone in('Anchor lifts','Sessions','Recent workouts'):assert gone not in h,h
     assert 'Weigh-ins' in h,h
     x=food(g);x.locator('#weighMore > summary').click();p.wait(300);assert x.locator('#weighMore input').first.is_visible(),'a past weigh-in can still be added'

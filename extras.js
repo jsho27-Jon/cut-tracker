@@ -70,7 +70,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
     o.addEventListener('click', (e) => { if (e.target === o && !opts.noX) close(); if (e.target.closest('.fx-x')) close(); });
     return o.querySelector('.fx-card');
   }
-  function close() { const o = document.getElementById('fx'); if (o) { draft = o.querySelector('#fx-note')?.value || ''; o.remove(); } }
+  function close() { const o = document.getElementById('fx'); if (o) { draft = o.querySelector('#fx-note')?.value || ''; window.FitMotion?.leave(o); o.remove(); } }
   /* A question inside the app instead of a browser pop-up. Resolves true or false. Give a list of [value, label] instead of one
      label to offer several answers; it then resolves to the value. Back, Escape and a tap beside it mean no. */
   function ask(title, text, yes, danger) {

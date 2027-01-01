@@ -1,0 +1,43 @@
+/* One way of moving and three corner sizes (switch: springMotion). Every rule needs data-spring.
+   Press .12s, screen .24s, pop-up .44s in and .24s out. With Motion Off, or a phone set to less motion, pop-ups appear at once as before. */
+html[data-spring]{--mo-press:.12s;--mo-screen:.24s;--mo-in:.44s;--mo-out:.24s;--mo-soft:cubic-bezier(.2,.75,.2,1);--mo-leave:cubic-bezier(.4,0,.85,.55);--mo-spring:cubic-bezier(.16,.84,.24,1);--round-card:22px;--round-control:14px}
+@supports (transition-timing-function:linear(0,1)){html[data-spring]{--mo-spring:linear(0,0.0273,0.0925,0.1775,0.2699,0.3622,0.4499,0.5303,0.6023,0.6656,0.7205,0.7676,0.8076,0.8414,0.8697,0.8933,0.9128,0.929,0.9423,0.9532,0.9621,0.9694,0.9753,0.9801,0.984,0.9871,1)}}
+/* A pop-up comes up from behind the tab bar and goes back down there. In the two frames the frame itself ends at the tab bar.
+   In the shell the same number moves the pop-up down and cuts that much off its foot, so the two can never drift apart. */
+@property --mo{syntax:'<length-percentage>';inherits:false;initial-value:0px}
+@keyframes mo-in{from{transform:translateY(100%)}to{transform:none}}
+@keyframes mo-out{from{transform:translateY(var(--drag,0px))}to{transform:translateY(100%)}}
+@keyframes mo-back{from{transform:translateY(var(--drag,0px))}to{transform:none}}
+@keyframes mo-up{from{--mo:100%}to{--mo:0px}}
+@keyframes mo-down{from{--mo:var(--drag,0px)}to{--mo:100%}}
+@keyframes mo-settle{from{--mo:var(--drag,0px)}to{--mo:0px}}
+@keyframes mo-veil{from{opacity:0}}
+@keyframes mo-lift{to{opacity:0}}
+html[data-spring] .mo-held:not(dialog:not([open])){--mo:var(--drag,0px);transform:translateY(var(--drag,0px))!important;animation:none!important;transition:none!important}
+html[data-spring] .mo-ghost{pointer-events:none!important}
+@media (prefers-reduced-motion:no-preference){
+ html[data-spring][data-embedded]:is([data-motion=subtle],[data-motion=immersive]) :is(#mo#mo,.sheet-wrap>.sheet,.fx>.fx-card,#ovl:not([hidden])>.modal,.food-confirm[open],.fx-ask[open]):not(.mo-back,.mo-held){animation:mo-in var(--mo-in) var(--mo-spring)!important}
+ html[data-spring][data-embedded]:is([data-motion=subtle],[data-motion=immersive]) :is(#mo#mo,.sheet,.fx-card,.modal).mo-back{animation:mo-back .3s var(--mo-spring)!important}
+ html[data-spring]:not([data-embedded]):is([data-motion=subtle],[data-motion=immersive]) :is(#mo#mo,#dialog,.fx>.fx-card,.fx-ask){transform:translateY(var(--mo));clip-path:inset(-60px -60px var(--mo))}
+ html[data-spring]:not([data-embedded]):is([data-motion=subtle],[data-motion=immersive]) :is(#mo#mo,#dialog[open],.fx>.fx-card,.fx-ask[open]):not(.mo-back,.mo-held){animation:mo-up var(--mo-in) var(--mo-spring)!important}
+ html[data-spring]:not([data-embedded]):is([data-motion=subtle],[data-motion=immersive]) :is(#mo#mo,#dialog,.fx-card).mo-back{animation:mo-settle .3s var(--mo-spring)!important}
+ html[data-spring]:is([data-motion=subtle],[data-motion=immersive]) :is(#mo#mo,.sheet-wrap>.sheet-backdrop,.fx,.ovl):before,html[data-spring]:is([data-motion=subtle],[data-motion=immersive]) .sheet-wrap>.sheet-backdrop{animation:mo-veil .28s ease-out}
+ html[data-spring]:is([data-motion=subtle],[data-motion=immersive]) :is(#dialog,.food-confirm,.fx-ask)[open]::backdrop{animation:mo-veil .28s ease-out}
+ /* leaving: the app has already closed it; this is only its picture going down */
+ html[data-spring]:not([data-embedded]):is([data-motion=subtle],[data-motion=immersive]) #dialog:not([open]){--mo:100%;pointer-events:none;transition:--mo var(--mo-out) var(--mo-leave),display var(--mo-out) allow-discrete,overlay var(--mo-out) allow-discrete}
+ html[data-spring]:is([data-motion=subtle],[data-motion=immersive]) #dialog:not([open])::backdrop{opacity:0;pointer-events:none;transition:opacity var(--mo-out) ease-in,display var(--mo-out) allow-discrete,overlay var(--mo-out) allow-discrete}
+ html[data-spring][data-embedded]:is([data-motion=subtle],[data-motion=immersive]) .mo-ghost>:is(#mo#mo,.sheet,.fx-card,.modal){animation:mo-out var(--mo-out) var(--mo-leave) both!important}
+ html[data-spring]:not([data-embedded]):is([data-motion=subtle],[data-motion=immersive]) .mo-ghost>:is(#mo#mo,.fx-card){animation:mo-down var(--mo-out) var(--mo-leave) both!important}
+ html[data-spring]:is([data-motion=subtle],[data-motion=immersive]) .mo-ghost>:is(#mo#mo,.sheet-backdrop),html[data-spring]:is([data-motion=subtle],[data-motion=immersive]) .mo-ghost:is(#mo#mo,.fx,.ovl):before{animation:mo-lift var(--mo-out) ease-in both!important}
+ /* A screen change is one movement: the slide. The old short nudge used to play on top of it. */
+ html[data-spring][data-slides][data-polish240]:is([data-motion=subtle],[data-motion=immersive]) :is(#panes#panes>iframe:not([hidden]),#page#page:not([hidden])){animation:none}
+ html[data-spring]:is([data-motion=subtle],[data-motion=immersive]) :is(#mo#mo,button,.btn,.icon-btn,.ib,.save){transition-duration:var(--mo-press)}
+}
+/* The grip, where a pop-up can be pulled down */
+html[data-spring] .mo-grip:before{content:"";position:absolute;left:50%;top:7px;width:38px;height:5px;margin-left:-19px;border-radius:9px;background:currentColor;opacity:.3;pointer-events:none}
+html[data-spring] .mo-grip:is(.fx-card,.modal,.sheet){position:relative}
+/* Three corners: cards 22, controls and tiles 14, pills round */
+html[data-spring][data-glass] :is(#mo#mo,.box,.sig,.card.glass,.hero[data-card],.ex,.day,.panel,.st-group>div,.st-who,.settings-hub section>div,.wiki details,#coach-more,.analytics .filters,.sig>details):not(.none){border-radius:var(--round-card)!important}
+html[data-spring][data-glass] :is(#mo#mo,#dialog,.sheet,.fx-card,.ovl .modal,.bar-save){border-radius:var(--round-card) var(--round-card) 0 0!important}
+html[data-spring][data-glass] :is(#mo#mo,input:not([type=checkbox],[type=radio],[type=range]),select:not(:is(h1,h2,h3,.sheet-head) select),textarea,.metric-grid>div,.hero-grid>*,.ex-h>button,.ex-h>.num,.day-buttons>.btn,.compact-notes>summary,.ph>.empty,.phase-tags button,.tile,.btn:not(.sm),.row){border-radius:var(--round-control)!important}
+html[data-spring][data-glass] :is(#mo#mo,nav,nav button,#progressSwitch,#progressSwitch>button,.filters>button,.wiki-topics>button,.coach-q,.qbar){border-radius:999px!important}

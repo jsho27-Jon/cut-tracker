@@ -1,0 +1,29 @@
+/* Muscle map (muscle-map.js). */
+.muscles{--l0:#35536f;--l1:#5f7136;--l2:#93a644;--l3:#c9d46a;--l4:#ffa052;--skin-a:#40617f;--skin-b:#213c57;--skin-c:#152a40;--edge:#9fc0dc66;--n:#2b4a68}
+[data-theme=light] .muscles{--l0:#a9bdcf;--l1:#aebd76;--l2:#86992f;--l3:#5f7416;--l4:#d2680f;--skin-a:#dfe9f2;--skin-b:#c3d3e1;--skin-c:#a7bccd;--edge:#4c6f8f80;--n:#b5c8d8}
+[data-amoled] .muscles{--l0:#2a3038;--skin-a:#2b3138;--skin-b:#1a1e23;--skin-c:#101316;--n:#22272d}
+.mm-defs{position:absolute;width:0;height:0}.mm-defs .a{stop-color:var(--skin-a)}.mm-defs .b{stop-color:var(--skin-b)}.mm-defs .c{stop-color:var(--skin-c)}
+.mm-top{display:flex;gap:8px;margin:12px 0}.mm-top button{flex:1;min-height:44px;border-radius:999px}.mm-top button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:750;box-shadow:inset 0 0 0 1px var(--accent)}
+html[data-glass][data-lg] .mm-top button{background:var(--lg-chip)!important;border-color:transparent!important;box-shadow:var(--lg-small)!important}
+html[data-glass][data-lg] .mm-top button[aria-pressed=true]{background:var(--lg-drop-fill)!important;border-color:transparent!important;box-shadow:var(--lg-small)!important}
+.mm-say{margin:0 0 6px;font-weight:650;line-height:1.4}.mm-note{margin:8px 0 0;font-size:14px;color:var(--sub);line-height:1.45}
+.mm-pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 4px}.mm-pair figure{margin:0;text-align:center}.mm-pair svg{display:block;width:100%;height:auto;max-height:420px;overflow:visible}.mm-pair figcaption{font-size:12px;color:var(--sub);margin-top:2px}
+.mm-body{fill:url(#mm-skin);stroke:var(--edge);stroke-width:.8}.mm-n{fill:var(--n);opacity:.6}.mm-sh{fill:url(#mm-light);stroke:#04101c8c;stroke-width:.7;pointer-events:none}[data-theme=light] .mm-sh{stroke:#33506b80}
+.mm-m{cursor:pointer}.mm-f{transition:fill .24s}.l0 .mm-f{fill:var(--l0)}.l1 .mm-f{fill:var(--l1)}.l2 .mm-f{fill:var(--l2)}.l3 .mm-f{fill:var(--l3)}.l4 .mm-f{fill:var(--l4)}
+.mm-m.l3{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--l3) 55%,transparent))}.mm-m.l4{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--l4) 55%,transparent))}
+.mm-m.on .mm-f{stroke:var(--text);stroke-width:2.6;paint-order:stroke}
+.mm-key{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;list-style:none;margin:8px 0 0;padding:0;font-size:12px;color:var(--sub)}.mm-key li{display:flex;align-items:center;gap:6px}.mm-key i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 1px 1px #fff8,inset 0 -2px 3px #0005}
+.mm-key .l0 i{background:var(--l0)}.mm-key .l1 i{background:var(--l1)}.mm-key .l2 i{background:var(--l2)}.mm-key .l3 i{background:var(--l3)}.mm-key .l4 i{background:var(--l4)}
+.mm-list ul{list-style:none;margin:0;padding:0}.mm-list h2{margin:0 0 4px}
+.mm-list>ul>li+li{border-top:1px solid var(--line)}
+button.mm-row{display:grid!important;grid-template-columns:1fr auto;gap:2px 10px;width:100%;padding:11px 0;text-align:left;justify-items:start;align-items:baseline;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--text);font-weight:400}
+.mm-row b{font-weight:700}.mm-row span{font-variant-numeric:tabular-nums}.mm-row small{grid-column:1/-1;font-size:14px;color:var(--sub)}
+.mm-bar{grid-column:1/-1;justify-self:stretch;position:relative;height:8px;margin:5px 0 3px;border-radius:999px;background:#7f93a833;overflow:hidden}.mm-bar u{position:absolute;inset-block:0;z-index:1;background:var(--text);border-radius:1px}.mm-bar s{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--l2)}
+.mm-row.l1 s{background:var(--l1)}.mm-row.l3 s{background:var(--l3)}.mm-row.l4 s{background:var(--l4)}
+.mm-more{padding:0 0 12px}.mm-more ul li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:15px}.mm-more p{margin:6px 0 0;font-size:14px;color:var(--sub);line-height:1.45}
+@media (prefers-reduced-motion:reduce){.mm-f{transition:none}}
+@media (forced-colors:active){.mm-bar s{background:Highlight}.mm-m.on .mm-f{stroke:Highlight}}
+/* Five Progress tabs share the available width. Labels may wrap without clipping at narrow widths or large text. */
+html[data-safe-controls] #progressSwitch:has(>:nth-child(5)){display:grid;grid-template-columns:minmax(0,1.15fr) repeat(4,minmax(0,1fr));gap:1px;padding-inline:2px;width:min(calc(100% - 16px),618px);max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
+html[data-safe-controls] #progressSwitch:has(>:nth-child(5))>button{min-height:44px;padding-inline:2px;font-size:clamp(.75rem,3.5vw,.875rem);white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%;line-height:1.2}
+html[data-glass][data-lg][data-clear][data-theme=light] #progressSwitch>button:not([aria-pressed=true]){color:#14283c}

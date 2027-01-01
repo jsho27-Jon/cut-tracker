@@ -37,11 +37,11 @@ workoutReadRetry Retry deferred workout history reads`,{safety:true});
   group('app',`
 finishing Finishing touches
 workoutBar Workout bar on every screen
-welcomeMotion Welcome animation and screen changes`);
+welcomeMotion Welcome animation and screen changes
+modularScenes Modular animated backgrounds
+liquidGlass Liquid Glass 2 (deeper glass)`);
   group('app',`
 greetingMix Mix both welcome messages
-modularScenes Modular animated backgrounds
-liquidGlass Liquid Glass 2 (deeper glass)
 macroRings Macro rings calorie display
 stillBackground Start with a still background
 staySignedIn Stay signed in for a week
@@ -52,7 +52,12 @@ coachWording Ask the Coach: wording help (paused)`,{def:false,adminDefault:false
 trainingWelcomeV2 Five workout messages
 freshGreetings Fresh welcome messages
 coachNudge Coaches Nudge
-smartDrift Smart Drift`);
+smartDrift Smart Drift
+clearGlass Glass on every screen, background stays sharp
+springMotion Sliding pop-ups, pull down to close, matching corners`);
+  group('fitness',`
+muscleMap Muscle map in Progress
+plateLoader Plate loader on barbell and plate-loaded lifts`);
   group('tracker',`
 signalDepth Expanded Signals
 signalRecovery Recovery patterns in Signals
@@ -153,6 +158,10 @@ window.FITCO_FLAG_HELP = Object.freeze({
   gestures: "Enables pull-down refresh on supported screens. Food date swipes have their own switch.",
   glassUI: "Rounds cards, adds translucent surfaces and floats the navigation bar across the app. Classic styling returns when disabled.",
   liquidGlass: "Needs Liquid Glass. Gives cards, buttons and the bar thicker, clearer glass and lets the background show through. Off returns to the glass before it.",
+  springMotion: "Pop-ups slide up from the tab bar, can be pulled down to close, and slide away. A tab change is one smooth movement, and cards, buttons and pills use three corner sizes. Nothing moves with Motion off or a phone set to less motion. Off brings back the earlier look.",
+  plateLoader: "Adds a Plates button to barbell, Smith and plate-loaded lifts. It shows which plates go on each side for the next set, or the closest weight that can be loaded. Each person sets their bar and plates on their phone. Never changes a set or a target.",
+  muscleMap: "Shows a body in Progress that lights up with this week's hard sets for each muscle, next to the weekly goal in the plan. Counted on the phone from saved workouts. Never changes a plan. Needs Workouts.",
+  clearGlass: "Needs Liquid Glass 2. Food, Workout, Progress and More keep the background sharp and frost only their cards, like Today. Pop-ups, menus and Help become clear glass too. Off returns to the frosted background and solid pop-ups.",
   modularScenes: "Uses the new scene engine with still fallbacks and rests after a minute. Off returns to the previous renderer.",
   sceneMotion: "Allows Subtle or Immersive animation. Off stops decorative motion. Device reduced motion takes priority.",
   personalReports: "Lets the current user preview personal reports using data on this device. Disabling this hides both export formats.",

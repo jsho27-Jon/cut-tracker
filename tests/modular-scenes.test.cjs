@@ -34,10 +34,10 @@ test('late or cancelled media for prior generation cannot evict checked selected
 });
 test('retired IDs not shown; assets exist and no video or first install media',()=>{
  const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
- a.equal(s.midnight,undefined);a.equal(s.glacier,undefined);a.equal(s.gymActive,undefined);a.equal(s.gym,undefined);a.equal(s.orbit.loop,'bg-orbit-3d.mp4');a.equal(s.gearOrbit.loop,'bg-gearOrbit-3d.mp4');
+ for(const gone of ['midnight','glacier','redwoods','mistyPeaks','stormClouds'])a.equal(s[gone],undefined,gone);a.equal(s.gymActive,undefined);a.equal(s.gym,undefined);a.equal(s.orbit.loop,'bg-orbit-3d.mp4');a.equal(s.gearOrbit.loop,'bg-gearOrbit-3d.mp4');
  a.deepEqual([s.embers.loop,s.ekgAccent.loop],['bg-embers.mp4','bg-ekg.mp4']);for(const {loop,still} of Object.values(s))for(const f of [loop,still].filter(Boolean))a.ok(fs.existsSync(f));
  const manifests=read('sw.js');const pre=JSON.parse(/const files=(\{[\s\S]*?\});/.exec(manifests)[1]);a.ok(!Object.keys(pre).some(f=>f.endsWith('.mp4')||f.startsWith('scene-r1-')));
- a.match(read('features.js'),/modularScenes Modular animated backgrounds[\s\S]*?\{def:false,adminDefault:false\}/);
+ const flags={};vm.runInNewContext(read('features.js'),{window:flags});const entry=flags.FITCO_FEATURES.find(f=>f.key==='modularScenes');a.equal(entry.def,true);a.notEqual(entry.adminDefault,false);
 });
 function phone(){
  const listeners={},frameListeners={},m={matches:false,addEventListener:(k,f)=>listeners['media-'+k]=f};let now=0,timers=[],legacy=[],children=[];
@@ -71,12 +71,12 @@ test('approved new scene pairs are checked, sized, distinct and never preinstall
  const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
  const maps=k=>JSON.parse(new RegExp('const '+k+'=(\\{[\\s\\S]*?\\});').exec(read('sw.js'))[1]);
  const media=maps('sceneMedia'),groups=maps('sceneGroups'),pre=maps('files');
- for(const [id,row] of Object.entries(s))if(/^(Made for|Recorded from)/.test(row.source)){
+ for(const [id,row] of Object.entries(s))if(/^(Made for|Recorded from|Molecular Drift)/.test(row.source)){
   a.equal(groups[row.loop],row.still);a.equal(groups[row.still],row.still);
   a.ok(fs.statSync(row.loop).size<=750*1024);a.ok(fs.statSync(row.still).size<=45*1024);
   for(const asset of [row.loop,row.still]){a.equal(pre[asset],undefined);a.equal(media[asset],require('crypto').createHash('sha256').update(fs.readFileSync(asset)).digest('hex'))}
  }
- const p=phone();for(const retired of ['glacier','midnight','gym']){p.show(retired);a.match(p.children()[0].src,/still-pacific-3d.webm?|still-pacific-3d.webp/)}
+ const p=phone();for(const retired of ['glacier','midnight','gym','redwoods','mistyPeaks','stormClouds']){p.show(retired);a.match(p.children()[0].src,/still-pacific-3d.webm?|still-pacific-3d.webp/)}
  p.show('gearOrbit');a.match(p.children()[1].src,/bg-gearOrbit-3d.mp4/);p.show('orbit');a.match(p.children()[1].src,/bg-orbit-3d.mp4/);
  const cache=worker();await cache.get('still-orbit-3d.webp');await cache.get('bg-orbit-3d.mp4');
  await cache.get('still-gearOrbit-3d.webp',null,2);a.ok(cache.kept.has('bg-orbit-3d.mp4?scene=1'));
@@ -86,8 +86,9 @@ test('approved new scene pairs are checked, sized, distinct and never preinstall
  a.equal((await offline.get('bg-orbit-3d.mp4')).type,'error');a.ok(offline.kept.has('bg-gearOrbit-3d.mp4?scene=1'));
 });
 
-test('R3 four approved loops are available, never the gym',()=>{
+test('the approved loops are available, never the gym; replaced and retired files stay for an older open page and for going back',()=>{
  const w={};vm.runInNewContext(read('scene-list.js'),{window:w});const s=w.FitSceneList.scenes;
- for(const [id,stem] of Object.entries({cityNight:'city',mistyPeaks:'peaks',stormClouds:'storm',lavaFlow:'lava'})){a.equal(s[id].loop,'bg-'+stem+'.mp4');a.equal(s[id].still,'still-'+stem+'.webp')}
- a.equal(Object.keys(s).length,18);a.equal(s.gymActive,undefined);a.ok(!fs.existsSync('bg-gym.mp4'));a.ok(!fs.existsSync('still-gym.webp'));a.ok(fs.existsSync('gym.webp'));
+ for(const [id,stem] of Object.entries({cityNight:'city',molecularDrift:'drift',lavaFlow:'lava'})){a.equal(s[id].loop,'bg-'+stem+'.mp4');a.equal(s[id].still,'still-'+stem+'.webp')}
+ a.equal(s.chalk.loop,'bg-chalk-3d-v2.mp4');a.equal(s.chalk.still,'still-chalk-3d-v2.webp');const kept=JSON.parse(/const sceneMedia=(\{[\s\S]*?\});/.exec(read('sw.js'))[1]);for(const f of ['still-chalk-3d.webp','bg-chalk-3d.mp4','still-redwoods-3d.webp','bg-redwoods-3d.mp4','still-peaks.webp','bg-peaks.mp4','still-storm.webp','bg-storm.mp4'])a.ok(fs.existsSync(f)&&kept[f],f);
+ a.equal(Object.keys(s).length,16);a.equal(s.gymActive,undefined);a.ok(!fs.existsSync('bg-gym.mp4'));a.ok(!fs.existsSync('still-gym.webp'));a.ok(fs.existsSync('gym.webp'));
 });
