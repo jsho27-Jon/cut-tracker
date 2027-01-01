@@ -76,6 +76,41 @@ with sync_playwright() as pw:
     x.click('[data-sm=tab][data-id=plan]');x.fill('#sm-notes','Update from phone');x.click('[data-sm=notes]')
     x.click('[data-sm=tab][data-id=share]');x.click('[data-sm=publish]');x.locator('.smp-status',has_text='published and verified').wait_for(timeout=10000)
     eq(json.loads(shared())['plan']['notes'],'Update from phone','subsequent current publication')
+    # From the main Plan screen, the coach-first path saves notes and the week
+    # in one explicit share, reviews a shared draft, then opens groceries.
+    x.click('[data-sm=tab][data-id=plan]')
+    assert x.locator('[data-sm=requestPlan]').is_visible() and x.locator('[data-sm=reviewDraft]').is_visible()
+    before_local=js('JSON.stringify(SmartMeals.state())');before_shared=shared()
+    x.fill('#sm-notes','More chicken; flexible family supper')
+    p.no=True
+    x.click('[data-sm=requestPlan]')
+    p.no=False
+    eq(js('JSON.stringify(SmartMeals.state())'),before_local,'cancel does not save preferences')
+    eq(shared(),before_shared,'cancel never publishes')
+    x.click('[data-sm=requestPlan]')
+    x.locator('.smp-status',has_text='published and verified').wait_for(timeout=10000)
+    eq(json.loads(shared())['plan']['notes'],'More chicken; flexible family supper','one-step share saves notes')
+    eq(json.loads(shared())['plan']['windowStart'],x.locator('#sm-week').input_value(),'selected week published')
+    before_local=js('JSON.stringify(SmartMeals.state())');before_shared=shared()
+    x.click('[data-sm=requestPlan]')
+    x.locator('.smp-status',has_text='published and verified').wait_for(timeout=10000)
+    eq(js('JSON.stringify(SmartMeals.state())'),before_local,'unchanged share no revision churn')
+    eq(shared(),before_shared,'unchanged share exact')
+    f.tabs['CT_MealPlannerDraft']=[[json.dumps(draft)]] # deliberately stale revision
+    x.click('[data-sm=reviewDraft]');x.locator('.smp-status',has_text='revision changed').wait_for(timeout=10000)
+    assert x.locator('[data-sm=applyImport]').count()==0
+    eq(js('JSON.stringify(SmartMeals.state())'),before_local,'stale direct review is read-only')
+    direct=json.loads(shared());direct['plan']['notes']='Coach draft prepared'
+    f.tabs['CT_MealPlannerDraft']=[[json.dumps(direct)]]
+    x.click('[data-sm=reviewDraft]');x.locator('[data-sm=applyImport]').wait_for(timeout=10000)
+    eq(js('JSON.stringify(SmartMeals.state())'),before_local,'preview does not apply')
+    x.click('[data-sm=applyImport]')
+    eq(js('SmartMeals.state().notes'),'Coach draft prepared','direct reviewed apply')
+    x.locator('.smp-coach-steps [data-sm=goGroceries]').click()
+    assert x.locator('#sm-list').is_visible()
+    eq(js("({rows:Object.keys(T('FoodEntries')).length,queue:QUEUE.length,eaten:readDay(todayStr()).totals.kcal})"),baseline,'coach-first flow never writes food')
+    eq(shared(),before_shared,'review/apply and groceries do not auto publish')
+    print('PASS coach-first share, cancel, stale rejection, reviewed apply, grocery shortcut',flush=True)
     foreign=json.loads(shared());foreign['baseStamp']=foreign['plan']['stamp']='foreign'
     f.tabs['CT_MealPlannerCurrent']=[[json.dumps(foreign)]]
     x.click('[data-sm=tab][data-id=plan]');x.fill('#sm-notes','Do not overwrite');x.click('[data-sm=notes]')

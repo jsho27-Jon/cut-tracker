@@ -27,3 +27,7 @@
 .smp textarea{resize:vertical}
 .smp p,.smp h3,.smp h4{margin:0}
 @media(max-width:350px){.smp .smp-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.smp .smp-grid3 label:last-child{grid-column:1/-1}.smp .smp-week{grid-template-columns:1fr 1fr}.smp .smp-week label{grid-column:1/-1;grid-row:1}}
+
+.smp .smp-coach{gap:10px}
+.smp .smp-coach-steps{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.smp .smp-coach-steps .btn{width:100%;min-height:44px;white-space:normal}
