@@ -117,7 +117,7 @@ with sync_playwright() as pw:
     q.openfood()
     qx=food(q.pg)
     qx.wait_for_function("id=>typeof __t==='function'&&__t('!!T(\"FoodEntries\")['+JSON.stringify(id)+']&&!SYNC.pending')",arg=row_id,timeout=30000)
-    eq(q.fj("T('FoodEntries')["+json.dumps(row_id)+"].kcal"),400,'phone B reads exact confirmed calories')
+    eq(q.fj("Number(T('FoodEntries')["+json.dumps(row_id)+"].kcal)"),400,'phone B reads exact confirmed calories')
     eq(q.fj("SmartMeals.state().entries.length"),0,'planner remains local to phone A')
     eq(len(remote()),1,'phone B read cannot duplicate the row')
     # Deliberately recreate the stale pre-confirm card on phone B in the synthetic
@@ -131,7 +131,7 @@ with sync_playwright() as pw:
     qx.wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending&&!META.lastError')",timeout=30000)
     eq(remote(),confirmed_remote,'the original exact Sheet row is unchanged')
     q.reload();q.openfood()
-    eq(q.fj("T('FoodEntries')["+json.dumps(row_id)+"].kcal"),400,'phone B reload preserves the exact food')
+    eq(q.fj("Number(T('FoodEntries')["+json.dumps(row_id)+"].kcal)"),400,'phone B reload preserves the exact food')
     eq(remote(),confirmed_remote,'phone B reload did not re-upload')
     eq(q.err,[],'second phone errors');q.c.close()
     print('PASS two phones: offline due confirmation, exact sync readback, stale card rejection and reload',flush=True)
