@@ -1792,8 +1792,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.36.261231",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Workout history automatically retries a discarded Sheet read once editing and uploads are idle."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.37.261231",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Resuming a workout timer in History keeps that workout expanded and focused."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2666,8 +2666,8 @@ def timing_extra(p,root):
     b=first.locator('[data-clock-session="'+root+'"]:not([data-clock-cancel])');b.click()
     x.wait_for_function("root=>__t('clockRead(clockBook(),clockScope()).run?.target')==='session:'+root",arg=root,timeout=10000)
     p.wait(400);b=first.locator('[data-clock-session="'+root+'"]:not([data-clock-cancel])')
-    # Resuming rebuilds History and closes its details. Reopen the same workout.
-    if first.get_attribute('open') is None:first.locator('summary').click()
+    assert first.get_attribute('open') is not None,'resuming keeps the same History row expanded'
+    assert b.is_visible(),'visible History Save extra time'
     eq(b.inner_text(),'Save extra time');b.click()
 
 @test('CLOCK-T2 real Finish waits for exact readback; Save extra time drains without legacy re-upload','fail','pass')
@@ -2691,6 +2691,50 @@ def _(b):
     second=timing_drained(p,f,timing_rows(f)[1][5],expected)
     eq(second[0],first[0]);eq(second[4],2);eq(second[6],first[5]);eq(second[8],first[8]);assert second[10]>first[10]
     eq(len(f.legacy_writes),writes,'extra time does not re-upload ordinary log');eq(p.err,[])
+
+@test('CLOCK-T2 History resume keeps exact visible row and focus through readback','fail','pass')
+def _(b):
+    f,p=timing_phone(b)
+    timing_start(p);first=timing_finish(p)
+    timing_wait(p,lambda:f.time_writes==1,'first timed workout')
+    timing_drained(p,f,timing_rows(f)[0][5])
+    # Seed a second same-day workout via the real timer and save functions.
+    # The Finished Today panel intentionally hides the normal next workout controls.
+    p.js("view=state.dayIdx;renderList();workoutClockAction(document.querySelector('#start-workout-clock'))")
+    assert p.js('!!clockRead(clockBook(),clockScope()).run')
+    p.wait(400);p.log3(115)
+    timing_wait(p,lambda:f.time_writes==2,'second timed workout')
+    second=p.js('sessions[0]');eq(len(p.js('sessions')),2)
+    assert first['id']!=second['id'];eq(p.js('ymd(sessions[0].ts)'),p.js('ymd(sessions[1].ts)'),'same day')
+    expected=normalized_rows(p.js('sessions.flatMap(sessionRows)'));orig=timing_drained(p,f,timing_rows(f)[1][5],expected)
+    eq(orig[0],second['id']);writes=len(f.legacy_writes)
+    p.js("showTab('history')");x=fit(p.pg);root=second['id']
+    btn='[data-clock-session="'+root+'"]:not([data-clock-cancel])'
+    sibling=x.locator('#finished-today '+btn)
+    eq(sibling.count(),1,'legitimate finished-today sibling');assert not sibling.is_visible()
+    row=x.locator('#hist details.hist').filter(has=x.locator(btn));other=x.locator('#hist details.hist').filter(has=x.locator('[data-clock-session="'+first['id']+'"]:not([data-clock-cancel])'))
+    eq(row.count(),1);eq(other.count(),1)
+    row.locator('summary').click();row.locator(btn).click()
+    x.wait_for_function("root=>__t('clockRead(clockBook(),clockScope()).run?.target')==='session:'+root",arg=root)
+    assert row.get_attribute('open') is not None and row.locator(btn).is_visible()
+    eq(row.locator(btn).inner_text(),'Save extra time');eq(other.get_attribute('open'),None)
+    eq(x.evaluate("document.activeElement.dataset.clockSession"),root,'focus exact visible root')
+    eq(x.evaluate("document.activeElement.tagName"),'BUTTON','no editable keyboard target')
+    p.js('renderSessions()');assert row.get_attribute('open') is not None
+    eq(x.evaluate("document.activeElement.dataset.clockSession"),root,'focus survives same-route rerender')
+    # Actual delayed ledger readback, with focus moved outside the row.
+    f.hold_next_time_read=True;p.js('void loadAll(true)')
+    timing_wait(p,lambda:f.held_time_read is not None,'held timing readback')
+    x.locator('#past-add').focus();eq(x.evaluate('document.activeElement.id'),'past-add')
+    f.release_time_read();work_drained(p)
+    assert row.get_attribute('open') is not None and row.locator(btn).is_visible()
+    eq(x.evaluate('document.activeElement.id'),'past-add','no focus theft after readback')
+    row.locator('summary').click();p.js('renderSessions()');eq(row.get_attribute('open'),None,'intentional collapse stays closed')
+    row.locator('summary').click();row.locator(btn).click()
+    timing_wait(p,lambda:f.time_writes==3,'same root extra time saved')
+    updated=timing_drained(p,f,timing_rows(f)[2][5],expected)
+    eq(updated[0],root);eq(updated[4],2);eq(updated[6],orig[5]);eq(updated[8],orig[8]);assert updated[10]>orig[10]
+    eq(len(f.legacy_writes),writes,'no extra ordinary row writes');eq(p.err,[])
 
 @test('CLOCK-T2 default OFF for ordinary and admin; explicit feature enable captures only new timing','fail','pass')
 def _(b):
