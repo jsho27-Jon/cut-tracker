@@ -1083,7 +1083,7 @@ def _(b):
     eq(bad,[]);assert len(rows)>15,rows;eq(p.err,[],'page errors')
 @test('UX-29 dates are written one way on every screen','fail','pass')
 def _(b):
-    f,p,g=used(b);bad=[];pat=re.compile(r"\d{4}-\d{2}-\d{2}|\b\d{1,2}/\d{1,2}(/\d{2,4})?\b(?! *(days|food|sets|reps))|T\d{2}:\d{2}|, "+str(datetime.date.today().year)+r"\b")
+    f,p,g=used(b);bad=[];pat=re.compile(r"\d{4}-\d{2}-\d{2}|\b\d{1,2}/\d{1,2}(/\d{2,4})?\b(?! *(days|food|sets|reps))|T\d{2}:\d{2}|, "+str(g.evaluate("new Date().getFullYear()"))+r"\b")
     for k in('today','food','workout','cut','insights','trends','reports','history','diet','program','fitAdmin','ctAdmin','notifications','sync'):
         g.evaluate(f"FitcoShell.go('{k}')");p.wait(900);bad+=[(k,t[:90]) for t in g.evaluate(SHOWN) if pat.search(t) and not re.fullmatch(r"\d+ ?/ ?\d+(\.\d+)?.*",t)]
     eq(bad,[]);eq(p.err,[],'page errors')
@@ -1745,8 +1745,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.34.261231",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Volcano and Lava Flow have stronger motion, smoother restarts and more movement near the top."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.35.261231",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Liquid Glass 2 now covers settings, appearance panels and pop-up dialogs."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2775,6 +2775,28 @@ def _(b):
     eq(g.evaluate("getComputedStyle(document.querySelector('#scenery'),':after').backdropFilter"),'none','reduced transparency')
     wan_flag(f,g,False,'glassUI');p.wait(700);eq(any(lg()),False,'master off');wan_flag(f,g,True,'glassUI');p.wait(500);assert all(lg())
     p.c.set_offline(False);p.fj("syncNow('x')");p.wait(3000);eq(len(json.loads(g.evaluate("localStorage['ct_queue_v1']||'[]'"))),0,'offline food synced');eq(len([r for r in f.tabs['CT_FoodEntries'] if any('Offline rice' in str(c) for c in r)]),1,'once');eq(p.err,[])
+
+
+@test('LG-02 deeper glass covers actual settings and pop-ups with original geometry and OFF parity','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'glassUI':True,'liquidGlass':False},admin=True,w=390,h=844)
+    sample="""q=>{const e=[...document.querySelectorAll(q)].filter(x=>x.checkVisibility()).pop();if(!e)throw Error(q+' missing');const s=getComputedStyle(e),r=e.getBoundingClientRect();return {paint:[s.backgroundColor,s.backgroundImage,s.boxShadow],box:[r.width,r.height].map(Math.round),blur:s.backdropFilter}}"""
+    def check(fr,q,label):
+        p.wait(400);off=fr.evaluate(sample,q)
+        wan_flag(f,g,True,'liquidGlass');p.wait(500);on=fr.evaluate(sample,q)
+        assert on['paint']!=off['paint'],label+' should get the new surface'
+        eq(on['box'],off['box'],label+' geometry')
+        if q!='#dialog':eq(on['blur'],off['blur'],label+' no new nested blur')
+        wan_flag(f,g,False,'liquidGlass');p.wait(500);eq(fr.evaluate(sample,q),off,label+' OFF parity')
+    for theme in ('dark','light','amoled'):
+        g.evaluate("FitcoShell.go('prefs')");p.wait(400);g.select_option('#theme',theme);p.wait(400)
+        check(g,'#dialog',theme+' settings dialog');check(g,'.settings-hub section>div',theme+' settings group')
+        g.click('#close');g.evaluate("FitcoShell.go('report')");p.wait(400);check(g,'.fx-card',theme+' tool card');g.locator('.fx-x').click()
+        g.evaluate("FitcoShell.go('food')");p.wait(700);p.fj("openAdd('lunch')");p.wait(400);check(food(g),'.sheet',theme+' food sheet');p.fj('closeAllSheets()')
+        g.evaluate("FitcoShell.go('workout')");p.wait(700);x=fit(g);p.js("openModal('Synthetic review','<p>Check the details</p>',[{id:'cancel',label:'Cancel'}])");p.wait(400);check(x,'#ovl .modal',theme+' workout dialog');p.js('closeModal()')
+    g.evaluate("FitcoShell.go('prefs')");p.wait(400);wan_flag(f,g,True,'liquidGlass');p.wait(400)
+    cdp=p.c.new_cdp_session(g);cdp.send('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-transparency','value':'reduce'}]})
+    eq(g.evaluate("getComputedStyle(document.querySelector('#dialog')).backdropFilter"),'none','reduced transparency');eq(g.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--lg-dialog-body').trim()"),'1','solid form');eq(p.err,[],'page errors')
 
 
 bad=ran=0

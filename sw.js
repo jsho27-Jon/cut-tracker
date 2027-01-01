@@ -26,13 +26,13 @@ const files={
   "config.js": "c1bceddecd8c4b416b2b8387e863a3e19bee03ca0a8ca515e6bbd2fab283a75a",
   "core.js": "fcc2449fcb754bf3c12263b95cdb2f05318caef0539639814d620c3bfcfe8634",
   "drift.js": "383404bb9160bc9cf4a9c5aa64bd46c704b1bf826e6855aa5e20a1289b73e012",
-  "liquid-glass.css": "1bc1b388cdf18ae0aa7fabf87a46b1e4c3499aeebd9321804a05ad73441180fe",
+  "liquid-glass.css": "1d7670533f454b04182c7fc3e3c3091d177ccc771fae25411d25d08d9a01e126",
   "engine-glass.css": "561e2d1f5304ec9ce5d5d4dbb3ecef8af08e4a998cd8396dd5a3ccce63326cca",
   "extras.js": "18683064923b5b096af1d7fa9d43c2e79e84cda585c694cc64455666ad2745d8",
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
   "features.js": "bc3051af2223a5d21194c903aa10bad6dd621eedab9a3483bfcb830e1f9916a7",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "337af625684acec8bb92e86446b5f8dea2d479a1543b9b84c918876f06de1300",
+  "fitness.html": "43b26c9036ebec42dc63da7c846601f96204667c75b4d0fc120ee22c3a286b99",
   "flags.js": "8448d3030aadb897f2315fa6927eaf2cadb626b23121426a9f43c55b305ff88d",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "a6c361e50bce1fe61cd47c58828208986b7647cb15fbae29d71c6930b729acff",
@@ -55,7 +55,7 @@ const files={
   "progression-models.js": "ed67bfb820369c0bafbf9ada9606711fe9cf995211695e1e5289142396eb8035",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "ea448ecd4f34c20923cb756481f3945db06869ec1cbfa1b60249dc19d3c16fd6",
+  "qa-tests.js": "1a98d77633212acf693e48ac36d42a2364a2e3c312efaa125d0b5f9dd483608c",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
@@ -75,8 +75,8 @@ const files={
   "tracker-checkins.js": "99ac61c666ad50a7daba6f8976b226111cbdadfad876879859871f1596a1813b",
   "tracker-setup.js": "c4165a764f3084e8759b832151303c754ae307b0d1a9dd9568cb1dd8c7a21d0d",
   "tracker-store.js": "112a1b3fb19aa3e64025855d6389b5370b4e667e7bb3a226a9465260516f27e7",
-  "tracker.html": "e22e6f069b02bc96c2515358cc6293aa21f597188719a43f43b568be58b2b774",
-  "version.js": "6b31b1c1c98ee70d4dd0d0d7743bc5f6b4d875926251eb07f8244cb6002f712d",
+  "tracker.html": "4c488f5d59cc9b63add86ad1d3a8abc3d95cec8b81bca887a84a291e08c07d45",
+  "version.js": "4831377dc01deecec7bdbd50a7fea135aeb65d5437aa6b9bc0fffcf78c3cdda3",
   "welcome.css": "2877a364b76b9de73f54526faa90094c79fba90c7c2689f4438fe3008dfcd4c3",
   "welcome-gl.js": "e245f5a03b86f95418a5911f6080bd264bbb733bef8c04350340e09a12280f49",
   "welcome.js": "4647b81bba7b1ce9b3ac6414bef043d899f9f2ed7c4cfd2ad2823719a5a00490",
@@ -139,7 +139,7 @@ const sceneMedia={
   "still-ekg.webp": "131665a574369af6503cc8a07891f0030ea9c0f5bc75be16668307409279dae9",
   "bg-ekg.mp4": "494a2649d32711736da8999aba32f9303c26407fd651d9bf9efb4e567061ef6d"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-febe7752f926';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-6f37cbd45dd9';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
