@@ -7,7 +7,7 @@ window.FitWiki=(()=>{
   const progress=food||body||fit;
   const articles=[];
   function add(group,title,steps,links=[],photo){
-   articles.push({group,title,steps:steps.filter(Boolean),links:links.filter(Boolean),photo});   // a feature that is off leaves no step
+   articles.push({group,title,steps:steps.map(s=>typeof s==='string'?FitLayout.say(s):s).filter(Boolean),links:links.filter(Boolean),photo});   // a feature that is off leaves no step
   }
   add('Start here','Set up your phone',[
    'Sign in with the Google account on your invitation. Check what your coach turned on for you. Use Refresh access in the sync panel if an expected tab is missing.',
@@ -98,6 +98,7 @@ window.FitWiki=(()=>{
    food&&'Food: average calories, protein, carbs or fat for 1 to 365 days, whether you hit your protein, and easy ways to get more.',
    food&&fit&&'Both: whether to move carbs and fat for performance, and whether your calories and training volume go up and down together.',
    body&&'Weight: your average, your pace, and when you may reach your goal.',
+   on('coachInsight')&&'It can also tell you why a lift or your weight moved, answer “what if” questions, and review your week. Ask “why?” or “what about last month?” to follow up.',
    'It counts what is in your log, so missing days and sets change the answer. It suggests, and never changes your plan or targets.',
    'It does not answer questions about pain, injuries, health conditions or medicines. Ask a doctor.',
    on('coachWording')&&'External wording help is paused for privacy. If the app does not understand a question, try one of the local choices.'

@@ -1792,8 +1792,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.37.261231",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Resuming a workout timer in History keeps that workout expanded and focused."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.38.270101",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Optional tidier navigation and smarter on-device Ask the Coach. Both start off.","Ask the Coach is available offline and uses the same Daily burn estimate as Progress."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2889,6 +2889,265 @@ def _(b):
     cdp=p.c.new_cdp_session(g);cdp.send('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-transparency','value':'reduce'}]})
     eq(g.evaluate("getComputedStyle(document.querySelector('#dialog')).backdropFilter"),'none','reduced transparency');eq(g.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--lg-dialog-body').trim()"),'1','solid form');eq(p.err,[],'page errors')
 
+
+# ---- FITCO-LAYOUT-01 (tidyLayout) and the smarter Coach (coachInsight). Both are off for everyone until they are turned on for one person. ----
+TIDY={**STILL,'tidyLayout':True,'askCoach':True,'coachQuestions':True}
+SMART={**TIDY,'coachInsight':True}
+rows_of=lambda g:g.evaluate("[...document.querySelectorAll('#page .st-name')].filter(e=>e.getClientRects().length).map(e=>e.innerText.trim())")
+heads=lambda fr:fr.evaluate("[...document.querySelectorAll('h2,summary h3')].filter(e=>e.getClientRects().length).map(e=>e.innerText.replace(/\\s+/g,' ').trim())")
+def go(p,k,ms=900):p.pg.evaluate("k=>FitcoShell.go(k)",k);p.wait(ms)
+def ci_log(p,days=36):
+    """Made-up food and weigh-ins: 2,000 calories, protein far under the target, losing about 1 lb a week."""
+    p.fj("(n=>TrackerStore.batch(()=>{for(const r of Object.values(T('Phases')))delete T('Phases')[r.id];putRec('Phases',{id:'p0',startDate:addDays(todayStr(),-60),phase:'cut',kcal:2100,proteinMin:180});for(let d=1;d<=n;d++)for(const m of ['breakfast','lunch'])CT.addentry({day:addDays(todayStr(),-d),meal:m,grams:1000,food:{id:'syn',name:'Made-up meal',p100:5,c100:12,f100:3.5}});for(let d=0;d<=n;d++)CT.upsertdaily(addDays(todayStr(),-d),{weight:Math.round((200+d/7)*10)/10});return {status:'ok'}}))(%d)"%days);p.wait(600)
+@test('TL-01 the switch off: no Ask bar, no new tabs, and More is the page it was','fail','pass')
+def _(b):
+    f,p,g=daily(b,admin=True);eq(g.locator('.ask-bar').count(),0);go(p,'more');a=rows_of(g);assert 'Food settings' in a and 'Workout settings' in a and 'Coach tools' not in a,a
+    go(p,'cut');eq(g.locator('#progressSwitch.tidy').count(),0);assert 'Anchor lifts' in ' '.join(heads(food(g))),heads(food(g))
+    for k in('programHub','coachHub','fitExercises'):go(p,k);eq(route(g),'more',k)
+    # Turned on and off again: the same rows as before.
+    wan_flag(f,g,True,'tidyLayout');go(p,'more');t=rows_of(g);assert len(t)<=17 and 'Coach tools' in t,t;wan_flag(f,g,False,'tidyLayout');go(p,'more');eq(rows_of(g),a);eq(p.err,[],'page errors')
+@test('TL-02 Ask the Coach is first on Today, opens in one tap, and is not there for someone without it','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=TIDY);x=g.locator('.ask-bar');eq(x.count(),1);assert x.bounding_box()['height']>=56
+    eq(g.evaluate("(e=>e.previousElementSibling.matches('h1,.eyebrow,.head,header,div')&&!e.previousElementSibling.matches('.box,section'))(document.querySelector('.ask-bar'))"),True,'nothing but the greeting above it')
+    x.click();p.wait(700);eq(g.locator('#ask').count(),1);back(p);eq((g.locator('#dialog[open]').count(),route(g)),(0,'today'))
+    for k in('askCoach','coachQuestions'):wan_flag(f,g,False,k)
+    go(p,'today');eq(g.locator('.ask-bar').count(),0);eq(p.err,[],'page errors')
+@test('TL-03 Progress: Body, Training, Insights, Share. Each thing once, and Back works','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=TIDY);ci_log(p);g.locator('nav [data-go=cut]').click();p.wait(900);T=lambda:g.evaluate("[...document.querySelectorAll('#progressSwitch button')].map(b=>b.textContent+(b.getAttribute('aria-pressed')==='true'?'*':''))")
+    eq(T(),['Body*','Training','Insights','Share']);h=' | '.join(heads(food(g)))
+    for gone in('Anchor lifts','Sessions','Recent workouts'):assert gone not in h,h
+    assert 'Weigh-ins' in h,h
+    x=food(g);x.locator('#weighMore > summary').click();p.wait(300);assert x.locator('#weighMore input').first.is_visible(),'a past weigh-in can still be added'
+    g.locator('#progressSwitch button',has_text='Training').click();p.wait(900);eq((route(g),T()[1]),('history','Training*'));eq(g.locator('nav [aria-current]').inner_text().strip(),'Progress');eq(g.locator('#screen').inner_text(),'Progress')
+    g.locator('#progressSwitch button',has_text='Insights').click();p.wait(900);assert g.locator('#insight-signals').count()==1 and 'Example' not in g.locator('#insight-signals').inner_text()
+    back(p);eq(route(g),'today','tabs are one place, so Back leaves Progress');go(p,'insights');eq(route(g),'trends','the old Insights address opens the joined page');eq(p.err,[],'page errors')
+@test('TL-04 days marked in the Sheet sit in Workout history, once, and nothing is written','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=TIDY);p.fj("(()=>{for(const [i,s] of [[2,'Upper A'],[4,'Lower A']])CT.upsertworkout(addDays(todayStr(),-i),{session:s,completed:true,mainSetsDone:true})})()");p.wait(1500);n=len(f.log);go(p,'history');x=p.fit() if hasattr(p,'fit') else g.frames[[('fitness.html' in q.url) for q in g.frames].index(True)]
+    assert 'Workout history' in heads(x),heads(x);x.locator('#sheet-days > summary').click();p.wait(200);t=x.locator('#sheet-days').inner_text();assert 'Upper A' in t and 'Lower A' in t and 'Main sets done' in t,t
+    enter(p,3);p.js("save()");p.wait(900);go(p,'history');eq(x.locator('#sheet-days li').count(),2,'today was logged in the app, so it is not listed twice');eq([l for l in f.log[n:] if l[0] in('POST','PUT') and 'values' in l[1] and 'Workouts' in str(l) and 'tracker' in str(l)],[]);eq(p.err,[],'page errors')
+@test('TL-05 every row on every new page opens the right thing, and Back returns to it','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=TIDY,admin=True);seen=0;one=('fitPrograms','fitExercises','fitBlock','fitTargets','fitSpecial','fitSheet','ctPlan','ctBookings','ctFoods','ctBackup','ctCards','ctPhotoTest','ctSheet');more=lambda:g.locator('nav [data-go=more]').click()
+    for hub in('programHub','foodHub','syncHub','helpHub','coachHub'):
+        more();p.wait(500);g.locator(f'#page [data-go={hub}]').click();p.wait(500);eq(route(g),hub);keys=g.evaluate("[...document.querySelectorAll('#page [data-go]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.go)");eq(len(keys)+g.locator('#page a[href]:visible').count(),len(rows_of(g)),hub)
+        for k in keys:
+            if k in('website','refresh','updates','support','logs','people','ctTour','fitTour','ctChecks','fitChecks'):continue   # leave the app, or have their own tests
+            g.locator(f'#page [data-go={k}]').click();p.wait(1100);seen+=1
+            if k in one:
+                fr=[q for q in g.frames[1:] if q.frame_element().is_visible()];eq(len(fr),1,k);h=fr[0].evaluate("[...document.querySelectorAll('.panel,.card')].filter(e=>e.getClientRects().length&&e.offsetHeight>40&&!e.parentElement.closest('.panel,.card')).length");eq(h,1,'one panel for '+k)
+            back(p);p.wait(300)
+            if g.locator('#dialog[open]').count():back(p)
+            p.wait(300)
+            eq(route(g),hub,'Back from '+k)
+    assert seen>=20,seen;go(p,'food');eq(food(g).locator('#fx').count(),0,'no help note is left behind');eq(p.err,[],'page errors')
+@test('TL-06 search still finds what moved, by its own name','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=TIDY);go(p,'more');box=g.locator('#page input[type=search]')
+    for q,want in(('swap','Exercises'),('booking','Bookings'),('tour','Workout tour'),('history','Workout history'),('leave','Leave')):
+        box.fill(q);p.wait(250);assert any(want.lower() in n.lower() for n in rows_of(g)),(q,rows_of(g))
+    box.fill('');p.wait(200);assert len(rows_of(g))<=16,rows_of(g);assert 'Coach tools' not in rows_of(g);eq(p.err,[],'page errors')
+@test('TL-07 people only get their own parts: tester, food only, workouts only, Essential','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=TIDY)
+    for k in('coachHub','ctPhotoTest','ctSheet','fitSheet'):go(p,k,700);assert route(g) in('more','today'),(k,route(g))
+    wan_flag(f,g,True,'essentialMode');go(p,'today');eq(g.locator('.ask-bar').count(),0);go(p,'more');assert 'Coach tools' not in rows_of(g) and 'Program' not in rows_of(g),rows_of(g);go(p,'programHub');eq(route(g),'more')
+    for off,gone in(({'nutrition':False,'weight':False,'photos':False},('Food settings',)),({'workouts':False},('Program','Workout preferences'))):
+        q=Eater(b,Fake(flags={**TIDY,'combined':True,'workouts':True,'nutrition':True,'weight':True,**off}));q.fsetup() if 'workouts' in off else q.setup('ul');q.wait(500);h=q.pg;h.evaluate("FitcoShell.go('more')");q.wait(700);r=rows_of(h);assert not set(gone)&set(r),(off,r);h.evaluate("FitcoShell.go('today')");q.wait(400);assert h.locator('.ask-bar').count()<=1;eq(q.err,[],str(off))
+    eq(p.err,[],'page errors')
+@test('TL-08 small phones, the largest text and every theme: nothing runs off the side','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=SMART,admin=True);ci_log(p)
+    for w,h in((320,568),(360,640),(430,932)):
+        g.set_viewport_size({'width':w,'height':h})
+        for theme in('light','dark','amoled'):
+            g.evaluate("t=>{document.documentElement.dataset.theme=t}",theme)
+            for k in('today','more','programHub','coachHub','history','trends'):
+                go(p,k,250);eq(g.evaluate("(()=>{const b=document.querySelector('#page');return [document.documentElement.scrollWidth<=innerWidth,b.scrollWidth<=b.clientWidth+1]})()"),[True,True],f'{w} {theme} {k}')
+            go(p,'cut',300);eq(g.evaluate("[...document.querySelectorAll('#progressSwitch button')].every(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height>=44)"),True,f'tabs {w}')
+    eq(p.err,[],'page errors')
+@test('CI-01 the line in the Ask bar is true, one tap answers it, and a dead switch hides it','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=SMART);ci_log(p);go(p,'food',400);go(p,'today',1500);x=g.locator('.ask-bar');assert 'Protein was short on 7 of 7 logged days' in x.inner_text(),x.inner_text()
+    x.click();p.wait(1200);assert g.input_value('#ask-q')=='Did I hit my protein over the last 7 days?' and '0 of 7' in g.locator('#ask-a strong').inner_text();back(p)
+    go(p,'more');go(p,'today',300);assert 'Protein was short' in g.locator('.ask-bar').inner_text(),'still there right away'
+    # A plain way in never carries an old question.
+    go(p,'ask',700);eq(g.input_value('#ask-q'),'');back(p)
+    wan_flag(f,g,False,'coachInsight');go(p,'today',900);assert 'Protein was short' not in g.locator('.ask-bar').inner_text();eq(g.locator('.ask-bar[data-ask]').count(),0)
+    wan_flag(f,g,True,'coachInsight');go(p,'today',900);wan_flag(f,g,True,'pauseEnhancements');go(p,'today',900);eq(g.locator('.ask-bar').count(),0,'the emergency pause removes it');eq(p.err,[],'page errors')
+@test('CI-02 reasons, what-ifs, the review and follow-ups: nothing sent, nothing saved','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**SMART,'dailyBurn':True});ci_log(p);p.fj('(META.lastSync=META.lastSync||Date.now(),1)');p.wait(2500);go(p,'today',900);go(p,'ask',700);n=len(f.log);net=[];g.on('request',lambda r:net.append(r.url));snap=lambda:p.fj("JSON.stringify([DB.tabs||DB,typeof PENDING==='object'?PENDING:0]).length");s=snap();keep=g.evaluate("Object.keys(localStorage).length")
+    def ask(q):g.fill('#ask-q',q);g.keyboard.press('Enter');p.wait(450);return g.locator('#ask-a').inner_text()
+    t=ask('How was my week?');assert 'Finished food days' in t and '7 of 7' in t and 'Hit your protein more often' in t,t
+    t=ask('What if I ate 200 more calories a day?');assert 'lb a week' in t and 'Nothing changed in your plan' in t,t
+    t=ask('What was my average weight over the last 60 days?');t=ask('why?');assert 'Why your weight moved' in t,t
+    ask('average calories last 7 days');t=ask('what about last month?');assert 'last 30 days' in t,t
+    t=ask('what if I ate 900 calories');assert 'can’t help with' in t and 'doctor' in t and 'You would eat' not in t,t
+    t=ask('my knee hurts, what if I add 2 sets for legs');assert 'Ask a doctor' in t,t
+    t=ask('what is my daily burn');assert 'calories a day' in t and 'your targets have not changed' in t,t
+    eq([u for u in net if not u.startswith(('data:','blob:'))],[],'no requests');eq(len(f.log),n);eq(snap(),s,'the log');eq(g.evaluate("Object.keys(localStorage).length"),keep);eq(p.err,[],'page errors')
+@test('CI-03 off: the Coach answers exactly as before','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=TIDY);ci_log(p);go(p,'today',900);eq(g.locator('.ask-bar[data-ask]').count(),0);go(p,'ask',700);assert 'Reasons and what-ifs' not in g.locator('#coach-more').inner_text()
+    g.fill('#ask-q','How was my week?');g.keyboard.press('Enter');p.wait(400);assert 'not sure' in g.locator('#ask-a').inner_text();eq(p.err,[],'page errors')
+@test('CI-04 with Daily burn on: the Coach gives the number on the card, and what-ifs use it','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**SMART,'dailyBurn':True});ci_log(p);p.fj("(META.lastSync=META.lastSync||Date.now(),render())");go(p,'cut',1200);n=p.fj("FitBurn.latest(FitBurn.read({entries:Object.values(T('FoodEntries')),daily:Object.values(T('Daily')),confirmed:FoodKit.confirmed,phases:phaseRows().map(x=>({startDate:x.startDate,kcal:x.kcal}))}),todayStr()).now")
+    assert n['ready'],n;want=f"{n['burn']:,}";assert want in food(g).locator('#view').inner_text(),'the card';go(p,'today',900);go(p,'ask',700)
+    def ask(q):g.fill('#ask-q',q);g.keyboard.press('Enter');p.wait(500);return g.locator('#ask-a').inner_text()
+    t=ask('What is my daily burn?');assert want in t and 'your targets have not changed' in t,(want,t);t=ask('what if I ate 2,200 calories');assert 'Your daily burn' in t and want in t and 'Daily burn estimate' in t,t
+    wan_flag(f,g,False,'dailyBurn');back(p);go(p,'ask',700);t=ask('What is my daily burn?');assert 'off for you' in t and want not in t,t;eq(p.err,[],'page errors')
+# ---- FITCO-NAV-COACH-01 on 3.2.37: what may not change, leak, or be written ----
+LOOSE="[...document.querySelectorAll('.panel,section.card')].filter(e=>e.getClientRects().length&&e.offsetHeight>30&&!e.parentElement.closest('.panel,.card')).map(e=>(e.querySelector('h2,summary')?.innerText||'').trim().replace(/\\s+/g,' ').replace(/ \\(\\d+\\)$/,''))"
+def panels(g):
+    """Titles of the settings panels on the screen right now."""
+    return set(t for q in g.frames[1:] if q.parent_frame==g.main_frame and q.frame_element().is_visible() for t in q.evaluate(LOOSE) if t)
+@test('TL-09 no settings panel is lost: everything the old lists hold opens from a row in the new ones','fail','pass')
+def _(b):
+    all_={**STILL,'askCoach':True,'coachQuestions':True,'foodCleanup':True,'plannedMeals':True,'specialization':True,'adaptiveTraining':True,'reminders':True,'smartDrift':True,'coachNudge':True}
+    for who,admin,off in(('admin',True,{}),('person',False,{}),('food only',False,{'workouts':False}),('weight only',False,{'workouts':False,'nutrition':False,'photos':False}),('workouts only',False,{'nutrition':False,'weight':False,'photos':False})):
+        f,p,g=daily(b,flags=all_,admin=admin);[wan_flag(f,g,v,k) for k,v in off.items()];p.wait(700);old=set()
+        for k in('ctAdmin','fitAdmin'):
+            go(p,k,1100)
+            if route(g)==k:old|=panels(g)
+        wan_flag(f,g,True,'tidyLayout');p.wait(600);go(p,'more',500);new=set();keys=lambda:g.evaluate("[...document.querySelectorAll('#page [data-go]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.go)");top=keys()
+        for k in [x for x in top if re.match('fit[A-Z]|ct[A-Z]|notifications',x)]+[y for h in top if h.endswith('Hub') for y in (go(p,h,350),keys())[1] if re.match('fit(?!New|Tour|Help|Checks|Setup)[A-Z]|ct(?!New|Tour|Help|Checks|Setup)[A-Z]|progression',y)]:
+            go(p,k,900);new|=panels(g)
+        names=lambda s:{'Google Sheet' if x=='Your data' else x for x in s};lost=names(old)-names(new);eq(lost,set(),who+' lost');print('         '+who+':',len(old),'panels, none lost',flush=True);eq(p.err,[],'page errors')
+@test('TL-10 somebody without Food or Workouts sees on Progress what they saw before','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'askCoach':True});p.fj("(()=>{CT.upsertworkout(addDays(todayStr(),-2),{session:'Upper A',completed:true});return 1})()");p.wait(600);cards=lambda:{re.sub('Weigh-ins','Weigh-in',x) for x in heads(food(g))}
+    for off in(('workouts',),('workouts','nutrition')):
+        for k in('workouts','nutrition'):wan_flag(f,g,k not in off,k)
+        wan_flag(f,g,False,'tidyLayout');p.wait(600);go(p,'today');go(p,'cut',1200);old=cards();wan_flag(f,g,True,'tidyLayout');p.wait(600);go(p,'today');go(p,'cut',1200);new=cards()
+        eq(old-new,set() if 'nutrition' in off else {'Plan'},str(off));assert 'Training' not in (g.inner_text('#progressSwitch') if g.locator('#progressSwitch').is_visible() else ''),'no tab to a place they may not open'
+    assert p.fj("Object.keys(T('Workouts')).length")>=1,'nothing was deleted';eq(p.err,[],'page errors')
+HISTORY_FOCUS=[fn for name,_,_,fn in T if name.startswith('CLOCK-T2 History resume keeps')][0]   # the same test, unchanged, kept by name so a split run has it too
+@test('TL-11 the 3.2.37 timer focus in History holds with the tidier layout on','fail','pass')
+def _(b):
+    global T2_ON
+    was=T2_ON;T2_ON={**was,**{k:True for k in('tidyLayout','askCoach','coachQuestions','coachInsight')}}
+    try:HISTORY_FOCUS(b)
+    finally:T2_ON=was
+@test('TL-12 both switches: off for everyone, in all four combinations, with the pause and a saved choice','fail','pass')
+def _(b):
+    for admin in(False,True):
+        f,p,g=daily(b,flags={**STILL,'askCoach':True,'coachQuestions':True},admin=admin);eq(g.evaluate("[FitcoFlags.on('tidyLayout'),FitcoFlags.on('coachInsight')]"),[False,False],'off by default, admin '+str(admin));eq(g.evaluate("['tidyLayout','coachInsight'].map(k=>{const x=FITCO_FEATURES.find(f=>f.key===k);return [!!x.def,'adminDefault' in x]})"),[[False,False]]*2,'no admin default')
+        for lay in(False,True):
+            for coach in(False,True):
+                wan_flag(f,g,lay,'tidyLayout');wan_flag(f,g,coach,'coachInsight');go(p,'today',900);why=f'admin {admin} layout {lay} coach {coach}'
+                eq(g.locator('.ask-bar').count(),int(lay),why);go(p,'cut',700);eq(g.locator('#progressSwitch.tidy').count(),int(lay),why);go(p,'more',500);eq('Program' in rows_of(g),lay,why);eq('Ask the Coach' in rows_of(g),not lay,why)
+                go(p,'ask',700);eq('Reasons and what-ifs' in g.locator('#coach-more').inner_text(),coach,why);g.keyboard.press('Escape');p.wait(300)
+        # While a pop-up and Progress are open, the emergency pause leaves no new control behind, and the saved choice comes back after it.
+        go(p,'cut',600);go(p,'ask',600);wan_flag(f,g,True,'pauseEnhancements');p.wait(700);eq((g.locator('#dialog[open] #ask').count(),g.locator('#progressSwitch.tidy').count(),g.locator('.ask-bar').count()),(0,0,0),'paused');go(p,'programHub',500);eq(route(g),'more')
+        wan_flag(f,g,False,'pauseEnhancements');p.wait(500);go(p,'today',900);eq(g.locator('.ask-bar').count(),1,'the choice was kept');eq(p.err,[],'page errors')
+@test('TL-14 with both off, another switch changing does not move the person, as before','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'coachQuestions':True});go(p,'cut',700);wan_flag(f,g,True,'dailyBurn');p.wait(900);eq(route(g),'cut');assert 'Your daily burn' in heads(food(g));eq(p.err,[],'page errors')
+@test('TL-13 keyboard, landscape and the widths in between','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=SMART);g.locator('.ask-bar').focus();g.keyboard.press('Tab');g.keyboard.press('Shift+Tab');eq(g.evaluate("(e=>[e.matches('.ask-bar'),getComputedStyle(e).outlineStyle!=='none'&&parseFloat(getComputedStyle(e).outlineWidth)>=2])(document.activeElement)"),[True,True],'the focus ring')
+    g.keyboard.press('Enter');p.wait(700);eq(g.locator('#ask').count(),1);g.keyboard.press('Escape');p.wait(500);eq(g.locator('#dialog[open]').count(),0)
+    for w,h in((390,844),(412,915),(844,390)):
+        g.set_viewport_size({'width':w,'height':h})
+        for k in('today','more','programHub','foodHub','syncHub','helpHub','cut','history','trends','reports'):
+            go(p,k,350);eq(g.evaluate("document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#page').scrollWidth<=document.querySelector('#page').clientWidth+1"),True,f'{w} {k}')
+            small=g.evaluate("[...document.querySelectorAll('.ask-bar,#progressSwitch button,#page .st-row')].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().height<43.5).map(e=>e.textContent)");eq(small,[],f'44 px {w} {k}')
+    eq(p.err,[],'page errors')
+@test('CI-05 a late answer never shows for another account, Sheet, permission, screen or question','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=SMART);ci_log(p);g.evaluate("localStorage['fitco-start']='\"more\"'");keep=g.evaluate("JSON.stringify(localStorage)");held=[]   # opens on More, which needs neither page
+    p.c.route('**/fitness.html*',lambda r:held.append(r))
+    OTHER="(()=>{const o=JSON.parse(localStorage['fitco-owner-v2']);o.id='OTHER-SYNTHETIC-SHEET-00000000';const u='https://docs.google.com/spreadsheets/d/'+o.id+'/edit';localStorage['fitco-owner-v2']=JSON.stringify(o);localStorage['fitco-sheet-url']=u;localStorage['ct_sheet_url_v1']=JSON.stringify(u)})()"
+    flip=lambda k,v:"(()=>{const f=JSON.parse(localStorage['fitco-flags']);f.%s=%s;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'))})()"%(k,v)
+    def start():
+        held.clear();g.goto('about:blank');g.goto(B,wait_until='commit');g.wait_for_function("document.querySelector('nav')&&!document.querySelector('nav').hidden",timeout=15000);p.wait(500);go(p,'ask',500);g.fill('#ask-q','How was my week?');g.keyboard.press('Enter');p.wait(400);assert held,'the workout page is really held back';eq(g.inner_text('#ask-a').strip(),'','no answer yet')
+    def release():[r.continue_() for r in held];held.clear();p.wait(2600)
+    said=lambda:g.evaluate("document.querySelector('#ask-a')?.innerText||''")
+    start();release();assert 'Finished food days' in said(),('with nothing changed it answers',said())
+    for why,change in(('another Sheet',OTHER),('another account',"(()=>{const o=JSON.parse(localStorage['fitco-owner-v2']);o.email='other.synthetic@example.invalid';localStorage['fitco-owner-v2']=JSON.stringify(o)})()"),('food turned off',flip('nutrition','false')),('food turned off and on again',flip('nutrition','false')+';'+flip('nutrition','true')),('the pop-up closed',"document.querySelector('#dialog').close()"),('another screen',"FitcoShell.go('more')")):
+        start();g.evaluate(change);release();t=said()+g.inner_text('#page');assert 'Finished food days' not in t and 'Protein a day' not in t,(why,t[:200]);g.evaluate("s=>{localStorage.clear();for(const [k,v] of Object.entries(JSON.parse(s)))localStorage[k]=v}",keep)
+    start();g.fill('#ask-q','What was my average weight over the last 7 days?');g.keyboard.press('Enter');p.wait(200);release();t=said();assert 'Average weight' in t and 'Finished food days' not in t,('the newest question wins',t)
+    p.c.unroute('**/fitness.html*');eq(p.err,[],'page errors')
+@test('CI-10 the fence by itself: checked before and after each read, and only the newest question answers','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=SMART);ci_log(p);go(p,'food',400);go(p,'today',900)
+    # The app hands its fence to the pop-up. Keep hold of it, then move the access under it.
+    g.evaluate("(()=>{const open=FitCoach.open;FitCoach.open=o=>{window.__fence=o.fence;return open(o)}})()");go(p,'ask',600);g.keyboard.press('Escape');flip="([k,v])=>{const f=JSON.parse(localStorage['fitco-flags']);f[k]=v;localStorage['fitco-flags']=JSON.stringify(f);dispatchEvent(new Event('fitco-flags'));return __fence()}"
+    at=[g.evaluate('__fence()'),g.evaluate('__fence()'),g.evaluate(flip,['nutrition',False]),g.evaluate(flip,['nutrition',True]),g.evaluate(flip,['coachInsight',False])];assert at[0] and at[0]==at[1] and len({at[0],at[2],at[3]})==3 and at[4]=='',('each change is a new scope, also back to the same access',at)
+    r=g.evaluate("""async()=>{const tick=()=>new Promise(r=>setTimeout(r,20)),out={},D=w=>({today:'2026-12-24',can:{weight:true},weighIns:Array.from({length:30},(_,i)=>({date:new Date(Date.UTC(2026,11,24-i)).toISOString().slice(0,10),weight:w})),training:undefined,food:undefined,burn:null});
+      let at='A',calls=[];const put=h=>{document.querySelector('#content').innerHTML=h;const d=document.querySelector('#dialog');if(!d.open)d.showModal()},ask=q=>{document.querySelector('#ask-q').value=q;document.querySelector('#ask').requestSubmit()},said=()=>document.querySelector('#ask-a').innerText;
+      const open=(x={})=>{calls=[];FitCoach.open({modal:put,esc:s=>String(s).replace(/</g,'&lt;'),today:()=>'2026-12-24',say:d=>d,can:()=>({weight:true}),insight:CoachInsight,fence:()=>at,load:()=>new Promise((yes,no)=>calls.push({yes,no})),...x})},Q='What was my average weight over the last 7 days?';
+      open();ask(Q);await tick();calls[0].yes(D(181));await tick();out.same=said();
+      open();ask(Q);await tick();at='B';calls[0].yes(D(182));await tick();out.moved=said();
+      at='A';open();ask(Q);ask('What was my average weight over the last 30 days?');await tick();calls[1].yes(D(183));await tick();calls[0].yes(D(184));await tick();out.newest=said();
+      open();ask(Q);ask(Q);await tick();calls[1].yes(D(185));await tick();calls[0].no(Error('an old error'));await tick();out.oldError=said();
+      at='';open();ask(Q);await tick();out.unsure=[calls.length,said()];
+      at='A';open();ask(Q);await tick();calls[0].yes(D(186));await tick();at='C';FitCoach.recheck();out.gone=[said(),document.querySelector('#ask-q').value];ask('why?');await tick();out.why=calls.length>1?(calls[1].yes(D(186)),await tick(),said()):said();
+      at='A';open();ask(Q);await tick();calls[0].yes(D(181));await tick();ask(Q);await tick();at='B';FitCoach.recheck();out.pending=[said(),document.querySelector('#ask-q').value];ask('why?');await tick();calls[2].yes(D(199));await tick();calls[1].yes(D(182));await tick();out.pendingFollow=said();
+      at='A';open();ask(Q);await tick();calls[0].yes(D(181));await tick();ask(Q);await tick();at='B';ask('why?');await tick();out.pendingNoWatch=[calls.length,said(),document.querySelector('#ask-q').value];calls[1].no(Error('stale private error'));await tick();out.pendingError=said();
+      at='A';open();ask(Q);await tick();at='B';calls[0].no(Error('stale private error'));await tick();out.changedError=[said(),document.querySelector('#ask-q').value];
+      open();ask(Q);await tick();document.querySelector('#dialog').close();calls[0].yes(D(187));await tick();out.closed=document.querySelector('#content').innerText;return out}""")
+    assert '181' in r['same'],r;assert '182' not in r['moved'] and 'Ask again' in r['moved'],r['moved'];assert '183' in r['newest'] and '184' not in r['newest'] and '30 days' in r['newest'],r['newest'];assert '185' in r['oldError'] and 'old error' not in r['oldError'],r['oldError']
+    eq(r['unsure'][0],0,'nothing is read when it is not certain whose log it is');assert 'Ask again' in r['gone'][0] and '186' not in r['gone'][0],r['gone'];eq(r['gone'][1],'');assert 'Why your weight moved' not in r['why'],('a follow-up does not lean on an answer that is gone',r['why']);assert '187' not in r['closed'],r['closed'];assert 'Ask again' in r['pending'][0] and not r['pending'][1],r['pending'];assert 'Why your weight moved' not in r['pendingFollow'] and '199 lb' not in r['pendingFollow'] and '182 lb' not in r['pendingFollow'],r['pendingFollow'];assert r['pendingNoWatch'][0]==2 and 'Ask again' in r['pendingNoWatch'][1] and not r['pendingNoWatch'][2],r['pendingNoWatch'];assert 'stale private error' not in r['pendingError'],r['pendingError'];assert 'Ask again' in r['changedError'][0] and not r['changedError'][1] and 'stale private error' not in r['changedError'][0],r['changedError'];eq(p.err,[],'page errors')
+@test('CI-06 an answer already on the screen goes when the account, Sheet or access changes','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=SMART);ci_log(p);go(p,'food',400);go(p,'today',1600);assert g.locator('.ask-bar[data-ask]').count()==1
+    def ask(q):g.fill('#ask-q',q);g.keyboard.press('Enter');p.wait(600);return g.inner_text('#ask-a')
+    go(p,'ask',600);assert 'Finished food days' in ask('How was my week?');own=g.evaluate("localStorage['fitco-owner-v2']")
+    g.evaluate("(()=>{const o=JSON.parse(localStorage['fitco-owner-v2']);o.id='OTHER-SYNTHETIC-SHEET-00000000';localStorage['fitco-owner-v2']=JSON.stringify(o);dispatchEvent(new StorageEvent('storage',{key:'fitco-owner-v2'}))})()");p.wait(200);t=g.inner_text('#ask-a');assert 'Ask again' in t and 'Finished' not in t,t;eq(g.input_value('#ask-q'),'')
+    eq(g.locator('.ask-bar[data-ask]').count(),0,'the line on Today goes too');t=ask('why?');assert 'weight moved' not in t and 'Finished' not in t,t
+    g.evaluate("o=>{localStorage['fitco-owner-v2']=o;dispatchEvent(new StorageEvent('storage',{key:'fitco-owner-v2'}))}",own);assert 'Finished food days' in ask('How was my week?'),'the right Sheet again, asked again'
+    # The engine was opened for one Sheet. If the phone is pointed at another without reopening it, its rows are not read.
+    p.fj("(window.__s=SHEET_ID,SHEET_ID=()=>'OTHER-SYNTHETIC-SHEET-00000000',1)");t=ask('How was my week?');assert 'not available' in t and 'Finished' not in t,t;p.fj("(SHEET_ID=__s,1)")
+    assert 'Finished food days' in ask('How was my week?');wan_flag(f,g,False,'nutrition');p.wait(900);assert 'Finished food days' not in g.evaluate("document.querySelector('#dialog[open]')?.innerText||''");eq(p.err,[],'page errors')
+@test('CI-07 Daily burn: the Coach says what the card says, in every state, and nothing when the card has no number','fail','pass')
+def _(b):
+    def both(x,p,g,why):
+        p.fj('render()');p.wait(200);card=x.inner_text('.burn-card');big=x.locator('.burn-big').count();go(p,'ask',600);g.fill('#ask-q','What is my daily burn?');g.keyboard.press('Enter');p.wait(500);t=g.inner_text('#ask-a');g.fill('#ask-q','what if I ate 2,200 calories');g.keyboard.press('Enter');p.wait(500);w=g.inner_text('#ask-a');g.keyboard.press('Escape');p.wait(300);go(p,'cut',500)
+        if big:
+            n=int(re.sub(r'\D','',burn_big(x)));r=re.search(r'between ([\d,]+) and ([\d,]+)',card);assert f'About {n:,} calories a day' in t and r[0] in t,(why,card,t);assert f'about {n:,}' in w and 'not a forecast' in w,(why,w);eq('Early' in card,'Early' in t,why);return n
+        line=[l for l in card.split('\n') if l.strip()][1];assert line in t,(why,line,t);assert 'No Daily burn estimate yet' in w and 'On paper' not in w,(why,w);return None
+    for days in(20,21,28,40):
+        f,p,g,x=burn(b,{**BURN,**SMART,'dailyBurn':True},days=days);n=both(x,p,g,days);eq(n is not None,days>=21,days)
+    n0=n;day=p.fj("addDays(todayStr(),-5)")
+    for planned in(True,False):   # booked food nobody confirmed is not food, whatever the switch says
+        wan_flag(f,g,planned,'plannedMeals');p.wait(500);go(p,'cut',900);x=food(g);p.fj("(putRec('FoodEntries',{id:'synthetic-booked',day:'%s',meal:'snack',name:'Booked',grams:100,kcal:777,p:10,c:20,f:5,bookingId:'k1'}),1)"%day);both(x,p,g,f'booked, confirm planned {planned}')
+    p.fj("(deleteRec?.('FoodEntries','synthetic-booked'),1)") if p.fj("typeof deleteRec==='function'") else None
+    for why,do in(('a day marked unfinished',"putSetting?.('burn_marks',addDays(todayStr(),-3)+':short')"),('a fresh start',"putSetting?.('burn_start',addDays(todayStr(),-30))"),('a fresh start too recent',"putSetting?.('burn_start',addDays(todayStr(),-10))"),('nothing eaten today, one meal yesterday',"putSetting?.('burn_start','')"),('tomorrow planned by hand',"CT.addentry({day:addDays(todayStr(),1),meal:'lunch',grams:500,food:{id:'syn',name:'Synthetic meal',p100:25,c100:50,f100:10}})")):
+        if p.fj("typeof putSetting")=='undefined' and 'putSetting' in do:p.fj("(window.putSetting=(k,v)=>{putRec('Settings',{key:k,value:v})},1)")
+        p.fj("(()=>{%s;return 1})()"%do);p.wait(300);both(x,p,g,why)
+    eq(p.err,[],'page errors')
+@test('CI-08 asking writes nothing and sends nothing: storage, queues, tomorrow’s meal and bookings stay as they were','fail','pass')
+def _(b):
+    f,p,g,x=burn(b,{**BURN,**SMART,'dailyBurn':True,'plannedMeals':True},days=35);p.fj("(()=>{const food={id:'syn',name:'Synthetic meal',p100:25,c100:50,f100:10};CT.addentry({day:addDays(todayStr(),1),meal:'lunch',grams:321,food});putRec('Bookings',{id:'k9',name:'Booked oats',meal:'breakfast',grams:80,days:'all',startDate:addDays(todayStr(),-2),endDate:addDays(todayStr(),9),foodId:'syn',p100:5,c100:10,f100:1});return 1})()")
+    for i,ago in enumerate(range(34,0,-3)):lift(p,ago,100)
+    go(p,'food',700);go(p,'today',900);p.fj('syncNow("x")');p.wait(3500);go(p,'ask',700);p.wait(1500)
+    # Checking for changes in the background is not the Coach. Wait until nothing moves, then hold that still.
+    snap=lambda:(g.evaluate("JSON.stringify(Object.entries(localStorage).sort())"),p.fj("JSON.stringify([DB,QUEUE.map(o=>o.opId)])"),p.js("JSON.stringify([sessions.length,queue.length,state])"));was=snap();p.wait(1500);eq(snap(),was,'quiet before asking');n=len(f.log);net=[];g.on('request',lambda r:net.append(r.url) if not r.url.startswith(('data:','blob:')) else None)
+    qs=g.evaluate("[...document.querySelectorAll('#coach-more [data-coach]')].map(x=>x.dataset.coach)");assert len(qs)>20,qs
+    for q in qs+['What if I ate 1,900 calories?','what if I ate 900 calories','why is the scale stuck','how much should I eat to lose 0.5 lb a week','something I made up']:g.fill('#ask-q',q);g.keyboard.press('Enter');p.wait(160);t=g.inner_text('#ask-a');assert t.strip() and not re.search(r'NaN|Infinity|undefined|\[object|e_[a-z0-9]{6}',t),(q,t)
+    p.wait(1200);eq(net,[],'no requests');eq(len(f.log),n,'nothing sent');now=snap()
+    for a,c,why in zip(was,now,('phone storage','food log and its queue','workouts and their queue')):assert a==c,(why,[y for x_,y in zip(json.loads(a),json.loads(c)) if x_!=y][:2] if a[0]=='[' else '')
+    eq(p.err,[],'page errors')
+@test('CI-09 names and questions are text, never code','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags=SMART);bad='<img src=x onerror="window.__bad=1">Press';p.js("(PG.forEach(d=>d.ex.forEach(e=>{if(e===PG[0].ex[0])e.name=%s})),1)"%json.dumps(bad))
+    for ago in range(40,0,-2):lift(p,ago,100)
+    p.js("(sessions.forEach(s=>s.sets.forEach(x=>{if(x.ex===PG[0].ex[0].id)x.name=%s})),1)"%json.dumps(bad));go(p,'food',400);go(p,'today',1600);go(p,'ask',600)
+    for q in('why is my lift stuck','Which lifts are stalled?','how was my week','<b id=evil>why</b> did my weight change'):g.fill('#ask-q',q);g.keyboard.press('Enter');p.wait(400)
+    g.fill('#ask-q','why are my lifts stalled');g.keyboard.press('Enter');p.wait(500);t=g.inner_text('#ask-a');g.fill('#ask-q','Which lifts are stalled?');g.keyboard.press('Enter');p.wait(500);assert '<img src=x' in g.inner_text('#ask-a'),'the name is shown as it is';eq((g.locator('#dialog img, #evil, .ask-bar img').count(),g.evaluate('window.__bad||0')),(0,0));print('         ',t.split('\n')[0][:90],flush=True);eq(p.err,[],'page errors')
+@test('OFF-01 with no connection, Ask the Coach still answers','fail','pass')
+def _(b):
+    f,p,g=daily(b,flags={**STILL,'askCoach':True,'coachQuestions':True});p.wait(3000);phone=p.c.storage_state();p.c.close();H.real=os.path.abspath(A.app)
+    try:
+        c=context(b,f,service_workers='allow',storage_state=phone,w=390,h=844);q=new_test_page(c);q.goto(B);q.evaluate("navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)")
+        q.wait_for_function("caches.keys().then(async k=>{const n=k.find(x=>x.startsWith('cut-tracker-verified-'));if(!n)return false;return !!await (await caches.open(n)).match('ask-coach.js')})",timeout=60000);q.reload();q.wait_for_function("!!navigator.serviceWorker.controller",timeout=20000)
+        c.set_offline(True);q.goto(B);q.wait_for_timeout(6000);q.evaluate("FitcoShell.go('ask')");q.wait_for_timeout(900);eq(q.locator('#ask').count(),1,'it opens');q.fill('#ask-q','What is MEV and MRV for chest?');q.keyboard.press('Enter');q.wait_for_timeout(900);assert re.search(r'\d',q.locator('#ask-a strong').inner_text()),q.locator('#ask-a').inner_text()
+    finally:H.real=None
 
 bad=ran=0
 if A.expect=='patched' and not __import__('os').path.exists(__import__('os').path.join(A.app,'progression-models.js')):   # the models are a separate, optional patch

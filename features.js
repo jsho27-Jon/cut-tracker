@@ -62,6 +62,8 @@ essentialMode Essential mode
 pauseEnhancements Pause optional enhancements
 compactMacros Compact food summary
 dailyBurn Daily burn estimate
+tidyLayout Tidier layout
+coachInsight Ask the Coach: reasons, what-ifs and weekly review
 resumeScans Resume queued photos after reconnect
 pastBookings Confirm past booked meals
 plannedMeals Confirm planned meals`,{def:false});
@@ -164,6 +166,8 @@ window.FITCO_FLAG_HELP = Object.freeze({
   guidedPhotos: "Counts a photo check-in as complete only after front, side and back are captured. Turning it off counts any one view.",
   smartReminders: "Adds quiet hours, a one-hour snooze and a dismissible Today reminder for changes waiting to sync.",
   dailyBurn: "Shows an estimate of the calories you burn a day on Progress, from your own food log and weigh-ins. Needs Food and Weight and waist. Hides the older calorie suggestion. Never changes your targets.",
+  coachInsight: "Ask the Coach also explains why a lift or your weight moved, answers what-if questions, reviews the week and answers Daily burn questions when that is on. With Tidier layout, one line about your own log shows in the Ask bar on Today. Everything is worked out on the phone. It never sends anything, and never changes a plan, target or log. Needs Ask the Coach: training and food.",
+  tidyLayout: "Puts Ask the Coach at the top of Today when it is on for this person, sorts Progress into Body, Training and Insights, and shortens More. Nothing saved is moved or deleted. Off brings the earlier layout back.",
   macroRings: "Adds optional Macro rings to Calorie display on Today. Does not change your targets.",
   prMoment: "Shows a short 3D celebration after a new personal record is saved. Requires Record celebrations.",
   prCheers: "Shows a brief acknowledgment of a new personal record after a successful workout save.",

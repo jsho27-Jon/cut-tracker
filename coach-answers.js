@@ -345,5 +345,7 @@ window.CoachAnswers=(()=>{
  const RUN={weightPace,foodAverage,proteinHit,proteinIdeas,stalled,changeWorkout,volume,exercisesFor,bestLift,liftTrend,lastTrained,workoutCount,link,macros};
  const allowed=(topic,can)=>Object.hasOwn(NEED,topic)&&NEED[topic].every(k=>can[k]);
  function answer(q,D,say=d=>d){return allowed(q.topic,D.can)&&RUN[q.topic]?RUN[q.topic](q,D,say):null}
- return {answer,allowed,NEED,findLift,muscleOf,tidy,plain,correlation,enough,rate,period};
+ /* For coach-insight.js, so both files count the same way. */
+ const parts=Object.freeze({shift,gap,mean,sum,has,whole,one,many,list,between,none,week,rate,inside,finishedFood,mine,current,judged,stuck,falling,recovery,advise,cutting,setsOf});
+ return {parts,answer,allowed,NEED,findLift,muscleOf,tidy,plain,correlation,enough,rate,period};
 })();

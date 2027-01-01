@@ -61,7 +61,7 @@ window.Checkins=(()=>{
       const b=document.createElement('button');b.className='btn soft sm';b.textContent='Compare dates';b.onclick=compare;card.prepend(b);
     }
     const cut=$('#cutCards',v);
-    if(cut&&on('workouts')){
+    if(cut&&on('workouts')&&!(window.FITCO_EMBED&&FitLayout.on())){
       const ses=(loadJSON('cpb-sessions')||[]).sort((a,b)=>b.ts-a.ts).slice(0,3);
       cut.insertAdjacentHTML('beforeend','<section class="card glass" data-title="Recent workouts" data-card="recentTraining"><h2>Recent workouts</h2>'+ (ses.map(x=>'<p>'+esc([x.date,x.dayName||x.name||x.day].filter(Boolean).join(' · '))+'</p>').join('')||'No completed workouts on this phone.')+'</section>');
     }

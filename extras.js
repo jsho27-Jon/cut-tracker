@@ -114,7 +114,7 @@ html[data-theme=light] .fx-card{background:#f4f7fb;color:#13233d;border-color:rg
   ];
   function help() {
     const items = [...(C.help || []), ...COMMON_FAQ];
-    open(`<h2>Help & FAQ</h2><div class="fx-faq">${items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+    open(`<h2>Help & FAQ</h2><div class="fx-faq">${items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(window.FitLayout?FitLayout.say(a):a)}</p></details>`).join('')}</div>
       <button class="fx-b" type="button" id="fx-rp">Report a problem</button>`, { info: true }).querySelector('#fx-rp').addEventListener('click', report);
   }
 

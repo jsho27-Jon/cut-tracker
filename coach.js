@@ -74,6 +74,13 @@ window.FitCoach=(()=>{
   return {error:'topic'};
  }
 
+ /* Reasons, what-ifs and the weekly review (coach-insight.js) use the same finders. insight is null when that switch is off. */
+ const HELP={when,muscle,lift,food:t=>FOODS.find(([,re])=>re.test(t))?.[0]};
+ function read(text,D,insight,last){
+  const t=clean(text);if(insight&&t){const q=insight.match(t,D,HELP)||insight.follow(t,last,D,HELP);if(q)return q}
+  return understand(text,D);
+ }
+
  /* ---------- the questions to tap ---------- */
  const EXAMPLES=[
   ['Training',[['stalled','What lifts are stalled, and which should I push harder?'],['changeWorkout','Should I change my workout?'],['volume','How many sets does each muscle need?'],['volume','What is MEV and MRV for bench press?'],['exercisesFor','What are good exercises for hamstrings?'],['bestLift','What is my best bench press?'],['liftTrend','Is my squat going up?'],['lastTrained','When did I last train legs?'],['workoutCount','How many workouts did I do this month?']]],
@@ -82,8 +89,8 @@ window.FitCoach=(()=>{
  ];
  const offered=can=>EXAMPLES.map(([t,qs])=>[t,qs.filter(([k])=>A.allowed(k,can))]).filter(([,qs])=>qs.length);
  /* The closest questions on the list, by shared words. */
- function closest(text,can){
-  const stem=s=>new Set(clean(s).split(/[^a-z]+/).filter(w=>w.length>2&&!/^(what|which|the|and|are|was|did|does|for|over|last|should|have|how|many|days|with|you|can|this|that|good|need)$/.test(w)).map(w=>w.slice(0,5))),mine=stem(text),all=offered(can).flatMap(([,q])=>q.map(([,x])=>x));
+ function closest(text,can,more=[]){
+  const stem=s=>new Set(clean(s).split(/[^a-z]+/).filter(w=>w.length>2&&!/^(what|which|the|and|are|was|did|does|for|over|last|should|have|how|many|days|with|you|can|this|that|good|need)$/.test(w)).map(w=>w.slice(0,5))),mine=stem(text),all=[...more,...offered(can)].flatMap(([,q])=>q.map(([,x])=>x));
   return all.map(q=>[q,[...stem(q)].filter(w=>mine.has(w)).length]).sort((a,b)=>b[1]-a[1]).slice(0,3).filter(([,n],i)=>n||i<3).map(([q])=>q);
  }
  /* Never trust the words from outside: only the list, whole days, known muscles, and a lift the person typed. */
@@ -104,38 +111,53 @@ window.FitCoach=(()=>{
 
  /* ---------- the pop-up ---------- */
  const trouble={empty:'Type a question first.',period:'Ask about one stretch of time, such as the last 30 days.',range:'Pick a whole number from 1 to 365 days.',topic:'I’m not sure what you mean. Try one of these:'};
- const OFF={food:'Food',weight:'Weight and waist',training:'Workouts'};
- let turn=0;
- function open({modal,esc,today,say,load,can,wording}){
+ const OFF={food:'Food',weight:'Weight and waist',training:'Workouts',burn:'Daily burn'};
+ let turn=0,watch=null;
+ /* The account, Sheet or access may have changed: an answer worked out before that goes away. */
+ const recheck=()=>watch?.();
+ /* insight: window.CoachInsight, or null when it is off. first: a question to answer right away.
+    fence: names whose log this is right now, or '' when that isn't certain. An answer shows only if it is the same before and after reading. */
+ function open({modal,esc,today,say,load,can,wording,insight=null,first='',fence=null}){
+  let last=null;const more2=()=>insight?.offered(can())||[];
   const chips=qs=>'<div class="coach-next">'+qs.map(q=>'<button type="button" class="coach-q" data-coach="'+esc(q)+'">'+esc(q)+'</button>').join('')+'</div>';
-  const topics='<div class="coach-list">'+offered(can()).map(([t,qs])=>'<h3>'+esc(t)+'</h3>'+chips(qs.map(q=>q[1]))).join('')+'</div>';
-  modal('<h2>Ask the Coach</h2><p class="coach-intro">Answers come from your own log. Nothing changes in your plan.</p><form id="ask" class="coach"><label for="ask-q">Your question</label><div class="coach-box"><input id="ask-q" maxlength="160" autocomplete="off" enterkeyhint="go" placeholder="What lifts are stalled?"><button class="action primary" type="submit">Ask</button></div></form><div id="ask-a" class="coach-a" aria-live="polite"></div><details id="coach-more" open><summary>Questions you can ask</summary>'+topics+'</details><p id="coach-help"></p>');
+  const list=()=>'<div class="coach-list">'+[...more2(),...offered(can())].map(([t,qs])=>'<h3>'+esc(t)+'</h3>'+chips(qs.map(q=>q[1]))).join('')+'</div>';
+  modal('<h2>Ask the Coach</h2><p class="coach-intro">Answers come from your own log. Nothing changes in your plan.</p><form id="ask" class="coach"><label for="ask-q">Your question</label><div class="coach-box"><input id="ask-q" maxlength="160" autocomplete="off" enterkeyhint="go" placeholder="What lifts are stalled?"><button class="action primary" type="submit">Ask</button></div></form><div id="ask-a" class="coach-a" aria-live="polite"></div><details id="coach-more" open><summary>Questions you can ask</summary>'+list()+'</details><p id="coach-help"></p>');
   const form=document.querySelector('#ask'),box=form.querySelector('#ask-q'),out=document.querySelector('#ask-a'),more=document.querySelector('#coach-more'),help=document.querySelector('#coach-help'),root=form.parentElement;root.classList.remove('coach-done');
   const rows=a=>'<ul class="coach-rows">'+a.map(r=>'<li><span>'+esc(r.name)+'</span>'+(r.value?'<b>'+esc(r.value)+'</b>':'')+(r.text?'<small>'+esc(r.text)+'</small>':'')+'</li>').join('')+'</ul>';
   const paras=a=>(a||[]).map(p=>'<p>'+esc(p)+'</p>').join('');
   const show=(html,done=true)=>{out.innerHTML=html;if(done){more.open=false;root.classList.add('coach-done');const d=form.closest('dialog');if(d)d.scrollTop=0}};
-  const unsure=(text,why)=>show('<p class="ask-no">'+esc(why||trouble.topic)+'</p>'+chips(closest(text,can())));
+  const unsure=(text,why)=>show('<p class="ask-no">'+esc(why||trouble.topic)+'</p>'+chips(closest(text,can(),more2())));
   const paint=a=>show('<p class="coach-as">'+esc(a.as||'')+'</p><strong>'+esc(a.head)+'</strong>'+(a.sub?'<p class="coach-sub">'+esc(a.sub)+'</p>':'')+(a.rows?.length?rows(a.rows):'')+(a.groups||[]).map(g=>'<h3>'+esc(g.title)+'</h3>'+(g.rows.length?rows(g.rows):'<p>'+esc(g.none||'')+'</p>')).join('')+paras(a.points)+(a.foot?'<p class="coach-foot">'+esc(a.foot)+'</p>':'')+(a.next?.length?'<h3>Ask next</h3>'+chips(a.next):''));
   function tellHelp(){help.innerHTML='External wording help is paused for privacy. Your questions stay on this phone. Pain and illness guidance and the questions you can tap still work.'+(wording?.choice?.()&&wording?.revoke? ' <button type="button" class="link" id="coach-help-revoke">Forget wording permission</button>':'')}
   function v1(q,D){const a=window.FitAsk.answer('average weight last '+q.days+' days',{rows:D.weighIns,today:today(),say});return a.none?{as:'Average weight, last '+q.days+' days',head:'No weigh-ins',points:[a.none]}:{as:'Average weight, last '+q.days+(q.days===1?' day':' days'),head:a.big,sub:a.also+' · '+a.span,rows:[],points:[a.days+'.',...(a.note?[a.note]:[])],next:can().weight?['Am I losing faster than last month?']:[]}}
+  let shown=fence?.()||'';
+  /* The scope remains recorded even while another question is loading. Clearing it at dispatch would leave the earlier follow-up memory alive. */
+  const wipe=()=>{turn++;shown=fence?.()||'';last=null;box.value='';out.innerHTML='<p class="ask-no">Your account, Sheet or access changed. Ask again.</p>';root.classList.remove('coach-done');more.open=true;more.querySelector('.coach-list').outerHTML=list()};
+  watch=fence?()=>{if(form.isConnected&&fence()!==shown)wipe()}:null;
   async function run(text){
-   const now=++turn,live=()=>form.isConnected&&now===turn,urgent=care(text);
+   const now=++turn,live=()=>form.isConnected&&now===turn&&(!fence||form.closest('dialog')?.open!==false),urgent=care(text),at=fence?.();
+   if(fence&&at!==shown){wipe();if(!urgent)return}
    if(urgent)return paint(urgent);
-   let D;try{out.innerHTML='';D=await load()}catch(e){if(live())show('<p class="ask-no">'+esc(e.message)+'</p>',false);return}
+   if(fence&&!at)return wipe();
+   let D;try{out.innerHTML='';D=await load()}catch(e){if(live()){if(fence&&fence()!==at)return wipe();show('<p class="ask-no">'+esc(e.message)+'</p>',false)}return}
    if(!live())return;
-   const q=understand(text,D);
+   if(fence&&fence()!==at)return wipe();
+   shown=at||'';
+   const q=read(text,D,insight,last);
    // DS-02: not recognizing a question is not a safe basis for transmitting it.
    // No external send or consent prompt, even when old wording flags/consent are on.
    if(q.error)return q.error==='topic'?unsure(text):show('<p class="ask-no">'+esc(trouble[q.error])+'</p>',false);
-   const missing=A.NEED[q.topic].filter(k=>!can()[k]);
+   const own=insight&&!Object.hasOwn(A.NEED,q.topic);
+   const missing=(own?insight.needs(q):A.NEED[q.topic]).filter(k=>!can()[k]);
    if(missing.length)return unsure(text,'That needs '+missing.map(k=>OFF[k]).join(' and ')+', which is off for you. Try one of these:');
    if(q.topic==='weightAverage'&&!q.days)q.days=30;
-   const a=q.topic==='weightAverage'?v1(q,D):A.answer(q,D,say);
-   if(a)paint(a);else unsure(text);
+   const a=q.topic==='weightAverage'?v1(q,D):own?insight.answer(q,D,say):A.answer(q,D,say);
+   if(a){last=q;paint(a)}else unsure(text);
   }
   form.onsubmit=e=>{e.preventDefault();const t=box.value;if(!clean(t))return show('<p class="ask-no">'+trouble.empty+'</p>',false);box.blur();return run(t)};
   root.addEventListener('click',e=>{const b=e.target.closest?.('[data-coach]');if(b&&form.isConnected){box.value=b.dataset.coach;run(box.value)}else if(e.target.id==='coach-help-revoke'){wording?.revoke?.();tellHelp()}});
   tellHelp();
+  if(first){box.value=first;run(first)}
  }
- return {understand,care,closest,checked,offered,open,EXAMPLES};
+ return {understand,read,care,closest,checked,offered,open,recheck,EXAMPLES};
 })();

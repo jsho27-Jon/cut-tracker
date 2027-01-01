@@ -70,6 +70,14 @@ window.FitBurnView=(()=>{
    '<p class="muted small">This is only an estimate. It never changes your targets.</p>'+open());
  }
 
+ /* The card's own answer, for Ask the Coach (switch: coachInsight): the same rows, rules and words. Read only, and null when Daily burn is off. */
+ function answer(){
+  if(!active())return null;
+  if(loading())return {loading:true,now:null,last:null,reason:'Your log is still loading. This fills in after your first full sync.',history:[]};
+  const D=rows(),today=todayStr(),{now,last}=FitBurn.latest(D,today),then=addDays(today,-28),old=FitBurn.estimate(D,then);
+  return {loading:false,now,last,reason:now.ready?'':missing(now),history:old.ready?[{day:then,burn:old.burn}]:[]};
+ }
+
  /* ---- the charts ---- */
  const W=340,H=150,L=40,R=8,TOP=10,LOW=22;
  function frame(from,today,lo,hi,steps){
@@ -205,5 +213,5 @@ window.FitBurnView=(()=>{
   burnClear:()=>{if(showing())save(()=>({burn_start:''}),'Using all your days ✓')}
  };
  const changes={burnDay:el=>{if(showing()){picked=real(el.value);draw()}}};
- return Object.freeze({active,card,refresh,acts,changes,marks,marksText,missing});
+ return Object.freeze({active,answer,card,refresh,acts,changes,marks,marksText,missing});
 })();

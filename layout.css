@@ -1,0 +1,12 @@
+/* The tidier layout (switch: tidyLayout). Uses the app's own colors and type sizes in light, dark and AMOLED. */
+#page .ask-bar{display:flex;align-items:center;gap:12px;width:100%;max-width:none;min-height:58px;margin:0 0 12px;padding:7px 8px 7px 16px;border:1.5px solid var(--accent);border-radius:29px;background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.ask-bar>svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ask-bar span{flex:1;min-width:0}.ask-bar b{display:block;line-height:1.25}.ask-bar small{display:block;color:var(--sub);font-size:var(--t14,14px)}
+.ask-bar i{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--action,#ffa24f);color:#112139}
+.ask-bar i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+/* Liquid Glass 2: the same pane, lip and frost as the cards it sits on top of. One blur, never one inside another. */
+html[data-glass][data-lg]:not([data-embedded]) #page#page .ask-bar{background:var(--lg-pane);border-color:transparent;box-shadow:var(--lg-raise);-webkit-backdrop-filter:var(--lg-see);backdrop-filter:var(--lg-see);text-shadow:none}
+html[data-glass][data-lg]:not([data-embedded]) .ask-bar i{box-shadow:var(--lg-small)}
+#page .ask-bar:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#progressSwitch.tidy{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}#progressSwitch.tidy button{min-height:44px;padding-inline:1px}
+#progressSwitch.tidy [hidden]{display:none}
