@@ -106,7 +106,7 @@ def normal_drain(q,f,label):
     assert any(label in str(r) for r in f.tabs['TFC Notes'])
 
 def run(b,f,seed,tabs,kind):
-    q=phone(b,f,seed,tabs,off=kind=='flag-off',second=kind=='sheet-aba-second')
+    q=phone(b,f,seed,tabs,off=kind in ('flag-off','preflight-edit-off'),second=kind=='sheet-aba-second')
     n=f.full_reads;w=len(writes(f));nprogram=f.program_reads
     if kind in ('account-aba','sheet-aba','sheet-aba-second','auth-aba','permission'):
         epoch=q.js('readEpoch')
@@ -134,6 +134,27 @@ def run(b,f,seed,tabs,kind):
         eq(q.js('sessions.length'),1)
         eq(f.full_reads,n)
         eq(f.program_reads,nprogram)
+        clean(q,f,w)
+        return
+    if kind in ('preflight-edit','preflight-edit-off'):
+        # Initial data loaded normally. Now a quiet pull is requested while
+        # editing is already active, before the first GET can begin.
+        f.release();exact(q,f)
+        after=q.js('lastPull');n=f.full_reads
+        # Remote data advances while this phone is busy.
+        f.tabs['TFC Log'][-1][14]=157
+        open_editor(q)
+        q.js('void loadAll(false);void loadAll(false)')
+        q.wait(1800);eq(f.full_reads,n,'no GET while editing')
+        eq(q.js('lastPull'),after,'no stale apply')
+        if kind=='preflight-edit-off':
+            eq(q.js('freshRead'),None,'OFF does not create an intent')
+            close_editor(q);q.wait(1800);eq(f.full_reads,n,'OFF stays off')
+            q.js('void loadAll(true)')
+        else:
+            eq(q.js('freshRead.attempt'),1,'coalesced initial deferred request')
+            close_editor(q)
+        work_loaded(q,after=after);exact(q,f);eq(f.full_reads,n+1,'one fresh GET')
         clean(q,f,w)
         return
     if kind=='flag-off':
@@ -219,7 +240,7 @@ def run(b,f,seed,tabs,kind):
     else:raise AssertionError(kind)
     eq(f.foreign,[]);eq(q.err,[])
 
-cases=['fresh-hidden-offline','account-aba','sheet-aba','sheet-aba-second','auth-aba','permission','rev-conflict','journal','legacy-conflict','malformed-queue','flag-off','off-pending','off-edge','pending-aba','off-inflight','exhaustion','http403','quota']
+cases=['preflight-edit','preflight-edit-off','fresh-hidden-offline','account-aba','sheet-aba','sheet-aba-second','auth-aba','permission','rev-conflict','journal','legacy-conflict','malformed-queue','flag-off','off-pending','off-edge','pending-aba','off-inflight','exhaustion','http403','quota']
 bad=0;ran=0
 with sync_playwright() as pw:
     b=launch(pw);f,seed,tabs=fixture(b)

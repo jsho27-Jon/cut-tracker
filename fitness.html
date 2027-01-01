@@ -2789,7 +2789,14 @@ function serviceFreshRead(){
 async function loadAll(loud,retry=null){
   if(window.FITCO_QA)return;   /* never sync while Run checks is going */
   if(!signedIn()||!sheetId(syncCfg.url)){pill();return}
-  if (loading||settingUp||!workoutAccess()||editingWorkout()&&!loud)return;
+  if(loading||settingUp||!workoutAccess())return;
+  // A quiet request can arrive while an editor is already open, before
+  // any GET is dispatched. Preserve the same scoped, bounded fresh-read
+  // intent; repeated quiet requests never renew its attempt budget.
+  if(editingWorkout()&&!loud){
+    if(!retry&&!freshRead&&readRetryEnabled())deferFreshRead(readOrigin(),0);
+    return;
+  }
   if(retry&&(flushing||activeUpload||!readRetryEnabled()||document.hidden||!navigator.onLine))return;
   if(queue.length||(typeof timingPending==='function'&&timingPending())){await flush();return}
   const origin={...readOrigin(),auto:retry};

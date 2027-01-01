@@ -229,7 +229,8 @@ function traceReload(event){
 '''
         add('async function loadAll(loud,retry=null){',trace+'async function loadAll(loud,retry=null){\n  traceReload("load enter");')
         add('if(!signedIn()||!sheetId(syncCfg.url)){pill();return}','if(!signedIn()||!sheetId(syncCfg.url)){traceReload("load missing sign-in or Sheet");pill();return}')
-        add('if (loading||settingUp||!workoutAccess()||editingWorkout()&&!loud)return;','if (loading||settingUp||!workoutAccess()||editingWorkout()&&!loud){traceReload("load early guard");return;}')
+        add('if(loading||settingUp||!workoutAccess())return;','if(loading||settingUp||!workoutAccess()){traceReload("load early guard");return;}')
+        add('if(editingWorkout()&&!loud){','if(editingWorkout()&&!loud){traceReload("load editing before GET");')
         add('if(!current())return;','if(!current()){traceReload("load lost origin after first GET");return;}')
         add('if(!current()||!clockScope()||!workoutAccess())return;','if(!current()||!clockScope()||!workoutAccess()){traceReload("load lost origin after second GET");return;}')
         add('if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){deferFreshRead(origin,attempt);return}','if(rev!==revision||queue.length||editingWorkout()||timingPending()||flushing||activeUpload){traceReload("discarded response");deferFreshRead(origin,attempt);traceReload("deferred");return}')
