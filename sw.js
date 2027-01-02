@@ -20,7 +20,7 @@ const files={
   "analytics.js": "2959f0cc78dfe8c4e3bb92d73fdabb63f34a40fa8afe8234c49f6ae9247cb61c",
   "apple-touch-icon.png": "7fe78aac6b82f62daf1f10080e1df782e4f77b3d908d822ef76079df644f2476",
   "ask-coach.js": "ac535b644e4c8accb4159303ff2e4680837181184fe952f5865a81daf3a19722",
-  "auth.js": "ee6ddb7c97c5b6c49f1cd606b2f36ad4ec131355744560a3a2e35953272bfdd9",
+  "auth.js": "9be1ea0260633e483c13f886426b79875f5d4096b8577dac08d6fd86fb11c46f",
   "barlow-400.woff2": "b0a8ad37ac45f5fb22ced461576db72e44e295107aad7a9c8a7a4bad728fd03b",
   "barlow-500.woff2": "cd759df8ef9efc98fee14307b4eb5ba27f08b1f8f2f3ad2872432e25c89907a8",
   "barlow-600.woff2": "4b52ddd4836b592df0e4832b8286956883cdc651b015126bdd18f184b7f90cc3",
@@ -38,7 +38,7 @@ const files={
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
   "features.js": "266d8d0bac5266f1aa105f47c40f6b3e68265d372d6a591973271a053f248cd9",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "6b21b17ac0524745fa7a60230c912bf6d448864cb8a3b975d03e8af6df21ef9d",
+  "fitness.html": "75a5b7db7a8612a768dbbf34e4a6d0d9ce4a77f1cf565ba3270d6188cf24f595",
   "flags.js": "ca93c87d02067d95d59f96f57354009e4b3d3a73c56764052be6c1828765678a",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "a6c361e50bce1fe61cd47c58828208986b7647cb15fbae29d71c6930b729acff",
@@ -64,7 +64,7 @@ const files={
   "progression-models.js": "ed67bfb820369c0bafbf9ada9606711fe9cf995211695e1e5289142396eb8035",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "e349e8d50648478ab7b8cebaad1420d6c97d4f44c5b3a8aa6db17878d40c567e",
+  "qa-tests.js": "a585cf06d6a264440872f300e1feda3d1020fbc08d11429ab92f27511d1a22a4",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
@@ -84,8 +84,8 @@ const files={
   "tracker-checkins.js": "b8d73ae0f0421e25c504d485d6f9d542ef75616a34017b69f02ed30bfd6de73c",
   "tracker-setup.js": "c4165a764f3084e8759b832151303c754ae307b0d1a9dd9568cb1dd8c7a21d0d",
   "tracker-store.js": "112a1b3fb19aa3e64025855d6389b5370b4e667e7bb3a226a9465260516f27e7",
-  "tracker.html": "1b9dfbfbdf05d95a6749423b751caeb43ee84e0f0cf56c88a17e824781492349",
-  "version.js": "d818672564e923e057921da32ae08de4bca133b2cd74a9392711fbf1a3807023",
+  "tracker.html": "a024f3b518ae716e213438a97d3922d7cc01c06104ce4a1d28efab277bf58934",
+  "version.js": "54165bde01986dffffd5335205356617fb89001b20285a4b2cc2df08675a35df",
   "welcome.css": "2877a364b76b9de73f54526faa90094c79fba90c7c2689f4438fe3008dfcd4c3",
   "welcome-gl.js": "e245f5a03b86f95418a5911f6080bd264bbb733bef8c04350340e09a12280f49",
   "welcome.js": "4647b81bba7b1ce9b3ac6414bef043d899f9f2ed7c4cfd2ad2823719a5a00490",
@@ -160,7 +160,7 @@ const sceneMedia={
   "still-ekg.webp": "131665a574369af6503cc8a07891f0030ea9c0f5bc75be16668307409279dae9",
   "bg-ekg.mp4": "494a2649d32711736da8999aba32f9303c26407fd651d9bf9efb4e567061ef6d"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-c2f5690274e4';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-fe74a507474b';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
