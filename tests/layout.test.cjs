@@ -48,3 +48,12 @@ test('every page and panel it links to exists in the shell',()=>{
  const s=fs.readFileSync('shell.js','utf8'),f=fs.readFileSync('fitness.html','utf8'),ct=fs.readFileSync('tracker.html','utf8')+fs.readFileSync('food.js','utf8');assert.ok(s.includes('...FitLayout.HUBS')&&s.includes('FitLayout.PARTS[k]'));
  const ids=f.match(/const PANELS=\{(.*?)\};/)[1];for(const [where,part] of Object.values(L.PARTS)){if(where==='fitAdmin'){const id=ids.match(new RegExp(part+":'#([\\w-]+)'"));assert.ok(id,part);assert.ok(f.includes('id="'+id[1]+'"'),part+' '+id[1])}else assert.ok(ct.includes(part),part)}
 });
+
+test('ARCH-04 route dispatch keeps the reachable privacy, retry, refresh and Signals paths only',()=>{
+ const s=fs.readFileSync('shell.js','utf8'),go=s.slice(s.indexOf('async function go(k,name){'),s.indexOf('window.FitcoShell='));
+ for(const k of ['privacy','retry','refresh','signalDetail'])assert.equal([...go.matchAll(new RegExp("k==='"+k+"'",'g'))].length,1,k+' one branch');
+ assert.ok(go.indexOf("if(k==='privacy')return await privacyPage();")<go.indexOf('if(!ready)return;'),'privacy available signed out');
+ assert.match(go,/if\(k==='retry'\)return refreshQuiet\(true\);/);
+ assert.match(go,/if\(k==='refresh'\)\{\s*if\(signedOut\(\)\)return syncCenter\(\);\s*if\(!A.token\(\)\)await A.ensure\(\);\s*await connect\(A.token\(\)\);accessChanged\(\);\s*updatePill\(\);if\(ready\)syncCenter\(\);return;/);
+ assert.match(go,/if\(k==='signalDetail'\)return go\('insights'\);/);
+});
