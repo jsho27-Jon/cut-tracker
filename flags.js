@@ -17,6 +17,9 @@
     { key: 'specialization', app: 'fitness', label: 'Specialization (extra sets)', def: true }
   ];
   const MODULES = ['nutrition','workouts','weight','photos'];
+  // Standard availability tools are on by default. Keep their existing overrides,
+  // presets and emergency behavior; move only their admin controls out of the main list.
+  const STANDARD_TOOLS = new Set(`restTimer setChecks setCounter specialization focusMode daySwap recordTypes plateauGuide prCheers finishing workoutBar trainingWelcomeV2 freshGreetings mealMacros foodIdeas milestones muscleMap plateLoader signalAdvice`.split(/\s+/));
   
   for (const f of window.FITCO_FEATURES || []) {
     if (!/^[a-zA-Z][\w-]{0,39}$/.test(f.key)) throw Error('Invalid feature key');
@@ -263,6 +266,7 @@
         .fc-ppl input[type=search]{width:100%;padding:12px;color:inherit;background:transparent;border:1px solid #8494a6;border-radius:12px;font-size:var(--t16,16px);margin:6px 0}
         .fc-ppl [hidden]{display:none!important}.fc-ppl .fc-msg:not(:empty){padding:10px;border:1px solid currentColor;border-radius:12px}
         .fc-ppl .fc-presets{margin:12px 0;padding:10px;border:1px solid #8293a555;border-radius:14px}.fc-ppl .fc-presets summary{padding:8px 0;font-weight:650}
+        .fc-ppl .fc-standard{margin:12px 0;padding:10px;border:1px solid #8293a555;border-radius:14px}.fc-ppl .fc-standard summary{padding:8px 0;font-weight:650;min-height:40px}
         .fc-ppl [data-preset-choices]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}
         .fc-ppl .fc-presets button{font:600 var(--t14,14px)/1.3 system-ui;color:inherit;min-height:44px;border:1px solid #8293a577;border-radius:12px;background:#8293a51c;padding:8px}
         </style>
@@ -271,7 +275,10 @@
           ${users.map((u,i)=>(u.flags||={},`<div data-card="${i}" data-name="${esc((u.name+' '+u.email).toLowerCase())}">${card(u,i,false)}</div>`)).join('')}</div>
         ${users.map((u,i)=>{
           const tabs=TABS.map(([cat,label],t)=>{
-            const rows=FEATURES.filter(f=>category(f)===cat).sort(az).map(f=>row2(u,f,i)).join('')+(cat==='Nutrition'?legacyAI(u,i):'');
+            const entries=FEATURES.filter(f=>category(f)===cat).sort(az);
+            const standard=entries.filter(f=>STANDARD_TOOLS.has(f.key));
+            const rows=entries.filter(f=>!STANDARD_TOOLS.has(f.key)).map(f=>row2(u,f,i)).join('')+(cat==='Nutrition'?legacyAI(u,i):'')+
+              (standard.length?`<details class="fc-standard" data-standard-tools><summary>Standard tools (${standard.length})</summary><p class="sm">Usually on. Saved choices stay as they are. Open to change availability for this person.</p>${standard.map(f=>row2(u,f,i)).join('')}</details>`:'');
             return rows?{t,label,rows}:null}).filter(Boolean);
           return `<section class="pp-person" data-person="${i}" hidden>
             <button type="button" class="pp-back" data-back>‹ All people</button>${card(u,i,true)}
@@ -434,6 +441,17 @@
           bar.hidden=!!q;
           p.querySelectorAll('[data-panel]').forEach(panel=>{
             panel.querySelectorAll('.fl2,.fl').forEach(r=>r.hidden=!!q&&!(r.textContent+' '+(r.dataset.match||'')).toLowerCase().includes(q));
+            const standard=panel.querySelector('[data-standard-tools]');
+            if(standard){
+              if(q){
+                if(!standard.hasAttribute('data-before-search'))standard.dataset.beforeSearch=String(standard.open);
+                const match=!!standard.querySelector('.fl2:not([hidden])');
+                standard.hidden=!match;standard.open=match;
+              }else{
+                standard.hidden=false;
+                if(standard.hasAttribute('data-before-search')){standard.open=standard.dataset.beforeSearch==='true';delete standard.dataset.beforeSearch;}
+              }
+            }
             panel.hidden=q?!panel.querySelector('.fl2:not([hidden]),.fl:not([hidden])'):panel.dataset.panel!==bar.querySelector('[aria-selected=true]').dataset.tab;
           });
         }
