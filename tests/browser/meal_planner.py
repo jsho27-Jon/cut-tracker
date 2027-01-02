@@ -19,6 +19,8 @@ with sync_playwright() as pw:
     elif x.locator('#fx[data-info] .fx-x').count(): x.locator('#fx[data-info] .fx-x').click()
     print('scope',js('SmartMeals.scope()'),flush=True)
     assert x.locator('[data-smart-meals]').is_visible()
+    full_width=lambda loc: loc.evaluate("e=>{const p=e.parentElement,c=getComputedStyle(p);return Math.abs(e.getBoundingClientRect().width-(p.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)))<=2}")
+    assert full_width(x.locator('[data-smart-meals]')),'planner launch button fills card width'
     baseline=js("({rows:Object.keys(T('FoodEntries')).length,queue:QUEUE.length,eaten:readDay(todayStr()).totals.kcal})")
     x.click('[data-smart-meals]')
     x.click('[data-sm=tab][data-id=recipes]')
@@ -184,5 +186,49 @@ with sync_playwright() as pw:
     eq(js("SmartMeals.state().entries.length"),6,'ON restores draft')
     eq(js("(()=>{const old=localStorage.getItem('fitco-flags-owner');try{localStorage.setItem('fitco-flags-owner',JSON.stringify('other@example.test'));let blocked=false;try{SmartMeals.state()}catch{blocked=true}return [SmartMeals.panel(UI.day)==='',blocked]}finally{localStorage.setItem('fitco-flags-owner',old)}})()"),[True,True],'wrong owner blocked and hidden')
     print('PASS reload, OFF/ON, account isolation',flush=True)
+    # First-use reconciliation of an old coach draft: ordinary Food already has
+    # a booked row, while genuine local planner cards must stay unchanged.
+    x.click('[data-smart-meals]')
+    x.click('[data-sm=tab][data-id=share]')
+    original=json.loads(x.locator('#sm-export').input_value())
+    grocery_date=js("SmartMeals.state().windowStart")
+    new_entry=json.loads(json.dumps(original['plan']['entries'][0]))
+    new_entry.update(id='already-booked-card',day=grocery_date,meal='snack',status='planned')
+    # Actual fake ordinary Food row, using ordinary CT add path, not smartmeal ID.
+    payload={'id':'ordinary-booked-row','clientRequestId':'ordinary-booked-row','day':grocery_date,'meal':'snack','grams':100,'unit':'portion','food':{'id':'booked-fixture-food','name':'Chicken bowl booked','p100':35,'c100':40,'f100':10,'kcal100':400,'servingGrams':100,'servingLabel':'1 portion'}}
+    js("CT.addentry("+json.dumps(payload)+")")
+    # Wait until normal queued upload settles before testing no additional writes.
+    js('syncNow("action")')
+    x.wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending&&!META.lastError')",timeout=30000)
+    actual_before=js("JSON.stringify(T('FoodEntries'))")
+    shared_before=json.dumps(f.tabs['CT_MealPlannerCurrent'])
+    proposed=json.loads(json.dumps(original));proposed['plan']['entries'].append(new_entry)
+    f.tabs['CT_MealPlannerDraft']=[[json.dumps(proposed)]]
+    x.click('[data-sm=fetchDraft]')
+    x.locator('[data-sm=applyGroceries]').wait_for(timeout=10000)
+    for selector in ['applyGroceries','applyImport','copyPreviewList']:
+        assert full_width(x.locator('[data-sm='+selector+']')),'full-width review action '+selector
+    assert 'Ground chicken' in x.locator('#sm-preview-list').input_value()
+    eq(js("SmartMeals.state()"),original['plan'],'read-only grocery preview')
+    p.no=True
+    x.click('[data-sm=applyGroceries]');p.no=False
+    eq(js("SmartMeals.state().entries.length"),6,'cancel grocery-only choice preserves local draft')
+    x.click('[data-sm=applyGroceries]')
+    eq(js("SmartMeals.state().entries.find(e=>e.id==='already-booked-card').status"),'grocery-only','explicit shopping-only conversion')
+    eq(js("SmartMeals.state().entries.filter(e=>e.status==='planned').length"),5,'genuine planned cards preserved')
+    eq(js("JSON.stringify(T('FoodEntries'))"),actual_before,'food rows unchanged on apply')
+    eq(json.dumps(f.tabs['CT_MealPlannerCurrent']),shared_before,'no auto publish')
+    assert 'Ground chicken' in x.locator('#sm-list').input_value()
+    assert full_width(x.locator('[data-sm=copyList]')),'shopping list copy action fills width'
+    x.click('[data-sm=tab][data-id=plan]')
+    card=x.locator('.smp-entry',has_text='Shopping only · cannot log')
+    assert card.count()==1 and card.locator('[data-sm=log]').count()==0
+    refusal=js("(()=>{try{SmartMeals.log(SmartMeals.scope(),SmartMeals.state().revision,'already-booked-card');return ''}catch(e){return e.message}})()")
+    assert 'Confirm only' in refusal
+    eq(js("JSON.stringify(T('FoodEntries'))"),actual_before,'forced confirm leaves food unchanged')
+    x.locator('.sheet-head button').last.click()
+    p.reload();g.evaluate("FitcoShell.go('food')");p.wait(1500);x=food(g);js=p.fj
+    eq(js("SmartMeals.state().entries.find(e=>e.id==='already-booked-card').status"),'grocery-only','reload preserves shopping-only marker')
+    print('PASS legacy booked draft shopping-only preview, explicit save, no duplicate log, genuine plan preserved and reload',flush=True)
     assert not p.err,p.err
     b.close()

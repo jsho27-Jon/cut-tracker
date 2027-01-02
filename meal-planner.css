@@ -1,5 +1,5 @@
 /* Keep the planner in the existing tracker dialog and theme. */
-.smp-launch{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.smp-launch{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:.75rem}
 .smp-launch h3,.smp-launch p{margin:0}
 .smp{min-width:0;overflow-wrap:anywhere}
 .smp .smp-body{display:grid;gap:10px;min-width:0}
@@ -31,3 +31,6 @@
 .smp .smp-coach{gap:10px}
 .smp .smp-coach-steps{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 .smp .smp-coach-steps .btn{width:100%;min-height:44px;white-space:normal}
+
+/* Primary planner actions align with the card/field width; compact row actions stay compact. */
+.smp-launch [data-smart-meals],.smp .smp-coach-steps .btn,.smp [data-sm=applyGroceries],.smp [data-sm=applyImport],.smp [data-sm=copyPreviewList],.smp [data-sm=copyList]{width:100%;min-width:0;min-height:44px;box-sizing:border-box;text-align:center;white-space:normal}
