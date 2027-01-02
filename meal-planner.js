@@ -101,6 +101,27 @@
         purchase:bought/v,surplus:Math.max(0,(stock+bought-r.needed)/v),sources:[...r.sources]};
     }).sort((a,b)=>a.name.localeCompare(b.name)||a.unit.localeCompare(b.unit));
   }
+  // Presentation only: retain original ingredient and nutrition values, convert
+  // metric weight to US ounces/pounds after exact consolidation and pack rounding.
+  // Weight must never be presented as a cup or fluid ounce without a known density.
+  function householdUnit(u,amount){
+    if(u!=='g'&&u!=='kg')return u;
+    return amount*units[u][1]>=units.lb[1]?'lb':'oz';
+  }
+  function householdIngredient(i){
+    const u=householdUnit(i.unit,i.amount),scale=units[i.unit][1]/units[u][1];
+    return {...i,unit:u,amount:i.amount*scale,pack:i.pack==null?null:i.pack*scale};
+  }
+  function shoppingRows(s,week){
+    return groceries(s,week).map(r=>{
+      if(r.unit!=='g'&&r.unit!=='kg')return r;
+      const unit=householdUnit(r.unit,r.pack??r.needed);
+      const scale=units[r.unit][1]/units[unit][1];
+      const display={...r,unit};
+      for(const k of ['needed','have','buy','pack','purchase','surplus'])if(r[k]!=null)display[k]=r[k]*scale;
+      return display;
+    });
+  }
   function daily(s,date){
     const items=s.entries.filter(e=>e.day===date&&e.status==='planned'),total={kcal:0,protein:0,carbs:0,fat:0,unknown:0};
     for(const e of items){const n=e.recipe.nutrition;if(!n){total.unknown++;continue}for(const k of ['kcal','protein','carbs','fat'])total[k]+=n[k]*e.portions;}
@@ -145,5 +166,5 @@
     return {clientRequestId:'smartmeal_'+e.id,id:'e_smartmeal_'+e.id,day:e.day,meal:e.meal,grams:Math.round(g*e.portions*10)/10,unit:'portion',
       food:{name:e.recipe.name,p100:n.protein*scale,c100:n.carbs*scale,f100:n.fat*scale,kcal100:n.kcal*scale,servingGrams:g,servingLabel:'1 portion'}};
   }
-  root.FitMealPlanner={blank,normalize,recipe,entry,shift,meals,units,key,validateTuna,upsertRecipe,schedule,modify,weeklyStock,groceries,daily,suggest,inWeek,exportDraft,previewImport,previewGroceriesOnly,removeGrocery,confirmPayload};
+  root.FitMealPlanner={blank,normalize,recipe,entry,shift,meals,units,key,validateTuna,upsertRecipe,schedule,modify,weeklyStock,groceries,shoppingRows,householdIngredient,daily,suggest,inWeek,exportDraft,previewImport,previewGroceriesOnly,removeGrocery,confirmPayload};
 })(typeof window==='undefined'?globalThis:window);

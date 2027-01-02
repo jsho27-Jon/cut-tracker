@@ -602,7 +602,7 @@ def _(b):
     # Reload can legitimately open the upgrade information before Food settings.
     # Acknowledge only that exact informational dialog, never an edit/recovery prompt.
     if x.locator('#fx[role=dialog][data-info]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.45.270101",'unexpected information dialog')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.46.270101",'unexpected information dialog')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     x.locator('[data-act=showFailed]').click(timeout=30000)
     x.get_by_role('dialog',name='Uploads that failed').locator('[data-act=reviewFoodConflict]').click(timeout=30000)
@@ -1967,8 +1967,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.45.270101",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Protect food edits when another phone changed the same entry.", "Review both versions before resolving conflicting food changes; the original values remain in Food edit history."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.46.270101",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Shopping list amounts use household ounces and pounds instead of metric weights.", "Existing cups, spoons and package counts stay unchanged; exact food and nutrition calculations are preserved."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')

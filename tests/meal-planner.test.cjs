@@ -147,3 +147,22 @@ test('actual controller rejects direct confirm of due grocery-only cards before 
  a.equal(JSON.stringify(w.p.state()),before);
  w.changeOwner();a.throws(()=>w.p.log(o,1,'booked'),/Account/);
 });
+
+test('metric recipe groceries present household weights without changing exact calculations or stored draft',()=>{
+ const r={...chicken,yield:1,ingredients:[{name:'Meat',amount:226.8,unit:'g',pack:453.6},{name:'Cheese',amount:113.4,unit:'g',pack:227},{name:'Rice',amount:1.5,unit:'cup',pack:3},{name:'Milk',amount:1,unit:'kg',pack:null},{name:'Eggs',amount:2,unit:'each',pack:12}]};
+ const s=plan(r,2),before=JSON.stringify(s),raw=P.groceries(s,monday),d=P.shoppingRows(s,monday);
+ a.equal(d.length,raw.length);a.equal(JSON.stringify(s),before);
+ for (let j=0;j<d.length;j++){
+  const x=d[j],y=raw[j];a.equal(x.key,y.key);a.equal(x.packs,y.packs);a.equal(x.conflict,y.conflict);a.deepEqual(x.sources,y.sources);
+  for(const k of ['needed','have','buy','pack','purchase','surplus'])if(y[k]!=null)a.ok(Math.abs(x[k]*P.units[x.unit][1]-y[k]*P.units[y.unit][1])<1e-8,`${x.name}: ${k}`);
+ }
+ a.equal(d.find(x=>x.name==='Meat').unit,'lb');a.equal(d.find(x=>x.name==='Cheese').unit,'oz');a.equal(d.find(x=>x.name==='Rice').unit,'cup');a.equal(d.find(x=>x.name==='Eggs').unit,'each');
+ a.ok(d.filter(x=>['Meat','Cheese','Milk'].includes(x.name)).every(x=>['oz','lb'].includes(x.unit)));
+ a.equal(P.householdIngredient(r.ingredients[0]).unit,'oz');a.deepEqual(P.daily(s,monday),{kcal:400,protein:35,carbs:40,fat:10,unknown:0});
+});
+test('stock entry uses the projected unit and have-enough does not introduce another pack',()=>{
+ const r={...chicken,yield:1,ingredients:[{name:'Cheese',amount:100,unit:'g',pack:227}]};
+ let s=plan(r,2);let d=P.shoppingRows(s,monday)[0];a.equal(d.unit,'oz');a.equal(d.packs,1);
+ s=P.weeklyStock(s,monday,d.name,d.unit,d.needed);d=P.shoppingRows(s,monday)[0];a.equal(d.packs,0);a.ok(d.buy<1e-8);
+ s=P.weeklyStock(s,monday,d.name,'oz',2);a.ok(Math.abs(P.shoppingRows(s,monday)[0].have-2)<1e-10);
+});
