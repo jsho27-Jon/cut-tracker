@@ -41,6 +41,9 @@ jobs:
       - name: Smart Meal Planner batches, groceries and shared review
         run: 'bash tests/browser/loopback-only.sh /usr/bin/env FITCO_SHOTS="$RUNNER_TEMP/meal-planner-shots" "$RUNNER_TEMP/qa/bin/python" tests/browser/meal_planner.py --app .'
 
+      - name: Isolated engine initialization and safe retry recovery
+        run: 'bash tests/browser/loopback-only.sh "$RUNNER_TEMP/qa/bin/python" tests/browser/engine_recovery.py --app .'
+
   future_food:
     name: Future meals and exact recovery
     runs-on: ubuntu-latest

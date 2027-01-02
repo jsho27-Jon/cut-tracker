@@ -22,12 +22,13 @@
         };
         window.FITCO_SANDBOX=true;window.FITCO_QA=true;
       } catch(e) { window.stop(); throw e; }
-    }else if(parent!==window && (parent.FitcoShell?.permits(module)||
+    }else if(parent!==window && ((parent.FitcoShell?.permitsEngineFrame?
+      parent.FitcoShell.permitsEngineFrame(module,window):parent.FitcoShell?.permits(module))||
       (module==='tracker'&&location.search==='?reminders=1'&&parent.FitcoShell?.permitsReminderFrame?.(window)))){
       window.FITCO_EMBED=module;
       document.documentElement.dataset.embedded=module;
     }else{
-      window.stop();location.replace('./'+location.hash);return;
+      window.stop();location.replace(parent!==window?'about:blank':'./'+location.hash);return;
     }
   }
   const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};

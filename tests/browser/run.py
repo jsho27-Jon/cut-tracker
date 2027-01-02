@@ -602,7 +602,7 @@ def _(b):
     # Reload can legitimately open the upgrade information before Food settings.
     # Acknowledge only that exact informational dialog, never an edit/recovery prompt.
     if x.locator('#fx[role=dialog][data-info]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.48.270101",'unexpected information dialog')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.49.270102",'unexpected information dialog')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     x.locator('[data-act=showFailed]').click(timeout=30000)
     x.get_by_role('dialog',name='Uploads that failed').locator('[data-act=reviewFoodConflict]').click(timeout=30000)
@@ -1642,7 +1642,19 @@ def _(b):
     g.evaluate("localStorage['fitco-greet-splash']='false'");s=run();a=next(x for x in s if 'short' in x['c']);eq(a['w'],'','the welcome is turned off, so no words and no wait');g.evaluate("localStorage['fitco-greet-splash']='true'")
     q=daily(b,flags={**STILL,'trainingWelcomeV2':True,'freshGreetings':False},reduced_motion='reduce')[2];q.evaluate("localStorage['fitco-greet-splash']='true'");q.context.add_init_script(WATCH);s=run(q);a=next(x for x in s if 'short' in x['c']);assert 'calm' in a['c'],a;z=next(x for x in s if 'gone' in x['c']);assert 2900<=z['t']-a['t']<=5200,(z['t']-a['t'],'reduced-motion readable hold');eq(s[-1]['h'],True)
     g.evaluate("FitcoShell.setSchedule([(new Date().getDay()+1)%7])");p.wait(700);s=run();eq(any('short' in x['c'] for x in s),False,'rest days open as before');g.evaluate("FitcoShell.setSchedule([0,1,2,3,4,5,6])");p.wait(700)
-    p.c.route('**/tracker.html*',lambda r:None);g.goto(B,wait_until='commit');g.wait_for_selector('#launchRetry:not([hidden])',timeout=14000);assert g.locator('#launchRetry').is_visible();p.c.unroute_all(behavior='ignoreErrors');eq(p.err,[],'page errors')
+    # ARCH03: one blocked document must no longer hold a healthy sibling behind the welcome.
+    g.evaluate("localStorage['fitco-start']=JSON.stringify('today')")
+    p.c.route('**/tracker.html*',lambda r:None);g.goto(B,wait_until='commit')
+    g.wait_for_selector('#hello',state='hidden',timeout=10000)
+    assert not g.locator('#launchRetry').is_visible()
+    g.locator('nav [data-go=workout]').click()
+    g.wait_for_function("()=>document.querySelector('iframe[src^=\"fitness.html\"]')?.engineState==='ready'&&!document.querySelector('iframe[src^=\"fitness.html\"]').hidden&&!document.querySelector('#panes').hidden",timeout=10000)
+    g.locator('nav [data-go=food]').click();g.get_by_role('button',name='Try again',exact=True).wait_for(timeout=20000)
+    g.locator('nav [data-go=workout]').click();g.wait_for_selector('iframe[src^="fitness.html"]:not([hidden])',timeout=10000)
+    # If neither document can load, retain the original ten-second launch recovery link.
+    p.c.route('**/fitness.html*',lambda r:None);g.goto(B,wait_until='commit')
+    g.wait_for_selector('#launchRetry:not([hidden])',timeout=14000);assert g.locator('#launchRetry').is_visible()
+    p.c.unroute_all(behavior='ignoreErrors');eq(p.err,[],'page errors')
 @test('GYM-01 retired Gym Floor falls back on old preferences without changing saved data','fail','pass')
 def _(b):
     f,p,g=daily(b,flags={**STILL,'stillBackground':False,'gymFloorScene':True},w=390,h=844)
@@ -1987,8 +1999,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.48.270101",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Sign-in checks renew a session at the correct time when the app is active.", "Returning online or reopening the app safely retries a renewal when needed."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.49.270102",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Food and Workout recover independently when their required information is available.", "Retry a screen that did not load without restarting the app."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -3293,10 +3305,19 @@ def _(b):
 def _(b):
     f,p,g=daily(b,flags=SMART);ci_log(p);go(p,'food',400);go(p,'today',1600);assert g.locator('.ask-bar[data-ask]').count()==1
     def ask(q):g.fill('#ask-q',q);g.keyboard.press('Enter');p.wait(600);return g.inner_text('#ask-a')
+    # Establish a durable fixture before the deliberate scope switch/reopen.
+    p.fj("syncNow('action')");food(g).wait_for_function("()=>__t('!SYNC.pending&&QUEUE.length===0&&!!META.lastSync')",timeout=30000)
     go(p,'ask',600);assert 'Finished food days' in ask('How was my week?');own=g.evaluate("localStorage['fitco-owner-v2']")
-    g.evaluate("(()=>{const o=JSON.parse(localStorage['fitco-owner-v2']);o.id='OTHER-SYNTHETIC-SHEET-00000000';localStorage['fitco-owner-v2']=JSON.stringify(o);dispatchEvent(new StorageEvent('storage',{key:'fitco-owner-v2'}))})()");p.wait(200);t=g.inner_text('#ask-a');assert 'Ask again' in t and 'Finished' not in t,t;eq(g.input_value('#ask-q'),'')
+    g.evaluate("(()=>{const old=localStorage['fitco-owner-v2'],o=JSON.parse(old);o.id='OTHER-SYNTHETIC-SHEET-00000000';const next=JSON.stringify(o);localStorage['fitco-owner-v2']=next;dispatchEvent(new StorageEvent('storage',{key:'fitco-owner-v2',oldValue:old,newValue:next}))})()");p.wait(200);t=g.inner_text('#ask-a');assert 'Ask again' in t and 'Finished' not in t,t;eq(g.input_value('#ask-q'),'')
     eq(g.locator('.ask-bar[data-ask]').count(),0,'the line on Today goes too');t=ask('why?');assert 'weight moved' not in t and 'Finished' not in t,t
-    g.evaluate("o=>{localStorage['fitco-owner-v2']=o;dispatchEvent(new StorageEvent('storage',{key:'fitco-owner-v2'}))}",own);assert 'Finished food days' in ask('How was my week?'),'the right Sheet again, asked again'
+    g.evaluate("o=>{const old=localStorage['fitco-owner-v2'];localStorage['fitco-owner-v2']=o;dispatchEvent(new StorageEvent('storage',{key:'fitco-owner-v2',oldValue:old,newValue:o}))}",own)
+    # ARCH03 invalidates an engine which was exposed to a different owner/Sheet.
+    # A restored preference alone must not resurrect its old bridge or private answer.
+    t=ask('How was my week?');assert 'Finished food days' not in t and ('could not open' in t or 'not available' in t),t
+    assert g.evaluate("Array.from(document.querySelectorAll('#panes iframe')).every(e=>e.engineInvalid)"),'both old engines remain fenced'
+    g.reload(wait_until='domcontentloaded')
+    g.wait_for_function("()=>!document.querySelector('nav').hidden&&['tracker','fitness'].every(m=>document.querySelector('iframe[src^='+JSON.stringify(m+'.html')+']')?.engineState==='ready')",timeout=30000)
+    go(p,'ask',600);assert 'Finished food days' in ask('How was my week?'),'the right Sheet again, asked again after safe reopen'
     # The engine was opened for one Sheet. If the phone is pointed at another without reopening it, its rows are not read.
     p.fj("(window.__s=SHEET_ID,SHEET_ID=()=>'OTHER-SYNTHETIC-SHEET-00000000',1)");t=ask('How was my week?');assert 'not available' in t and 'Finished' not in t,t;p.fj("(SHEET_ID=__s,1)")
     assert 'Finished food days' in ask('How was my week?');wan_flag(f,g,False,'nutrition');p.wait(900);assert 'Finished food days' not in g.evaluate("document.querySelector('#dialog[open]')?.innerText||''");eq(p.err,[],'page errors')
