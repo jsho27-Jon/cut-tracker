@@ -602,7 +602,7 @@ def _(b):
     # Reload can legitimately open the upgrade information before Food settings.
     # Acknowledge only that exact informational dialog, never an edit/recovery prompt.
     if x.locator('#fx[role=dialog][data-info]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.50.270102",'unexpected information dialog')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.51.270102",'unexpected information dialog')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     x.locator('[data-act=showFailed]').click(timeout=30000)
     x.get_by_role('dialog',name='Uploads that failed').locator('[data-act=reviewFoodConflict]').click(timeout=30000)
@@ -1999,8 +1999,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.50.270102",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Simplified internal navigation without changing available screens.", "Privacy, refresh and Signals keep their existing behavior."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.51.270102",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["Nineteen normally-on tools are grouped under Standard tools in People & features.", "Saved choices, permissions and personal preferences remain unchanged."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
@@ -2077,6 +2077,35 @@ def _(b):
     a.click();p.wait(700);eq(a.get_attribute('aria-checked'),'true');assert person.is_visible()
     f.reject_save=True;a.click();p.wait(700);eq(a.get_attribute('aria-checked'),'true');assert 'Could not save' in person.locator('.fc-msg').inner_text();assert person.is_visible()
     eq(len([c for c in f.calls if c[0]=='/admin/flag']),3,'one write per tap');g.keyboard.press('Escape');p.wait(400);assert g.locator('.pp-list').is_visible();eq(p.err,[],'page errors')
+
+class CoachStandard(Coach321):
+    def handle(s,route):
+        q=route.request;u=U.urlsplit(q.url)
+        if u.netloc.startswith('fitco-push.') and q.method=='POST' and u.path=='/admin/users':
+            now=int(time.time()*1000);mod={k:True for k in ('combined','nutrition','weight','photos','workouts')}
+            who=lambda e,n,a,flags,rev:{'email':e,'name':n,'admin':a,'last':now,'apps':{},'flags':{**mod,**flags},'revision':rev,'versions':{},'sheet':''}
+            return route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','content-type':'application/json'},body=json.dumps({'ok':True,'users':[who(s.email,'Coach',True,s.flags,getattr(s,'rev',1)),who('sam@example.com','Sam',False,{'mealMacros':False},1)]}))
+        return super().handle(route)
+
+@test('FLAGS-19 standard tools are collapsed, searchable, and preserve per-person choices','fail','pass')
+def _(b):
+    keys='restTimer setChecks setCounter specialization focusMode daySwap recordTypes plateauGuide prCheers finishing workoutBar trainingWelcomeV2 freshGreetings mealMacros foodIdeas milestones muscleMap plateLoader signalAdvice'.split()
+    f,p,g=daily(b,flags={**STILL,'mealMacros':False},admin=True,cls=CoachStandard,w=320,h=760)
+    g.evaluate("FitcoShell.go('people')");g.wait_for_selector('.pp-list [data-open="0"]');g.click('.pp-list [data-open="0"]')
+    person=g.locator('.pp-person:not([hidden])');switch=lambda k:person.locator(f'[role=switch][data-fc-key="{k}"]');find=person.locator('[data-pp-setting]')
+    eq(sorted(person.locator('[data-standard-tools] [role=switch]').evaluate_all('a=>a.map(e=>e.dataset.fcKey)')),sorted(keys))
+    eq(person.locator('details[data-standard-tools][open]').count(),0)
+    for tab in ['Access','Food','Workout','Progress','Look & tools','Admin & safety']:
+        person.locator('[role=tab]',has_text=tab).click();eq(person.locator('[data-standard-tools] [role=switch]:visible').count(),0,tab)
+    assert switch('workerControls').is_visible();person.locator('[role=tab]',has_text='Access').click();assert switch('pauseEnhancements').is_visible();assert switch('nutrition').is_visible()
+    find.fill('Meal totals');assert switch('mealMacros').is_visible();eq(switch('mealMacros').get_attribute('aria-checked'),'false');eq(person.locator('[data-standard-tools][open]').count(),1)
+    eq(g.evaluate("FitcoFlags.on('mealMacros')"),False);eq([c for c in getattr(f,'calls',[]) if c[0]=='/admin/flag'],[],'opening and searching do not write')
+    find.fill('');eq(person.locator('details[data-standard-tools][open]').count(),0)
+    person.locator('[role=tab]',has_text='Food').click();person.locator('[data-panel]:visible [data-standard-tools] summary').click();assert switch('mealMacros').is_visible();eq(switch('mealMacros').get_attribute('aria-checked'),'false')
+    find.fill('mealMacros');assert switch('mealMacros').is_visible();find.fill('');assert switch('mealMacros').is_visible(),'preserve manual expansion before search'
+    person.locator('[data-fc-reset="mealMacros"]').click();p.wait(700);eq(switch('mealMacros').get_attribute('aria-checked'),'true');eq(g.evaluate("FitcoFlags.on('mealMacros')"),True);eq([c[1]['key'] for c in f.calls if c[0]=='/admin/flag'],['mealMacros']);eq([c[1]['on'] for c in f.calls if c[0]=='/admin/flag'],[None])
+    person.locator('[data-back]').click();g.click('.pp-list [data-open="1"]');find.fill('Meal totals');eq(switch('mealMacros').get_attribute('aria-checked'),'false','other person retained explicit off')
+    eq(len([c for c in f.calls if c[0]=='/admin/flag']),1);eq(g.evaluate('document.documentElement.scrollWidth<=innerWidth'),True);eq(p.err,[],'page errors')
 
 @test('GREET-01 default-on fresh greeting fits all approved wording at 320px and is stable across tabs','fail','pass')
 def _(b):
