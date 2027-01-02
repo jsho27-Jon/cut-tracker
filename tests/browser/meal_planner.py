@@ -194,6 +194,7 @@ with sync_playwright() as pw:
     grocery_date=js("SmartMeals.state().windowStart")
     new_entry=json.loads(json.dumps(original['plan']['entries'][0]))
     new_entry.update(id='already-booked-card',day=grocery_date,meal='snack',status='planned')
+    new_entry['recipe']['ingredients'].append({'name':'Metric cheese fixture','amount':113.4,'unit':'g','pack':227})
     # Actual fake ordinary Food row, using ordinary CT add path, not smartmeal ID.
     payload={'id':'ordinary-booked-row','clientRequestId':'ordinary-booked-row','day':grocery_date,'meal':'snack','grams':100,'unit':'portion','food':{'id':'booked-fixture-food','name':'Chicken bowl booked','p100':35,'c100':40,'f100':10,'kcal100':400,'servingGrams':100,'servingLabel':'1 portion'}}
     js("CT.addentry("+json.dumps(payload)+")")
@@ -209,6 +210,7 @@ with sync_playwright() as pw:
     for selector in ['applyGroceries','applyImport','copyPreviewList']:
         assert full_width(x.locator('[data-sm='+selector+']')),'full-width review action '+selector
     assert 'Ground chicken' in x.locator('#sm-preview-list').input_value()
+    assert 'Metric cheese fixture — 8 oz (1 × 8 oz pack)' in x.locator('#sm-preview-list').input_value()
     eq(js("SmartMeals.state()"),original['plan'],'read-only grocery preview')
     p.no=True
     x.click('[data-sm=applyGroceries]');p.no=False
@@ -220,6 +222,12 @@ with sync_playwright() as pw:
     eq(json.dumps(f.tabs['CT_MealPlannerCurrent']),shared_before,'no auto publish')
     assert 'Ground chicken' in x.locator('#sm-list').input_value()
     assert full_width(x.locator('[data-sm=copyList]')),'shopping list copy action fills width'
+    metric=x.locator('.smp-day',has_text='Metric cheese fixture')
+    assert 'Already have (oz)' in metric.inner_text() and 'Metric cheese fixture — 8 oz' in x.locator('#sm-list').input_value()
+    metric.locator('input').fill('2');metric.locator('[data-sm=stock]').click()
+    assert x.locator('.smp-day',has_text='Metric cheese fixture').locator('input').input_value()=='2'
+    eq(js("SmartMeals.state().stock.find(s=>s.name==='Metric cheese fixture').unit"),'oz','stock display unit saved with matching dimension')
+    eq(js("JSON.stringify(T('FoodEntries'))"),actual_before,'unit presentation and stock leave food log alone')
     x.click('[data-sm=tab][data-id=plan]')
     card=x.locator('.smp-entry',has_text='Shopping only · cannot log')
     assert card.count()==1 and card.locator('[data-sm=log]').count()==0

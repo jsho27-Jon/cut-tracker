@@ -87,6 +87,7 @@ window.SmartMeals=(()=>{
     }finally{publishing=false;}
   }
   const fmtQty=n=>Number(n.toFixed(3)).toLocaleString('en-US',{maximumFractionDigits:3});
+  const fmtShopQty=(n,u)=>{if(u!=='oz'&&u!=='lb'||n<0.02)return fmtQty(n);const q=Math.round(n*4)/4;return (Math.abs(n-q)<0.015?q:Number(n.toFixed(2))).toLocaleString('en-US',{maximumFractionDigits:2});};
   const fmtN=n=>Math.round(n).toLocaleString('en-US');
   const label=(r)=>MEAL_NAME[r]||r;
   const opt=(v,t,select)=>'<option value="'+esc(v)+'"'+(v===select?' selected':'')+'>'+esc(t)+'</option>';
@@ -159,7 +160,7 @@ window.SmartMeals=(()=>{
       let h='<div class="smp-actions">'+b('newRecipe','New recipe','','')+'</div><p class="muted small">Save recipes with the ingredient quantities for one full batch and verified nutrition per portion. Changes apply to new batches, not previously scheduled meals.</p>';
       if(!s.recipes.length)h+='<p>No recipes yet. Add one or import a coach draft.</p>';
       for(const r of s.recipes.slice().sort((a,b)=>a.name.localeCompare(b.name))){
-        h+='<article class="smp-day"><div class="smp-day-head"><strong>'+esc(r.name)+'</strong><span class="muted small">'+esc(label(r.meal))+'</span></div><div class="muted small">'+r.yield+' portions · '+r.rating+'/5'+(r.nutrition?' · '+fmtN(r.nutrition.kcal)+' kcal/portion':' · Nutrition not entered')+'</div><div class="smp-ingredients">'+r.ingredients.map(i=>esc(i.name)+' · '+fmtQty(i.amount)+' '+esc(i.unit)).join('<br>')+'</div>'+(r.notes?'<p class="muted small">'+esc(r.notes)+'</p>':'')+'<div class="smp-actions">'+b('recipeSchedule','Plan batch',r.id,'')+b('editRecipe','Edit',r.id)+b('removeRecipe','Remove recipe',r.id)+'</div></article>';
+        h+='<article class="smp-day"><div class="smp-day-head"><strong>'+esc(r.name)+'</strong><span class="muted small">'+esc(label(r.meal))+'</span></div><div class="muted small">'+r.yield+' portions · '+r.rating+'/5'+(r.nutrition?' · '+fmtN(r.nutrition.kcal)+' kcal/portion':' · Nutrition not entered')+'</div><div class="smp-ingredients">'+r.ingredients.map(P.householdIngredient).map(i=>esc(i.name)+' · '+fmtShopQty(i.amount,i.unit)+' '+esc(i.unit)).join('<br>')+'</div>'+(r.notes?'<p class="muted small">'+esc(r.notes)+'</p>':'')+'<div class="smp-actions">'+b('recipeSchedule','Plan batch',r.id,'')+b('editRecipe','Edit',r.id)+b('removeRecipe','Remove recipe',r.id)+'</div></article>';
       }
       return h;
     }
@@ -201,15 +202,15 @@ window.SmartMeals=(()=>{
       const count=p*d;get('sm-batch-hint').textContent=fmtQty(count)+' portions planned · Recipe makes '+r.yield+(count===r.yield?' · one full batch':count<r.yield?' · '+fmtQty(r.yield-count)+' portions of a full batch unallocated':' · '+fmtQty(count/r.yield)+ ' batches')+(r.nutrition?' · '+fmtN(r.nutrition.kcal*p)+' kcal/meal':' · nutrition not entered');
     }
     function groceriesView(){
-      const rows=P.groceries(s,week);
-      let h=weekBar()+'<p class="muted small">Includes scheduled, grocery-only and planner-logged meals for this week. Skipped meals are excluded. Enter how much you already have; package rounding and surplus update automatically. No automatic pantry inventory.</p>';
+      const rows=P.shoppingRows(s,week);
+      let h=weekBar()+'<p class="muted small">Includes scheduled, grocery-only and planner-logged meals for this week. Skipped meals are excluded. Enter how much you already have; package rounding and surplus update automatically. Weights are shown in ounces or pounds; household volume stays in cups, tablespoons or teaspoons. No automatic pantry inventory.</p>';
       if(!rows.length)return h+'<p>No ingredients in this week’s plan.</p>'+b('tab','Plan meals','plan');
       for(let j=0;j<rows.length;j++){
-        const r=rows[j];h+='<article class="smp-day"><div class="smp-day-head"><strong>'+esc(r.name)+'</strong><b>'+fmtQty(r.purchase)+' '+esc(r.unit)+' to buy</b></div><div class="muted small">Needed '+fmtQty(r.needed)+' '+esc(r.unit)+(r.packs!=null?' · '+r.packs+' × '+fmtQty(r.pack)+' '+esc(r.unit)+' pack'+(r.packs===1?'':'s'):'')+(r.conflict?' · Conflicting pack sizes; choose manually':'')+(r.surplus>0?' · '+fmtQty(r.surplus)+' '+esc(r.unit)+' surplus':'')+'</div><div class="muted small">'+esc(r.sources.join(', '))+'</div><div class="smp-stock"><label>Already have ('+esc(r.unit)+')<input class="in" id="sm-stock-'+j+'" type="number" step="any" min="0" value="'+esc(String(Number(r.have.toFixed(6))))+'"></label>'+b('stock','Apply',String(j))+b('haveAll','Have enough',String(j))+'</div></article>';
+        const r=rows[j];h+='<article class="smp-day"><div class="smp-day-head"><strong>'+esc(r.name)+'</strong><b>'+fmtShopQty(r.purchase,r.unit)+' '+esc(r.unit)+' to buy</b></div><div class="muted small">Needed '+fmtShopQty(r.needed,r.unit)+' '+esc(r.unit)+(r.packs!=null?' · '+r.packs+' × '+fmtShopQty(r.pack,r.unit)+' '+esc(r.unit)+' pack'+(r.packs===1?'':'s'):'')+(r.conflict?' · Conflicting pack sizes; choose manually':'')+(r.surplus>0?' · '+fmtShopQty(r.surplus,r.unit)+' '+esc(r.unit)+' surplus':'')+'</div><div class="muted small">'+esc(r.sources.join(', '))+'</div><div class="smp-stock"><label>Already have ('+esc(r.unit)+')<input class="in" id="sm-stock-'+j+'" type="number" step="any" min="0" value="'+esc(String(r.have))+'"></label>'+b('stock','Apply',String(j))+b('haveAll','Have enough',String(j))+'</div></article>';
       }
       return h+'<textarea class="in" id="sm-list" rows="5" readonly aria-label="Shopping list">'+esc(shoppingText(rows))+'</textarea>'+b('copyList','Copy shopping list','','');
     }
-    function shoppingText(rows){return rows.filter(r=>r.buy>1e-7).map(r=>r.name+' — '+fmtQty(r.purchase)+' '+r.unit+(r.packs!=null?' ('+r.packs+' × '+fmtQty(r.pack)+' '+r.unit+' pack'+(r.packs===1?'':'s')+')':'')+(r.conflict?' (check package size)':'')).join('\n')||'Nothing to buy for this plan.'}
+    function shoppingText(rows){return rows.filter(r=>r.buy>1e-7).map(r=>r.name+' — '+fmtShopQty(r.purchase,r.unit)+' '+r.unit+(r.packs!=null?' ('+r.packs+' × '+fmtShopQty(r.pack,r.unit)+' '+r.unit+' pack'+(r.packs===1?'':'s')+')':'')+(r.conflict?' (check package size)':'')).join('\n')||'Nothing to buy for this plan.'}
     function reviewCard(){
       if(!preview)return '';
       const es=preview.entries.filter(e=>e.status==='planned'||e.status==='grocery-only').slice().sort((a,b)=>a.day.localeCompare(b.day));
@@ -220,7 +221,7 @@ window.SmartMeals=(()=>{
         '<p class="muted small">Already booked in Food? Save new or changed planned cards as shopping only. They never count as additional calories and cannot be confirmed as eaten.</p>'+
         b('applyGroceries','Save groceries only','','')+
         b('applyImport','Apply reviewed draft')+
-        '<label>Shopping list preview (no changes)</label><textarea class="in" id="sm-preview-list" rows="5" readonly>'+esc(shoppingText(P.groceries(preview,preview.windowStart||week)))+'</textarea>'+b('copyPreviewList','Copy shopping list')+'</article>';
+        '<label>Shopping list preview (no changes)</label><textarea class="in" id="sm-preview-list" rows="5" readonly>'+esc(shoppingText(P.shoppingRows(preview,preview.windowStart||week)))+'</textarea>'+b('copyPreviewList','Copy shopping list')+'</article>';
     }
     function coachReviewView(){
       return '<h3>Review your coach’s plan</h3>'+reviewCard()+b('cancel','Back to plan');
@@ -285,7 +286,7 @@ window.SmartMeals=(()=>{
           if(!confirm('Log '+fmtQty(e.portions)+' portion(s) of '+e.recipe.name+' as eaten on '+e.day+'?'))return;
           tapAuth();s=log(owner,s.revision,id);note('Meal logged on this phone. Check Sync for upload.');render();draw();setTimeout(()=>syncNow('action'),30);return;
         }
-        if(cmd==='stock'||cmd==='haveAll'){const r=P.groceries(s,week)[Number(id)];assert(r,'Grocery list changed.');const amount=cmd==='haveAll'?Math.max(r.have,r.needed):numeric('sm-stock-'+id);assert(amount>=0&&amount<=100000,'Enter a valid amount.');save(x=>P.weeklyStock(x,week,r.name,r.unit,amount),'Grocery quantity updated.');return;}
+        if(cmd==='stock'||cmd==='haveAll'){const r=P.shoppingRows(s,week)[Number(id)];assert(r,'Grocery list changed.');const amount=cmd==='haveAll'?Math.max(r.have,r.needed):numeric('sm-stock-'+id);assert(amount>=0&&amount<=100000,'Enter a valid amount.');save(x=>P.weeklyStock(x,week,r.name,r.unit,amount),'Grocery quantity updated.');return;}
         if(cmd==='copyList'){copy('sm-list');return;}
         if(cmd==='copyPreviewList'){assert(preview&&(screen==='review'||val('sm-import')===importRaw),'Review this exact draft first.');checkRevision(owner,s.revision,s.stamp);copy('sm-preview-list');return;}
         if(cmd==='export'){copy('sm-export');return;}
