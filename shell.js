@@ -671,7 +671,7 @@ function targets(day,ringDots=false){
    const over=FitMacros.over(key,day.totals[key],n,max);
    const meter=key!=='kcal'&&n>0?'<i class="macroBar" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,100*(day.totals[key]||0)/n))+'%"></i></i>':'';
    return '<div'+(over?' class="over"':'')+'><small>'+(ringDots&&key!=='kcal'&&n>0?'<i class="macro-dot '+key+'" aria-hidden="true"></i>':'')+title+(over?' ↑':'')+'</small>'+meter+'<strong>'+Math.round(day.totals[key]||0).toLocaleString()+' / '+goal+(key==='kcal'?' kcal':' g')+'</strong></div>';
- }).join('')+'</div>';
+ }).join('')+'</div>'+(t.maintenanceWarning?'<p role="status" data-maintenance-warning>'+esc(t.maintenanceWarning)+'</p>':'');
 }
 function schedule(){
  if(!permits('fitness'))return null;

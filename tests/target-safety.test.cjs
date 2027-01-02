@@ -9,18 +9,18 @@ const F4={kcal:2000,kcalHigh:null,proteinMin:160,proteinMax:null,carbs:205,fat:6
 const day='2026-12-01', addDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 const num=v=>v==null||v===''?null:Number.isFinite(parseFloat(String(v).replace(/,/g,'')))?parseFloat(String(v).replace(/,/g,'')):null;
 const code=cut(T,'function phaseRows() {','/* Weight math')+
- cut(T,'const MIN_KCAL =','function settingsForm(')+
+ cut(T,'const MIN_KCAL =','function settingsForm(')+cut(T,'function maintenanceWarningHtml(tg)','function viewFood()')+cut(T,'function planSummary()','function sessionsHtml()')+
  `const CT={${cut(T,'  updatetargets(phase, t','  switchphase(')}};const ACT={${cut(T,'  smartApply:','  smartSkip:')}${cut(T,'  saveTargets: async (el) =>','  saveSettings: () =>')}};`;
-function world({defaults=F4,phase={},loss=0,maintenance=null}={}){
-  const settings={fiber_g:'30',stall_slow_lb_wk:.5,stall_fast_lb_wk:1.5,phase:'cut',start_date:'2026-10-01'};
-  for(const [k,v]of Object.entries(defaults))settings['cut_'+fields[k]]=v??'';
-  settings.maintenance_days=maintenance==null?'':day;settings.maintenance_kcal=maintenance??'';
-  const phases={p1:{id:'p1',phase:'cut',startDate:'2026-10-01',...phase}},writes=[],errors=[],nodes={};
+function world({defaults=F4,phase={},loss=0,maintenance=null,maintenanceDay=maintenance!=null,activePhase='cut'}={}){
+  const settings={fiber_g:'30',stall_slow_lb_wk:.5,stall_fast_lb_wk:1.5,phase:activePhase,start_date:'2026-10-01'};
+  for(const [k,v]of Object.entries(defaults))settings[activePhase+'_'+fields[k]]=v??'';
+  settings.maintenance_days=maintenanceDay?day:'';settings.maintenance_kcal=maintenance??'';
+  const phases={p1:{id:'p1',phase:activePhase,startDate:'2026-10-01',...phase}},writes=[],errors=[],nodes={};
   let currentDay=day,depth=0,fail=false;
   // Synthetic transaction recorder: asserts writes take place inside the same batch; not a browser/storage substitute.
   const batch=fn=>{if(depth)return fn();const prev=plain({settings,phases});const idx=writes.length;depth++;
     try{return fn()}catch(e){for(const obj of [settings,phases])for(const k of Object.keys(obj))delete obj[k];Object.assign(settings,prev.settings);Object.assign(phases,prev.phases);writes.length=idx;throw e}finally{depth--}};
-  const ctx=vm.createContext({FitTargets,T:n=>n==='Phases'?phases:{},S:k=>String(settings[k]??''),SN:k=>num(settings[k]),num,normDate:s=>s,CFG:{MIN_KCAL:1200,WARN_KCAL:1500},fmt:String,r1:x=>Math.round(x*10)/10,PHASE_NAME:{cut:'Cut'},todayStr:()=>currentDay,lastCheckin:()=>day,addDays,shortDate:String,longDate:String,esc:String,FitcoFlags:{on:()=>true,isAdmin:()=>false},FoodKit:{confirmed:e=>!e.pending&&!e.bookingId,evidence:()=>({logged:14,loss})},computeStats:()=>({phase:phases.p1,anchor:day,lastDate:day,fresh:true,w1:loss,w2:loss}),entriesFor:()=>[{}],upcomingPhases:()=>Object.values(phases).filter(p=>p.startDate>currentDay).map(p=>p.startDate),TrackerStore:{batch},tapAuth(){},render(){},toast(){},showBanner:x=>errors.push(x),FitcoExtras:{ask:async()=>true},$:k=>nodes[k],document:{createElement:()=>({style:{},setAttribute(){}})},run:(_,fn)=>batch(fn),
+  const ctx=vm.createContext({FitTargets,T:n=>n==='Phases'?phases:{},S:k=>String(settings[k]??''),SN:k=>num(settings[k]),num,normDate:s=>s,CFG:{MIN_KCAL:1200,WARN_KCAL:1500},fmt:String,r1:x=>Math.round(x*10)/10,PHASE_NAME:{cut:'Cut',bulk:'Bulk',minicut:'Mini cut',maintenance:'Maintenance'},todayStr:()=>currentDay,lastCheckin:()=>day,addDays,shortDate:String,longDate:String,esc:String,FitcoFlags:{on:()=>true,isAdmin:()=>false},FoodKit:{confirmed:e=>!e.pending&&!e.bookingId,evidence:()=>({logged:14,loss})},computeStats:()=>({phase:phases.p1,anchor:day,lastDate:day,fresh:true,w1:loss,w2:loss}),entriesFor:()=>[{}],upcomingPhases:()=>Object.values(phases).filter(p=>p.startDate>currentDay).map(p=>p.startDate),TrackerStore:{batch},tapAuth(){},render(){},toast(){},showBanner:x=>errors.push(x),FitcoExtras:{ask:async()=>true},$:k=>nodes[k],document:{createElement:()=>({style:{},setAttribute(){}})},run:(_,fn)=>batch(fn),
     putRec:(tab,r)=>{a.ok(depth>0,'target write must be in the batch');writes.push({tab,r:plain(r)});if(fail&&tab==='Phases')throw Error('synthetic storage failure');if(tab==='Phases')phases[r.id]=plain(r);if(tab==='Settings')settings[r.key]=r.value}});
   vm.runInContext(code,ctx);
   const js=expr=>vm.runInContext(expr,ctx),snapshot=()=>plain(js("targetEditorState('cut')"));
@@ -99,11 +99,47 @@ test('MATH03 finite direction, exact actual change and both range endpoints',()=
   }
   const w=world({defaults:{...F4,proteinMin:180,carbs:30,fat:100,kcal:1740}});a.doesNotMatch(w.js('smartCardHtml()'),/data-act="smartApply"/);w.apply(w.smart());a.equal(w.writes.length,0);
 });
-test('MATH05 deferred: keep exact maintenance overlay and ignore it in suggestions',()=>{
-  const w=world({maintenance:2500});const t=plain(w.js('targetsFor(todayStr())'));a.equal(t.kcal,2500);a.equal(t.carbs,330);a.equal(t.phaseKcal,2000);a.equal(w.smart().newKcal,1860);
+test('MATH05 retains exact maintenance overlay and ignores it in suggestions',()=>{
+  const w=world({maintenance:2500});const t=plain(w.js('targetsFor(todayStr())'));a.equal(t.kcal,2500);a.equal(t.carbs,330);a.equal(t.phaseKcal,2000);a.equal(w.smart().newKcal,1860);a.equal(t.maintenanceWarning,undefined);
   for(const [proteinMin,fat,carbs]of [[200,100,0],[120,50,143]]){
     const m=world({defaults:{...F4,proteinMin,fat},maintenance:1500});const r=plain(m.js('targetsFor(todayStr())'));a.equal(r.kcal,1500);a.equal(r.carbs,carbs);
+    if(proteinMin===200)a.match(r.maintenanceWarning,/1,700 vs 1,500/);else a.equal(r.maintenanceWarning,undefined);
   }
+});
+test('MATH05 all phases warn on impossible floor, keep exact stored targets and other days',()=>{
+ for(const activePhase of ['cut','minicut','bulk','maintenance']){
+   const w=world({defaults:{...F4},phase:{kcal:2500,kcalHigh:2600,proteinMin:200,proteinMax:225,carbs:200,fat:100},activePhase,maintenance:1500});
+   const prior=plain({settings:w.settings,phases:w.phases});const t=plain(w.js('targetsFor(todayStr())'));
+   a.deepEqual({...t,maintenanceWarning:undefined},{phase:activePhase,kcal:1500,kcalHigh:null,proteinMin:200,proteinMax:225,carbs:0,fat:100,maintenanceDay:true,phaseKcal:2500,maintenanceWarning:undefined});
+   a.match(t.maintenanceWarning,/protein floor and fat target alone exceed the maintenance allowance/);
+   const note=w.js('dayNote(targetsFor(todayStr()))');a.match(note,/data-maintenance-warning/);a.doesNotMatch(note,/all as carbs/);
+   a.match(w.js('planSummary()'),/data-maintenance-warning/);a.equal(w.js("targetsFor(addDays(todayStr(),1)).maintenanceWarning"),undefined);
+   w.js("FitcoFlags.on=()=>false");a.equal(w.js('targetsFor(todayStr()).maintenanceWarning'),t.maintenanceWarning);
+   a.deepEqual(plain({settings:w.settings,phases:w.phases}),prior);a.equal(w.writes.length,0);
+ }
+});
+test('MATH05 ±2 kcal normal rounding, exact floor, protein top, low preset and incomplete values',()=>{
+ for(const [p,f,kcal] of [[120,50,1500],[100,100,1300],[150,50,1201],[120.5,50.5,1450],[100,100,1302]]){
+   const w=world({defaults:{...F4,proteinMin:p,proteinMax:p+15,fat:f},maintenance:kcal}),t=plain(w.js('targetsFor(todayStr())'));
+   a.equal(t.maintenanceWarning,undefined);a.ok(Math.abs(kcal-4*t.proteinMin-9*t.fat-4*t.carbs)<=2+1e-8);a.equal(t.proteinMax,p+15);
+ }
+ const low=world({defaults:{...F4,proteinMin:100,fat:30},maintenance:1000});a.match(low.js('targetsFor(todayStr()).maintenanceWarning'),/below the supported minimum/);
+ for(const [p,f,kcal] of [[null,60,1500],[120,null,1500],[null,null,1500],[150,60,null],[-1,60,1500]]){
+   const w=world({defaults:{...F4,proteinMin:p,fat:f},maintenance:kcal,maintenanceDay:true});
+   const t=plain(w.js('targetsFor(todayStr())'));a.ok(t.maintenanceWarning);a.doesNotMatch(w.js('dayNote(targetsFor(todayStr()))'),/all as carbs/);
+   const base=kcal==null?2000:kcal;a.equal(t.kcal,base);a.equal(t.proteinMin,p);a.equal(t.fat,f);a.equal(w.writes.length,0);
+ }
+ const partial=world({defaults:{...F4,proteinMin:400,fat:null},maintenance:1500});a.match(partial.js('targetsFor(todayStr()).maintenanceWarning'),/1,600 vs 1,500/);
+ const tiny=world({defaults:{...F4,proteinMin:200.1,fat:100},maintenance:1700});a.match(tiny.js('targetsFor(todayStr()).maintenanceWarning'),/exceed/);
+});
+test('MATH05 Today renders escaped warning, no warning on normal target list',()=>{
+ const w=world({defaults:{...F4,proteinMin:200,fat:100},maintenance:1500});
+ const dayRow={targets:plain(w.js('targetsFor(todayStr())')),totals:{kcal:0,protein:0,carbs:0,fat:0}};
+ const c=vm.createContext({dayRow,read:()=>({lastSync:day}),esc:s=>String(s).replaceAll('<','&lt;'),FitMacros:require('../macro-rings.js')});
+ vm.runInContext(cut(fs.readFileSync('shell.js','utf8'),'function targets(day,ringDots=false){','function schedule()'),c);
+ a.match(vm.runInContext('targets(dayRow)',c),/data-maintenance-warning.*1,700 vs 1,500/);
+ dayRow.targets.maintenanceWarning='<script>';a.match(vm.runInContext('targets(dayRow,true)',c),/&lt;script>/);
+ delete dayRow.targets.maintenanceWarning;a.doesNotMatch(vm.runInContext('targets(dayRow)',c),/data-maintenance-warning/);
 });
 
 // Real TrackerStore journal, real target handlers, synthetic storage only.
