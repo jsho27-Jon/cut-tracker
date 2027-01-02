@@ -1457,16 +1457,22 @@ def _(b):
 def _(b):
     for enabled in (False,True):
         f,p,g=daily(b,flags={**STILL,'foodCleanup':enabled,'plannedMeals':enabled})
-        p.fj("(()=>{putRec('Phases',{...currentPhase(),phase:'cut',kcal:2500,proteinMin:200,carbs:200,fat:100});CT.updatesettings({maintenance_days:todayStr(),maintenance_kcal:'1500'})})()")
+        # The setup writes are synthetic direct model writes, not the UI save handler.
+        # Match UX-38's explicit dated phase fixture and render after opening Food:
+        # TrackerBridge.show('food') deliberately skips re-render when Food was already the embedded tab.
+        p.fj("(()=>{for(const r of Object.values(T('Phases')))delete T('Phases')[r.id];putRec('Phases',{id:'p0',startDate:addDays(todayStr(),-9),phase:'cut',kcal:2500,proteinMin:200,carbs:200,fat:100});CT.updatesettings({maintenance_days:todayStr(),maintenance_kcal:'1500'})})()")
         before=p.fj("({phase:currentPhase(),preset:S('maintenance_kcal')})")
-        g.evaluate("FitcoShell.go('food')");p.wait(500);x=food(g)
-        note=x.locator('[data-maintenance-warning]');assert note.is_visible();assert '1,700 vs 1,500' in note.inner_text()
-        eq(p.fj("(()=>{const t=targetsFor(todayStr());return [t.kcal,t.proteinMin,t.fat,t.carbs]})()"),[1500,200,100,0])
-        g.evaluate("FitcoShell.go('today')");p.wait(500);warning=g.locator('[data-maintenance-warning]');assert warning.is_visible();assert '1,700 vs 1,500' in warning.inner_text()
+        eq(p.fj("(()=>{const t=targetsFor(todayStr());return [t.kcal,t.proteinMin,t.fat,t.carbs]})()"),[1500,200,100,0],'synthetic fixture targets')
+        assert '1,700 vs 1,500' in p.fj("targetsFor(todayStr()).maintenanceWarning")
+        g.evaluate("FitcoShell.go('food')");eq(route(g),'food');p.fj('render()');x=food(g)
+        eq(p.fj("UI.day"),p.fj("todayStr()"),'Food shows the fixture day')
+        note=x.locator('[data-maintenance-warning]');note.wait_for(state='visible',timeout=10000);assert '1,700 vs 1,500' in note.inner_text()
+        g.evaluate("FitcoShell.go('today')");eq(route(g),'today');warning=g.locator('[data-maintenance-warning]');warning.wait_for(state='visible',timeout=10000);assert '1,700 vs 1,500' in warning.inner_text()
         eq(p.fj("({phase:currentPhase(),preset:S('maintenance_kcal')})"),before)
-        p.fj("putRec('Phases',{...currentPhase(),proteinMin:120,fat:50})");g.evaluate("FitcoShell.go('food')");p.wait(500)
-        eq(x.locator('[data-maintenance-warning]').count(),0);eq(p.fj("targetsFor(todayStr()).carbs"),143)
-        g.evaluate("FitcoShell.go('today')");p.wait(500);eq(g.locator('[data-maintenance-warning]').count(),0);eq(p.err,[]);p.c.close()
+        p.fj("putRec('Phases',{...currentPhase(),proteinMin:120,fat:50})")
+        eq(p.fj("targetsFor(todayStr()).carbs"),143);eq(p.fj("targetsFor(todayStr()).maintenanceWarning||''"),'')
+        g.evaluate("FitcoShell.go('food')");eq(route(g),'food');p.fj('render()');eq(x.locator('[data-maintenance-warning]').count(),0)
+        g.evaluate("FitcoShell.go('today')");eq(route(g),'today');eq(g.locator('[data-maintenance-warning]').count(),0);eq(p.err,[]);p.c.close()
 @test('UX-53 screens arrive softly, and stand still on a phone set to less motion','fail','pass')
 def _(b):
     f,p,g=daily(b);how=lambda g,id:g.evaluate("id=>{const c=getComputedStyle(document.querySelector(id));return [c.animationName,c.opacity]}",id);g.evaluate("FitcoShell.go('food')");p.wait(500);eq(how(g,'#panes'),['arrive','1']);g.evaluate("FitcoShell.go('more')");p.wait(500);eq(how(g,'#page'),['arrive','1'])
