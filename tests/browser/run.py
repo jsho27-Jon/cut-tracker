@@ -602,7 +602,7 @@ def _(b):
     # Reload can legitimately open the upgrade information before Food settings.
     # Acknowledge only that exact informational dialog, never an edit/recovery prompt.
     if x.locator('#fx[role=dialog][data-info]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.46.270101",'unexpected information dialog')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.47.270101",'unexpected information dialog')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     x.locator('[data-act=showFailed]').click(timeout=30000)
     x.get_by_role('dialog',name='Uploads that failed').locator('[data-act=reviewFoodConflict]').click(timeout=30000)
@@ -1453,6 +1453,20 @@ def _(b):
         if k=='food':eq((route(g),food(g).locator('.tile').count()),('food',5))
         if k=='workout':eq(route(g),'workout')
     g.goto(B+'?go=nonsense');p.wait(4500);eq(route(g),'today');q=Phone(b,Fake(flags={'combined':True,'nutrition':False,'weight':False,'photos':False,'workouts':True}));q.setup('ul');q.pg.goto(B+'?go=food');q.wait(5200);eq((route(q.pg)!='food',q.err),(True,[]),'only what this person may use');eq(p.err,[],'page errors')
+@test('MATH-05 maintenance allowance warning on Today and Food without rewriting floors','fail','pass')
+def _(b):
+    for enabled in (False,True):
+        f,p,g=daily(b,flags={**STILL,'foodCleanup':enabled,'plannedMeals':enabled})
+        p.fj("(()=>{putRec('Phases',{...currentPhase(),phase:'cut',kcal:2500,proteinMin:200,carbs:200,fat:100});CT.updatesettings({maintenance_days:todayStr(),maintenance_kcal:'1500'})})()")
+        before=p.fj("({phase:currentPhase(),preset:S('maintenance_kcal')})")
+        g.evaluate("FitcoShell.go('food')");p.wait(500);x=food(g)
+        note=x.locator('[data-maintenance-warning]');assert note.is_visible();assert '1,700 vs 1,500' in note.inner_text()
+        eq(p.fj("(()=>{const t=targetsFor(todayStr());return [t.kcal,t.proteinMin,t.fat,t.carbs]})()"),[1500,200,100,0])
+        g.evaluate("FitcoShell.go('today')");p.wait(500);warning=g.locator('[data-maintenance-warning]');assert warning.is_visible();assert '1,700 vs 1,500' in warning.inner_text()
+        eq(p.fj("({phase:currentPhase(),preset:S('maintenance_kcal')})"),before)
+        p.fj("putRec('Phases',{...currentPhase(),proteinMin:120,fat:50})");g.evaluate("FitcoShell.go('food')");p.wait(500)
+        eq(x.locator('[data-maintenance-warning]').count(),0);eq(p.fj("targetsFor(todayStr()).carbs"),143)
+        g.evaluate("FitcoShell.go('today')");p.wait(500);eq(g.locator('[data-maintenance-warning]').count(),0);eq(p.err,[]);p.c.close()
 @test('UX-53 screens arrive softly, and stand still on a phone set to less motion','fail','pass')
 def _(b):
     f,p,g=daily(b);how=lambda g,id:g.evaluate("id=>{const c=getComputedStyle(document.querySelector(id));return [c.animationName,c.opacity]}",id);g.evaluate("FitcoShell.go('food')");p.wait(500);eq(how(g,'#panes'),['arrive','1']);g.evaluate("FitcoShell.go('more')");p.wait(500);eq(how(g,'#page'),['arrive','1'])
@@ -1967,8 +1981,8 @@ def _(b):
     f=Fake(flags={**STILL,'coachNudge':True});f.can=['payload','nudges','drift'];p=Eater(b,f,w=390,h=844,at='00:01',push=True);p.setup('ul');p.fsetup();g=p.pg;g.evaluate("FitcoShell.go('notifications')");p.wait(900);x=food(g)
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
-        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.46.270101",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Shopping list amounts use household ounces and pounds instead of metric weights.", "Existing cups, spoons and package counts stay unchanged; exact food and nutrition calculations are preserved."],'current release notes')
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.47.270101",'unexpected information dialog')
+        eq(x.locator('#fx li').all_inner_texts(),["See a warning when maintenance-day calorie and macro targets are missing or do not add up.", "Existing targets and food calculations stay unchanged."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
