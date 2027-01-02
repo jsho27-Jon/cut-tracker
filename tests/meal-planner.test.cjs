@@ -166,3 +166,48 @@ test('stock entry uses the projected unit and have-enough does not introduce ano
  s=P.weeklyStock(s,monday,d.name,d.unit,d.needed);d=P.shoppingRows(s,monday)[0];a.equal(d.packs,0);a.ok(d.buy<1e-8);
  s=P.weeklyStock(s,monday,d.name,'oz',2);a.ok(Math.abs(P.shoppingRows(s,monday)[0].have-2)<1e-10);
 });
+
+test('weekly notes do not carry over, preserve old notes and grocery/meal state, and export only selected week',()=>{
+ const legacy={...plan(),windowStart:monday,notes:'Supper A'};
+ const next=P.selectWeek(legacy,'2027-01-11');
+ a.equal(P.notesForWeek(next,'2027-01-11'),'');
+ a.equal(P.notesForWeek(next,monday),'Supper A');
+ a.deepEqual(next.entries,legacy.entries);
+ a.deepEqual(P.groceries(next,monday),P.groceries(legacy,monday));
+ const saved=P.setWeekNotes(next,'2027-01-11','Supper B');
+ const restored=P.selectWeek(saved,monday);
+ a.equal(restored.notes,'Supper A');a.equal(P.notesForWeek(restored,'2027-01-11'),'Supper B');
+ const raw=P.exportDraft(restored),shared=JSON.parse(raw);
+ a.equal(shared.plan.notes,'Supper A');a.equal(shared.plan.windowStart,monday);
+ a.equal('weekNotes' in shared.plan,false);a.equal(raw.includes('Supper B'),false);
+ a.equal(P.exportDraft(legacy),raw,'existing current handoff hash unchanged when revisiting its original note');
+ const empty=P.setWeekNotes(saved,monday,'');
+ a.equal(P.notesForWeek(P.selectWeek(empty,'2027-01-11'),monday),'');
+ a.equal(P.selectWeek(empty,'2027-01-18').notes,'');
+ a.equal(P.normalize(JSON.parse(JSON.stringify(saved))).weekNotes[monday],'Supper A');
+});
+test('v1 coach draft edits its own week but cannot inject, erase or publish private archived notes',()=>{
+ const old=P.setWeekNotes(P.setWeekNotes(plan(),monday,'A private supper'),'2027-01-11','Current supper');
+ const draft=JSON.parse(P.exportDraft(old));
+ draft.plan.notes='Coach updated';draft.plan.weekNotes={ [monday]:'overwrite' };
+ const next=P.previewImport(JSON.stringify(draft),old);
+ a.equal(next.notes,'Coach updated');a.equal(P.notesForWeek(next,monday),'A private supper');
+ a.equal(P.previewGroceriesOnly(JSON.stringify(draft),old).weekNotes[monday],'A private supper');
+ a.equal(P.exportDraft(next).includes('A private supper'),false);
+ a.throws(()=>P.normalize({...old,weekNotes:{'2027-02-30':'bad'}}),/date/);
+ a.throws(()=>P.normalize({...old,weekNotes:{'2027-01-11':'duplicate active'}}),/Duplicate current/);
+});
+test('weekly local notes use existing scope and shared publication protects revision and only exposes selected notes',async()=>{
+ const w=handoffWorld(),p=w.p,o=p.scope(),M=w.c.FitMealPlanner;
+ let s=p.mutate(o,0,x=>M.setWeekNotes(x,monday,'Previous supper'));
+ await p.publish(o,s.revision);
+ const original=w.remote();s=p.mutate(o,s.revision,x=>M.selectWeek(x,'2027-01-11'));
+ a.equal(s.notes,'');a.equal(M.notesForWeek(s,monday),'Previous supper');
+ s=p.mutate(o,s.revision,x=>M.setWeekNotes(x,'2027-01-11','Next supper'));
+ await p.publish(o,s.revision);
+ a.equal(JSON.parse(w.remote()).plan.notes,'Next supper');
+ a.equal(w.remote().includes('Previous supper'),false);
+ a.equal(M.notesForWeek(p.state(),monday),'Previous supper');
+ a.notEqual(w.remote(),original);
+ w.changeOwner();a.throws(()=>p.state(),/verified account/);
+});
