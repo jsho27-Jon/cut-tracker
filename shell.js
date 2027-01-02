@@ -1469,7 +1469,6 @@ async function go(k,name){
  if(k==='logout'){if(await X.ask('Sign out?','Anything not uploaded yet stays on this phone until you sign in again.','Sign out')){await A.signOut();F.signedOut();startScreen()}return}
  if(k==='phase'){if(essential())return go('food');if(!permits('tracker')||!on('nutrition'))return go('more');if(canPhase())return await go('diet');await go('ctAdmin');if(route==='ctAdmin')bridge('tracker')?.reviewPhase?.();return}
  if(k==='restore')return await restore();
- if(k==='privacy')return await privacyPage();
  if(k==='support')return supportInbox();
  if(k==='nextWorkout'){
    if(permits('fitness')){
@@ -1515,11 +1514,10 @@ async function go(k,name){
  if(k==='leave')return X.leave();
  if(k==='report')return X.report();
  if(k==='dismiss'){save('fitco-dismiss',date());return today()}
- if(k==='refresh'||k==='retry'){
+ if(k==='refresh'){
    if(signedOut())return syncCenter();
    if(!A.token())await A.ensure();
-   if(k==='refresh'){await connect(A.token());accessChanged()}
-   else for(const m of ['tracker','fitness'])if(permits(m)){let b;try{b=await openEngine(m,true)}catch{continue}if(b&&bridge(m)===b)await b.sync()}
+   await connect(A.token());accessChanged();
    updatePill();if(ready)syncCenter();return;
  }
  if(F.isAdmin()){
@@ -1539,12 +1537,6 @@ async function go(k,name){
  if(k==='signalDetail')return go('insights');
  if(k==='insights'&&tidy()&&progressModes().includes('trends')){await go('trends');if(route==='trends')$('#insight-signals')?.scrollIntoView({block:'start'});return}
  if(k==='insights'&&!progressModes().includes(k))return go('more');
- if(k==='signalDetail'){
-   if(!on('signals')||!progressModes().includes('cut'))return;
-   await go('cut');
-   if(route==='cut')frames.tracker?.contentDocument.querySelector('.sig')?.scrollIntoView({block:'start'});
-   return;
- }
  const analysis=k==='insights'||k==='trends'||k==='reports'||k==='muscles';
  const m=/^(fit|program|history|workout)/.test(k)?'fitness':'tracker';
  const engine=!analysis&&!['today','more','wiki','workoutAlerts','setup'].includes(k)&&!FitLayout.HUBS[k];
