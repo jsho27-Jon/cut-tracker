@@ -324,9 +324,26 @@ def _(b):
     note(p,'Seat 4',0);p.wait(2500);note(q,'Wide grip',0);note(q,'Slow',1);q.wait(3500);n={r[1]:r[2] for r in f.tabs['TFC Notes'][1:] if r and r[0]};assert 'Seat 4' in n['Barbell Bench Press'] and 'Wide grip' in n['Barbell Bench Press'] and len(n)==2,n
 @test('REL-02 the same thing changed on two phones: one copy, both phones agree, workouts and notes are never lost','pass','pass')
 def _(b):
-    # Today the last save wins when both phones change the very same field, and nobody is asked. This holds that line until Jonathan decides otherwise.
+    # DS-06 now requires an explicit choice on a stale same-field food edit.
+    # Preserve the original one-row, final value, targets and complete workout assertions.
     f=Fake(flags=dict(FLAGS));p=Eater(b,f);p.setup('ul');p.fsetup();i=lunch(p,'Apple')[0];p.fj("syncNow('x')");p.wait(2500);q=Eater(b,f);q.openfood()
     p.fj("(CT.updateentry('%s',{grams:200}),CT.updatetargets('cut',{fat:65}),syncNow('x'))"%i);p.log3(100);p.wait(1500);q.fj("(CT.updateentry('%s',{grams:300}),CT.updatetargets('cut',{fat:70}),syncNow('x'))"%i);q.log3(130);q.wait(2500)
+    eq(meals(f),[('Apple','200')],'one food, stale edit cannot silently replace the Sheet')
+    eq(q.fj("QUEUE.some(o=>o.foodEdit?.conflict&&o.failed)"),True,'stale amount retained for review')
+    eq(q.fj("T('FoodEntries')["+json.dumps(i)+"].grams"),300,'phone amount retained')
+    # Actually open Food settings: the embedded engine can otherwise be hidden.
+    q.pg.evaluate("FitcoShell.go('ctAdmin')");x=food(q.pg)
+    x.locator('[data-act=showFailed]').click(timeout=30000)
+    panel=x.get_by_role('dialog',name='Uploads that failed')
+    panel.locator('[data-act=reviewFoodConflict]').click(timeout=30000)
+    panel=x.get_by_role('dialog',name='Resolve food edit')
+    panel.locator('[data-food-resolve=selected]').wait_for(timeout=30000)
+    eq(panel.locator('[data-food-review]').count(),1,'one colliding nutrition group')
+    eq(panel.locator('[data-food-review]:checked').count(),0,'collision requires explicit choice')
+    panel.locator('[data-food-review]').check()
+    panel.locator('[data-food-resolve=selected]').click()
+    x.wait_for_function("()=>__t('QUEUE.length===0&&!SYNC.pending&&!META.lastError')",timeout=30000)
+    eq(q.fj("foodReviewHistory().length"),1,'both versions retained after explicit choice')
     eq(meals(f),[('Apple','300')],'one food, the last amount');eq([r[1] for r in f.tabs['CT_Settings'] if r and r[0]=='cut_fat'],['70'],'one target')
     log=[r for r in f.tabs['TFC Log'][1:] if r and r[0]!=''];eq(sorted({r[14] for r in log}),[100,130],'both workouts, every set');eq([len({r[0] for r in log}),len(log)],[2,22],'both workouts, once each')
     targets_=[r for r in f.tabs['TFC Targets'][1:] if r and r[0]];eq(len(targets_),len({r[0] for r in targets_}),'one target for each lift')
@@ -567,8 +584,9 @@ def _(b):
     eq(float(rows[ids[0]][h.index('grams')]),100,'stale grams edit not written')
     eq(float(rows[ids[1]][h.index('grams')]),225,'unrelated row still syncs')
     eq(q.fj("T('FoodEntries')["+json.dumps(ids[0])+"].grams"),150,'local pending desired grams retained')
-    q.fj('ACT.showFailed()')
-    x.locator('.sheet-body').last.locator('summary',has_text='Review both versions').click()
+    q.pg.evaluate("FitcoShell.go('ctAdmin')");x=food(q.pg)
+    x.locator('[data-act=showFailed]').click(timeout=30000)
+    x.get_by_role('dialog',name='Uploads that failed').locator('summary',has_text='Review both versions').click(timeout=30000)
     assert 'Both versions kept' in x.locator('.sheet-body').last.inner_text()
     assert 'Phone: 150 · Sheet: 100' in x.locator('.sheet-body').last.inner_text()
     assert x.locator('.sheet-body').last.locator('[data-discard]').count()==0
@@ -579,9 +597,10 @@ def _(b):
     # nutrition groups can be combined, and the complete prior versions survive.
     x=food(q.pg)
     x.wait_for_function("()=>__t('!SYNC.pending')",timeout=30000)
-    q.fj('ACT.showFailed()')
-    x.locator('[data-act=reviewFoodConflict]').click()
-    panel=x.locator('.sheet-body').last
+    q.pg.evaluate("FitcoShell.go('ctAdmin')");x=food(q.pg)
+    x.locator('[data-act=showFailed]').click(timeout=30000)
+    x.get_by_role('dialog',name='Uploads that failed').locator('[data-act=reviewFoodConflict]').click(timeout=30000)
+    panel=x.get_by_role('dialog',name='Resolve food edit')
     panel.locator('[data-food-resolve=selected]').wait_for(timeout=30000)
     eq(panel.locator('[data-food-review]:checked').count(),1,'independent amount change proposed')
     panel.locator('[data-food-resolve=selected]').click()
@@ -592,7 +611,7 @@ def _(b):
     eq(float(rows[ids[1]][h.index('grams')]),225,'unrelated row remains unchanged')
     eq(q.fj("foodReviewHistory().length"),1,'both versions retained in local review history')
     # Open a genuine Food edit form, then let a fresh pull change its row.
-    x=food(q.pg);x.locator('[data-act=editEntry][data-id="'+ids[1]+'"]').click()
+    q.pg.evaluate("FitcoShell.go('food')");x=food(q.pg);x.locator('[data-act=editEntry][data-id="'+ids[1]+'"]').click(timeout=30000)
     x.fill('#qty','250')
     p.fj('syncNow("action")')
     p.fj("CT.updateentrymeal("+json.dumps(ids[1])+",'supper')")
@@ -1943,7 +1962,7 @@ def _(b):
     # A fresh upgraded phone can show the one-time Nudge release information over this screen.
     if x.locator('#fx[role=dialog]').is_visible():
         eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.45.270101",'unexpected information dialog')
-        eq(x.locator('#fx li').all_inner_texts(),["Save a coach draft as groceries only for food you have already booked.", "Review and copy groceries before applying a draft. Shopping-only cards cannot log another meal or add planned calories."],'current release notes')
+        eq(x.locator('#fx li').all_inner_texts(),["Protect food edits when another phone changed the same entry.", "Review both versions before resolving conflicting food changes; the original values remain in Food edit history."],'current release notes')
         x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     nudge(p,x,'Paused','Old text',days=[1],time=(9,0));nudge(p,x,'Other','Unchanged',days=[1],time=(9,0))
     row=lambda name:x.locator('.nudge',has_text=name);row('Paused').locator('.check').click();eq(row('Paused').locator('.check').get_attribute('aria-checked'),'false')
