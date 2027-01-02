@@ -23,6 +23,9 @@ Only column A rows 1–50 is used. Store the JSON as one cell if small, or conti
 
 ### Regular workflow
 
+- Weekly notes are keyed to the exact selected **Week starting** date. A previously unused week starts blank. Returning to a saved week restores its notes; unsaved edits remain separate while the open planner is on screen. Save notes or Share with coach before closing to keep changes. This is local per owner and Sheet, not cross-device sync.
+- Existing v1 notes remain attached to their stored `windowStart`. Only the selected week's `notes` and `windowStart` are exported/published in the unchanged v1 handoff; previously saved weeks' notes remain private on the phone. Direct coach review rejects a draft for a different week. A prior app version can read the current note and existing meals, but may discard the optional historical-note cache if it writes the planner; avoid downgrading after saving multiple weeks or copy important notes first.
+
 - Jonathan opens FitCo and taps **Publish current plan** whenever he wants the coach to revise it. This publishes the plan, recipes, notes, grocery stock and planner card status—not actual nutrition log records, account email, token, Sheet ID or weight data.
 - Jonathan tells either coach what he wants to eat and what family meals are planned. Coach reads the current JSON from `CT_MealPlannerCurrent!A1:A50`, verifies current tracker targets if needed via existing read-only context, edits a draft copy, and writes the proposed JSON to `CT_MealPlannerDraft!A1:A50`.
 - Jonathan taps **Fetch coach draft**, reviews recipes and dates, and applies. The app rejects the draft unless its exact source revision and stamp still match. If stale, publish the latest current plan and ask the coach to regenerate. Apply never writes FoodEntries or changes targets.

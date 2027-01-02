@@ -54,8 +54,33 @@
     const stock=s.stock.map(v=>({name:text(v.name,100),unit:unit(v.unit),amount:number(v.amount,0,100000),week:day(v.week)}));
     check(new Set(stock.map(v=>JSON.stringify([v.week,key(v.name,v.unit)]))).size===stock.length,'Duplicate pantry amount.');
     const out={version:1,revision:int(s.revision,0,Number.MAX_SAFE_INTEGER-1),stamp:id(s.stamp),windowStart:s.windowStart==null?null:day(s.windowStart),recipes,entries,stock,notes:text(s.notes??'',3000,true)};
+    // Only earlier weeks are stored here; the active note remains in the v1 fields.
+    // The archive is local to this phone and is not included in shared coach handoffs.
+    if(s.weekNotes!=null){
+      check(s.weekNotes&&typeof s.weekNotes==='object'&&!Array.isArray(s.weekNotes),'Invalid weekly notes.');
+      const entries=Object.entries(s.weekNotes);
+      check(entries.length<=300,'Too many saved weekly notes.');
+      const prior={};for(const [week,note] of entries.sort(([a],[b])=>a.localeCompare(b))){
+        day(week);check(week!==out.windowStart,'Duplicate current weekly note.');
+        const v=text(note,3000,true);if(v)prior[week]=v;
+      }
+      if(Object.keys(prior).length)out.weekNotes=prior;
+    }
     check(JSON.stringify(out).length<=MAX.bytes,'Planner is too large. Archive older weeks.');
     return out;
+  }
+  function notesForWeek(s,week){
+    day(week);return s.windowStart==null||s.windowStart===week?s.notes:(s.weekNotes?.[week]||'');
+  }
+  function selectWeek(s,week){
+    const n=normalize(s);day(week);if(n.windowStart===week)return n;
+    const notes=notesForWeek(n,week),prior={...n.weekNotes};
+    if(n.windowStart&&n.notes)prior[n.windowStart]=n.notes;
+    delete prior[week];
+    return normalize({...n,windowStart:week,notes,weekNotes:prior});
+  }
+  function setWeekNotes(s,week,notes){
+    const n=selectWeek(s,week);return normalize({...n,notes});
   }
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const sorted=s=>s.entries.slice().sort((a,b)=>a.day.localeCompare(b.day)||meals.indexOf(a.meal)-meals.indexOf(b.meal)||a.id.localeCompare(b.id));
@@ -135,12 +160,17 @@
   }
   // Handoff contains no account, Sheet ID, token or log. Incoming revision must match the
   // exact local revision, and terminal meals are immutable. The import itself never logs.
-  function exportDraft(s){const n=normalize(s);return JSON.stringify({format:'fitco-meal-plan-v1',baseRevision:n.revision,baseStamp:n.stamp,plan:n})}
+  function exportDraft(s){const n=normalize(s);delete n.weekNotes;return JSON.stringify({format:'fitco-meal-plan-v1',baseRevision:n.revision,baseStamp:n.stamp,plan:n})}
   function previewImport(raw,current){
     check(typeof raw==='string'&&raw.length<=MAX.bytes*2,'Meal plan is too large.');
     let incoming;try{incoming=JSON.parse(raw)}catch{fail('Invalid JSON meal plan.')}
     check(incoming?.format==='fitco-meal-plan-v1'&&incoming.baseRevision===current.revision&&incoming.baseStamp===current.stamp&&incoming.plan?.revision===current.revision&&incoming.plan?.stamp===current.stamp,'Draft revision changed. Export the current plan and ask your coach to update it.');
-    const n=validateTuna(normalize(incoming.plan)),old=normalize(current);
+    // A coach draft may only replace its active week's note, never the phone's
+    // private archive. Old v1 drafts have no weekNotes and require no migration.
+    const input={...incoming.plan};delete input.weekNotes;
+    let n=validateTuna(normalize(input));const old=normalize(current);
+    const prior=n.windowStart?selectWeek(old,n.windowStart).weekNotes:{...old.weekNotes,...(old.windowStart&&old.notes?{[old.windowStart]:old.notes}:{})};
+    n=normalize({...n,weekNotes:prior});
     for(const e of old.entries.filter(e=>e.status!=='planned'))check(same(e,n.entries.find(x=>x.id===e.id)),'A confirmed, skipped or grocery-only meal cannot be changed by a draft.');
     for(const e of n.entries.filter(e=>e.status==='logged'||e.status==='skipped'))check(same(e,old.entries.find(x=>x.id===e.id)),'A draft cannot mark meals as eaten or skipped.');
     return n;
@@ -166,5 +196,5 @@
     return {clientRequestId:'smartmeal_'+e.id,id:'e_smartmeal_'+e.id,day:e.day,meal:e.meal,grams:Math.round(g*e.portions*10)/10,unit:'portion',
       food:{name:e.recipe.name,p100:n.protein*scale,c100:n.carbs*scale,f100:n.fat*scale,kcal100:n.kcal*scale,servingGrams:g,servingLabel:'1 portion'}};
   }
-  root.FitMealPlanner={blank,normalize,recipe,entry,shift,meals,units,key,validateTuna,upsertRecipe,schedule,modify,weeklyStock,groceries,shoppingRows,householdIngredient,daily,suggest,inWeek,exportDraft,previewImport,previewGroceriesOnly,removeGrocery,confirmPayload};
+  root.FitMealPlanner={blank,normalize,recipe,entry,shift,meals,units,key,validateTuna,upsertRecipe,schedule,modify,weeklyStock,groceries,shoppingRows,householdIngredient,daily,suggest,inWeek,exportDraft,previewImport,previewGroceriesOnly,removeGrocery,confirmPayload,notesForWeek,selectWeek,setWeekNotes};
 })(typeof window==='undefined'?globalThis:window);

@@ -238,5 +238,48 @@ with sync_playwright() as pw:
     p.reload();g.evaluate("FitcoShell.go('food')");p.wait(1500);x=food(g);js=p.fj
     eq(js("SmartMeals.state().entries.find(e=>e.id==='already-booked-card').status"),'grocery-only','reload preserves shopping-only marker')
     print('PASS legacy booked draft shopping-only preview, explicit save, no duplicate log, genuine plan preserved and reload',flush=True)
+    # Per-week supper notes: legacy active note stays on its own week, navigation
+    # alone never writes, an unsaved draft stays scoped while the planner is open,
+    # and explicitly saved weeks survive reopening and reload.
+    x.click('[data-smart-meals]')
+    first_week=x.locator('#sm-week').input_value()
+    next_week=js("FitMealPlanner.shift("+json.dumps(first_week)+",7)")
+    prev=js("JSON.stringify(SmartMeals.state())")
+    food_before=js("JSON.stringify(T('FoodEntries'))")
+    shared_before=json.dumps(f.tabs['CT_MealPlannerCurrent'])
+    x.click('[data-sm=next]')
+    eq(x.locator('#sm-notes').input_value(),'','new week starts blank')
+    eq(x.locator('#sm-week').input_value(),next_week,'next week selected')
+    eq(js("JSON.stringify(SmartMeals.state())"),prev,'navigation does not save')
+    x.fill('#sm-notes','Second week only')
+    x.click('[data-sm=prev]')
+    first_note=x.locator('#sm-notes').input_value()
+    assert first_note and first_note!='Second week only'
+    x.click('[data-sm=next]')
+    eq(x.locator('#sm-notes').input_value(),'Second week only','unsaved notes scoped to week while open')
+    x.click('[data-sm=notes]')
+    x.click('[data-sm=prev]')
+    eq(x.locator('#sm-notes').input_value(),first_note,'prior saved week restored')
+    # Date picker path and stale draft guard before sharing another week.
+    third_week=js("FitMealPlanner.shift("+json.dumps(first_week)+",14)")
+    x.fill('#sm-week',third_week)
+    eq(x.locator('#sm-notes').input_value(),'','date picker new week starts blank')
+    x.click('[data-sm=reviewDraft]')
+    assert 'Share this week' in x.locator('.smp-status').inner_text()
+    x.fill('#sm-week',next_week)
+    eq(x.locator('#sm-notes').input_value(),'Second week only','saved second week restored')
+    x.click('[data-sm=tab][data-id=share]')
+    current=json.loads(x.locator('#sm-export').input_value())
+    eq(current['plan']['notes'],'Second week only','shared projection contains selected notes')
+    assert 'weekNotes' not in current['plan'] and first_note not in current['plan']['notes']
+    eq(json.dumps(f.tabs['CT_MealPlannerCurrent']),shared_before,'no implicit publication')
+    x.locator('.sheet-head button').last.click()
+    p.reload();g.evaluate("FitcoShell.go('food')");p.wait(1500);x=food(g);js=p.fj
+    x.click('[data-smart-meals]')
+    eq(x.locator('#sm-notes').input_value(),'Second week only','saved notes survive reload')
+    x.click('[data-sm=prev]')
+    eq(x.locator('#sm-notes').input_value(),first_note,'previous week survives reload')
+    eq(js("JSON.stringify(T('FoodEntries'))"),food_before,'no Food log changes')
+    print('PASS weekly supper notes blank on new week, saved weeks restored, no implicit sharing',flush=True)
     assert not p.err,p.err
     b.close()
