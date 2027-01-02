@@ -118,11 +118,12 @@
     if (!inflight) { const request = refreshViaBroker(); inflight = request; request.finally(() => { if (inflight === request) inflight = null; }).catch(() => {}); }
     return inflight;
   }
-  function schedule() {
+  function schedule(minimum = 30000) {
     clearTimeout(timer);
-    if (outer || !broker() || !get(K_SESSION)) return;
-    const ms = Math.max(30000, expiresAt() - Date.now() - 5 * 60 * 1000);
-    timer = setTimeout(() => { if (document.visibilityState === 'visible') ensure().catch(() => {}); else schedule(); }, ms);
+    if (outer || !broker() || !get(K_SESSION) || document.visibilityState !== 'visible') return;
+    // Renew at the same boundary as token(); an earlier timer can see a valid key.
+    const ms = Math.max(minimum, expiresAt() - Date.now() - SKEW);
+    timer = setTimeout(() => { renew(); }, ms);
   }
   /** With our server: leaves the page and comes back signed in. With the Google window: must run inside a tap. */
   // This is a chooser hint, never proof of identity. The shell still verifies
@@ -196,7 +197,12 @@
     document.head.appendChild(s);
   }
 
-  const renew = () => { if (document.visibilityState === 'visible' && broker() && get(K_SESSION) && !token()) ensure().catch(() => {}); };
+  const renew = () => {
+    if (document.visibilityState !== 'visible' || !broker() || !get(K_SESSION)) return;
+    if (token()) { schedule(); return; }
+    const attempt = stamp();
+    ensure().catch(() => { if (current(attempt) && navigator.onLine) schedule(120000); });
+  };
   if (!outer) { document.addEventListener('visibilitychange', renew); window.addEventListener('online', renew); }
   window.addEventListener('storage', (e) => { if (e.key === K_TOKEN || e.key === K_SESSION) { schedule(); emit(); } });   // another page renewed
 
@@ -209,5 +215,5 @@
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); }
   };
   loadGis();
-  if (!outer && broker() && get(K_SESSION)) { if (token()) schedule(); else ensure().catch(() => {}); }
+  if (!outer) renew();
 })();
