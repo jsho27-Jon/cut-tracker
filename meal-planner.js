@@ -42,7 +42,7 @@
   }
   function entry(e){
     check(e&&typeof e==='object'&&meals.includes(e.meal),'Invalid planned meal.');
-    check(['planned','logged','skipped'].includes(e.status),'Invalid meal state.');
+    check(['planned','logged','skipped','grocery-only'].includes(e.status),'Invalid meal state.');
     const r=recipe(e.recipe);
     return {id:id(e.id),day:day(e.day),meal:e.meal,portions:number(e.portions,0.25,10),status:e.status,recipe:r};
   }
@@ -120,9 +120,23 @@
     let incoming;try{incoming=JSON.parse(raw)}catch{fail('Invalid JSON meal plan.')}
     check(incoming?.format==='fitco-meal-plan-v1'&&incoming.baseRevision===current.revision&&incoming.baseStamp===current.stamp&&incoming.plan?.revision===current.revision&&incoming.plan?.stamp===current.stamp,'Draft revision changed. Export the current plan and ask your coach to update it.');
     const n=validateTuna(normalize(incoming.plan)),old=normalize(current);
-    for(const e of old.entries.filter(e=>e.status!=='planned'))check(same(e,n.entries.find(x=>x.id===e.id)),'A confirmed or skipped meal cannot be changed by a draft.');
-    for(const e of n.entries.filter(e=>e.status!=='planned'))check(same(e,old.entries.find(x=>x.id===e.id)),'A draft cannot mark meals as eaten or skipped.');
+    for(const e of old.entries.filter(e=>e.status!=='planned'))check(same(e,n.entries.find(x=>x.id===e.id)),'A confirmed, skipped or grocery-only meal cannot be changed by a draft.');
+    for(const e of n.entries.filter(e=>e.status==='logged'||e.status==='skipped'))check(same(e,old.entries.find(x=>x.id===e.id)),'A draft cannot mark meals as eaten or skipped.');
     return n;
+  }
+  // The user explicitly chooses shopping-only for new or changed planned cards.
+  // Unchanged true planned cards and all terminal cards retain their status.
+  // Older model versions reject this explicit status rather than allow logging.
+  function previewGroceriesOnly(raw,current){
+    const old=normalize(current),n=previewImport(raw,old);
+    n.entries=n.entries.map(e=>e.status==='planned'&&!same(e,old.entries.find(x=>x.id===e.id))
+      ?{...e,status:'grocery-only'}:e);
+    return validateTuna(normalize(n));
+  }
+  function removeGrocery(s,idValue){
+    const n=normalize(s),e=n.entries.find(x=>x.id===idValue);
+    check(e?.status==='grocery-only','This is not a grocery-only card.');
+    return normalize({...n,entries:n.entries.filter(x=>x.id!==idValue)});
   }
   function confirmPayload(e){
     check(e.status==='planned'&&e.recipe.nutrition,'Add verified portion nutrition before logging.');
@@ -131,5 +145,5 @@
     return {clientRequestId:'smartmeal_'+e.id,id:'e_smartmeal_'+e.id,day:e.day,meal:e.meal,grams:Math.round(g*e.portions*10)/10,unit:'portion',
       food:{name:e.recipe.name,p100:n.protein*scale,c100:n.carbs*scale,f100:n.fat*scale,kcal100:n.kcal*scale,servingGrams:g,servingLabel:'1 portion'}};
   }
-  root.FitMealPlanner={blank,normalize,recipe,entry,shift,meals,units,key,validateTuna,upsertRecipe,schedule,modify,weeklyStock,groceries,daily,suggest,inWeek,exportDraft,previewImport,confirmPayload};
+  root.FitMealPlanner={blank,normalize,recipe,entry,shift,meals,units,key,validateTuna,upsertRecipe,schedule,modify,weeklyStock,groceries,daily,suggest,inWeek,exportDraft,previewImport,previewGroceriesOnly,removeGrocery,confirmPayload};
 })(typeof window==='undefined'?globalThis:window);

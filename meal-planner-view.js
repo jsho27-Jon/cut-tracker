@@ -127,23 +127,27 @@ window.SmartMeals=(()=>{
       let h=weekBar()+'<section class="smp-day smp-coach"><h3>Plan with your coach</h3><p class="muted small">Tell your coach what sounds good. They can build the recipes and shopping list for you.</p>'+
         '<label>What should we plan?<textarea class="in" id="sm-notes" rows="3" maxlength="3000" placeholder="Meals you like, family dinners, what you have">'+esc(s.notes)+'</textarea></label>'+
         '<div class="smp-coach-steps">'+b('requestPlan','1. Share with coach','','')+b('reviewDraft','2. Review coach plan')+b('goGroceries','3. Shopping list')+'</div>'+
-        '<p class="muted small">Sharing sends your preferences and plan to your tracker Sheet. Tell your coach when it’s ready. Nothing is logged or applied automatically.</p>'+
+        '<p class="muted small">Sharing sends your preferences and plan to your tracker Sheet. Your coach can pick it up from there. Nothing is logged or applied automatically.</p>'+
         '<div class="smp-actions">'+b('notes','Save notes just here')+'</div></section>'+
         '<div class="smp-actions">'+b('schedule','Add batch')+b('today','Today')+'</div><p class="muted small">Only explicitly logged meals count as eaten.</p>';
       const entries=P.inWeek(s,week);
       for(let i=0;i<7;i++){
         const d=P.shift(week,i),es=entries.filter(e=>e.day===d),t=P.daily(s,d),target=targetsFor(d);
         const available=target?.kcal==null?'':Math.round(target.kcal-t.kcal);
-        h+='<article class="smp-day"><div class="smp-day-head"><strong>'+esc(longDate(d))+'</strong><span class="muted small">'+(es.length?fmtN(t.kcal)+' planned kcal'+(t.unknown?' + unknown':''):'No meals planned')+'</span></div>';
+        h+='<article class="smp-day"><div class="smp-day-head"><strong>'+esc(longDate(d))+'</strong><span class="muted small">'+(es.some(e=>e.status==='planned')?fmtN(t.kcal)+' planned kcal'+(t.unknown?' + unknown':''):es.some(e=>e.status==='grocery-only')?'Shopping only':'No meals planned')+'</span></div>';
         if(es.some(e=>e.status==='planned')){
           h+='<div class="muted small">'+(t.unknown?'Nutrition incomplete · ':'')+'P '+fmtN(t.protein)+' · C '+fmtN(t.carbs)+' · F '+fmtN(t.fat)+(available!==''?' · Target '+fmtN(target.kcal)+' kcal':'')+'</div>';
-          const eaten=readDay(d).totals.kcal;
-          // Display planned and existing eaten totals separately; never alter targets or make an automatic diet prescription.
-          if(!t.unknown&&target?.kcal!=null)h+='<div class="muted small">'+fmtN(eaten)+' in Food log · '+(target.kcal-eaten-t.kcal>=0?fmtN(target.kcal-eaten-t.kcal)+' kcal unallocated':fmtN(eaten+t.kcal-target.kcal)+' kcal above target if all planned meals are eaten')+'</div>';
+        }
+        if(es.some(e=>e.status==='planned'||e.status==='grocery-only')){
+          const food=readDay(d),existing=(food.plannedTotals||food.totals).kcal;
+          // Grocery-only cards contribute ingredients, never additional nutrition.
+          // Existing booked Food rows already contribute to the forecast.
+          if(!t.unknown&&target?.kcal!=null)h+='<div class="muted small">'+fmtN(existing)+(food.plannedTotals?' in Food (incl. booked)':' in Food log')+' · '+(target.kcal-existing-t.kcal>=0?fmtN(target.kcal-existing-t.kcal)+' kcal unallocated':fmtN(existing+t.kcal-target.kcal)+' kcal above target if all planned meals are eaten')+'</div>';
         }
         for(const e of es){
-          h+='<div class="smp-entry"><div><b>'+esc(e.recipe.name)+'</b><div class="muted small">'+esc(label(e.meal))+' · '+fmtQty(e.portions)+' portion'+(e.portions===1?'':'s')+' · '+(e.status==='planned'?(e.recipe.nutrition?fmtN(e.recipe.nutrition.kcal*e.portions)+' kcal · planned':'Nutrition not entered · planned'):e.status==='logged'?'Logged via planner':'Skipped')+'</div></div>';
-          if(e.status==='planned')h+='<div class="smp-actions">'+(d<=todayStr()&&e.recipe.nutrition?b('log','Confirm eaten',e.id,''):'')+b('editMeal','Move / swap',e.id)+b('skip','Skip',e.id)+b('deleteMeal','Remove',e.id)+'</div>';
+          h+='<div class="smp-entry"><div><b>'+esc(e.recipe.name)+'</b><div class="muted small">'+esc(label(e.meal))+' · '+fmtQty(e.portions)+' portion'+(e.portions===1?'':'s')+' · '+(e.status==='planned'?(e.recipe.nutrition?fmtN(e.recipe.nutrition.kcal*e.portions)+' kcal · planned':'Nutrition not entered · planned'):e.status==='logged'?'Logged via planner':e.status==='grocery-only'?'Shopping only · cannot log':'Skipped')+'</div></div>';
+          if(e.status==='planned')h+='<div class="smp-actions">'+(d<=todayStr()&&e.recipe.nutrition?b('log','Confirm eaten',e.id,''):'')+b('editMeal','Move / swap',e.id)+b('markGrocery','Shopping only',e.id)+b('skip','Skip',e.id)+b('deleteMeal','Remove',e.id)+'</div>';
+          if(e.status==='grocery-only')h+='<div class="smp-actions">'+b('removeGrocery','Remove from shopping',e.id)+'</div>';
           if(e.status==='skipped')h+='<div class="smp-actions">'+b('restore','Restore',e.id)+'</div>';
           h+='</div>';
         }
@@ -198,7 +202,7 @@ window.SmartMeals=(()=>{
     }
     function groceriesView(){
       const rows=P.groceries(s,week);
-      let h=weekBar()+'<p class="muted small">Includes scheduled and planner-logged meals for this week. Skipped meals are excluded. Enter how much you already have; package rounding and surplus update automatically. No automatic pantry inventory.</p>';
+      let h=weekBar()+'<p class="muted small">Includes scheduled, grocery-only and planner-logged meals for this week. Skipped meals are excluded. Enter how much you already have; package rounding and surplus update automatically. No automatic pantry inventory.</p>';
       if(!rows.length)return h+'<p>No ingredients in this week’s plan.</p>'+b('tab','Plan meals','plan');
       for(let j=0;j<rows.length;j++){
         const r=rows[j];h+='<article class="smp-day"><div class="smp-day-head"><strong>'+esc(r.name)+'</strong><b>'+fmtQty(r.purchase)+' '+esc(r.unit)+' to buy</b></div><div class="muted small">Needed '+fmtQty(r.needed)+' '+esc(r.unit)+(r.packs!=null?' · '+r.packs+' × '+fmtQty(r.pack)+' '+esc(r.unit)+' pack'+(r.packs===1?'':'s'):'')+(r.conflict?' · Conflicting pack sizes; choose manually':'')+(r.surplus>0?' · '+fmtQty(r.surplus)+' '+esc(r.unit)+' surplus':'')+'</div><div class="muted small">'+esc(r.sources.join(', '))+'</div><div class="smp-stock"><label>Already have ('+esc(r.unit)+')<input class="in" id="sm-stock-'+j+'" type="number" step="any" min="0" value="'+esc(String(Number(r.have.toFixed(6))))+'"></label>'+b('stock','Apply',String(j))+b('haveAll','Have enough',String(j))+'</div></article>';
@@ -208,18 +212,21 @@ window.SmartMeals=(()=>{
     function shoppingText(rows){return rows.filter(r=>r.buy>1e-7).map(r=>r.name+' — '+fmtQty(r.purchase)+' '+r.unit+(r.packs!=null?' ('+r.packs+' × '+fmtQty(r.pack)+' '+r.unit+' pack'+(r.packs===1?'':'s')+')':'')+(r.conflict?' (check package size)':'')).join('\n')||'Nothing to buy for this plan.'}
     function reviewCard(){
       if(!preview)return '';
-      const es=preview.entries.filter(e=>e.status==='planned').slice().sort((a,b)=>a.day.localeCompare(b.day));
-      return '<article class="smp-day"><h4>Review draft</h4><p>'+preview.recipes.length+' recipes · '+es.length+' planned meals</p>'+
+      const es=preview.entries.filter(e=>e.status==='planned'||e.status==='grocery-only').slice().sort((a,b)=>a.day.localeCompare(b.day));
+      return '<article class="smp-day"><h4>Review draft</h4><p>'+preview.recipes.length+' recipes · '+es.filter(e=>e.status==='planned').length+' planned meals · '+es.filter(e=>e.status==='grocery-only').length+' shopping-only cards</p>'+
         (preview.windowStart?'<p class="muted small">Week starting '+esc(longDate(preview.windowStart))+'</p>':'')+
-        '<div class="smp-ingredients">'+es.map(e=>esc(e.day+' · '+label(e.meal)+' · '+e.recipe.name+' · '+fmtQty(e.portions)+' portions')).join('<br>')+'</div>'+
+        '<div class="smp-ingredients">'+es.map(e=>esc(e.day+' · '+label(e.meal)+' · '+e.recipe.name+' · '+fmtQty(e.portions)+' portions'+(e.status==='grocery-only'?' · shopping only':''))).join('<br>')+'</div>'+
         '<p class="muted small">Replaces the local draft and recipe library. Confirmed and skipped meals must remain unchanged. No Food log rows are created.</p>'+
-        b('applyImport','Apply reviewed draft','','')+'</article>';
+        '<p class="muted small">Already booked in Food? Save new or changed planned cards as shopping only. They never count as additional calories and cannot be confirmed as eaten.</p>'+
+        b('applyGroceries','Save groceries only','','')+
+        b('applyImport','Apply reviewed draft')+
+        '<label>Shopping list preview (no changes)</label><textarea class="in" id="sm-preview-list" rows="5" readonly>'+esc(shoppingText(P.groceries(preview,preview.windowStart||week)))+'</textarea>'+b('copyPreviewList','Copy shopping list')+'</article>';
     }
     function coachReviewView(){
       return '<h3>Review your coach’s plan</h3>'+reviewCard()+b('cancel','Back to plan');
     }
     function shareView(){
-      return '<p>Use one shared draft in the tracker Sheet. Publish your current plan to <b>CT_MealPlannerCurrent</b>; your coach prepares the next plan in <b>CT_MealPlannerDraft</b>. Fetch it, review, then apply. The draft never writes food entries or changes targets.</p><p class="muted small">Local revision '+s.revision+' · Edits stay on this phone until published or exported. A stale coach draft is rejected.</p><div class="smp-actions">'+b('publish',publishBusy?'Publishing…':'Publish current plan','','')+b('fetchDraft',loading?'Fetching…':'Fetch coach draft','','')+b('export','Copy current handoff')+'</div><label>Or paste handoff JSON<textarea class="in" id="sm-import" rows="6" placeholder="Paste the coach’s FitCo meal-plan JSON">'+esc(importRaw)+'</textarea></label>'+b('preview','Review import')+
+      return '<p>Use one shared draft in the tracker Sheet. Publish your current plan to <b>CT_MealPlannerCurrent</b>; your coach prepares the next plan in <b>CT_MealPlannerDraft</b>. Fetch it, review, then apply. Use Save groceries only for already-booked meals. The draft never writes food entries or changes targets.</p><p class="muted small">Local revision '+s.revision+' · Edits stay on this phone until published or exported. A stale coach draft is rejected.</p><div class="smp-actions">'+b('publish',publishBusy?'Publishing…':'Publish current plan','','')+b('fetchDraft',loading?'Fetching…':'Fetch coach draft','','')+b('export','Copy current handoff')+'</div><label>Or paste handoff JSON<textarea class="in" id="sm-import" rows="6" placeholder="Paste the coach’s FitCo meal-plan JSON">'+esc(importRaw)+'</textarea></label>'+b('preview','Review import')+
       reviewCard()+
       '<label>Current export (copy or share)<textarea class="in" id="sm-export" rows="4" readonly>'+esc(P.exportDraft(s))+'</textarea></label><div class="smp-actions">'+b('archive','Archive completed plans older than 60 days')+'</div><p class="muted small">Export a backup first; archiving removes old planner cards, not Food log history.</p>';
     }
@@ -241,7 +248,7 @@ window.SmartMeals=(()=>{
         if(e.target.id==='sm-recipe'&&screen==='schedule'){const r=selectedRecipe();if(r){get('sm-meal').value=r.meal;get('sm-days').value=r.tuna?1:Math.min(14,r.yield);batchHint();}}
       }catch(err){error(err);}
     });
-    w.addEventListener('input',e=>{if(e.target.id==='sm-import'){importRaw=e.target.value;preview=null;const apply=w.querySelector('[data-sm=applyImport]');if(apply)apply.disabled=true;}if(['sm-days','sm-portions'].includes(e.target.id))batchHint();});
+    w.addEventListener('input',e=>{if(e.target.id==='sm-import'){importRaw=e.target.value;preview=null;for(const apply of w.querySelectorAll('[data-sm=applyImport],[data-sm=applyGroceries],[data-sm=copyPreviewList]'))apply.disabled=true;}if(['sm-days','sm-portions'].includes(e.target.id))batchHint();});
     w.addEventListener('click',async ev=>{
       const el=ev.target.closest('[data-sm]');if(!el||!active()||loading||publishBusy)return;
       const cmd=el.dataset.sm,id=el.dataset.id;note();
@@ -267,6 +274,8 @@ window.SmartMeals=(()=>{
           return;
         }
         if(cmd==='notes'){const notes=val('sm-notes');save(x=>({...x,notes}),'Notes saved.');return;}
+        if(cmd==='markGrocery'){if(confirm('Already booked in Food? Keep this card for shopping only. It cannot log another meal or count additional planned calories.'))save(x=>P.modify(x,id,e=>({...e,status:'grocery-only'})),'Shopping-only card saved.');return;}
+        if(cmd==='removeGrocery'){if(confirm('Remove this shopping-only card? Your existing food log is unchanged.'))save(x=>P.removeGrocery(x,id),'Shopping-only card removed.');return;}
         if(cmd==='deleteMeal'){if(confirm('Remove this planned meal? Nothing in your food log will change.'))save(x=>P.modify(x,id,()=>null),'Meal removed.');return;}
         if(cmd==='skip'){save(x=>P.modify(x,id,e=>({...e,status:'skipped'})),'Meal skipped.');return;}
         if(cmd==='restore'){save(x=>{const e=x.entries.find(e=>e.id===id);assert(e?.status==='skipped','Meal changed.');e.status='planned';return P.validateTuna(x);},'Meal restored.');return;}
@@ -278,8 +287,9 @@ window.SmartMeals=(()=>{
         }
         if(cmd==='stock'||cmd==='haveAll'){const r=P.groceries(s,week)[Number(id)];assert(r,'Grocery list changed.');const amount=cmd==='haveAll'?Math.max(r.have,r.needed):numeric('sm-stock-'+id);assert(amount>=0&&amount<=100000,'Enter a valid amount.');save(x=>P.weeklyStock(x,week,r.name,r.unit,amount),'Grocery quantity updated.');return;}
         if(cmd==='copyList'){copy('sm-list');return;}
+        if(cmd==='copyPreviewList'){assert(preview&&(screen==='review'||val('sm-import')===importRaw),'Review this exact draft first.');checkRevision(owner,s.revision,s.stamp);copy('sm-preview-list');return;}
         if(cmd==='export'){copy('sm-export');return;}
-        if(cmd==='archive'){const cutoff=P.shift(todayStr(),-60);if(confirm('Archive logged and skipped planner meals and pantry amounts before '+cutoff+'? Your Food log and recipes are unchanged. Export a backup first if desired.'))save(x=>({...x,entries:x.entries.filter(e=>e.status==='planned'||e.day>=cutoff),stock:x.stock.filter(v=>v.week>=cutoff)}),'Old completed planner cards archived.');return;}
+        if(cmd==='archive'){const cutoff=P.shift(todayStr(),-60);if(confirm('Archive logged, skipped and grocery-only planner cards and pantry amounts before '+cutoff+'? Your Food log and recipes are unchanged. Export a backup first if desired.'))save(x=>({...x,entries:x.entries.filter(e=>e.status==='planned'||e.day>=cutoff),stock:x.stock.filter(v=>v.week>=cutoff)}),'Old completed planner cards archived.');return;}
         if(cmd==='preview'){importRaw=val('sm-import');preview=P.previewImport(importRaw,s);draw();return;}
         if(cmd==='publish'||cmd==='requestPlan'){
           if(publishBusy)return;
@@ -302,11 +312,15 @@ window.SmartMeals=(()=>{
           try{const raw=await readShared(owner,s.revision);if(!active())return;const next=P.previewImport(raw,s);importRaw=raw;preview=next;if(direct)screen='review';note('Draft fetched. Review before applying.');}
           finally{loading=false;if(active()){draw();if(direct&&screen==='review')top();}}return;
         }
-        if(cmd==='applyImport'){
+        if(cmd==='applyImport'||cmd==='applyGroceries'){
           const direct=screen==='review';
           assert(preview&&(direct||val('sm-import')===importRaw),'Review this exact draft first.');
-          const raw=importRaw;if(preview.windowStart)week=preview.windowStart;
-          if(direct)tab='plan';save(x=>P.previewImport(raw,x),'Coach draft applied. Nothing logged.');importRaw='';draw();if(direct)top();return;
+          const raw=importRaw,shopping=cmd==='applyGroceries';
+          if(shopping&&!confirm('Save new or changed planned cards from this reviewed draft as shopping only? No new Food log rows or extra planned calories. Existing unchanged planned and completed cards are preserved.'))return;
+          if(!shopping&&preview.entries.some(e=>e.status==='planned'&&!s.entries.some(old=>JSON.stringify(old)===JSON.stringify(e)))&&!confirm('Only apply as planned meals if they are not already booked in Food. If already booked, cancel and choose Save groceries only. Continue?'))return;
+          if(preview.windowStart)week=preview.windowStart;
+          if(direct||shopping)tab=shopping?'shop':'plan';
+          save(x=>shopping?P.previewGroceriesOnly(raw,x):P.previewImport(raw,x),shopping?'Shopping list saved. Nothing logged.':'Coach draft applied. Nothing logged.');importRaw='';draw();if(direct||shopping)top();return;
         }
       }catch(err){if(active())error(err);}
     });

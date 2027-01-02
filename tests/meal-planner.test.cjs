@@ -94,3 +94,56 @@ test('shared publisher refuses a successful HTTP reply with wrong content',async
  const w=handoffWorld(),p=w.p,o=p.scope();p.mutate(o,0,s=>({...s,notes:'New plan'}));w.setMode('badReadback');
  await a.rejects(p.publish(o,p.state().revision),/readback/);a.equal(w.c.DB.smartMeals.publishedStamp,'');a.equal(w.writes(),1);
 });
+
+test('legacy coach draft grocery-only conversion: 35 booked cards retain exact 7-day groceries, contribute zero planned calories, cannot log',()=>{
+ const current={...P.blank(),revision:1,stamp:'first-share',windowStart:monday,notes:'Supper forecasts only'};
+ let proposed=current;
+ for(const meal of ['preworkout','breakfast','lunch','snack','bedtime']){
+   const r={...chicken,id:meal,name:meal+' recipe',meal,notes:'Untrusted freeform note',yield:7};
+   proposed=P.schedule(proposed,r,monday,7,meal,1,Array.from({length:7},(_,i)=>meal+i));
+ }
+ const raw=P.exportDraft(proposed),before=JSON.stringify(current),g=P.groceries(proposed,monday);
+ const next=P.previewGroceriesOnly(raw,current);
+ a.equal(next.entries.length,35);a.ok(next.entries.every(e=>e.status==='grocery-only'));
+ a.equal(JSON.stringify(current),before);a.deepEqual(P.groceries(next,monday),g);
+ for(let i=0;i<7;i++)a.deepEqual(P.daily(next,P.shift(monday,i)),{kcal:0,protein:0,carbs:0,fat:0,unknown:0});
+ for(const e of next.entries)a.throws(()=>P.confirmPayload(e),/verified/);
+ // No note-driven transformation or implicit conversion: ordinary reviewed draft stays planned.
+ a.equal(P.previewImport(raw,current).entries[0].status,'planned');
+ // A subsequent legacy/stale draft cannot silently reclassify grocery-only as a confirmable meal.
+ a.throws(()=>P.previewImport(raw,next),/cannot be changed/);
+ const imported=P.previewImport(P.exportDraft(next),current);a.deepEqual(imported,next);
+ a.throws(()=>P.modify(next,next.entries[0].id,e=>({...e,status:'planned'})),/no longer planned/);
+ a.equal(P.removeGrocery(next,next.entries[0].id).entries.length,34);
+ a.throws(()=>P.removeGrocery(proposed,proposed.entries[0].id),/not a grocery-only/);
+});
+test('grocery-only conversion preserves unchanged mixed genuine plan and terminal cards, refuses stale imports',()=>{
+ const cur=plan(chicken,3);cur.entries[1].status='logged';cur.entries[2].status='skipped';
+ let proposed=P.schedule(cur,chicken,'2027-01-04',1,'snack',1,['booked']);
+ const raw=P.exportDraft(proposed),next=P.previewGroceriesOnly(raw,cur);
+ a.deepEqual(next.entries.slice(0,3),cur.entries);a.equal(next.entries[3].status,'grocery-only');
+ a.equal(P.daily(next,monday).kcal,400);
+ a.equal(P.daily(next,'2027-01-05').kcal,0);
+ a.throws(()=>P.previewGroceriesOnly(raw,{...cur,stamp:'new'}),/revision changed/);
+ proposed.entries[1].recipe.name='tampered';
+ a.throws(()=>P.previewGroceriesOnly(P.exportDraft(proposed),cur),/cannot be changed/);
+});
+test('grocery-only status remains outside the old client status vocabulary',()=>{
+ // 3.2.43 entry() explicitly accepts only these three statuses and throws otherwise.
+ // Keep this contract test independent of git history (CI uses a shallow checkout).
+ const oldStatuses=['planned','logged','skipped'];
+ const grocery=P.previewGroceriesOnly(P.exportDraft(plan(chicken,1)),P.blank());
+ a.equal(oldStatuses.includes(grocery.entries[0].status),false);
+ a.throws(()=>P.confirmPayload(grocery.entries[0]),/verified/);
+});
+test('actual controller rejects direct confirm of due grocery-only cards before any Food access',()=>{
+ const w=handoffWorld(),o=w.p.scope();
+ const planned=w.c.FitMealPlanner.schedule(w.c.FitMealPlanner.blank(),chicken,monday,1,'lunch',1,['booked']);
+ w.p.mutate(o,0,cur=>w.c.FitMealPlanner.previewGroceriesOnly(w.c.FitMealPlanner.exportDraft(planned),cur));
+ w.c.todayStr=()=>monday;
+ // No CT or food table globals exist: attempts to touch those would fail differently.
+ const before=JSON.stringify(w.p.state());
+ a.throws(()=>w.p.log(o,w.p.state().revision,'booked'),/Confirm only/);
+ a.equal(JSON.stringify(w.p.state()),before);
+ w.changeOwner();a.throws(()=>w.p.log(o,1,'booked'),/Account/);
+});
