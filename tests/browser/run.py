@@ -598,6 +598,12 @@ def _(b):
     x=food(q.pg)
     x.wait_for_function("()=>__t('!SYNC.pending')",timeout=30000)
     q.pg.evaluate("FitcoShell.go('ctAdmin')");x=food(q.pg)
+    x.locator('[data-act=showFailed]').wait_for(state='visible',timeout=30000)
+    # Reload can legitimately open the upgrade information before Food settings.
+    # Acknowledge only that exact informational dialog, never an edit/recovery prompt.
+    if x.locator('#fx[role=dialog][data-info]').is_visible():
+        eq(x.locator('#fx h2').inner_text(),"What's new in 3.2.45.270101",'unexpected information dialog')
+        x.locator('#fx-ok').click();x.locator('#fx').wait_for(state='hidden')
     x.locator('[data-act=showFailed]').click(timeout=30000)
     x.get_by_role('dialog',name='Uploads that failed').locator('[data-act=reviewFoodConflict]').click(timeout=30000)
     panel=x.get_by_role('dialog',name='Resolve food edit')
