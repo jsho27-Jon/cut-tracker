@@ -38,7 +38,7 @@ const files={
   "days.js": "b7d49952a6806f917092918f3f38a45560afd8c24829ab3092b6b0dbfac60e53",
   "features.js": "266d8d0bac5266f1aa105f47c40f6b3e68265d372d6a591973271a053f248cd9",
   "fitness-config.js": "70ab83bc09a10a833450493866f326aa37474c759bca9ac4c4222016d39d6556",
-  "fitness.html": "a601d9a1e205d7dc1b55a7ac0016d5707cbc45cdcb14a0ac4d48bd443d701521",
+  "fitness.html": "89e3331ab57a9276d0b07ad46510291391459bce4f1d2e83d8f478bc959213ba",
   "flags.js": "ca93c87d02067d95d59f96f57354009e4b3d3a73c56764052be6c1828765678a",
   "fonts.css": "9554cbe99f56ac4c76155c5776affaa0bd54373be6d9bd0801ea91de05a177ef",
   "food.css": "a6c361e50bce1fe61cd47c58828208986b7647cb15fbae29d71c6930b729acff",
@@ -64,7 +64,7 @@ const files={
   "progression-models.js": "ed67bfb820369c0bafbf9ada9606711fe9cf995211695e1e5289142396eb8035",
   "ptr.js": "1cb2aa45d66ccbaba9ebc44fbc74a22f229cb22b8bab91b19250b47eaa8cc893",
   "qa-label.jpg": "96641bc43431879b29afaafbef03fbe414af172f4a42125f5c4521e240b26462",
-  "qa-tests.js": "b46300a4403fc9791c269a3834e289e8b1bf4622d468618ab9209189218f1796",
+  "qa-tests.js": "6c3d87bfcd9ca1ea4f44b07cb68fbc654db56fdc0dafa971357a2b1241182cd4",
   "qa.js": "59de54be7ac877fe36379b552764ba84f2cff56c9beddb9c54bb0213dc14f569",
   "report-pdf.js": "dd907c4f523e9e9a4f9cf05f6d9b55437684c7aa8c5594bba7d4924ef2d8e2a6",
   "reports.js": "7c506a30c4d61bb82bafd2cb8de3192deee30368080b7c269e90683a74f9f7cc",
@@ -84,8 +84,8 @@ const files={
   "tracker-checkins.js": "b8d73ae0f0421e25c504d485d6f9d542ef75616a34017b69f02ed30bfd6de73c",
   "tracker-setup.js": "c4165a764f3084e8759b832151303c754ae307b0d1a9dd9568cb1dd8c7a21d0d",
   "tracker-store.js": "112a1b3fb19aa3e64025855d6389b5370b4e667e7bb3a226a9465260516f27e7",
-  "tracker.html": "2d5a41e29bf68352819532fda2733084b1717ba1aeaa7fa0009b7da34f1a7cb7",
-  "version.js": "936f7c3b7ebf9155bc63702f465f0b20707d8a7d2d92ca75a27a0c1cd76cebcc",
+  "tracker.html": "81aae5c4a4f5a71434d80409017c7d7e8f75540a072e17649aebbaf332ecd473",
+  "version.js": "b6f8a6d3df35dd84a163a0c0d32f75940ec410a7087777f0063fa6e59043de8f",
   "welcome.css": "2877a364b76b9de73f54526faa90094c79fba90c7c2689f4438fe3008dfcd4c3",
   "welcome-gl.js": "e245f5a03b86f95418a5911f6080bd264bbb733bef8c04350340e09a12280f49",
   "welcome.js": "4647b81bba7b1ce9b3ac6414bef043d899f9f2ed7c4cfd2ad2823719a5a00490",
@@ -160,7 +160,7 @@ const sceneMedia={
   "still-ekg.webp": "131665a574369af6503cc8a07891f0030ea9c0f5bc75be16668307409279dae9",
   "bg-ekg.mp4": "494a2649d32711736da8999aba32f9303c26407fd651d9bf9efb4e567061ef6d"
 };
-const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-84f6c14586b0';
+const prefix='cut-tracker-verified-',cacheName=prefix+self.APP_VERSION+'-63e5c87d552c';
 const sum=async r=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
 async function picture(path,request){
  const c=await caches.open(cacheName),have=await c.match(path);if(have)return have;
